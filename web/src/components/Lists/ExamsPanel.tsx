@@ -5,9 +5,9 @@ import type { Exam } from '../../data/types.ts'
 import { Panel } from '../Panel.tsx'
 import { DoneSection } from './DoneSection.tsx'
 import { DueTag } from './DueTag.tsx'
+import { row as rowMotion } from '../../motion.ts'
 import './lists.css'
 
-const rowMotion = { initial: { opacity: 0, y: 4 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: 0.2 } }
 
 export function ExamsPanel() {
   const { exams } = useSnapshot(); const dispatch = useDispatch(); const now = useNow()

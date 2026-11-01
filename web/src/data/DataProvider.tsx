@@ -5,13 +5,14 @@ import { applyMutation } from './reduce.ts'
 import { readJson, uid, writeJson } from './storage.ts'
 
 export type UsageStyle = 'bars' | 'gauge' | 'rings'
-export type CalendarView = 'week' | 'month'
+export type CalendarView = 'day' | 'week' | 'month'
+export type UsageMode = 'used' | 'left'
 export type DoneList = 'assignments' | 'exams' | 'todos'
 export type ThemeId = 'midnight' | 'graphite' | 'aurora'
 export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice'
-export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; accent: AccentId }
+export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; accent: AccentId; usageMode: UsageMode }
 const UI_KEY = 'sd.ui.v1'
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'midnight', accent: 'steel' }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'midnight', accent: 'steel', usageMode: 'used' }
 
 interface Ctx {
   snapshot: Snapshot
@@ -23,6 +24,7 @@ interface Ctx {
   setDoneOpen: (list: DoneList, open: boolean) => void
   setTheme: (t: ThemeId) => void
   setAccent: (a: AccentId) => void
+  setUsageMode: (m: UsageMode) => void
 }
 const DataCtx = createContext<Ctx | null>(null)
 
@@ -50,6 +52,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setDoneOpen: (list, open) => setUi(u => ({ ...u, doneOpen: { ...u.doneOpen, [list]: open } })),
     setTheme: theme => setUi(u => ({ ...u, theme })),
     setAccent: accent => setUi(u => ({ ...u, accent })),
+    setUsageMode: usageMode => setUi(u => ({ ...u, usageMode })),
   }), [snapshot, dispatch, now, ui])
 
   if (!value) return null
@@ -60,4 +63,4 @@ const use = (): Ctx => { const c = useContext(DataCtx); if (!c) throw new Error(
 export const useSnapshot = (): Snapshot => use().snapshot
 export const useDispatch = (): Ctx['dispatch'] => use().dispatch
 export const useNow = (): Date => use().now
-export const useUi = () => { const { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent } = use(); return { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent } }
+export const useUi = () => { const { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent, setUsageMode } = use(); return { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent, setUsageMode } }

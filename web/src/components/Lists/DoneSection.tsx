@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { ChevronDown } from '../icons.tsx'
+import { expand } from '../../motion.ts'
 
 interface Props { count: number; open: boolean; onToggle: () => void; children: ReactNode }
 
@@ -14,7 +15,7 @@ export function DoneSection({ count, open, onToggle, children }: Props) {
       </button>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div className="done-body" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}>
+          <motion.div className="done-body" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={expand}>
             <ul>{children}</ul>
           </motion.div>
         )}

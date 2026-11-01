@@ -38,3 +38,7 @@ export const weekTitle = (anchor: Date): string => {
 }
 
 export const monthTitle = (anchor: Date): string => `${MONTH[anchor.getMonth()]} ${anchor.getFullYear()}`
+
+const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+/** "Sunday, Nov 1, 2026" */
+export const dayTitle = (d: Date): string => `${DAY[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`

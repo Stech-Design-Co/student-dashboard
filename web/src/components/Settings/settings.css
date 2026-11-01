@@ -1,13 +1,26 @@
-.settings { position: relative; }
-.settings .gb.ic svg { transition: transform 0.3s var(--ease-out); }
-.settings .gb.ic[aria-expanded="true"] svg { transform: rotate(45deg); }
+.settings { position: relative; min-width: 3.8rem; min-height: 3.8rem; display: flex; justify-content: flex-end; }
+.settings > .gb.ic { position: absolute; top: 0; right: 0; }
 .pop {
-  position: absolute; top: calc(100% + 0.8rem); right: 0; z-index: 20;
-  width: 30rem; padding: 1.6rem 1.8rem 1.8rem;
+  position: absolute; top: 0; right: 0; z-index: 20;
+  width: 56rem; padding: 1.6rem 1.8rem 1.8rem;
   box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6);
+  transform-origin: top right;
 }
-.pop-title { margin: 0 0 1.2rem; font-size: 1.4rem; font-weight: 500; }
-.pop-section { margin-top: 1.2rem; }
+.pop-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; }
+.pop-head .gb.ic svg { transform: rotate(45deg); }
+.pop-title { margin: 0; font-size: 1.6rem; font-weight: 500; }
+.pop-cols { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 1.6rem; min-height: 24rem; }
+.pop-nav { display: flex; flex-direction: column; gap: 0.2rem; border-right: 1px solid var(--line); padding-right: 1.2rem; }
+.nav {
+  position: relative; text-align: left; border: 0; background: transparent; color: var(--text-2);
+  padding: 0.8rem 1rem; border-radius: 0.8rem; font-size: 1.3rem; cursor: pointer; transition: color 0.15s;
+}
+.nav:hover, .nav.on { color: var(--text); }
+.nav.on { font-weight: 600; }
+.nav-pill { position: absolute; inset: 0; border-radius: 0.8rem; background: var(--glass-3); }
+.nav-label { position: relative; z-index: 1; }
+.nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pop-section + .pop-section { margin-top: 1.4rem; }
 .pop-section .h { margin-bottom: 0.8rem; }
 .swatches { display: flex; flex-wrap: wrap; gap: 0.8rem; }
 .sw {
@@ -20,3 +33,6 @@
 .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .sw .chip { width: 4.4rem; height: 2.8rem; border-radius: 0.7rem; border: 1px solid var(--line-3); }
 .sw .dot { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); }
+.stub { display: flex; flex-direction: column; }
+.stub li { display: flex; justify-content: space-between; gap: 1.2rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line); font-size: 1.3rem; }
+.stub li:last-child { border-bottom: 0; }

@@ -1,18 +1,25 @@
-import type { ReactNode } from 'react'
+import { motion } from 'motion/react'
+import { useId, type ReactNode } from 'react'
+import { glide } from '../motion.ts'
 
 export interface SegOption<T extends string> { id: T; label?: string; icon?: ReactNode; ariaLabel: string }
 interface Props<T extends string> { options: SegOption<T>[]; value: T; onChange: (id: T) => void; small?: boolean; ariaLabel: string }
 
-/** The wireframe's .seg/.sg control; text or icon-only buttons with aria-pressed. */
+/** Segmented control: one glass pill slides to the selected option (liquid-glass style). */
 export function Segmented<T extends string>({ options, value, onChange, small, ariaLabel }: Props<T>) {
+  const layoutId = useId()
   return (
     <div role="group" aria-label={ariaLabel} className={small ? 'seg sm' : 'seg'}>
-      {options.map(o => (
-        <button key={o.id} type="button" className={['sg', o.icon && !o.label ? 'ico' : '', o.id === value ? 'on' : ''].filter(Boolean).join(' ')}
-          aria-pressed={o.id === value} aria-label={o.ariaLabel} title={o.label ? undefined : o.ariaLabel} onClick={() => onChange(o.id)}>
-          {o.icon}{o.label}
-        </button>
-      ))}
+      {options.map(o => {
+        const on = o.id === value
+        return (
+          <button key={o.id} type="button" className={['sg', o.icon && !o.label ? 'ico' : '', on ? 'on' : ''].filter(Boolean).join(' ')}
+            aria-pressed={on} aria-label={o.ariaLabel} title={o.label ? undefined : o.ariaLabel} onClick={() => onChange(o.id)}>
+            {on && <motion.span className="sg-pill" layoutId={layoutId} transition={glide} aria-hidden="true" />}
+            <span className="sg-label">{o.icon}{o.label}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }

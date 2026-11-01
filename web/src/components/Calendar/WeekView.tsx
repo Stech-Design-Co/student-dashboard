@@ -40,11 +40,12 @@ function place(items: CalendarItem[]): Placed[] {
   return out
 }
 
-export function WeekView({ anchor, items, now }: { anchor: Date; items: CalendarItem[]; now: Date }) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(anchor), i))
+/** Hour grid for one or seven days. `mode: 'day'` shows only the anchor's day. */
+export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; items: CalendarItem[]; now: Date; mode?: 'day' | 'week' }) {
+  const days = mode === 'day' ? [new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())] : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(anchor), i))
   return (
     <div className="wk-scroll">
-      <div className="wk-grid">
+      <div className={mode === 'day' ? 'wk-grid one' : 'wk-grid'}>
         <div />
         {days.map(d => (
           <div key={d.getTime()} className={sameDay(d, now) ? 'wh today' : 'wh'}>

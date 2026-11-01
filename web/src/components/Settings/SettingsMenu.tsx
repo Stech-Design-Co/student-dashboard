@@ -2,13 +2,68 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useUi } from '../../data/DataProvider.tsx'
 import { Gear } from '../icons.tsx'
+import { expand } from '../../motion.ts'
 import { ACCENTS, THEMES } from './themes.ts'
 import './settings.css'
 
-/** Gear in the header. Opens a glass popover: the dashboard's settings center. First section: Appearance. */
-export function SettingsMenu() {
+type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
+const SECTIONS: { id: SectionId; name: string }[] = [
+  { id: 'appearance', name: 'Appearance' },
+  { id: 'calendar', name: 'Calendar' },
+  { id: 'usage', name: 'Claude usage' },
+  { id: 'data', name: 'Data sources' },
+  { id: 'about', name: 'About' },
+]
+
+function Appearance() {
   const { ui, setTheme, setAccent } = useUi()
+  return (
+    <>
+      <div className="pop-section">
+        <h3 className="h">Theme</h3>
+        <div className="swatches" role="group" aria-label="Theme">
+          {THEMES.map(t => (
+            <button key={t.id} type="button" className="sw" aria-pressed={ui.theme === t.id} onClick={() => setTheme(t.id)}>
+              <span className="chip" style={{ background: t.swatch }} />{t.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="pop-section">
+        <h3 className="h">Accent</h3>
+        <div className="swatches" role="group" aria-label="Accent color">
+          {ACCENTS.map(a => (
+            <button key={a.id} type="button" className="sw" aria-pressed={ui.accent === a.id} onClick={() => setAccent(a.id)} title={a.name}>
+              <span className="dot" style={{ background: a.hex }} />{a.name}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** Placeholder rows for sections that are framework only for now. */
+function Stub({ rows }: { rows: [string, string][] }) {
+  return (
+    <ul className="stub">
+      {rows.map(([k, v]) => <li key={k}><span>{k}</span><span className="t2">{v}</span></li>)}
+    </ul>
+  )
+}
+
+const BODY: Record<SectionId, () => React.JSX.Element> = {
+  appearance: Appearance,
+  calendar: () => <Stub rows={[['Default view', 'Week'], ['Week starts on', 'Sunday'], ['Hours shown', '7 AM – 12 AM'], ['Current-time line', 'Off']]} />,
+  usage: () => <Stub rows={[['Default style', 'Bars'], ['Figure', 'Used'], ['Source', 'Mock'], ['Refresh', '—']]} />,
+  data: () => <Stub rows={[['Assignments', 'Mock'], ['Exams', 'Mock'], ['Calendar events', 'Mock'], ['Backend', 'Not connected']]} />,
+  about: () => <Stub rows={[['Version', '0.1.0'], ['Branch', 'dashboard'], ['Build', 'mock data']]} />,
+}
+
+/** The gear is the settings center: it expands into the pane and collapses back into the corner. */
+export function SettingsMenu() {
   const [open, setOpen] = useState(false)
+  const [section, setSection] = useState<SectionId>('appearance')
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -19,34 +74,40 @@ export function SettingsMenu() {
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
   }, [open])
 
+  const Body = BODY[section]
   return (
     <div className="settings" ref={root}>
-      <button type="button" className="gb ic" aria-label="Settings" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(o => !o)}><Gear /></button>
-      <AnimatePresence>
-        {open && (
-          <motion.div role="dialog" aria-label="Settings" className="gl pop"
-            initial={{ opacity: 0, y: -4, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4, scale: 0.98 }} transition={{ duration: 0.18 }}>
-            <p className="pop-title">Settings</p>
-            <div className="pop-section">
-              <h3 className="h">Appearance · Theme</h3>
-              <div className="swatches" role="group" aria-label="Theme">
-                {THEMES.map(t => (
-                  <button key={t.id} type="button" className="sw" aria-pressed={ui.theme === t.id} onClick={() => setTheme(t.id)}>
-                    <span className="chip" style={{ background: t.swatch }} />{t.name}
-                  </button>
-                ))}
+      <AnimatePresence initial={false} mode="popLayout">
+        {!open ? (
+          <motion.button key="gear" layoutId="settings-glass" type="button" className="gb ic" aria-label="Settings" aria-expanded={false}
+            onClick={() => setOpen(true)} transition={expand} style={{ borderRadius: '1rem' }}>
+            <Gear />
+          </motion.button>
+        ) : (
+          <motion.div key="pane" layoutId="settings-glass" role="dialog" aria-label="Settings" className="gl pop" transition={expand} style={{ borderRadius: '2rem' }}>
+            <motion.div className="pop-inner" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.12, duration: 0.2 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
+              <div className="pop-head">
+                <p className="pop-title">Settings</p>
+                <button type="button" className="gb ic" aria-label="Close settings" aria-expanded onClick={() => setOpen(false)}><Gear /></button>
               </div>
-            </div>
-            <div className="pop-section">
-              <h3 className="h">Appearance · Accent</h3>
-              <div className="swatches" role="group" aria-label="Accent color">
-                {ACCENTS.map(a => (
-                  <button key={a.id} type="button" className="sw" aria-pressed={ui.accent === a.id} onClick={() => setAccent(a.id)} title={a.name}>
-                    <span className="dot" style={{ background: a.hex }} />{a.name}
-                  </button>
-                ))}
+              <div className="pop-cols">
+                <nav className="pop-nav" aria-label="Settings sections">
+                  {SECTIONS.map(s => (
+                    <button key={s.id} type="button" className={section === s.id ? 'nav on' : 'nav'} aria-current={section === s.id} onClick={() => setSection(s.id)}>
+                      {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" transition={expand} aria-hidden="true" />}
+                      <span className="nav-label">{s.name}</span>
+                    </button>
+                  ))}
+                </nav>
+                <div className="pop-body">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div key={section} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+                      <Body />
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
               </div>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

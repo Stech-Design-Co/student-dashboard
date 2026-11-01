@@ -8,9 +8,9 @@ import { Panel } from '../Panel.tsx'
 import { IconButton } from '../Segmented.tsx'
 import { DoneSection } from './DoneSection.tsx'
 import { useReorder } from './useReorder.ts'
+import { row as rowMotion } from '../../motion.ts'
 import './lists.css'
 
-const rowMotion = { initial: { opacity: 0, y: 4 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: 0.2 } }
 
 export function TodoPanel() {
   const { todos } = useSnapshot(); const dispatch = useDispatch()
