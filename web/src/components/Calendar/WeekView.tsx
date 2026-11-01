@@ -1,35 +1,42 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CalendarItem } from '../../data/derive.ts'
-import { addDays, sameDay, startOfWeek } from './dates.ts'
+import { addDays, dayLabel, sameDay, startOfWeek } from './dates.ts'
+import { hitProps, keyOf, useInteract } from './interact.ts'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const START = 420      // 7 AM in minutes
-const SPAN = 1020      // 7 AM to 12 AM
-const hourLabel = (h: number): string => `${h % 12 === 0 ? 12 : h % 12} ${h % 24 < 12 ? 'AM' : 'PM'}`
-const HOURS = Array.from({ length: 18 }, (_, i) => i + 7)
+const hourLabel = (h: number): string => (h % 24 === 0 ? '12 AM' : h === 12 ? 'Noon' : `${h % 12} ${h < 12 ? 'AM' : 'PM'}`)
+const HOURS = Array.from({ length: 25 }, (_, i) => i)
+/** The default window: 7 AM to 12 AM fills the visible height exactly. */
+const WIN_START = 7 // the 17 hours from here fill the view (CSS --hh)
+/** All-day rows shown before the rest fold into "+N". */
+const AD_ROWS = 3
 
 interface Placed { item: CalendarItem; top: number; height: number; lane: number; lanes: number }
 
-const minutes = (d: Date): number => d.getHours() * 60 + d.getMinutes()
-
-/** Place a day's timed items; overlapping groups split the width into equal lanes. */
-function place(items: CalendarItem[]): Placed[] {
-  const rows = items.map(item => {
-    const s = Math.max(minutes(item.startsAt), START)
-    const e = Math.min(sameDay(item.startsAt, item.endsAt) ? minutes(item.endsAt) : 1440, 1440)
-    return { item, s, e: Math.max(e, s + 30) }
-  }).filter(r => r.s < 1440 && (r.e > START)).sort((a, b) => a.s - b.s)
+/** A day's timed items, clipped to [day, day + 24h) (an event crossing midnight shows on both days);
+ *  overlapping groups split the width into equal lanes. top/height are % of the 24-hour column. */
+function place(items: CalendarItem[], day: Date): Placed[] {
+  const d0 = day.getTime(), d1 = addDays(day, 1).getTime()
+  const rows = items
+    .filter(i => !i.allDay && i.startsAt.getTime() < d1 && i.endsAt.getTime() > d0)
+    .map(item => {
+      const s = (Math.max(item.startsAt.getTime(), d0) - d0) / 60_000
+      const e = (Math.min(item.endsAt.getTime(), d1) - d0) / 60_000
+      return { item, s, e: Math.min(1440, Math.max(e, s + 30)) }
+    })
+    .sort((a, b) => a.s - b.s || b.e - a.e)
 
   const out: Placed[] = []
   let group: { row: typeof rows[number]; lane: number }[] = []
   let groupEnd = -1
+  const laneEnds: number[] = []
   const flush = () => {
     const lanes = group.reduce((m, g) => Math.max(m, g.lane + 1), 1)
-    for (const g of group) out.push({ item: g.row.item, top: (g.row.s - START) / SPAN * 100, height: (g.row.e - g.row.s) / SPAN * 100, lane: g.lane, lanes })
-    group = []
+    for (const g of group) out.push({ item: g.row.item, top: g.row.s / 1440 * 100, height: (g.row.e - g.row.s) / 1440 * 100, lane: g.lane, lanes })
+    group = []; laneEnds.length = 0
   }
-  const laneEnds: number[] = []
   for (const row of rows) {
-    if (group.length && row.s >= groupEnd) { flush(); laneEnds.length = 0 }
+    if (group.length && row.s >= groupEnd) flush()
     let lane = laneEnds.findIndex(end => end <= row.s)
     if (lane < 0) lane = laneEnds.length
     laneEnds[lane] = row.e
@@ -40,49 +47,174 @@ function place(items: CalendarItem[]): Placed[] {
   return out
 }
 
-/** Hour grid for one or seven days. `mode: 'day'` shows only the anchor's day. */
-export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; items: CalendarItem[]; now: Date; mode?: 'day' | 'week' }) {
-  const days = mode === 'day' ? [new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())] : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(anchor), i))
+interface Span { key: string; item: CalendarItem; col: number; len: number; row: number }
+
+/** All-day parts sharing an eventId on consecutive visible days become one span; spans stack in rows. */
+function spans(items: CalendarItem[], days: Date[]): Span[] {
+  const byKey = new Map<string, { item: CalendarItem; cols: number[] }>()
+  for (const i of items) {
+    if (!i.allDay) continue
+    const col = days.findIndex(d => sameDay(d, i.startsAt))
+    if (col < 0) continue
+    const k = keyOf(i)
+    const g = byKey.get(k) ?? { item: i, cols: [] }
+    g.cols.push(col); byKey.set(k, g)
+  }
+  const runs: Omit<Span, 'row'>[] = []
+  for (const [key, g] of byKey) {
+    const cols = [...new Set(g.cols)].sort((a, b) => a - b)
+    let start = cols[0], prev = cols[0]
+    for (const c of [...cols.slice(1), Infinity]) {
+      if (c === prev + 1) { prev = c; continue }
+      runs.push({ key: runs.some(r => r.key === key) ? `${key}@${start}` : key, item: g.item, col: start, len: prev - start + 1 })
+      start = prev = c
+    }
+  }
+  runs.sort((a, b) => a.col - b.col || b.len - a.len)
+  const rowEnds: number[] = []
+  return runs.map(r => {
+    let row = rowEnds.findIndex(end => end <= r.col)
+    if (row < 0) row = rowEnds.length
+    rowEnds[row] = r.col + r.len
+    return { ...r, row }
+  })
+}
+
+export type GridMode = 'day' | '5day' | 'week'
+const COUNT: Record<GridMode, number> = { day: 1, '5day': 5, week: 7 }
+
+/** Hour grid for one, five or seven days. Day and 5-day start at the anchor; week starts on Sunday.
+ *  Day headers and the all-day row stay put; the 24 hours scroll beneath them. */
+export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; items: CalendarItem[]; now: Date; mode?: GridMode }) {
+  const ix = useInteract()
+  const n = COUNT[mode]
+  const first = mode === 'week' ? startOfWeek(anchor) : new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())
+  const firstMs = first.getTime()
+  const days = useMemo(() => Array.from({ length: n }, (_, i) => addDays(new Date(firstMs), i)), [firstMs, n])
+  const scroller = useRef<HTMLDivElement>(null)
+  const [sbw, setSbw] = useState(0)
+  const [adOpen, setAdOpen] = useState(false)
+  const cols = `5rem repeat(${n}, minmax(0, 1fr))`
+
+  // Initial scroll, instant, before paint: 7 AM at the top, unless now is outside the default window
+  // (midnight to 7 AM), then now sits about a third of the way down. Afterwards programmatic scrolls
+  // may be smooth; wheel and trackpad stay native. On resize the hour height changes (it is
+  // CSS: 100cqh / 17), so the hour at the top is kept by rescaling scrollTop.
+  useLayoutEffect(() => {
+    const el = scroller.current, col = el?.querySelector<HTMLElement>('.col')
+    if (!el || !col) return
+    const geo = () => ({ pad: col.offsetTop, hh: col.offsetHeight / 24 })
+    const { pad, hh } = geo()
+    const t = new Date()
+    const h = t.getHours() + t.getMinutes() / 60
+    // The body pads top and bottom so the edge hour labels are never clipped: at scrollTop = 7h the
+    // 7 AM line sits one pad below the top and 12 AM one pad above the bottom (that is also max scroll).
+    el.scrollTop = h >= WIN_START ? WIN_START * hh : pad + h * hh - el.clientHeight / 3
+    setSbw(el.offsetWidth - el.clientWidth)
+    let last = { pad, hh }
+    const ro = new ResizeObserver(() => {
+      const g = geo()
+      if (g.hh !== last.hh) el.scrollTo({ top: el.scrollTop * g.hh / last.hh, behavior: 'instant' })
+      last = g
+      setSbw(el.offsetWidth - el.clientWidth)
+    })
+    ro.observe(el)
+    const raf = requestAnimationFrame(() => el.classList.add('smooth'))
+    return () => { ro.disconnect(); cancelAnimationFrame(raf) }
+  }, [])
+
+  const placedByDay = useMemo(() => days.map(d => place(items, d)), [days, items])
+  const adSpans = useMemo(() => spans(items, days), [days, items])
+  const adRows = adSpans.reduce((m, s) => Math.max(m, s.row + 1), 0)
+  const folded = adRows > AD_ROWS && !adOpen
+  const shownRows = folded ? AD_ROWS - 1 : adRows
+  const hiddenPer = days.map((_, c) => adSpans.filter(s => s.row >= shownRows && c >= s.col && c < s.col + s.len).length)
+  const nowMin = now.getHours() * 60 + now.getMinutes()
+  const allDayCount = items.filter(i => i.allDay && sameDay(i.startsAt, anchor)).length
+
+  const createAt = (e: React.MouseEvent<HTMLElement>, d: Date) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const half = Math.max(0, Math.min(47, Math.floor((e.clientY - r.top) / r.height * 48)))
+    ix.create(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, half * 30), false)
+  }
+
   return (
-    <div className="wk-scroll">
-      <div className={mode === 'day' ? 'wk-grid one' : 'wk-grid'}>
+    <div className={mode === 'day' ? 'wk one' : 'wk'}>
+      <div className="wk-top" style={{ gridTemplateColumns: cols, paddingRight: sbw }}>
         <div />
-        {days.map(d => (
-          <div key={d.getTime()} className={sameDay(d, now) ? 'wh today' : 'wh'}>
-            <div className="dow">{DOW[d.getDay()]}</div>
-            <div className="wd">{d.getDate()}</div>
-          </div>
-        ))}
-        <div className="wk-axis">
-          {HOURS.map(h => <div key={h} className="hl" style={{ top: `${(h - 7) / 17 * 100}%` }}>{hourLabel(h)}</div>)}
-        </div>
         {days.map(d => {
-          const dayItems = items.filter(i => sameDay(i.startsAt, d))
-          const allDay = dayItems.filter(i => i.allDay)
-          const timed = place(dayItems.filter(i => !i.allDay))
+          const today = sameDay(d, now)
           return (
-            <div key={d.getTime()} className={sameDay(d, now) ? 'col today' : 'col'}>
-              {allDay.length > 0 && (
-                <div className="wk-allday">
-                  {allDay.map(i => <div key={i.id} className={`ev ${i.cls}`} style={i.done ? { opacity: 0.45 } : undefined}>{i.title}</div>)}
-                </div>
-              )}
-              {timed.map(p => (
-                <div key={p.item.id} className={`wev ${p.item.cls}`}
-                  style={{
-                    top: `${p.top}%`, height: `${p.height}%`,
-                    left: `calc(${p.lane / p.lanes * 100}% + .3rem)`, right: 'auto',
-                    width: `calc(${100 / p.lanes}% - .6rem)`,
-                    opacity: p.item.done ? 0.45 : undefined,
-                  }}>
-                  <div className="wt">{p.item.title}</div>
-                  <div className="ws">{p.item.subtitle}</div>
-                </div>
-              ))}
+            <div key={d.getTime()} className={today ? 'wh today' : 'wh'} aria-current={today ? 'date' : undefined}>
+              <div className="dow">{DOW[d.getDay()]}</div>
+              <div className="wd">{d.getDate()}</div>
             </div>
           )
         })}
+        <div className="ad-label">all-day</div>
+        <div className="ad-row" style={{ gridColumn: '2 / -1', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.max(1, shownRows + (folded ? 1 : 0))}, var(--chip-h))` }}>
+          {days.map((d, c) => (
+            <div key={d.getTime()} className={sameDay(d, now) ? 'ad-cell today' : 'ad-cell'} style={{ gridColumn: c + 1, gridRow: '1 / -1' }}
+              onDoubleClick={() => ix.create(d, true)} aria-hidden="true" />
+          ))}
+          {adSpans.filter(s => s.row < shownRows).map(s => {
+            const hp = hitProps(ix, s.item)
+            return (
+              <button key={s.key} type="button" className={`ev ad ${s.item.cls}${s.item.done ? ' done' : ''}`} title={s.item.title}
+                {...hp} style={{ ...hp.style, gridColumn: `${s.col + 1} / span ${s.len}`, gridRow: s.row + 1 }}>
+                <span className="ad-t">{s.item.title}</span>
+              </button>
+            )
+          })}
+          {folded && hiddenPer.map((h, c) => h > 0 && (
+            <button key={`more${c}`} type="button" className="ad-more" style={{ gridColumn: c + 1, gridRow: AD_ROWS }}
+              aria-label={`Show ${h} more all-day events`} onClick={() => setAdOpen(true)}>+{h}</button>
+          ))}
+          {adOpen && adRows > AD_ROWS && (
+            <button type="button" className="ad-more" style={{ gridColumn: 1, gridRow: adRows + 1 }} onClick={() => setAdOpen(false)}>Show less</button>
+          )}
+        </div>
+      </div>
+      <div className="wk-view">
+        <div className="wk-scroll" ref={scroller} tabIndex={-1}>
+          <div className="wk-body" style={{ gridTemplateColumns: cols }}>
+            <div className="wk-axis" aria-hidden="true">
+              {HOURS.map(h => <div key={h} className="hl" style={{ top: `${h / 24 * 100}%` }}>{hourLabel(h)}</div>)}
+            </div>
+            {days.map((d, c) => {
+              const today = sameDay(d, now)
+              const timed = placedByDay[c]
+              return (
+                <div key={d.getTime()} className={today ? 'col today' : 'col'} onDoubleClick={e => createAt(e, d)}>
+                  {timed.length > 0 && (
+                    <ul className="evs" aria-label={dayLabel(d)}>
+                      {timed.map(p => {
+                        const hp = hitProps(ix, p.item)
+                        const short = p.height * 14.4 < 45 // under 45 minutes: one line
+                        return (
+                          <li key={`${p.item.id}@${d.getTime()}`} className="wev-li" style={{
+                            top: `${p.top}%`, height: `${p.height}%`,
+                            left: `calc(${p.lane / p.lanes * 100}% + .3rem)`, width: `calc(${100 / p.lanes}% - .6rem)`,
+                          }}>
+                            <button type="button" className={`wev ${p.item.cls}${p.item.done ? ' done' : ''}${short ? ' short' : ''}`}
+                              title={`${p.item.title} ${p.item.subtitle}`.trim()} {...hp}>
+                              <span className="wt">{p.item.title}</span>
+                              <span className="ws">{p.item.subtitle}</span>
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                  {today && <div className="now" style={{ top: `${nowMin / 1440 * 100}%` }} aria-hidden="true" />}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+        {mode === 'day' && placedByDay[0].length === 0 && allDayCount === 0 && <p className="t2 wk-empty">Nothing scheduled</p>}
       </div>
     </div>
   )
 }
+

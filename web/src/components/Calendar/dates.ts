@@ -28,17 +28,42 @@ export const monthGrid = (anchor: Date): (Date | null)[] => {
   return cells
 }
 
-/** "Nov 1 – 7, 2026", or "Oct 26 – Nov 1, 2026" when the week crosses months (en dash, year once). */
-export const weekTitle = (anchor: Date): string => {
-  const s = startOfWeek(anchor), e = addDays(s, 6)
+/** "Nov 1 – 7, 2026", or "Oct 26 – Nov 1, 2026" when the range crosses months (en dash, year once unless it crosses years). */
+export const rangeTitle = (start: Date, days: number): string => {
+  const s = start, e = addDays(s, days - 1)
   const left = `${MON[s.getMonth()]} ${s.getDate()}`
   const right = s.getMonth() === e.getMonth() ? `${e.getDate()}` : `${MON[e.getMonth()]} ${e.getDate()}`
-  const yr = s.getFullYear() === e.getFullYear() ? `${e.getFullYear()}` : `${e.getFullYear()}`
-  return s.getFullYear() === e.getFullYear() ? `${left} – ${right}, ${yr}` : `${left}, ${s.getFullYear()} – ${right}, ${yr}`
+  return s.getFullYear() === e.getFullYear() ? `${left} – ${right}, ${e.getFullYear()}` : `${left}, ${s.getFullYear()} – ${right}, ${e.getFullYear()}`
 }
+
+export const weekTitle = (anchor: Date): string => rangeTitle(startOfWeek(anchor), 7)
 
 export const monthTitle = (anchor: Date): string => `${MONTH[anchor.getMonth()]} ${anchor.getFullYear()}`
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 /** "Sunday, Nov 1, 2026" */
 export const dayTitle = (d: Date): string => `${DAY[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
+
+const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+/** "Monday, November 2" (screen-reader label for a day's events) */
+export const dayLabel = (d: Date): string => `${DAY[d.getDay()]}, ${MONTH_FULL[d.getMonth()]} ${d.getDate()}`
+
+/** ISO 8601 with the local offset (the contract's timestamp shape). */
+export const isoLocal = (d: Date): string => {
+  const off = -d.getTimezoneOffset(); const sign = off >= 0 ? '+' : '-'
+  const p = (n: number) => String(Math.abs(n)).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}${sign}${p(Math.trunc(off / 60))}:${p(off % 60)}`
+}
+
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+/** "Mon, Nov 9" */
+export const shortDay = (d: Date): string => `${DAY_SHORT[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`
+/** "Monday, Nov 9" */
+export const longDay = (d: Date): string => `${DAY[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`
+
+/** Six Sunday-based weeks around the anchor's month, adjacent-month days included (42 dates). */
+export const miniGrid = (anchor: Date): Date[] => {
+  const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1)
+  const start = addDays(first, -first.getDay())
+  return Array.from({ length: 42 }, (_, i) => addDays(start, i))
+}

@@ -1,40 +1,193 @@
 .cal-panel { display: flex; flex-direction: column; min-height: 0; }
+.cal-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cal-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
 .cal-title { margin: 0; font-size: 2.1rem; font-weight: 300; }
 .cal-ctl { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 .cal-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
-.wk-scroll { flex: 1; min-height: 0; overflow-x: auto; padding-bottom: 0.8rem; }
-.wk-grid { min-width: 64rem; height: 100%; display: grid; grid-template-columns: 5rem repeat(7, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); }
-.wk-grid.one { min-width: 0; grid-template-columns: 5rem minmax(0, 1fr); }
-.wk-grid.one .wh { margin-right: 0; }
-.wk-axis { position: relative; }
-.wk-allday { position: absolute; top: 0.3rem; left: 0.3rem; right: 0.3rem; z-index: 1; }
+/* Shared button reset for blocks and chips (they are buttons inside the screen-reader ul/li). */
+.wev, .cal-panel .ev { font: inherit; text-align: left; cursor: pointer; display: block; width: 100%; min-width: 0; margin: 0; }
+.wev:not(.evt), .cal-panel .ev:not(.evt) { border: 0; }
+.wev:focus-visible, .cal-panel .ev:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Calendar color: a 3px bar on the left of every event block and chip. Assignments/exams keep due colors, no bar. */
+.cal-panel .evt { border-left: 3px solid var(--cc, var(--line-3)); }
+/* Selected: a light ring outside the block (today uses an accent inset, focus an accent outline). */
+.wev[data-sel], .cal-panel .ev[data-sel] { box-shadow: 0 0 0 1.5px var(--text), 0 0.4rem 1.2rem rgba(0, 0, 0, 0.35); position: relative; z-index: 2; }
+.cal-panel .evt[data-sel] { background: rgba(255, 255, 255, 0.18); }
 
-.dow { font-size: 1.1rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #aab0d0; padding: 0.2rem 0.8rem; }
+/* ---- Time grid (D / 5D / W) -------------------------------------------------------- */
+.wk { --chip-h: 2.2rem; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.wk-top { display: grid; flex: none; }
 .wh { text-align: center; padding: 0.5rem 0; margin: 0 0.3rem 0.6rem; border-radius: 0.6rem; }
 .wh .dow { padding: 0; }
-.wd { font-size: 1.8rem; font-weight: 300; line-height: 1.3; }
+.wd { font-variant-numeric: tabular-nums; font-size: 1.8rem; font-weight: 300; line-height: 1.3; }
 .wh.today { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .wh.today .wd { color: var(--accent); font-weight: 500; }
+
+.ad-label { font-size: var(--fs-xs, 1.2rem); color: var(--text-2); text-align: right; padding: 0.3rem 0.8rem 0 0; line-height: var(--chip-h); border-top: 1px solid rgba(255, 255, 255, 0.12); white-space: nowrap; }
+.ad-row { position: relative; display: grid; grid-auto-rows: var(--chip-h); row-gap: 0.3rem; padding: 0.3rem 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.ad-cell { margin: -0.3rem 0; border-left: 1px solid rgba(255, 255, 255, 0.12); }
+.ad-cell.today { background-color: rgba(255, 255, 255, 0.05); }
+.cal-panel .ev.ad {
+  position: relative; z-index: 1; width: auto; margin: 0 0.3rem; height: var(--chip-h); line-height: calc(var(--chip-h) - 2px);
+  padding: 0 0.7rem; border-radius: 0.4rem; font-size: var(--fs-sm, 1.3rem); font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.ad-t { overflow: hidden; text-overflow: ellipsis; }
+.ad-more { position: relative; z-index: 1; font: inherit; font-size: var(--fs-xs, 1.2rem); color: var(--text-dim); background: none; border: 0; padding: 0 0.7rem; text-align: left; cursor: pointer; border-radius: 0.3rem; }
+.ad-more:hover { color: var(--text); text-decoration: underline; }
+.ad-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.wk-view { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+/* Size container: the hour height is CSS, 1/17 of the visible height (minus the label pads), so
+   7 AM to 12 AM fills the view at any size with no JS on resize. Wheel/trackpad scroll is native. */
+.wk-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; container-type: size; outline: none; overscroll-behavior: contain; }
+.wk-scroll.smooth { scroll-behavior: smooth; }
+.wk-body { --pad: 1rem; --hh: calc((100cqh - 2 * var(--pad)) / 17); display: grid; grid-template-rows: calc(var(--hh) * 24); padding: var(--pad) 0; }
+.wk-axis { position: relative; }
+.hl { position: absolute; right: 0.8rem; transform: translateY(-50%); font-size: var(--fs-xs, 1.2rem); font-variant-numeric: tabular-nums; color: #aab0d0; white-space: nowrap; line-height: 1; }
 .col {
   position: relative; min-height: 0;
-  border-left: 1px solid rgba(255, 255, 255, 0.12); border-top: 1px solid rgba(255, 255, 255, 0.12);
-  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(255, 255, 255, 0.08) calc(100% - 1px));
-  background-size: 100% calc(100% / 17);
+  border-left: 1px solid rgba(255, 255, 255, 0.12); border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 100% calc(100% / 24);
 }
 .col.today { background-color: rgba(255, 255, 255, 0.05); }
-.hl { position: absolute; right: 0.8rem; transform: translateY(-50%); font-size: 1rem; color: #aab0d0; white-space: nowrap; }
-.wev { position: absolute; left: 0.3rem; right: 0.3rem; margin-top: 0.1rem; box-sizing: border-box; border-radius: 0.4rem; padding: 0.2rem 0.4rem 0.2rem 0.5rem; overflow: hidden; line-height: 1.2; }
-.wt { font-size: 1.1rem; font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ws { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.evs { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.day .evs { position: static; padding: 0; }
+.wev-li { position: absolute; }
+.wev {
+  height: calc(100% - 0.2rem); margin-top: 0.1rem; border-radius: 0.4rem;
+  padding: 0.2rem 0.4rem 0.2rem 0.5rem; overflow: hidden; line-height: 1.2;
+}
+.wev.short { display: flex; align-items: baseline; gap: 0.5rem; padding-top: 0; padding-bottom: 0; }
+.wev.short .wt { flex: 0 1 auto; }
+.wev.short .ws { flex: 1 1 0; }
+.wt { display: block; font-size: var(--fs-sm, 1.3rem); font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws { display: block; font-size: var(--fs-xs, 1.2rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-empty { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
 
-.mo-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; flex: 1; min-height: 0; }
+/* Current time: an accent line across today's column, a dot on its left edge. */
+.now { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--accent); z-index: 3; pointer-events: none; }
+.now::before { content: ''; position: absolute; left: -0.5rem; top: 50%; width: 1rem; height: 1rem; margin-top: -0.5rem; border-radius: 50%; background: var(--accent); }
+
+/* Day view: the column is capped; the mini month uses the width beside it, top-aligned with the grid. */
+.dv { flex: 1; min-height: 0; display: flex; gap: 2.4rem; }
+.wk.one { flex: 0 1 72rem; }
+.wk.one .wh { margin-right: 0; }
+
+/* ---- Mini month -------------------------------------------------------------------- */
+.mini { flex: 0 0 26rem; align-self: flex-start; }
+.mini-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; height: 3.2rem; margin-bottom: 0.6rem; }
+.mini-title { margin: 0; font-size: 1.5rem; font-weight: 500; padding-left: 0.4rem; }
+.mini-nav { display: flex; gap: 0.4rem; }
+.mini .gb.ic { min-width: 3rem; min-height: 3rem; width: 3rem; height: 3rem; border-radius: 0.8rem; }
+.mini-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 0.2rem; }
+.mini-dow { text-align: center; font-size: 1.1rem; font-weight: 500; color: var(--text-2); height: 2.4rem; line-height: 2.4rem; }
+.mini-d { position: relative; height: 3.4rem; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm, 1.3rem); font-variant-numeric: tabular-nums; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+.mini-n { width: 2.6rem; height: 2.6rem; line-height: 2.6rem; border-radius: 50%; transition: background 0.15s; }
+.mini-d:hover .mini-n { background: var(--glass-3); }
+.mini-d.out { color: var(--text-dim); opacity: 0.55; }
+.mini-d.today .mini-n { color: var(--accent); font-weight: 600; }
+.mini-d.sel .mini-n { background: var(--glass-4); box-shadow: inset 0 0 0 1px var(--line-3); font-weight: 600; }
+.mini-d.sel.today .mini-n { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.mini-dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; margin-top: 0.2rem; }
+.mini-dot.on { background: var(--text-2); }
+.mini-d:focus-visible { outline: none; }
+.mini-d:focus-visible .mini-n { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ---- Month grid -------------------------------------------------------------------- */
+.dow { font-size: 1.1rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #aab0d0; padding: 0.2rem 0.8rem; }
+.mo-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; flex: 1; min-height: 0; outline: none; }
 .day { background: rgba(255, 255, 255, 0.05); border-radius: 0.6rem; padding: 0.7rem; box-sizing: border-box; min-width: 0; min-height: 0; overflow: hidden; }
 .day.today { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1.5px var(--accent); }
-.dn { font-size: 1.2rem; display: flex; justify-content: space-between; align-items: baseline; gap: 0.4rem; }
+.dn { font-size: 1.2rem; font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; align-items: baseline; gap: 0.4rem; }
 .day.today .dn { font-weight: 600; color: var(--accent); }
 .tl { font-size: 1rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
-.day .ev { font-size: 1.1rem; font-weight: 500; line-height: 1.3; padding: 0.2rem 0.7rem; border-radius: 0.4rem; margin-top: 0.4rem; overflow: hidden; overflow-wrap: anywhere; }
-.wk-allday .ev { font-size: 1.1rem; font-weight: 500; padding: 0.2rem 0.7rem; border-radius: 0.4rem; margin-bottom: 0.3rem; }
-.mo-more { font-size: 1.05rem; color: #8d93b5; margin-top: 0.4rem; }
+.day .ev { font-size: var(--fs-sm, 1.3rem); font-weight: 500; line-height: 1.3; padding: 0.2rem 0.7rem; border-radius: 0.4rem; margin-top: 0.4rem; overflow: hidden; overflow-wrap: anywhere; }
+.mo-more { display: block; font: inherit; font-size: var(--fs-xs, 1.2rem); color: #8d93b5; margin: 0.4rem 0 0; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; border-radius: 0.3rem; }
+.mo-more:hover { color: var(--text); text-decoration: underline; }
+.mo-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ev.done, .wev.done { text-decoration: line-through; filter: saturate(0.4); }
+
+/* ---- Floating glass: event popover and context menu (portaled to body) --------------- */
+.cal-float { position: fixed; left: 0; top: 0; z-index: 50; border-radius: 1.4rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); outline: none; }
+/* A darker veil than the panels so text reads over the blurred grid. Specificity beats liquid.css's .gl. */
+html:root .cal-float.gl { background: linear-gradient(rgba(6, 8, 14, 0.5), rgba(6, 8, 14, 0.5)), var(--pane); }
+html:root[data-theme="liquid"] .cal-float.gl {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025) 1rem, rgba(255, 255, 255, 0) 2rem),
+    linear-gradient(rgba(6, 8, 14, 0.5), rgba(6, 8, 14, 0.5)), var(--pane);
+}
+.cp { width: 30rem; padding: 1.4rem 1.6rem 1.4rem; }
+.cp-kind { margin: 0 0 0.4rem; font-size: var(--fs-xs, 1.2rem); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.cp-title {
+  display: block; width: calc(100% + 1.2rem); margin: -0.4rem -0.6rem 0; padding: 0.3rem 0.6rem; box-sizing: border-box;
+  font: inherit; font-size: 1.7rem; font-weight: 500; line-height: 1.3; color: var(--text);
+  background: transparent; border: 1px solid transparent; border-radius: 0.7rem; transition: background 0.15s, border-color 0.15s;
+}
+input.cp-title:hover { background: var(--glass-2); border-color: var(--line); }
+input.cp-title:focus { outline: none; background: var(--glass-2); border-color: var(--accent); }
+.cp-title.ro { margin-top: 0; }
+.cp-title.done { text-decoration: line-through; }
+.cp-title::selection, .cp-notes::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.cp-when { margin: 0.6rem 0 0; font-size: var(--fs-sm, 1.3rem); line-height: 1.45; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cp-status { display: inline-block; margin: 1rem 0 0; padding: 0.2rem 0.8rem; border-radius: 0.6rem; font-size: var(--fs-xs, 1.2rem); font-weight: 600; }
+.cp-cal { margin-top: 1rem; }
+.cdot { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--line-3); }
+.cp-calbtn, .cp-calopt {
+  display: flex; align-items: center; gap: 0.7rem; font: inherit; font-size: var(--fs-sm, 1.3rem); color: var(--text);
+  background: transparent; border: 1px solid transparent; border-radius: 0.7rem; cursor: pointer; transition: background 0.15s;
+}
+.cp-calbtn { margin-left: -0.7rem; padding: 0.5rem 0.7rem; }
+.cp-calbtn svg { color: var(--text-2); }
+.cp-calbtn:hover, .cp-calopt:hover { background: var(--glass-3); }
+.cp-calbtn:focus-visible, .cp-calopt:focus-visible, .cp-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cp-callist { margin: 0.4rem 0 0; padding: 0.3rem; border: 1px solid var(--line); border-radius: 0.9rem; background: rgba(0, 0, 0, 0.18); }
+.cp-calopt { width: 100%; padding: 0.5rem 0.7rem; }
+.cp-calopt svg { margin-left: auto; color: var(--accent); }
+.cp-calname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-notes {
+  display: block; width: 100%; margin-top: 1rem; padding: 0.7rem 0.9rem; box-sizing: border-box; resize: vertical; min-height: 6.4rem;
+  font: inherit; font-size: var(--fs-sm, 1.3rem); line-height: 1.4; color: var(--text);
+  background: var(--glass-2); border: 1px solid var(--line-3); border-radius: 0.8rem;
+}
+.cp-notes::placeholder { color: var(--text-dim); }
+.cp-notes:focus { outline: none; border-color: var(--accent); }
+.cp-actions { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1.2rem; }
+.cp-btn { min-height: 3.2rem; padding: 0 1.2rem; font-size: 1.25rem; }
+.cp-btn.danger, .cm-item.danger { color: var(--red); }
+
+.cmenu { width: 16rem; padding: 0.5rem; border-radius: 1.2rem; }
+.cm-item { display: block; width: 100%; padding: 0.7rem 1rem; font: inherit; font-size: var(--fs-sm, 1.3rem); color: var(--text); text-align: left; background: transparent; border: 0; border-radius: 0.7rem; cursor: pointer; }
+.cm-item:hover, .cm-item:focus-visible { background: var(--glass-3); outline: none; }
+
+/* ---- Calendars selector: the button IS the pane (same mechanics as the settings gear) ---- */
+.calsel { --cm-s: 3.8rem; --cm-w: 26rem; position: relative; flex: none; width: var(--cm-s); height: var(--cm-s); }
+/* Fixed layer on <body>, pinned by CalendarsMenu over the .calsel slot (top/right inline). Same size as the slot. */
+.calsel-layer { --cm-s: 3.8rem; --cm-w: 26rem; position: fixed; z-index: 30; width: var(--cm-s); height: var(--cm-s); }
+.cm-pop { position: absolute; top: 0; right: 0; z-index: 20; overflow: hidden; padding: 1rem 1.4rem 1rem; box-shadow: none; }
+.cm-pop.shut { cursor: pointer; }
+.cm-shadow { position: absolute; top: 0; right: 0; z-index: 19; pointer-events: none; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); }
+.cm-pop .cm-btn { position: absolute; top: -1px; right: -1px; z-index: 2; width: var(--cm-s); height: var(--cm-s); background: transparent; border-color: transparent; transition: top 0.3s var(--ease-out), right 0.3s var(--ease-out), background 0.3s, border-color 0.3s; }
+.cm-pop.open .cm-btn { top: calc(1rem - 1px); right: calc(1rem - 1px); background: var(--glass-2); border-color: var(--line-3); }
+.cm-inner { width: calc(var(--cm-w) - 2.8rem); }
+.cm-title { margin: 0 0 0.6rem; height: 3.8rem; line-height: 3.8rem; font-size: 1.6rem; font-weight: 500; }
+.cm-row { position: relative; display: flex; align-items: center; gap: 0.8rem; height: 3.2rem; padding: 0 0.6rem; border-radius: 0.7rem; font-size: var(--fs-sm, 1.3rem); cursor: pointer; transition: background 0.15s; }
+.cm-row:hover { background: var(--glass-2); }
+.cm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-cb { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; clip-path: inset(50%); white-space: nowrap; }
+.cm-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 0.45rem; border: 1.5px solid var(--line-3); color: var(--accent-ink); transition: background 0.15s, border-color 0.15s; }
+.cm-cb:checked + .cm-box { background: var(--accent); border-color: var(--accent); }
+.cm-cb:focus-visible + .cm-box { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cm-sep { height: 0; margin: 0.6rem 0.6rem; border: 0; border-top: 1px solid var(--line); }
+
+/* Atrium Liquid: the selector pane clips, so its rim sits inside; the shut button wears no glass of its own (the shell does). */
+html[data-theme="liquid"] .cm-pop::before { inset: 0; }
+html[data-theme="liquid"] .cm-pop { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(0, 0, 0, 0.25); }
+html[data-theme="liquid"] .cm-pop.shut .cm-btn { background: transparent; border-color: transparent; box-shadow: none; }
+html[data-theme="liquid"] .cm-pop.shut .cm-btn::before { display: none; }
+
+@media (max-width: 1100px) {
+  .wk-view { min-height: 50rem; }
+  .dv { flex-wrap: wrap; }
+}
