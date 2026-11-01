@@ -2,10 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { DataSource } from './source.ts'
 import type { Mutation, MutationInput, Snapshot } from './types.ts'
 import { applyMutation } from './reduce.ts'
+import { calendarItems, type CalendarItem } from './derive.ts'
 import { readJson, uid, writeJson } from './storage.ts'
 
 export type UsageStyle = 'bars' | 'gauge' | 'rings'
-export type CalendarView = 'day' | 'week' | 'month'
+export type CalendarView = 'day' | '5day' | 'week' | 'month'
 export type UsageMode = 'used' | 'left'
 export type DoneList = 'assignments' | 'exams' | 'todos'
 export type BackdropId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' | 'dusk' | 'mono' | 'pine' | 'wine' | 'steel'
@@ -13,11 +14,11 @@ export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate' | 'tint'
 export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' | 'copper' | 'sage' | 'lavender' | 'coral'
 export type ThemeId = 'atrium' | 'liquid'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number }
-export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings }; accent: AccentId; usageMode: UsageMode }
+export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean }
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100 }
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT }, accent: 'steel', usageMode: 'used' }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false }
 /** Which stored settings a theme reads and writes. Atrium Liquid shares Atrium's so the two compare like for like. */
 const SETTINGS_OF: Record<ThemeId, keyof UiPrefs['themes']> = { atrium: 'atrium', liquid: 'atrium' }
 export const settingsKey = (t: ThemeId): keyof UiPrefs['themes'] => SETTINGS_OF[t] ?? 'atrium'
@@ -31,7 +32,9 @@ interface UiV1 { usageStyle?: UsageStyle; calendarView?: CalendarView; accent?: 
 function loadUi(): UiPrefs {
   const v2 = readJson<Partial<UiPrefs> | null>(UI_KEY, null)
   if (v2) {
-    return { ...UI_DEFAULT, ...v2, theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium } }, doneOpen: { ...UI_DEFAULT.doneOpen } }
+    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium } },
+      hiddenCalendars: Array.isArray(v2.hiddenCalendars) ? v2.hiddenCalendars.filter((x): x is string => typeof x === 'string') : [],
+      hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, doneOpen: { ...UI_DEFAULT.doneOpen } }
   }
   const v1 = readJson<UiV1 | null>(UI_KEY_V1, null)
   if (v1) {
@@ -39,7 +42,7 @@ function loadUi(): UiPrefs {
     const defined = { usageStyle, calendarView, accent, usageMode }
     const prefs = Object.fromEntries(Object.entries(defined).filter(([, v]) => v !== undefined))
     return {
-      ...UI_DEFAULT, ...prefs, theme: 'atrium', doneOpen: { ...UI_DEFAULT.doneOpen },
+      ...UI_DEFAULT, ...prefs, theme: 'atrium', hiddenCalendars: [], doneOpen: { ...UI_DEFAULT.doneOpen },
       themes: { atrium: {
         backdrop: v1.theme && BACKDROP_IDS.includes(v1.theme) ? (v1.theme as BackdropId) : ATRIUM_DEFAULT.backdrop,
         pane: v1.pane && PANE_IDS.includes(v1.pane) ? (v1.pane as PaneId) : ATRIUM_DEFAULT.pane,
@@ -64,6 +67,9 @@ interface Ctx {
   setBackdrop: (b: BackdropId) => void
   setPane: (p: PaneId) => void
   setBackdropIntensity: (n: number) => void
+  toggleCalendar: (id: string) => void
+  setHideAssignments: (b: boolean) => void
+  setHideExams: (b: boolean) => void
 }
 const DataCtx = createContext<Ctx | null>(null)
 
@@ -99,6 +105,9 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setBackdrop: backdrop => setUi(u => withTheme(u, { backdrop })),
     setPane: pane => setUi(u => withTheme(u, { pane })),
     setBackdropIntensity: intensity => setUi(u => withTheme(u, { intensity })),
+    toggleCalendar: id => setUi(u => ({ ...u, hiddenCalendars: u.hiddenCalendars.includes(id) ? u.hiddenCalendars.filter(x => x !== id) : [...u.hiddenCalendars, id] })),
+    setHideAssignments: hideAssignments => setUi(u => ({ ...u, hideAssignments })),
+    setHideExams: hideExams => setUi(u => ({ ...u, hideExams })),
   }), [snapshot, dispatch, now, ui])
 
   if (!value) return null
@@ -109,4 +118,11 @@ const use = (): Ctx => { const c = useContext(DataCtx); if (!c) throw new Error(
 export const useSnapshot = (): Snapshot => use().snapshot
 export const useDispatch = (): Ctx['dispatch'] => use().dispatch
 export const useNow = (): Date => use().now
-export const useUi = () => { const { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setBackdrop, setAccent, setUsageMode, setPane, setBackdropIntensity } = use(); return { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setBackdrop, setAccent, setUsageMode, setPane, setBackdropIntensity } }
+export const useUi = () => { const { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setBackdrop, setAccent, setUsageMode, setPane, setBackdropIntensity, toggleCalendar, setHideAssignments, setHideExams } = use(); return { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setBackdrop, setAccent, setUsageMode, setPane, setBackdropIntensity, toggleCalendar, setHideAssignments, setHideExams } }
+
+/** calendarItems(snapshot, now, hidden-from-prefs), memoized. Components should use this instead of calling calendarItems. */
+export const useCalendarItems = (): CalendarItem[] => {
+  const { snapshot, now, ui } = use()
+  const { hiddenCalendars, hideAssignments, hideExams } = ui
+  return useMemo(() => calendarItems(snapshot, now, { calendars: hiddenCalendars, assignments: hideAssignments, exams: hideExams }), [snapshot, now, hiddenCalendars, hideAssignments, hideExams])
+}

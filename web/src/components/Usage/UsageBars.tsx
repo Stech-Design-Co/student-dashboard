@@ -1,19 +1,20 @@
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useMotion } from '../../motion.ts'
 
 export interface UsageView { pct: number; col: string; reset: string; word: 'used' | 'left' }
 
 function Group({ label, v }: { label: string; v: UsageView }) {
   const { fill } = useMotion()
+  const reduce = useReducedMotion()
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: '1.4rem', gap: '1.2rem' }}>
         <span style={{ fontWeight: 500 }}>{label} · {v.pct}% {v.word}</span>
-        <span style={{ fontSize: '1.2rem', color: 'var(--text-2)' }}>{v.reset}</span>
+        <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>{v.reset}</span>
       </div>
       <div className="bar" aria-hidden="true">
         <motion.div className="fill" style={{ width: `${v.pct}%`, background: v.col, transformOrigin: 'left center' }}
-          initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={fill} />
+          initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={fill} />
       </div>
     </div>
   )

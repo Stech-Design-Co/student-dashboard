@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useMotion } from '../../motion.ts'
 import type { UsageView } from './UsageBars.tsx'
 
@@ -9,6 +9,7 @@ const OFF = 'rgba(255,255,255,.18)'
 
 function Dial({ name, v }: { name: 'Session' | 'Weekly'; v: UsageView }) {
   const { fill } = useMotion()
+  const reduce = useReducedMotion()
   const lit = Math.round((v.pct / 100) * N)
   const ticks = Array.from({ length: N + 1 }, (_, i) => {
     const a = Math.PI * (1 - i / N)
@@ -22,10 +23,10 @@ function Dial({ name, v }: { name: 'Session' | 'Weekly'; v: UsageView }) {
         <svg viewBox="0 0 160 84" role="img" aria-label={`${name} usage ${v.pct} percent ${v.word}, ${v.reset}`}>
           {ticks.map(t => (
             // Unlit ticks are static; lit ticks sweep on from the left so the dial fills like the bars and rings.
-            t.on
+            t.on && !reduce
               ? <motion.line key={t.i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={v.col} strokeWidth={1.1} strokeLinecap="round"
                   initial={{ stroke: OFF }} animate={{ stroke: v.col }} transition={{ duration: 0.12, delay: (t.i / Math.max(lit, 1)) * (total / 1000) }} />
-              : <line key={t.i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={OFF} strokeWidth={1.1} strokeLinecap="round" />
+              : <line key={t.i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={t.on ? v.col : OFF} strokeWidth={1.1} strokeLinecap="round" />
           ))}
         </svg>
         <span className="gv" aria-hidden="true">{v.pct}%</span>

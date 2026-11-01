@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sid.local/dashboard/calendar.schema.json",
+  "type": "object",
+  "required": ["id", "name", "color", "source"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"},
+    "name": { "type": "string", "minLength": 1 },
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "source": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/source"}
+  }
+}

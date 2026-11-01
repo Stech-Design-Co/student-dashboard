@@ -51,27 +51,58 @@ export interface CalendarItem {
   startsAt: Date; endsAt: Date; allDay: boolean
   cls: DueClass | 'evt'; done: boolean
   kind: 'assignment' | 'exam' | 'event'
+  /** Owning calendar; null for assignments and exams. */
+  calendarId: string | null
+  /** The owning calendar's `#rrggbb`; null for assignments/exams (and for an event whose calendar is missing). */
+  color: string | null
+  /** Source event id, for edit/delete/duplicate; null for assignments/exams. Equals `id` except on multi-day all-day parts. */
+  eventId: string | null
+  notes: string | null
 }
+
+export interface HiddenFilter { calendars: string[]; assignments: boolean; exams: boolean }
 
 const floorHour = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours())
 
-/** Fully resolved calendar items; the calendar does no color or status math. */
-export function calendarItems(s: Snapshot, now: Date): CalendarItem[] {
+/** Fully resolved calendar items; the calendar does no color or status math.
+ *
+ *  MULTI-DAY ALL-DAY EVENTS: split into ONE ITEM PER COVERED DAY (the UI never has to span).
+ *  Each part has allDay = true, startsAt = local midnight of that day, endsAt = local midnight of the next day,
+ *  and id = `${event.id}#${i}` (i = 0-based day index) so React keys stay unique; `eventId` is always the real
+ *  event id. A single-day all-day event keeps id = event.id. The event's own endsAt is exclusive, so
+ *  midnight-to-midnight over N days yields N parts. Timed events (even ones crossing midnight) pass through as one item;
+ *  the UI clips them to days. */
+export function calendarItems(s: Snapshot, now: Date, hidden?: HiddenFilter): CalendarItem[] {
   const out: CalendarItem[] = []
-  for (const a of s.assignments) {
+  const hideCals = new Set(hidden?.calendars ?? [])
+  const colors = new Map(s.calendars.map(c => [c.id, c.color]))
+  if (!hidden?.assignments) for (const a of s.assignments) {
     const due = new Date(a.dueAt); const st = floorHour(due)
     out.push({ id: a.id, title: a.title, subtitle: fmtDue(a.dueAt), startsAt: st, endsAt: new Date(st.getTime() + 3_600_000),
-      allDay: false, cls: dueClass(dueDays(a.dueAt, now)), done: a.status === 'completed', kind: 'assignment' })
+      allDay: false, cls: dueClass(dueDays(a.dueAt, now)), done: a.status === 'completed', kind: 'assignment',
+      calendarId: null, color: null, eventId: null, notes: null })
   }
-  for (const e of s.exams) {
+  if (!hidden?.exams) for (const e of s.exams) {
     const st = new Date(e.startsAt), en = new Date(e.endsAt)
     out.push({ id: e.id, title: e.title, subtitle: fmtTimeRange(st, en), startsAt: st, endsAt: en,
-      allDay: false, cls: dueClass(dueDays(e.startsAt, now)), done: e.status === 'completed', kind: 'exam' })
+      allDay: false, cls: dueClass(dueDays(e.startsAt, now)), done: e.status === 'completed', kind: 'exam',
+      calendarId: null, color: null, eventId: null, notes: null })
   }
   for (const ev of s.events) {
+    if (hideCals.has(ev.calendarId)) continue
     const st = new Date(ev.startsAt), en = new Date(ev.endsAt)
-    out.push({ id: ev.id, title: ev.title, subtitle: ev.allDay ? '' : fmtTimeRange(st, en), startsAt: st, endsAt: en,
-      allDay: ev.allDay, cls: 'evt', done: false, kind: 'event' })
+    const base = { title: ev.title, cls: 'evt' as const, done: false, kind: 'event' as const,
+      calendarId: ev.calendarId, color: colors.get(ev.calendarId) ?? null, eventId: ev.id, notes: ev.notes ?? null }
+    if (!ev.allDay) {
+      out.push({ ...base, id: ev.id, subtitle: fmtTimeRange(st, en), startsAt: st, endsAt: en, allDay: false })
+      continue
+    }
+    const days = Math.max(1, dayDiff(st, en)) // endsAt exclusive
+    for (let i = 0; i < days; i++) {
+      const a = new Date(st.getFullYear(), st.getMonth(), st.getDate() + i)
+      const b = new Date(st.getFullYear(), st.getMonth(), st.getDate() + i + 1)
+      out.push({ ...base, id: days === 1 ? ev.id : `${ev.id}#${i}`, subtitle: '', startsAt: a, endsAt: b, allDay: true })
+    }
   }
   return out.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
 }

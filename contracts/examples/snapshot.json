@@ -26,6 +26,20 @@
       "source": "mock"
     }
   ],
+  "calendars": [
+    {
+      "id": "cal-classes",
+      "name": "Classes",
+      "color": "#5b8def",
+      "source": "mock"
+    },
+    {
+      "id": "cal-clubs",
+      "name": "Clubs",
+      "color": "#f59e0b",
+      "source": "mock"
+    }
+  ],
   "events": [
     {
       "id": "ev-phys-2026-11-03",
@@ -33,7 +47,20 @@
       "startsAt": "2026-11-03T09:05:00-05:00",
       "endsAt": "2026-11-03T09:55:00-05:00",
       "allDay": false,
+      "calendarId": "cal-classes",
+      "notes": null,
       "kind": "class",
+      "source": "mock"
+    },
+    {
+      "id": "ev-fair-2026-11-03",
+      "title": "Club fair",
+      "startsAt": "2026-11-03T00:00:00-05:00",
+      "endsAt": "2026-11-04T00:00:00-05:00",
+      "allDay": true,
+      "calendarId": "cal-clubs",
+      "notes": "Bring sign-up sheet",
+      "kind": "other",
       "source": "mock"
     }
   ],

@@ -1,4 +1,4 @@
-import type { Assignment, CalendarEvent, Exam, Snapshot, Todo } from '../types.ts'
+import type { Assignment, Calendar, CalendarEvent, Exam, Snapshot, Todo } from '../types.ts'
 
 const iso = (d: Date): string => {
   // ISO 8601 with the local offset, as the contract requires.
@@ -25,21 +25,38 @@ export function makeSnapshot(now: Date): Snapshot {
     { id: 'ex-3', title: 'Final exam', course: 'Physics', startsAt: iso(D(15, 14)), endsAt: iso(D(15, 16)), location: null, ...base },
   ]
 
+  const calendars: Calendar[] = [
+    { id: 'cal-classes', name: 'Classes', color: '#5b8def', source: 'mock' },
+    { id: 'cal-personal', name: 'Personal', color: '#c084fc', source: 'mock' },
+    { id: 'cal-fitness', name: 'Fitness', color: '#34d399', source: 'mock' },
+    { id: 'cal-clubs', name: 'Clubs', color: '#f59e0b', source: 'mock' },
+  ]
+
   const events: CalendarEvent[] = []
-  const slots: { title: string; days: number[]; from: [number, number]; to: [number, number]; kind: CalendarEvent['kind']; slug: string }[] = [
-    { title: 'Physics lecture', days: [1, 3, 5], from: [9, 5], to: [9, 55], kind: 'class', slug: 'phys' },
-    { title: 'Calculus', days: [2, 4], from: [11, 0], to: [12, 15], kind: 'class', slug: 'calc' },
-    { title: 'Design studio', days: [3], from: [14, 0], to: [16, 0], kind: 'class', slug: 'design' },
-    { title: 'Gym', days: [1, 4], from: [18, 0], to: [19, 0], kind: 'personal', slug: 'gym' },
+  // `endDay` = days after the start day the event ends on (1 for a session that crosses midnight).
+  const slots: { title: string; days: number[]; from: [number, number]; to: [number, number]; endDay?: number; kind: CalendarEvent['kind']; slug: string; cal: string }[] = [
+    { title: 'Physics lecture', days: [1, 3, 5], from: [9, 5], to: [9, 55], kind: 'class', slug: 'phys', cal: 'cal-classes' },
+    { title: 'Calculus', days: [2, 4], from: [11, 0], to: [12, 15], kind: 'class', slug: 'calc', cal: 'cal-classes' },
+    { title: 'Design studio', days: [3], from: [14, 0], to: [16, 0], kind: 'class', slug: 'design', cal: 'cal-classes' },
+    { title: 'Gym', days: [1, 4], from: [18, 0], to: [19, 0], kind: 'personal', slug: 'gym', cal: 'cal-fitness' },
+    { title: 'Morning run', days: [2, 6], from: [6, 0], to: [6, 45], kind: 'personal', slug: 'run', cal: 'cal-fitness' },
+    { title: 'Robotics club', days: [4], from: [19, 30], to: [21, 0], kind: 'other', slug: 'robotics', cal: 'cal-clubs' },
+    { title: 'Late study session', days: [3], from: [23, 0], to: [0, 30], endDay: 1, kind: 'personal', slug: 'latestudy', cal: 'cal-personal' },
   ]
   for (let n = -7; n <= 21; n++) {
     const day = D(n, 0); const dow = day.getDay()
     for (const s of slots) {
       if (!s.days.includes(dow)) continue
       const ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
-      events.push({ id: `ev-${s.slug}-${ymd}`, title: s.title, startsAt: iso(D(n, s.from[0], s.from[1])), endsAt: iso(D(n, s.to[0], s.to[1])), allDay: false, kind: s.kind, source: 'mock' })
+      events.push({ id: `ev-${s.slug}-${ymd}`, title: s.title, startsAt: iso(D(n, s.from[0], s.from[1])), endsAt: iso(D(n + (s.endDay ?? 0), s.to[0], s.to[1])), allDay: false, calendarId: s.cal, notes: null, kind: s.kind, source: 'mock' })
     }
   }
+  // All-day events: startsAt = local midnight of the first day, endsAt = local midnight AFTER the last day (exclusive).
+  const ymdOf = (n: number): string => { const d = D(n, 0); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  events.push(
+    { id: `ev-fair-${ymdOf(2)}`, title: 'Club fair', startsAt: iso(D(2, 0)), endsAt: iso(D(3, 0)), allDay: true, calendarId: 'cal-clubs', notes: null, kind: 'other', source: 'mock' },
+    { id: `ev-fallbreak-${ymdOf(8)}`, title: 'Fall break', startsAt: iso(D(8, 0)), endsAt: iso(D(10, 0)), allDay: true, calendarId: 'cal-personal', notes: null, kind: 'personal', source: 'mock' },
+  )
 
   const created = iso(D(-3, 9))
   const todos: Todo[] = [
@@ -56,7 +73,7 @@ export function makeSnapshot(now: Date): Snapshot {
   const weeklyReset = D(daysToFri, 9)
 
   return {
-    generatedAt: iso(now), assignments, exams, events, todos,
+    generatedAt: iso(now), assignments, exams, calendars, events, todos,
     usage: {
       windows: [
         { kind: 'five_hour', percentUsed: 42, resetsAt: iso(sessionReset) },

@@ -10,10 +10,11 @@ fixtures; run `npm run contracts:check` from `web/`. `web/src/data/types.ts` mir
 |---|---|
 | Assignment | `id`, `title`, `course`, `dueAt`, `status`, `completedAt` (null when open), `sortOrder`, `source`, `url?` |
 | Exam | `id`, `title`, `course`, `startsAt`, `endsAt`, `location` (nullable), `status`, `completedAt`, `source` |
-| CalendarEvent | `id`, `title`, `startsAt`, `endsAt`, `allDay`, `kind` (`class`/`personal`/`other`), `source` |
+| Calendar | `id`, `name`, `color` (`#rrggbb`), `source` |
+| CalendarEvent | `id`, `title`, `startsAt`, `endsAt`, `allDay`, `calendarId` (must reference a `Snapshot.calendars` id), `notes?` (string or null), `kind` (`class`/`personal`/`other`), `source` |
 | Todo | `id`, `text`, `status`, `completedAt`, `sortOrder`, `createdAt`, `source` |
 | Usage | `windows` (exactly one `five_hour` and one `seven_day`, each `percentUsed` 0–100 and `resetsAt`), `updatedAt`, `source` |
-| Snapshot | `generatedAt` + arrays of the above + `usage` |
+| Snapshot | `generatedAt`, `assignments`, `exams`, `calendars`, `events`, `todos`, `usage` |
 
 All timestamps are ISO 8601 with offset. `status` is `todo` or `completed`. `source` is where the record came
 from: `mock`, `canvas`, `manual`, `icloud`, `hermes`, `ribbon`.
@@ -29,6 +30,13 @@ the log via `DataSource.pending()` and applies the same semantics:
 | `assignment.setStatus`, `exam.setStatus`, `todo.setStatus` | `targetId`, `status` | sets status; `completedAt = at` when completed, `null` when reopened |
 | `assignment.reorder`, `todo.reorder` | `ids` (open items in new order) | `sortOrder = index` for those ids |
 | `todo.add` | `todo` (client id, `source: manual`) | appends; `sortOrder = max + 1`; duplicate id ignored |
+| `event.add` | `event` (client id from `uid()`, `source: manual`, `calendarId` of an existing calendar) | appends; duplicate id ignored |
+| `event.update` | `targetId`, `patch` (`title?`, `startsAt?`, `endsAt?`, `allDay?`, `calendarId?`, `notes?`; at least one key) | merges the patch into the event (any event, mock or manual); `undefined` keys are skipped, `notes: null` clears; unknown `targetId` ignored |
+| `event.delete` | `targetId` | removes the event; unknown `targetId` ignored |
+
+**Duplicating an event is UI-side, not a mutation:** the UI dispatches `event.add` with a copy of the event (new `uid()` id, same times, title unchanged, `source: manual`).
+
+Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mutation-event-delete.json` (the checker maps `mutation-*.json` to the mutation schema).
 
 ## Display rules (implemented in `web/src/data/derive.ts`)
 
@@ -38,3 +46,11 @@ the log via `DataSource.pending()` and applies the same semantics:
 - Reset text: same day → `resets in Nh`/`Nm`; within 7 days → `resets Fri`; else `resets Nov 14`.
 - Done lists sort by `completedAt` desc; open lists by `sortOrder` asc.
 - Calendar: an assignment draws as a 1-hour block starting at the top of the hour containing `dueAt`.
+
+## Calendars and all-day events
+
+- Every event belongs to exactly one `Calendar` (`calendarId`). `contracts-check` fails if any fixture or example event references a calendar that is not in `Snapshot.calendars`.
+- Hiding a calendar is a UI preference (`hiddenCalendars` in `sd.ui.v2`), not data. `calendarItems(snapshot, now, hidden?)` drops events of hidden calendars; `hidden.assignments` / `hidden.exams` drop those kinds. The `useCalendarItems()` hook applies the stored prefs.
+- **All-day convention:** `allDay: true`, `startsAt` = local midnight of the first day, `endsAt` = local midnight **after** the last day (end is exclusive). One day: midnight to next midnight. Fall break over two days: day 1 00:00 to day 3 00:00.
+- **Multi-day all-day events in `calendarItems`:** one `CalendarItem` per covered day (each midnight to next midnight, `allDay: true`), id `${eventId}#${i}`; a single-day one keeps `id = eventId`. `CalendarItem.eventId` is always the real event id (use it for edit/delete/duplicate); `calendarId`/`color` are null for assignments and exams.
+- Timed events may cross midnight (`Late study session`, 23:00 to 00:30); they stay one item and the UI clips them per day.

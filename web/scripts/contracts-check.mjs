@@ -28,9 +28,26 @@ const check = (schemaName, data, label) => {
 
 const examples = path.join(contracts, 'examples')
 for (const f of readdirSync(examples).filter(f => f.endsWith('.json'))) {
-  const name = f.replace('.json', '')
+  const name = f.replace('.json', '').replace(/-.*$/, '') // mutation-event-add.json -> mutation
   check(name, JSON.parse(readFileSync(path.join(examples, f), 'utf8')), `examples/${f}`)
 }
-check('snapshot', makeSnapshot(new Date()), 'makeSnapshot(now)')
+// Run the live fixtures on a few dates so weekday-dependent events are all exercised.
+for (const d of [new Date(), new Date(2026, 10, 3, 12), new Date(2026, 10, 7, 12)]) {
+  const snap = makeSnapshot(d)
+  check('snapshot', snap, `makeSnapshot(${d.toDateString()})`)
+  // Cross-reference: every event.calendarId must name a calendar in the snapshot; calendar ids unique.
+  const ids = new Set(snap.calendars.map(c => c.id))
+  if (ids.size !== snap.calendars.length) { failed++; console.error('FAIL duplicate calendar ids') }
+  const dangling = snap.events.filter(e => !ids.has(e.calendarId))
+  if (dangling.length) { failed++; console.error(`FAIL ${dangling.length} event(s) reference unknown calendarId, e.g. ${dangling[0].id} -> ${dangling[0].calendarId}`) }
+  else console.log(`ok   calendarId cross-reference (${snap.events.length} events, ${ids.size} calendars)`)
+}
+// Same check on the snapshot example.
+{
+  const ex = JSON.parse(readFileSync(path.join(examples, 'snapshot.json'), 'utf8'))
+  const ids = new Set(ex.calendars.map(c => c.id))
+  const dangling = ex.events.filter(e => !ids.has(e.calendarId))
+  if (dangling.length) { failed++; console.error('FAIL examples/snapshot.json dangling calendarId') } else console.log('ok   examples/snapshot.json calendarId cross-reference')
+}
 
 process.exit(failed ? 1 : 0)

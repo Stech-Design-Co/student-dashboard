@@ -15,7 +15,7 @@ export function Segmented<T extends string>({ options, value, onChange, small, a
         const on = o.id === value
         return (
           <button key={o.id} type="button" className={['sg', o.icon && !o.label ? 'ico' : '', on ? 'on' : ''].filter(Boolean).join(' ')}
-            aria-pressed={on} aria-label={o.ariaLabel} title={o.label ? undefined : o.ariaLabel} onClick={() => onChange(o.id)}>
+            data-label={o.label} aria-pressed={on} aria-label={o.ariaLabel} title={o.label ? undefined : o.ariaLabel} onClick={() => onChange(o.id)}>
             {on && <motion.span className="sg-pill" layoutId={layoutId} {...pill} aria-hidden="true" />}
             <span className="sg-label">{o.icon}{o.label}</span>
           </button>

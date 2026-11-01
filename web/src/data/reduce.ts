@@ -22,5 +22,13 @@ export function applyMutation(s: Snapshot, m: Mutation): Snapshot {
     }
     case 'todo.setStatus': return { ...s, todos: setStatus(s.todos, m.targetId, m.status, m.at) }
     case 'todo.reorder': return { ...s, todos: reorder(s.todos, m.ids) }
+    case 'event.add': return s.events.some(e => e.id === m.event.id) ? s : { ...s, events: [...s.events, m.event] }
+    case 'event.update': {
+      if (!s.events.some(e => e.id === m.targetId)) return s
+      // Drop undefined keys so { notes: undefined } cannot erase a value; null is a real value.
+      const patch = Object.fromEntries(Object.entries(m.patch).filter(([, v]) => v !== undefined))
+      return { ...s, events: s.events.map(e => (e.id === m.targetId ? { ...e, ...patch } : e)) }
+    }
+    case 'event.delete': return s.events.some(e => e.id === m.targetId) ? { ...s, events: s.events.filter(e => e.id !== m.targetId) } : s
   }
 }

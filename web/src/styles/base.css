@@ -41,7 +41,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 /* Small uppercase heading */
 .h {
   margin: 0 0 0.4rem;
-  font-size: 1.2rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -67,7 +67,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   border-radius: var(--radius-control); padding: 0 1.2rem;
   font-size: 1.4rem; color: var(--text); flex: 1; min-width: 0;
 }
-.gi::placeholder { color: var(--text-3); }
+.gi::placeholder { color: var(--text-dim); }
 .gi:focus { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 
 /* Segmented control */
@@ -81,13 +81,15 @@ ul { list-style: none; margin: 0; padding: 0; }
 .sg.on { color: var(--text); font-weight: 600; }
 .sg-pill { position: absolute; inset: 0; border-radius: 0.7rem; background: rgba(255, 255, 255, 0.2); box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
 .sg-label { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; }
+/* Reserve the bold width so the 400 -> 600 switch moves nothing. */
+.sg[data-label]::after { content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; pointer-events: none; }
 .sg:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .seg.sm { padding: 0.2rem; border-radius: 0.9rem; }
 .sg.ico { min-height: 2.6rem; width: 3rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 
 /* Row text */
 .t1 { display: block; font-size: 1.4rem; font-weight: 500; }
-.t2 { display: block; font-size: 1.2rem; color: var(--text-2); margin-top: 0.1rem; }
+.t2 { display: block; font-size: var(--fs-xs); color: var(--text-2); margin-top: 0.1rem; }
 
 /* Status colors: tags (.tg), month chips (.ev), week blocks (.wev) */
 .r  { background: var(--red);    color: var(--red-ink); }

@@ -8,6 +8,11 @@
    end (.liquid-chip), which has to render while Atrium is active too.
    Atrium is never touched: nothing here matches unless the theme is liquid. */
 
+/* Registered so a pointermove only restyles the pane itself, not every descendant (inherits: false).
+   LiquidFx writes them as px lengths. */
+@property --mx { syntax: '<length>'; inherits: false; initial-value: -9999px; }
+@property --my { syntax: '<length>'; inherits: false; initial-value: -9999px; }
+
 /* ---- Glass panes: .gl panels and the settings pane ---------------------------------- */
 
 /* The rim pseudo needs a containing block. :where() keeps this at zero specificity so
@@ -23,7 +28,7 @@ html[data-theme="liquid"] .gl {
      before the first line of text (panels pad 2rem), so text sits on a fill no lighter than
      Atrium's; the pointer specular (--mx/--my from LiquidFx; unset = off-pane). */
   background:
-    radial-gradient(32rem circle at var(--mx, -999rem) var(--my, -999rem), rgba(255, 255, 255, 0.06), transparent 60%),
+    radial-gradient(32rem circle at var(--mx) var(--my), rgba(255, 255, 255, 0.03), transparent 60%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025) 1rem, rgba(255, 255, 255, 0) 2rem),
     linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08)),
     var(--pane);
@@ -52,9 +57,8 @@ html[data-theme="liquid"] .seg::before {
 
 /* The settings pane clips (overflow hidden), so its rim sits just inside the border instead. */
 html[data-theme="liquid"] .pop::before { inset: 0; }
-/* Settings pane keeps its own heavier shadow; the shut gear has none in Atrium, so only the insets. */
-html[data-theme="liquid"] .pop { box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(0, 0, 0, 0.25); }
-html[data-theme="liquid"] .pop.shut { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(0, 0, 0, 0.25); }
+/* The settings pane's drop shadow is the separate .pop-shadow layer (settings.css); the pane itself keeps only the insets, open or shut. */
+html[data-theme="liquid"] .pop { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(0, 0, 0, 0.25); }
 
 /* ---- Controls: .gb buttons, .seg segmented controls, .gi inputs ----------------------
    These sit inside a blurred pane, so they get no backdrop-filter of their own (notes d:

@@ -1,8 +1,10 @@
 .settings { position: relative; min-width: 3.8rem; min-height: 3.8rem; }
 /* The gear IS the pane: one element, two sizes. */
 .settings { --pop-s: 3.8rem; --pop-w: 56rem; --pop-h: 56.6rem; }
-.pop { position: absolute; top: 0; right: 0; z-index: 20; overflow: hidden; padding: 1.6rem 1.8rem 1.8rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); }
-.pop.shut { cursor: pointer; box-shadow: none; }
+.pop { position: absolute; top: 0; right: 0; z-index: 20; overflow: hidden; padding: 1.6rem 1.8rem 1.8rem; box-shadow: none; }
+.pop.shut { cursor: pointer; }
+/* Drop shadow on its own layer (sized in step with the pane by SettingsMenu) so its opacity can fade. */
+.pop-shadow { position: absolute; top: 0; right: 0; z-index: 19; pointer-events: none; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); }
 /* The gear is exactly the shut size; -1px cancels the shell's own border so it sits dead center. */
 .pop .gear { position: absolute; top: -1px; right: -1px; z-index: 2; width: var(--pop-s); height: var(--pop-s); background: transparent; border-color: transparent; transition: top 0.3s var(--ease-out), right 0.3s var(--ease-out), background 0.3s, border-color 0.3s; }
 .pop.open .gear { top: 1.2rem; right: 1.4rem; background: var(--glass-2); border-color: var(--line-3); }
@@ -27,7 +29,7 @@
 .sw {
   display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
   padding: 0.6rem; border: 1px solid transparent; border-radius: 1rem; background: transparent;
-  color: var(--text-2); font-size: 1.1rem; cursor: pointer; transition: background 0.15s, border-color 0.15s;
+  color: var(--text-2); font-size: var(--fs-xs); cursor: pointer; transition: background 0.15s, border-color 0.15s;
 }
 .sw:hover { background: var(--glass); }
 .sw[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
@@ -58,15 +60,41 @@
 .theme-chip::after { left: 36%; top: 36%; }
 
 /* Backdrop heading row: title left, compact intensity control right (with a tick at the default). */
-.pop-section .h-row { display: flex; justify-content: space-between; align-items: center; height: 2.4rem; margin-bottom: 0.8rem; }
+/* Backdrop heading row: title left, chunky intensity slider + editable value right (tick marks the default, 100%). */
+.pop-section .h-row { display: flex; justify-content: space-between; align-items: center; height: 2.6rem; margin-bottom: 0.8rem; }
 .pop-section .h-row .h { margin: 0; }
-.intensity { display: flex; align-items: center; gap: 0.8rem; }
-.intensity-val { min-width: 3.6rem; text-align: right; font-variant-numeric: tabular-nums; }
-.slider-track { position: relative; display: block; width: 16rem; height: 2.4rem; }
-.slider-track input { position: absolute; inset: 0; width: 100%; margin: 0; appearance: none; background: transparent; cursor: pointer; }
-.slider-track input::-webkit-slider-runnable-track { height: 0.4rem; border-radius: 0.2rem; background: var(--glass-3); }
-.slider-track input::-moz-range-track { height: 0.4rem; border-radius: 0.2rem; background: var(--glass-3); }
-.slider-track input::-webkit-slider-thumb { appearance: none; width: 1.4rem; height: 1.4rem; margin-top: -0.5rem; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); box-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.4); }
-.slider-track input::-moz-range-thumb { width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
-.slider-track input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 0.4rem; }
-.slider-tick { position: absolute; left: 50%; top: 50%; width: 2px; height: 0.8rem; margin: -0.4rem 0 0 -1px; background: var(--text-2); border-radius: 1px; pointer-events: none; }
+.intensity { display: flex; align-items: center; gap: 1.2rem; }
+.slider-track { --th: 1.8rem; --tr: 0.6rem; position: relative; display: block; width: 18rem; height: 2.6rem; }
+.slider-track input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: transparent; cursor: pointer;
+  --fill: linear-gradient(90deg, var(--accent) calc(var(--th) / 2 + (100% - var(--th)) * var(--p)), var(--glass-3) 0);
+}
+.slider-track input::-webkit-slider-runnable-track { height: var(--tr); border-radius: var(--tr); background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
+.slider-track input::-moz-range-track { height: var(--tr); border-radius: var(--tr); background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
+.slider-track input::-webkit-slider-thumb { appearance: none; width: var(--th); height: var(--th); margin-top: calc((var(--tr) - var(--th)) / 2); border-radius: 50%; background: var(--accent); border: 0.3rem solid var(--bg); box-shadow: 0 0 0 1px var(--line-3), 0 0.2rem 0.8rem rgba(0, 0, 0, 0.45); transition: transform 0.15s var(--ease-out); }
+.slider-track input::-moz-range-thumb { box-sizing: border-box; width: var(--th); height: var(--th); border-radius: 50%; background: var(--accent); border: 0.3rem solid var(--bg); box-shadow: 0 0 0 1px var(--line-3), 0 0.2rem 0.8rem rgba(0, 0, 0, 0.45); }
+.slider-track input:hover::-webkit-slider-thumb, .slider-track input:active::-webkit-slider-thumb { transform: scale(1.08); }
+.slider-track input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 1.3rem; }
+/* Default tick: sits under the thumb and is taller than the track, so it shows as notches above and below. */
+.slider-tick { position: absolute; left: 50%; top: 50%; width: 2px; height: 1.6rem; margin: -0.8rem 0 0 -1px; background: var(--text-2); border-radius: 1px; pointer-events: none; }
+
+/* Editable value: reads as plain text until hovered or focused. --bad (0..1) is animated by SettingsMenu on invalid input. */
+.pct {
+  --bad: 0; --ink: var(--text-2); display: inline-flex; align-items: center; justify-content: flex-end; box-sizing: border-box; width: 5.4rem; height: 2.4rem;
+  margin-right: -0.6rem; padding: 0 0.6rem 0 0.4rem; border: 1px solid transparent; border-radius: 0.7rem;
+  font-size: var(--fs-xs); font-variant-numeric: tabular-nums; cursor: text;
+  color: color-mix(in srgb, var(--red) calc(var(--bad) * 100%), var(--ink));
+  background: transparent; transition: background 0.15s, border-color 0.15s;
+}
+.pct:hover, .pct:focus-within { background: var(--glass-2); border-color: var(--line-3); }
+.pct:focus-within { --ink: var(--text); }
+.pct { border-color: color-mix(in srgb, var(--red) calc(var(--bad) * 100%), transparent); }
+.pct:hover, .pct:focus-within { border-color: color-mix(in srgb, var(--red) calc(var(--bad) * 100%), var(--line-3)); }
+.pct:focus-within { border-color: color-mix(in srgb, var(--red) calc(var(--bad) * 100%), var(--accent)); }
+.pct-in { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; text-align: right; caret-color: var(--accent); }
+.pct-in::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; }
+.pct-sign { flex: none; }
+html[data-theme="liquid"] .pct:hover, html[data-theme="liquid"] .pct:focus-within { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
+html[data-theme="liquid"] .slider-track input::-webkit-slider-runnable-track { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
+html[data-theme="liquid"] .slider-track input::-moz-range-track { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
+html[data-theme="liquid"] .slider-track input::-webkit-slider-thumb { background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.55), transparent 55%), var(--accent); }
