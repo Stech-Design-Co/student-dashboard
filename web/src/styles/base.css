@@ -111,15 +111,26 @@ ul { list-style: none; margin: 0; padding: 0; }
   margin: 0 auto;
 }
 .app > .hd { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 4rem; position: relative; }
-.app > .lc { grid-column: 1; grid-row: 2; }
-.app > .cc { grid-column: 2; grid-row: 2; }
-.app > .rc { grid-column: 3; grid-row: 2; }
+.app > .page { grid-column: 1 / -1; grid-row: 2; min-height: 0; display: grid; grid-template-columns: subgrid; }
+.page > .lc { grid-column: 1; }
+.page > .cc { grid-column: 2; }
+.page > .rc { grid-column: 3; }
+/* Fade the glass panels themselves: an opacity on any ancestor makes Chromium drop their backdrop blur. */
+.page.home .gl { animation: page-in .32s cubic-bezier(.2, .8, .2, 1) backwards; }
+.page.home.leaving .gl { opacity: 0; transition: opacity .14s ease-out; }
+@keyframes page-in { from { opacity: 0; } }
+.hd-r { display: flex; align-items: center; gap: 1.2rem; }
+.hd-sep { width: 1px; height: 2.4rem; background: var(--line-3); }
+/* Page selector matches the 3.8rem gear beside it. */
+.hd-r .seg { box-sizing: border-box; height: 3.8rem; }
+.hd-r .sg.ico { width: 3.6rem; }
 .lc, .cc, .rc { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 1.6rem; }
 .greeting { margin: 0; font-size: 3.6rem; font-weight: 300; letter-spacing: -0.015em; line-height: 1.1; }
 
 @media (max-width: 1100px) {
   .app { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .app > .hd, .app > .lc, .app > .cc, .app > .rc { grid-column: auto; grid-row: auto; }
+  .app > .hd, .app > .page { grid-column: auto; grid-row: auto; }
+  .app > .page { display: flex; flex-direction: column; gap: 1.6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

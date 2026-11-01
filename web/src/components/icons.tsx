@@ -16,3 +16,9 @@ export const Gear = ({ size = 16, ...p }: P) => <svg viewBox="0 0 24 24" strokeW
 /** Used / left toggle: a pill outline with + (showing used) or − (showing remaining) centered inside. */
 export const UsedIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.6} {...base(size)} {...p}><path d="M4.6 7.4v5.2M2 10h5.2M11.6 6l-3.2 8M13 10h5.2" /></svg>
 export const LeftIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.6} {...base(size)} {...p}><path d="M4.6 7.4v5.2M2 10h5.2M11.6 6l-3.2 8M13 10h5.2" /></svg>
+
+// Page selector icons (top bar).
+export const HomeIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.5} strokeLinejoin="round" {...base(size)} {...p}><path d="M3 9.5 10 3.8l7 5.7M5 8.2V16.5h10V8.2" /></svg>
+export const ChecklistIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.5} strokeLinejoin="round" {...base(size)} {...p}><path d="M2.8 5.2l1.4 1.4 2.3-2.4M2.8 10.2l1.4 1.4 2.3-2.4M2.8 15.2l1.4 1.4 2.3-2.4M9.5 5.5H17M9.5 10.5H17M9.5 15.5H17" /></svg>
+export const MailIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.5} strokeLinejoin="round" {...base(size)} {...p}><rect x="2.5" y="4.5" width="15" height="11" rx="2" /><path d="M3.2 5.8 10 10.8l6.8-5" /></svg>
+export const PlannerIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.5} strokeLinejoin="round" {...base(size)} {...p}><path d="M4 3.8v12.4M2.2 14.4 4 16.2l1.8-1.8M8.5 5H17M8.5 10H15M8.5 15H13" /></svg>

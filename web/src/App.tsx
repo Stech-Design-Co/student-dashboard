@@ -10,10 +10,32 @@ import { settingsKey, useUi } from './data/DataProvider.tsx'
 import { LiquidFx } from './components/LiquidFx.tsx'
 import './styles/liquid.css'
 import { accentHex, paneCss } from './components/Settings/themes.ts'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Segmented } from './components/Segmented.tsx'
+import { ChecklistIcon, HomeIcon, MailIcon, PlannerIcon } from './components/icons.tsx'
+
+type Page = 'home' | 'assignments' | 'emails' | 'planner'
+const PAGES = [
+  { id: 'home' as const, icon: <HomeIcon />, ariaLabel: 'Home' },
+  { id: 'assignments' as const, icon: <ChecklistIcon />, ariaLabel: 'Assignments' },
+  { id: 'emails' as const, icon: <MailIcon />, ariaLabel: 'Emails' },
+  { id: 'planner' as const, icon: <PlannerIcon />, ariaLabel: 'Daily task order planner' },
+]
+const LEAVE_MS = 170 // the .leaving fade in base.css (.14s) plus a frame or two, so it ends before the swap
 
 export function App() {
   const { ui } = useUi()
+  // page drives the pill (moves at once); shown is what renders, so Home's panels can fade out first.
+  const [page, setPage] = useState<Page>('home')
+  const [shown, setShown] = useState<Page>('home')
+  const [leaving, setLeaving] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  const go = (p: Page) => {
+    setPage(p); clearTimeout(timer.current)
+    if (p === 'home') { setLeaving(false); setShown('home') }
+    else if (shown === 'home') { setLeaving(true); timer.current = window.setTimeout(() => { setShown(p); setLeaving(false) }, LEAVE_MS) }
+    else setShown(p)
+  }
   // Theme, backdrop and accent live on <html> so the body background and every panel pick them up.
   const t = ui.themes[settingsKey(ui.theme)]
   useEffect(() => {
@@ -25,10 +47,21 @@ export function App() {
   }, [ui.theme, t.backdrop, ui.accent, t.pane, t.intensity])
   return (
     <main className="app">
-      <header className="hd"><Greeting /><SettingsMenu /></header>
-      <div className={ui.leftSplit === null ? 'lc' : 'lc split-set'} style={ui.leftSplit === null ? undefined : { ['--split' as string]: `${ui.leftSplit}%` }}><AssignmentsPanel /><Splitter /><ExamsPanel /></div>
-      <div className="cc"><CalendarPanel /></div>
-      <aside className="rc"><UsagePanel /><TodoPanel /></aside>
+      <header className="hd">
+        <Greeting />
+        <div className="hd-r">
+          <Segmented ariaLabel="Page" value={page} onChange={go} options={PAGES} />
+          <span className="hd-sep" aria-hidden="true" />
+          <SettingsMenu />
+        </div>
+      </header>
+      {shown === 'home' ? (
+        <div className={leaving ? 'page home leaving' : 'page home'}>
+          <div className={ui.leftSplit === null ? 'lc' : 'lc split-set'} style={ui.leftSplit === null ? undefined : { ['--split' as string]: `${ui.leftSplit}%` }}><AssignmentsPanel /><Splitter /><ExamsPanel /></div>
+          <div className="cc"><CalendarPanel /></div>
+          <aside className="rc"><UsagePanel /><TodoPanel /></aside>
+        </div>
+      ) : <div className="page blank" aria-label={PAGES.find(x => x.id === shown)?.ariaLabel} />}
       {ui.theme === 'liquid' && <LiquidFx />}
     </main>
   )
