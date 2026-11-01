@@ -22,16 +22,17 @@ function IntensityField({ value, onCommit }: { value: number; onCommit: (n: numb
   const reduce = useReducedMotion()
   const reject = () => {
     const el = box.current
-    if (!el) return
-    animate(el, { '--bad': [1, 1, 0] } as never, { duration: 0.7, times: [0, 0.35, 1], ease: 'easeOut' })
+    if (!el) return setDraft(null)
+    // The rejected entry stays visible while it pulses red, then the field reverts.
+    animate(el, { '--bad': [1, 1, 0] } as never, { duration: 0.7, times: [0, 0.35, 1], ease: 'easeOut' }).then(() => setDraft(null))
     if (!reduce) animate(el, { x: [0, -5, 5, -4, 3, -1, 0] }, { duration: 0.3, ease: 'easeOut' })
   }
   const commit = () => {
     if (draft === null) return
     const t = draft.trim()
     const n = Number(t)
-    setDraft(null)
     if (!/^\d+$/.test(t) || n > 200) return reject()
+    setDraft(null)
     if (n !== value) onCommit(n)
   }
   return (
