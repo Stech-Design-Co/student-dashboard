@@ -118,3 +118,11 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 /* Assignments may grow with its Done section but never squeeze Exams out (PLAN §3). */
 .panel.assignments { flex: 0 1 auto; min-height: 0; max-height: 55%; }
+
+/* Scrollbars: thin, glass-colored, no track chrome. Firefox first, then Chromium/WebKit. */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
+::-webkit-scrollbar { width: 0.8rem; height: 0.8rem; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 1rem; border: 0.2rem solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.3); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
