@@ -7,19 +7,22 @@ import { Panel } from '../Panel.tsx'
 import { DoneSection } from './DoneSection.tsx'
 import { DueTag } from './DueTag.tsx'
 import { useReorder } from './useReorder.ts'
-import { useMotion } from '../../motion.ts'
+import { useListMotion, useReorderKey } from './listMotion.ts'
+import { useHold } from './useHold.ts'
 import './lists.css'
 
 
 export function AssignmentsPanel() {
-  const { row: rowMotion } = useMotion()
+  const { row: rowMotion } = useListMotion()
   const { assignments } = useSnapshot(); const dispatch = useDispatch(); const now = useNow()
   const { ui, setDoneOpen } = useUi()
   const open = assignments.filter(a => a.status === 'todo').sort((a, b) => a.sortOrder - b.sortOrder)
   const done = assignments.filter(a => a.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
-  const dep = open.map(a => a.id).join() + '|' + done.length
+  const dep = useReorderKey(open.map(a => a.id))
   const { rowClass, rowProps, gripProps } = useReorder(open.map(a => a.id), ids => dispatch({ type: 'assignment.reorder', ids }))
-  const toggle = (a: Assignment) => dispatch({ type: 'assignment.setStatus', targetId: a.id, status: a.status === 'todo' ? 'completed' : 'todo' })
+  const hold = useHold(assignments, (id, status) => dispatch({ type: 'assignment.setStatus', targetId: id, status }))
+  const toggle = (a: Assignment) => hold.toggle(a.id)
+  const isDone = (a: Assignment) => hold.shown(a.id, a.status) === 'completed'
 
   const text = (a: Assignment) => <span className="tx"><span className="t1">{a.title}</span><span className="t2">{a.course} · {fmtShortDate(a.dueAt)}</span></span>
 
@@ -27,23 +30,23 @@ export function AssignmentsPanel() {
     <Panel title="Assignments" className="assignments">
       <div className="list-scroll capped">
         <ul>
-          <AnimatePresence initial={false} mode="popLayout">
+          <AnimatePresence initial={false}>
             {open.map((a, i) => (
               <motion.li key={a.id} layout layoutDependency={dep} className={`row dr ${rowClass(a.id)}`} {...rowMotion}>
                 <div className="ri" {...rowProps(a.id, i)}>
                   <button type="button" className="grip" {...gripProps(a.id, i, a.title)}><Grip /></button>
-                  <DueTag days={dueDays(a.dueAt, now)} done={false} onToggle={() => toggle(a)} name={a.title}>{text(a)}</DueTag>
+                  <DueTag days={dueDays(a.dueAt, now)} done={isDone(a)} onToggle={() => toggle(a)} name={a.title}>{text(a)}</DueTag>
                 </div>
               </motion.li>
             ))}
           </AnimatePresence>
         </ul>
         <DoneSection count={done.length} open={ui.doneOpen.assignments} onToggle={() => setDoneOpen('assignments', !ui.doneOpen.assignments)}>
-          <AnimatePresence initial={false} mode="popLayout">
+          <AnimatePresence initial={false}>
             {done.map(a => (
-              <motion.li key={a.id} layout layoutDependency={dep} className="row" {...rowMotion}>
+              <motion.li key={a.id} className="row" {...rowMotion}>
                 <span className="gs" aria-hidden="true" />
-                <DueTag days={dueDays(a.dueAt, now)} done onToggle={() => toggle(a)} name={a.title}>{text(a)}</DueTag>
+                <DueTag days={dueDays(a.dueAt, now)} done={isDone(a)} onToggle={() => toggle(a)} name={a.title}>{text(a)}</DueTag>
               </motion.li>
             ))}
           </AnimatePresence>

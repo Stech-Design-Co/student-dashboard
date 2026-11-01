@@ -5,23 +5,24 @@ import type { Exam } from '../../data/types.ts'
 import { Panel } from '../Panel.tsx'
 import { DoneSection } from './DoneSection.tsx'
 import { DueTag } from './DueTag.tsx'
-import { useMotion } from '../../motion.ts'
+import { useListMotion } from './listMotion.ts'
+import { useHold } from './useHold.ts'
 import './lists.css'
 
 
 export function ExamsPanel() {
-  const { row: rowMotion } = useMotion()
+  const { row: rowMotion } = useListMotion()
   const { exams } = useSnapshot(); const dispatch = useDispatch(); const now = useNow()
   const { ui, setDoneOpen } = useUi()
   const open = exams.filter(e => e.status === 'todo').sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   const done = exams.filter(e => e.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
-  const dep = open.map(e => e.id).join() + '|' + done.length
-  const toggle = (e: Exam) => dispatch({ type: 'exam.setStatus', targetId: e.id, status: e.status === 'todo' ? 'completed' : 'todo' })
+  const hold = useHold(exams, (id, status) => dispatch({ type: 'exam.setStatus', targetId: id, status }))
+  const toggle = (e: Exam) => hold.toggle(e.id)
 
-  const row = (e: Exam, isDone: boolean) => (
-    <motion.li key={e.id} layout layoutDependency={dep} className="row" {...rowMotion}>
+  const row = (e: Exam) => (
+    <motion.li key={e.id} className="row" {...rowMotion}>
       <span className="gs" aria-hidden="true" />
-      <DueTag days={dueDays(e.startsAt, now)} done={isDone} onToggle={() => toggle(e)} name={e.title}>
+      <DueTag days={dueDays(e.startsAt, now)} done={hold.shown(e.id, e.status) === 'completed'} onToggle={() => toggle(e)} name={e.title}>
         <span className="tx"><span className="t1">{e.title}</span><span className="t2">{e.course} · {fmtShortDate(e.startsAt)}</span></span>
       </DueTag>
     </motion.li>
@@ -30,9 +31,9 @@ export function ExamsPanel() {
   return (
     <Panel title="Upcoming exams" grow>
       <div className="list-scroll">
-        <ul><AnimatePresence initial={false} mode="popLayout">{open.map(e => row(e, false))}</AnimatePresence></ul>
+        <ul><AnimatePresence initial={false}>{open.map(e => row(e))}</AnimatePresence></ul>
         <DoneSection count={done.length} open={ui.doneOpen.exams} onToggle={() => setDoneOpen('exams', !ui.doneOpen.exams)}>
-          <AnimatePresence initial={false} mode="popLayout">{done.map(e => row(e, true))}</AnimatePresence>
+          <AnimatePresence initial={false}>{done.map(e => row(e))}</AnimatePresence>
         </DoneSection>
       </div>
     </Panel>

@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Status } from '../../data/types.ts'
+
+/** How long a toggled row shows its new state in place before it moves lists (ms). */
+export const HOLD_MS = 160
+
+/**
+ * Completion confirmation. A click flips the row's visual status at once and holds it there
+ * for HOLD_MS; only then is the mutation dispatched, so the row leaves its list already showing
+ * the new state. A second click during the hold cancels it (nothing is dispatched). Each row
+ * holds independently, so rapid clicks across rows each dispatch exactly once. Pending holds
+ * are flushed on unmount so no click is lost. The current status is read from `items` as of the
+ * latest render, never from the caller's closure: a row that is animating out still holds the
+ * handlers of the render it left in, and a stale status there would dispatch the same change twice.
+ */
+export function useHold(items: readonly { id: string; status: Status }[], commit: (id: string, status: Status) => void) {
+  const [pending, setPending] = useState<Record<string, Status>>({})
+  const timers = useRef(new Map<string, { t: ReturnType<typeof setTimeout>; status: Status }>())
+  const commitRef = useRef(commit)
+  commitRef.current = commit
+  const statusRef = useRef(new Map<string, Status>())
+  statusRef.current = new Map(items.map(x => [x.id, x.status]))
+
+  useEffect(() => {
+    const map = timers.current
+    return () => { for (const [id, h] of map) { clearTimeout(h.t); commitRef.current(id, h.status) } map.clear() }
+  }, [])
+
+  const toggle = useCallback((id: string) => {
+    const current = statusRef.current.get(id); if (!current) return
+    const map = timers.current
+    const held = map.get(id)
+    if (held) {
+      clearTimeout(held.t); map.delete(id)
+      setPending(p => { const { [id]: _x, ...rest } = p; void _x; return rest })
+      return
+    }
+    const status: Status = current === 'todo' ? 'completed' : 'todo'
+    const t = setTimeout(() => {
+      map.delete(id)
+      // Dispatch and clear in one batch: the list change and the end of the hold land in the same render.
+      commitRef.current(id, status)
+      setPending(p => { const { [id]: _x, ...rest } = p; void _x; return rest })
+    }, HOLD_MS)
+    map.set(id, { t, status })
+    setPending(p => ({ ...p, [id]: status }))
+  }, [])
+
+  /** The status a row should look like right now. */
+  const shown = (id: string, status: Status): Status => pending[id] ?? status
+  return { toggle, shown }
+}

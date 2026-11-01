@@ -8,20 +8,22 @@ import { Panel } from '../Panel.tsx'
 import { IconButton } from '../Segmented.tsx'
 import { DoneSection } from './DoneSection.tsx'
 import { useReorder } from './useReorder.ts'
-import { useMotion } from '../../motion.ts'
+import { useListMotion, useReorderKey } from './listMotion.ts'
+import { useHold } from './useHold.ts'
 import './lists.css'
 
 
 export function TodoPanel() {
-  const { row: rowMotion } = useMotion()
+  const { row: rowMotion } = useListMotion()
   const { todos } = useSnapshot(); const dispatch = useDispatch()
   const { ui, setDoneOpen } = useUi()
   const [draft, setDraft] = useState(''); const inputRef = useRef<HTMLInputElement>(null)
   const open = todos.filter(t => t.status === 'todo').sort((a, b) => a.sortOrder - b.sortOrder)
   const done = todos.filter(t => t.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
-  const dep = open.map(t => t.id).join() + '|' + done.length
+  const dep = useReorderKey(open.map(t => t.id))
   const { rowClass, rowProps, gripProps } = useReorder(open.map(t => t.id), ids => dispatch({ type: 'todo.reorder', ids }))
-  const toggle = (t: Todo) => dispatch({ type: 'todo.setStatus', targetId: t.id, status: t.status === 'todo' ? 'completed' : 'todo' })
+  const hold = useHold(todos, (id, status) => dispatch({ type: 'todo.setStatus', targetId: id, status }))
+  const toggle = (t: Todo) => hold.toggle(t.id)
 
   const add = () => {
     const text = draft.trim(); if (!text) return
@@ -29,35 +31,38 @@ export function TodoPanel() {
     dispatch({ type: 'todo.add', todo }); setDraft(''); inputRef.current?.focus()
   }
 
-  const box = (t: Todo, isDone: boolean) => (
+  const box = (t: Todo) => {
+    const isDone = hold.shown(t.id, t.status) === 'completed'
+    return (
     <label className={isDone ? 'cb is-done' : 'cb'}>
       <input type="checkbox" checked={isDone} onChange={() => toggle(t)} />
       <span className="box"><Check size={12} stroke="var(--accent-ink)" strokeWidth={2.25} /></span>
       <span className="tx">{t.text}</span>
     </label>
-  )
+    )
+  }
 
   return (
     <Panel title="To-do" grow>
       <div className="list-scroll">
         <ul>
-          <AnimatePresence initial={false} mode="popLayout">
+          <AnimatePresence initial={false}>
             {open.map((t, i) => (
               <motion.li key={t.id} layout layoutDependency={dep} className={`tr dr ${rowClass(t.id)}`} {...rowMotion}>
                 <div className="ri" {...rowProps(t.id, i)}>
                   <button type="button" className="grip" {...gripProps(t.id, i, t.text)}><Grip /></button>
-                  {box(t, false)}
+                  {box(t)}
                 </div>
               </motion.li>
             ))}
           </AnimatePresence>
         </ul>
         <DoneSection count={done.length} open={ui.doneOpen.todos} onToggle={() => setDoneOpen('todos', !ui.doneOpen.todos)}>
-          <AnimatePresence initial={false} mode="popLayout">
+          <AnimatePresence initial={false}>
             {done.map(t => (
-              <motion.li key={t.id} layout layoutDependency={dep} className="tr" {...rowMotion}>
+              <motion.li key={t.id} className="tr" {...rowMotion}>
                 <span className="gs" aria-hidden="true" />
-                {box(t, true)}
+                {box(t)}
               </motion.li>
             ))}
           </AnimatePresence>
