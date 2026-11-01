@@ -41,8 +41,8 @@
 
 /* Accent dots: ten equal cells, two rows of five, name shown in the heading. */
 .h-val { text-transform: none; letter-spacing: 0; color: var(--text); }
-.dots { display: grid; grid-template-columns: repeat(5, 4.4rem); gap: 0.6rem 0.8rem; }
-.dotbtn { width: 4.4rem; height: 4.4rem; border: 1px solid transparent; border-radius: 1rem; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.dots { display: grid; grid-template-columns: repeat(5, calc(5.6rem + 2px)); gap: 0.8rem; }
+.dotbtn { width: calc(5.6rem + 2px); height: 4.4rem; border: 1px solid transparent; border-radius: 1rem; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
 .dotbtn:hover { background: var(--glass); }
 .dotbtn[aria-pressed="true"] { border-color: var(--accent); }
 .dotbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
