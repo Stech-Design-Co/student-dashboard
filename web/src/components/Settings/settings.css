@@ -3,6 +3,7 @@
 .pop {
   position: absolute; top: 0; right: 0; z-index: 20;
   width: 56rem; padding: 1.6rem 1.8rem 1.8rem;
+  background: rgba(12, 14, 22, 0.88);
   box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6);
   transform-origin: top right;
 }

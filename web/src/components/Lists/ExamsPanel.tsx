@@ -14,10 +14,11 @@ export function ExamsPanel() {
   const { ui, setDoneOpen } = useUi()
   const open = exams.filter(e => e.status === 'todo').sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   const done = exams.filter(e => e.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+  const dep = open.map(e => e.id).join() + '|' + done.length
   const toggle = (e: Exam) => dispatch({ type: 'exam.setStatus', targetId: e.id, status: e.status === 'todo' ? 'completed' : 'todo' })
 
   const row = (e: Exam, isDone: boolean) => (
-    <motion.li key={e.id} layout className="row" {...rowMotion}>
+    <motion.li key={e.id} layout layoutDependency={dep} className="row" {...rowMotion}>
       <span className="gs" aria-hidden="true" />
       <DueTag days={dueDays(e.startsAt, now)} done={isDone} onToggle={() => toggle(e)} name={e.title}>
         <span className="tx"><span className="t1">{e.title}</span><span className="t2">{e.course} · {fmtShortDate(e.startsAt)}</span></span>

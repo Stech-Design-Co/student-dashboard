@@ -18,6 +18,7 @@ export function TodoPanel() {
   const [draft, setDraft] = useState(''); const inputRef = useRef<HTMLInputElement>(null)
   const open = todos.filter(t => t.status === 'todo').sort((a, b) => a.sortOrder - b.sortOrder)
   const done = todos.filter(t => t.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+  const dep = open.map(t => t.id).join() + '|' + done.length
   const { rowClass, rowProps, gripProps } = useReorder(open.map(t => t.id), ids => dispatch({ type: 'todo.reorder', ids }))
   const toggle = (t: Todo) => dispatch({ type: 'todo.setStatus', targetId: t.id, status: t.status === 'todo' ? 'completed' : 'todo' })
 
@@ -41,7 +42,7 @@ export function TodoPanel() {
         <ul>
           <AnimatePresence initial={false}>
             {open.map((t, i) => (
-              <motion.li key={t.id} layout className={`tr dr ${rowClass(t.id)}`} {...rowMotion}>
+              <motion.li key={t.id} layout layoutDependency={dep} className={`tr dr ${rowClass(t.id)}`} {...rowMotion}>
                 <div className="ri" {...rowProps(t.id, i)}>
                   <button type="button" className="grip" {...gripProps(t.id, i, t.text)}><Grip /></button>
                   {box(t, false)}
@@ -53,7 +54,7 @@ export function TodoPanel() {
         <DoneSection count={done.length} open={ui.doneOpen.todos} onToggle={() => setDoneOpen('todos', !ui.doneOpen.todos)}>
           <AnimatePresence initial={false}>
             {done.map(t => (
-              <motion.li key={t.id} layout className="tr" {...rowMotion}>
+              <motion.li key={t.id} layout layoutDependency={dep} className="tr" {...rowMotion}>
                 <span className="gs" aria-hidden="true" />
                 {box(t, true)}
               </motion.li>

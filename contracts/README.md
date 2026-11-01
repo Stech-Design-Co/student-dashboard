@@ -34,7 +34,7 @@ the log via `DataSource.pending()` and applies the same semantics:
 
 - Due color by calendar-day difference `d` (local): `d ≤ 2` red, `≤ 4` yellow, `≤ 6` green, `≥ 7` gray; overdue red. Exams use `startsAt`.
 - Due tag: `${d}d`, overdue `-${d}d`, capped at 99.
-- Usage color: `> 90` red, `≥ 75` yellow, else blue.
+- Usage color (same thresholds as the Ribbon mod): `≥ 85` used red, `≥ 60` yellow, else blue.
 - Reset text: same day → `resets in Nh`/`Nm`; within 7 days → `resets Fri`; else `resets Nov 14`.
 - Done lists sort by `completedAt` desc; open lists by `sortOrder` asc.
 - Calendar: an assignment draws as a 1-hour block starting at the top of the hour containing `dueAt`.

@@ -32,11 +32,12 @@ export function DataProvider({ source, children }: { source: DataSource; childre
   const [base, setBase] = useState<Snapshot | null>(null)
   const [log, setLog] = useState<Mutation[]>(() => source.pending())
   const [now, setNow] = useState(() => new Date())
-  const [ui, setUi] = useState<UiPrefs>(() => ({ ...UI_DEFAULT, ...readJson<Partial<UiPrefs>>(UI_KEY, {}), doneOpen: { ...UI_DEFAULT.doneOpen, ...readJson<Partial<UiPrefs>>(UI_KEY, {}).doneOpen } }))
+  // doneOpen is deliberately not restored: Done sections start folded on every load.
+  const [ui, setUi] = useState<UiPrefs>(() => ({ ...UI_DEFAULT, ...readJson<Partial<UiPrefs>>(UI_KEY, {}), doneOpen: { ...UI_DEFAULT.doneOpen } }))
 
   useEffect(() => { source.load().then(setBase) }, [source])
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t) }, [])
-  useEffect(() => { writeJson(UI_KEY, ui) }, [ui])
+  useEffect(() => { const { doneOpen: _d, ...persisted } = ui; void _d; writeJson(UI_KEY, persisted) }, [ui])
 
   const snapshot = useMemo(() => (base ? log.reduce(applyMutation, base) : null), [base, log])
 

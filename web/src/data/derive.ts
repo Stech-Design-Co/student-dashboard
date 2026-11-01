@@ -11,9 +11,10 @@ export type DueClass = 'r' | 'y' | 'gn' | 'n'
 export const dueClass = (days: number): DueClass => (days <= 2 ? 'r' : days <= 4 ? 'y' : days <= 6 ? 'gn' : 'n')
 export const dueTag = (days: number): string => (days < 0 ? `-${Math.min(99, -days)}d` : `${Math.min(99, days)}d`)
 
-/** Usage colors match the Claude desktop app's own bars: blue, yellow, red (values measured from the app). */
-export const USAGE = { blue: '#5b9bd5', yellow: '#f5a623', red: '#e5484d' }
-export const usageColor = (pctUsed: number): string => (pctUsed > 90 ? USAGE.red : pctUsed >= 75 ? USAGE.yellow : USAGE.blue)
+/** Usage colors match the Claude desktop app's own bars (blue and yellow picked by Sid; red pending).
+ *  Thresholds are Ribbon's: blue under 60% used, yellow from 60%, red from 85%. */
+export const USAGE = { blue: '#257DE0', yellow: '#FBB315', red: '#e5484d' }
+export const usageColor = (pctUsed: number): string => (pctUsed >= 85 ? USAGE.red : pctUsed >= 60 ? USAGE.yellow : USAGE.blue)
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

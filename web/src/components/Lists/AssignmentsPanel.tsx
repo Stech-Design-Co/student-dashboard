@@ -16,6 +16,7 @@ export function AssignmentsPanel() {
   const { ui, setDoneOpen } = useUi()
   const open = assignments.filter(a => a.status === 'todo').sort((a, b) => a.sortOrder - b.sortOrder)
   const done = assignments.filter(a => a.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+  const dep = open.map(a => a.id).join() + '|' + done.length
   const { rowClass, rowProps, gripProps } = useReorder(open.map(a => a.id), ids => dispatch({ type: 'assignment.reorder', ids }))
   const toggle = (a: Assignment) => dispatch({ type: 'assignment.setStatus', targetId: a.id, status: a.status === 'todo' ? 'completed' : 'todo' })
 
@@ -27,7 +28,7 @@ export function AssignmentsPanel() {
         <ul>
           <AnimatePresence initial={false}>
             {open.map((a, i) => (
-              <motion.li key={a.id} layout className={`row dr ${rowClass(a.id)}`} {...rowMotion}>
+              <motion.li key={a.id} layout layoutDependency={dep} className={`row dr ${rowClass(a.id)}`} {...rowMotion}>
                 <div className="ri" {...rowProps(a.id, i)}>
                   <button type="button" className="grip" {...gripProps(a.id, i, a.title)}><Grip /></button>
                   <DueTag days={dueDays(a.dueAt, now)} done={false} onToggle={() => toggle(a)} name={a.title}>{text(a)}</DueTag>
@@ -39,7 +40,7 @@ export function AssignmentsPanel() {
         <DoneSection count={done.length} open={ui.doneOpen.assignments} onToggle={() => setDoneOpen('assignments', !ui.doneOpen.assignments)}>
           <AnimatePresence initial={false}>
             {done.map(a => (
-              <motion.li key={a.id} layout className="row" {...rowMotion}>
+              <motion.li key={a.id} layout layoutDependency={dep} className="row" {...rowMotion}>
                 <span className="gs" aria-hidden="true" />
                 <DueTag days={dueDays(a.dueAt, now)} done onToggle={() => toggle(a)} name={a.title}>{text(a)}</DueTag>
               </motion.li>
