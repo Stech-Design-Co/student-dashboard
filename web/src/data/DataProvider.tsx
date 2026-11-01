@@ -19,7 +19,7 @@ export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; d
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100 }
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 85, leftSplit: null }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null }
 /** Which stored settings a theme reads and writes. Atrium Liquid shares Atrium's so the two compare like for like. */
 const SETTINGS_OF: Record<ThemeId, keyof UiPrefs['themes']> = { atrium: 'atrium', liquid: 'atrium' }
 export const settingsKey = (t: ThemeId): keyof UiPrefs['themes'] => SETTINGS_OF[t] ?? 'atrium'

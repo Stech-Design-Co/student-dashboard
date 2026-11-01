@@ -13,8 +13,8 @@ export const dueTag = (days: number): string => (days < 0 ? `-${Math.min(99, -da
 
 /** Usage colors match the Claude desktop app's own bars (blue and yellow picked by Sid; red pending).
  *  Default thresholds are Ribbon's: blue under 60% used, yellow from 60%, red from 85% (user-settable). */
-export const USAGE = { blue: '#257DE0', yellow: '#FBB315', red: '#e5484d' }
-export const usageColor = (pctUsed: number, warn = 60, crit = 85): string => (pctUsed >= crit ? USAGE.red : pctUsed >= warn ? USAGE.yellow : USAGE.blue)
+export const USAGE = { blue: '#257DE0', yellow: '#FBB315', red: '#C24944' }
+export const usageColor = (pctUsed: number, warn = 60, crit = 80): string => (pctUsed >= crit ? USAGE.red : pctUsed >= warn ? USAGE.yellow : USAGE.blue)
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

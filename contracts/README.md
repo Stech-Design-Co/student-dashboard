@@ -42,7 +42,7 @@ Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mut
 
 - Due color by calendar-day difference `d` (local): `d ≤ 2` red, `≤ 4` yellow, `≤ 6` green, `≥ 7` gray; overdue red. Exams use `startsAt`.
 - Due tag: `${d}d`, overdue `-${d}d`, capped at 99.
-- Usage color (same thresholds as the Ribbon mod): `≥ 85` used red, `≥ 60` yellow, else blue.
+- Usage color (defaults; adjustable in Settings): `≥ 80` used red `#C24944`, `≥ 60` yellow `#FBB315`, else blue `#257DE0` (Claude app colors).
 - Reset text: same day → `resets in Nh`/`Nm`; within 7 days → `resets Fri`; else `resets Nov 14`.
 - Done lists sort by `completedAt` desc; open lists by `sortOrder` asc.
 - Calendar: an assignment draws as a 1-hour block starting at the top of the hour containing `dueAt`.
