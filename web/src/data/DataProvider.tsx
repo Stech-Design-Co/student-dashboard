@@ -15,11 +15,11 @@ export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' |
 export type ThemeId = 'atrium' | 'liquid'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number }
 export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean
-  weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number }
+  weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null }
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100 }
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 85 }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 85, leftSplit: null }
 /** Which stored settings a theme reads and writes. Atrium Liquid shares Atrium's so the two compare like for like. */
 const SETTINGS_OF: Record<ThemeId, keyof UiPrefs['themes']> = { atrium: 'atrium', liquid: 'atrium' }
 export const settingsKey = (t: ThemeId): keyof UiPrefs['themes'] => SETTINGS_OF[t] ?? 'atrium'
@@ -31,7 +31,7 @@ interface UiV1 { usageStyle?: UsageStyle; calendarView?: CalendarView; accent?: 
 
 const isInt = (n: unknown, lo: number, hi: number): n is number => typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi
 /** Out-of-range or wrong-type values fall back to defaults; the pairs are validated together (end - start >= 6, warn < crit). */
-function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStartHour' | 'dayEndHour' | 'nowLine' | 'usageWarn' | 'usageCrit'> {
+function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStartHour' | 'dayEndHour' | 'nowLine' | 'usageWarn' | 'usageCrit' | 'leftSplit'> {
   const d = UI_DEFAULT
   const hoursOk = isInt(v.dayStartHour, 0, 18) && isInt(v.dayEndHour, 6, 24) && v.dayEndHour - v.dayStartHour >= 6
   const thrOk = isInt(v.usageWarn, 1, 99) && isInt(v.usageCrit, 1, 99) && v.usageWarn < v.usageCrit
@@ -39,6 +39,7 @@ function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStart
     weekStart: v.weekStart === 1 ? 1 : 0, nowLine: typeof v.nowLine === 'boolean' ? v.nowLine : d.nowLine,
     dayStartHour: hoursOk ? v.dayStartHour! : d.dayStartHour, dayEndHour: hoursOk ? v.dayEndHour! : d.dayEndHour,
     usageWarn: thrOk ? v.usageWarn! : d.usageWarn, usageCrit: thrOk ? v.usageCrit! : d.usageCrit,
+    leftSplit: isInt(v.leftSplit, 15, 85) ? v.leftSplit : null,
   }
 }
 
@@ -88,6 +89,7 @@ interface Ctx {
   setWeekStart: (w: 0 | 1) => void
   setDayHours: (start: number, end: number) => void
   setNowLine: (b: boolean) => void
+  setLeftSplit: (n: number | null) => void
   setUsageThresholds: (warn: number, crit: number) => void
 }
 const DataCtx = createContext<Ctx | null>(null)
@@ -130,6 +132,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setWeekStart: weekStart => setUi(u => ({ ...u, weekStart })),
     setDayHours: (dayStartHour, dayEndHour) => setUi(u => ({ ...u, dayStartHour, dayEndHour })),
     setNowLine: nowLine => setUi(u => ({ ...u, nowLine })),
+    setLeftSplit: leftSplit => setUi(u => ({ ...u, leftSplit })),
     setUsageThresholds: (usageWarn, usageCrit) => setUi(u => ({ ...u, usageWarn, usageCrit })),
   }), [snapshot, source, dispatch, now, ui])
 

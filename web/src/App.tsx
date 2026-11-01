@@ -4,6 +4,7 @@ import { ExamsPanel } from './components/Lists/ExamsPanel.tsx'
 import { TodoPanel } from './components/Lists/TodoPanel.tsx'
 import { UsagePanel } from './components/Usage/UsagePanel.tsx'
 import { CalendarPanel } from './components/Calendar/CalendarPanel.tsx'
+import { Splitter } from './components/Splitter.tsx'
 import { SettingsMenu } from './components/Settings/SettingsMenu.tsx'
 import { settingsKey, useUi } from './data/DataProvider.tsx'
 import { LiquidFx } from './components/LiquidFx.tsx'
@@ -25,7 +26,7 @@ export function App() {
   return (
     <main className="app">
       <header className="hd"><Greeting /><SettingsMenu /></header>
-      <div className="lc"><AssignmentsPanel /><ExamsPanel /></div>
+      <div className={ui.leftSplit === null ? 'lc' : 'lc split-set'} style={ui.leftSplit === null ? undefined : { ['--split' as string]: `${ui.leftSplit}%` }}><AssignmentsPanel /><Splitter /><ExamsPanel /></div>
       <div className="cc"><CalendarPanel /></div>
       <aside className="rc"><UsagePanel /><TodoPanel /></aside>
       {ui.theme === 'liquid' && <LiquidFx />}
