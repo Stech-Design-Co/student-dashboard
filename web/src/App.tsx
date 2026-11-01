@@ -4,6 +4,8 @@ import { ExamsPanel } from './components/Lists/ExamsPanel.tsx'
 import { TodoPanel } from './components/Lists/TodoPanel.tsx'
 import { UsagePanel } from './components/Usage/UsagePanel.tsx'
 import { CalendarPanel } from './components/Calendar/CalendarPanel.tsx'
+import { EmailPanel } from './components/Email/EmailPanel.tsx'
+import { AgendaPanel } from './components/Agenda/AgendaPanel.tsx'
 import { Splitter } from './components/Splitter.tsx'
 import { SettingsMenu } from './components/Settings/SettingsMenu.tsx'
 import { settingsKey, useUi } from './data/DataProvider.tsx'
@@ -58,7 +60,8 @@ export function App() {
       {shown === 'home' ? (
         <div className={leaving ? 'page home leaving' : 'page home'}>
           <div className={ui.leftSplit === null ? 'lc' : 'lc split-set'} style={ui.leftSplit === null ? undefined : { ['--split' as string]: `${ui.leftSplit}%` }}><AssignmentsPanel /><Splitter /><ExamsPanel /></div>
-          <div className="cc"><CalendarPanel /></div>
+          <div className="cc"><CalendarPanel /><EmailPanel /></div>
+          <div className="ac"><AgendaPanel /></div>
           <aside className="rc"><UsagePanel /><TodoPanel /></aside>
         </div>
       ) : <div className="page blank" aria-label={PAGES.find(x => x.id === shown)?.ariaLabel} />}

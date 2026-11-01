@@ -43,8 +43,8 @@ for (const c of cases) {
   const r = await page.evaluate(() => {
     const de = document.documentElement
     const col = sel => [...document.querySelectorAll(`${sel} > .gl`)]
-    const tops = ['.lc', '.cc', '.rc'].map(s => Math.round(col(s)[0]?.getBoundingClientRect().top ?? -1))
-    const bottoms = ['.lc', '.cc', '.rc'].map(s => { const a = col(s); return Math.round(a[a.length - 1]?.getBoundingClientRect().bottom ?? -1) })
+    const tops = ['.lc', '.cc', '.ac', '.rc'].map(s => Math.round(col(s)[0]?.getBoundingClientRect().top ?? -1))
+    const bottoms = ['.lc', '.cc', '.ac', '.rc'].map(s => { const a = col(s); return Math.round(a[a.length - 1]?.getBoundingClientRect().bottom ?? -1) })
     const clipped = [...document.querySelectorAll('.tg')].filter(tg => {
       const d = tg.querySelector('.d'); return tg.scrollWidth > tg.clientWidth || (d && d.getBoundingClientRect().width > tg.clientWidth)
     }).length

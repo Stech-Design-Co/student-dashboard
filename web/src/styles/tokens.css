@@ -24,14 +24,14 @@
   --gray: rgba(255, 255, 255, 0.14); --gray-ink: #dfe2f5;
   --blue: #6ab3f5;
   --fs-xs: 1.2rem; --fs-sm: 1.3rem;
-  --radius-panel: 2rem;
-  --radius-control: 1rem;
-  --radius-cell: 0.6rem;
+  --radius-panel: 1.5rem;
+  --radius-control: 0.75rem;
+  --radius-cell: 0.45rem;
   --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-/* Scale: 85% of the original wireframe mapping (Sid, 2026-11-01). Was clamp(10px, 0.5208vw, 12.5px). */
-html { font-size: clamp(6px, 0.4427vw, 10.625px); --gi: 1; } /* floor lowered so scaled laptops (1707 CSS px wide at 150%) keep the monitor's proportions */
+/* Scale: 90% of the previous 85% scale (Sid, 2026-11-01); was clamp(6px, 0.4427vw, 10.625px). Floor stays low so scaled laptops (1707 CSS px wide at 150%) keep the monitor's proportions. */
+html { font-size: clamp(5.4px, 0.3984vw, 9.5625px); --gi: 1; }
 
 /* Backdrops: one block each, switched by data-backdrop on <html>. Accent is set separately. */
 [data-backdrop="graphite"] {

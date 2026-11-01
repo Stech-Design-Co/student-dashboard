@@ -33,7 +33,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   min-width: 0;
   min-height: 0;
 }
-.panel { padding: 2rem; display: flex; flex-direction: column; }
+.panel { padding: 1.6rem; display: flex; flex-direction: column; }
 .panel.grow { flex: 1; min-height: 0; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin-bottom: 0.4rem; }
 .panel-head .h { margin: 0; white-space: nowrap; }
@@ -73,18 +73,18 @@ ul { list-style: none; margin: 0; padding: 0; }
 /* Segmented control */
 .seg { display: flex; gap: 0.2rem; padding: 0.3rem; border-radius: var(--radius-control); background: var(--glass-2); border: 1px solid var(--line-3); }
 .sg {
-  position: relative; min-height: 3rem; padding: 0 1.4rem; border: 0; border-radius: 0.7rem;
+  position: relative; min-height: 3rem; padding: 0 1.4rem; border: 0; border-radius: 0.525rem;
   background: transparent; color: #c9cde6; font-size: 1.3rem; font-weight: 400;
   cursor: pointer; transition: color 0.15s;
 }
 .sg:hover { color: var(--text); }
 .sg.on { color: var(--text); font-weight: 600; }
-.sg-pill { position: absolute; inset: 0; border-radius: 0.7rem; background: rgba(255, 255, 255, 0.2); box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+.sg-pill { position: absolute; inset: 0; border-radius: 0.525rem; background: rgba(255, 255, 255, 0.2); box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
 .sg-label { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; }
 /* Reserve the bold width so the 400 -> 600 switch moves nothing. */
 .sg[data-label]::after { content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; pointer-events: none; }
 .sg:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.seg.sm { padding: 0.2rem; border-radius: 0.9rem; }
+.seg.sm { padding: 0.2rem; border-radius: 0.675rem; }
 .sg.ico { min-height: 2.6rem; width: 3rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 
 /* Row text */
@@ -103,18 +103,18 @@ ul { list-style: none; margin: 0; padding: 0; }
 .app {
   height: 100dvh;
   display: grid;
-  grid-template-columns: 30rem minmax(0, 1fr) 30rem;
+  grid-template-columns: 28rem minmax(0, 1fr) 28rem 28rem;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 1.6rem;
+  gap: 1.2rem;
   padding: 2.6rem 2.8rem 2.4rem;
-  max-width: 204.8rem; /* 2560px at the old 12.5px rem: page keeps its proportions, spare width stays blank */
   margin: 0 auto;
 }
 .app > .hd { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 4rem; position: relative; }
 .app > .page { grid-column: 1 / -1; grid-row: 2; min-height: 0; display: grid; grid-template-columns: subgrid; }
 .page > .lc { grid-column: 1; }
 .page > .cc { grid-column: 2; }
-.page > .rc { grid-column: 3; }
+.page > .ac { grid-column: 3; }
+.page > .rc { grid-column: 4; }
 /* Fade the glass panels themselves: an opacity on any ancestor makes Chromium drop their backdrop blur. */
 .page.home .gl { animation: page-in .32s cubic-bezier(.2, .8, .2, 1) backwards; }
 .page.home.leaving .gl { opacity: 0; transition: opacity .14s ease-out; }
@@ -139,13 +139,18 @@ ul { list-style: none; margin: 0; padding: 0; }
 /* While the pane is open the bar's frame fades (tint stays), so its tighter corner never peeks past the pane's rounder one. */
 .hd-r::before { transition: border-color 0.3s, box-shadow 0.3s; }
 .hd-r:has(.pop.open)::before { border-color: transparent; box-shadow: none; }
-.lc, .cc, .rc { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 1.6rem; }
+.lc, .cc, .ac, .rc { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 1.2rem; }
+/* Calendar takes ~64% of its column, Email Highlights the rest. */
+.cc > .cal-panel { flex: 64 1 0; }
+.cc > .email-panel { flex: 36 1 0; }
 .greeting { margin: 0; font-size: 3.6rem; font-weight: 300; letter-spacing: -0.015em; line-height: 1.1; }
 
 @media (max-width: 1100px) {
   .app { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .app > .hd, .app > .page { grid-column: auto; grid-row: auto; }
-  .app > .page { display: flex; flex-direction: column; gap: 1.6rem; }
+  .app > .page { display: flex; flex-direction: column; gap: 1.2rem; }
+  .cc > .cal-panel, .cc > .email-panel { flex: none; }
+  .email-panel, .agenda-panel { max-height: 40rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -155,8 +160,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 .panel.assignments { flex: 0 1 auto; min-height: 0; max-height: 55%; }
 .lc.split-set > .panel.assignments { flex: 0 0 var(--split); max-height: none; }
 /* Fills the column gap exactly: its height equals the gap and negative margins cancel the extra gap it adds. */
-.splitter { flex: none; height: 1.6rem; margin: -1.6rem 0; position: relative; z-index: 2; cursor: row-resize; touch-action: none; }
-.splitter::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4.8rem; height: .4rem; margin: -.2rem 0 0 -2.4rem; border-radius: .2rem;
+.splitter { flex: none; height: 1.2rem; margin: -1.2rem 0; position: relative; z-index: 2; cursor: row-resize; touch-action: none; }
+.splitter::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4.8rem; height: .4rem; margin: -.2rem 0 0 -2.4rem; border-radius: 0.15rem;
   background: var(--accent); opacity: 0; transition: opacity .15s ease-out; }
 .splitter:hover::after, .splitter.dragging::after, .splitter:focus-visible::after { opacity: .7; }
 .splitter:focus-visible { outline: none; }
@@ -165,6 +170,6 @@ ul { list-style: none; margin: 0; padding: 0; }
 * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
 ::-webkit-scrollbar { width: 0.8rem; height: 0.8rem; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 1rem; border: 0.2rem solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 0.75rem; border: 0.2rem solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.3); background-clip: padding-box; }
 ::-webkit-scrollbar-corner { background: transparent; }

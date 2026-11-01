@@ -24,12 +24,12 @@ html[data-theme="liquid"] .gl {
   border-color: rgba(255, 255, 255, 0.07);
   /* Tweaks 3 + 4 + 6, bottom layer up: the Panes setting (var(--pane) stays the base fill, so
      Clear/Frost/Smoke/Slate/Tint keep working); an 8% shade that lowers the effective tint and
-     pays back the brightness(1.05) below; the sheen, a lit lip in the top 2rem that is gone
-     before the first line of text (panels pad 2rem), so text sits on a fill no lighter than
+     pays back the brightness(1.05) below; the sheen, a lit lip in the top 1.6rem that is gone
+     before the first line of text (panels pad 1.6rem), so text sits on a fill no lighter than
      Atrium's; the pointer specular (--mx/--my from LiquidFx; unset = off-pane). */
   background:
     radial-gradient(32rem circle at var(--mx) var(--my), rgba(255, 255, 255, 0.03), transparent 60%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025) 1rem, rgba(255, 255, 255, 0) 2rem),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025) 1rem, rgba(255, 255, 255, 0) 1.6rem),
     linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08)),
     var(--pane);
   /* Tweak 2: thickness cue on top of Atrium's drop shadow. */

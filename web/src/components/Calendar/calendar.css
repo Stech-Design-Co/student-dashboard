@@ -18,7 +18,7 @@
 /* ---- Time grid (D / 5D / W) -------------------------------------------------------- */
 .wk { --chip-h: 2.2rem; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .wk-top { display: grid; flex: none; }
-.wh { text-align: center; padding: 0.5rem 0; margin: 0 0.3rem 0.6rem; border-radius: 0.6rem; }
+.wh { text-align: center; padding: 0.5rem 0; margin: 0 0.3rem 0.6rem; border-radius: 0.45rem; }
 .wh .dow { padding: 0; }
 .wd { font-variant-numeric: tabular-nums; font-size: 1.8rem; font-weight: 300; line-height: 1.3; }
 .wh.today { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -30,10 +30,10 @@
 .ad-cell.today { background-color: rgba(255, 255, 255, 0.05); }
 .cal-panel .ev.ad {
   position: relative; z-index: 1; width: auto; margin: 0 0.3rem; height: var(--chip-h); line-height: calc(var(--chip-h) - 2px);
-  padding: 0 0.7rem; border-radius: 0.4rem; font-size: var(--fs-sm, 1.3rem); font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  padding: 0 0.7rem; border-radius: 0.3rem; font-size: var(--fs-sm, 1.3rem); font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .ad-t { overflow: hidden; text-overflow: ellipsis; }
-.ad-more { position: relative; z-index: 1; font: inherit; font-size: var(--fs-xs, 1.2rem); color: var(--text-dim); background: none; border: 0; padding: 0 0.7rem; text-align: left; cursor: pointer; border-radius: 0.3rem; }
+.ad-more { position: relative; z-index: 1; font: inherit; font-size: var(--fs-xs, 1.2rem); color: var(--text-dim); background: none; border: 0; padding: 0 0.7rem; text-align: left; cursor: pointer; border-radius: 0.225rem; }
 .ad-more:hover { color: var(--text); text-decoration: underline; }
 .ad-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -56,7 +56,7 @@
 .day .evs { position: static; padding: 0; }
 .wev-li { position: absolute; }
 .wev {
-  height: calc(100% - 0.2rem); margin-top: 0.1rem; border-radius: 0.4rem;
+  height: calc(100% - 0.2rem); margin-top: 0.1rem; border-radius: 0.3rem;
   padding: 0.2rem 0.4rem 0.2rem 0.5rem; overflow: hidden; line-height: 1.2;
 }
 .wev.short { display: flex; align-items: baseline; gap: 0.5rem; padding-top: 0; padding-bottom: 0; }
@@ -80,7 +80,7 @@
 .mini-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; height: 3.2rem; margin-bottom: 0.6rem; }
 .mini-title { margin: 0; font-size: 1.5rem; font-weight: 500; padding-left: 0.4rem; }
 .mini-nav { display: flex; gap: 0.4rem; }
-.mini .gb.ic { min-width: 3rem; min-height: 3rem; width: 3rem; height: 3rem; border-radius: 0.8rem; }
+.mini .gb.ic { min-width: 3rem; min-height: 3rem; width: 3rem; height: 3rem; border-radius: 0.6rem; }
 .mini-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 0.2rem; }
 .mini-dow { text-align: center; font-size: 1.1rem; font-weight: 500; color: var(--text-2); height: 2.4rem; line-height: 2.4rem; }
 .mini-d { position: relative; height: 3.4rem; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm, 1.3rem); font-variant-numeric: tabular-nums; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
@@ -98,20 +98,20 @@
 /* ---- Month grid -------------------------------------------------------------------- */
 .dow { font-size: 1.1rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #aab0d0; padding: 0.2rem 0.8rem; }
 .mo-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; flex: 1; min-height: 0; outline: none; }
-.day { background: rgba(255, 255, 255, 0.05); border-radius: 0.6rem; padding: 0.7rem; box-sizing: border-box; min-width: 0; min-height: 0; overflow: hidden; }
+.day { background: rgba(255, 255, 255, 0.05); border-radius: 0.45rem; padding: 0.7rem; box-sizing: border-box; min-width: 0; min-height: 0; overflow: hidden; }
 .day.today { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .dn { font-size: 1.2rem; font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; align-items: baseline; gap: 0.4rem; }
 .day.today .dn { font-weight: 600; color: var(--accent); }
 .tl { font-size: 1rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
-.day .ev { font-size: var(--fs-sm, 1.3rem); font-weight: 500; line-height: 1.3; padding: 0.2rem 0.7rem; border-radius: 0.4rem; margin-top: 0.4rem; overflow: hidden; overflow-wrap: anywhere; }
-.mo-more { display: block; font: inherit; font-size: var(--fs-xs, 1.2rem); color: #8d93b5; margin: 0.4rem 0 0; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; border-radius: 0.3rem; }
+.day .ev { font-size: var(--fs-sm, 1.3rem); font-weight: 500; line-height: 1.3; padding: 0.2rem 0.7rem; border-radius: 0.3rem; margin-top: 0.4rem; overflow: hidden; overflow-wrap: anywhere; }
+.mo-more { display: block; font: inherit; font-size: var(--fs-xs, 1.2rem); color: #8d93b5; margin: 0.4rem 0 0; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; border-radius: 0.225rem; }
 .mo-more:hover { color: var(--text); text-decoration: underline; }
 .mo-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .ev.done, .wev.done { text-decoration: line-through; filter: saturate(0.4); }
 
 /* ---- Floating glass: event popover and context menu (portaled to body) --------------- */
-.cal-float { position: fixed; left: 0; top: 0; z-index: 50; border-radius: 1.4rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); outline: none; }
+.cal-float { position: fixed; left: 0; top: 0; z-index: 50; border-radius: 1.05rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); outline: none; }
 /* A darker veil than the panels so text reads over the blurred grid. Specificity beats liquid.css's .gl. */
 html:root .cal-float.gl { background: linear-gradient(rgba(6, 8, 14, 0.5), rgba(6, 8, 14, 0.5)), var(--pane); }
 html:root[data-theme="liquid"] .cal-float.gl {
@@ -123,7 +123,7 @@ html:root[data-theme="liquid"] .cal-float.gl {
 .cp-title {
   display: block; width: calc(100% + 1.2rem); margin: -0.4rem -0.6rem 0; padding: 0.3rem 0.6rem; box-sizing: border-box;
   font: inherit; font-size: 1.7rem; font-weight: 500; line-height: 1.3; color: var(--text);
-  background: transparent; border: 1px solid transparent; border-radius: 0.7rem; transition: background 0.15s, border-color 0.15s;
+  background: transparent; border: 1px solid transparent; border-radius: 0.525rem; transition: background 0.15s, border-color 0.15s;
 }
 input.cp-title:hover { background: var(--glass-2); border-color: var(--line); }
 input.cp-title:focus { outline: none; background: var(--glass-2); border-color: var(--accent); }
@@ -131,25 +131,25 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cp-title.done { text-decoration: line-through; }
 .cp-title::selection, .cp-notes::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .cp-when { margin: 0.6rem 0 0; font-size: var(--fs-sm, 1.3rem); line-height: 1.45; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.cp-status { display: inline-block; margin: 1rem 0 0; padding: 0.2rem 0.8rem; border-radius: 0.6rem; font-size: var(--fs-xs, 1.2rem); font-weight: 600; }
+.cp-status { display: inline-block; margin: 1rem 0 0; padding: 0.2rem 0.8rem; border-radius: 0.45rem; font-size: var(--fs-xs, 1.2rem); font-weight: 600; }
 .cp-cal { margin-top: 1rem; }
 .cdot { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--line-3); }
 .cp-calbtn, .cp-calopt {
   display: flex; align-items: center; gap: 0.7rem; font: inherit; font-size: var(--fs-sm, 1.3rem); color: var(--text);
-  background: transparent; border: 1px solid transparent; border-radius: 0.7rem; cursor: pointer; transition: background 0.15s;
+  background: transparent; border: 1px solid transparent; border-radius: 0.525rem; cursor: pointer; transition: background 0.15s;
 }
 .cp-calbtn { margin-left: -0.7rem; padding: 0.5rem 0.7rem; }
 .cp-calbtn svg { color: var(--text-2); }
 .cp-calbtn:hover, .cp-calopt:hover { background: var(--glass-3); }
 .cp-calbtn:focus-visible, .cp-calopt:focus-visible, .cp-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.cp-callist { margin: 0.4rem 0 0; padding: 0.3rem; border: 1px solid var(--line); border-radius: 0.9rem; background: rgba(0, 0, 0, 0.18); }
+.cp-callist { margin: 0.4rem 0 0; padding: 0.3rem; border: 1px solid var(--line); border-radius: 0.675rem; background: rgba(0, 0, 0, 0.18); }
 .cp-calopt { width: 100%; padding: 0.5rem 0.7rem; }
 .cp-calopt svg { margin-left: auto; color: var(--accent); }
 .cp-calname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-notes {
   display: block; width: 100%; margin-top: 1rem; padding: 0.7rem 0.9rem; box-sizing: border-box; resize: vertical; min-height: 6.4rem;
   font: inherit; font-size: var(--fs-sm, 1.3rem); line-height: 1.4; color: var(--text);
-  background: var(--glass-2); border: 1px solid var(--line-3); border-radius: 0.8rem;
+  background: var(--glass-2); border: 1px solid var(--line-3); border-radius: 0.6rem;
 }
 .cp-notes::placeholder { color: var(--text-dim); }
 .cp-notes:focus { outline: none; border-color: var(--accent); }
@@ -157,8 +157,8 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cp-btn { min-height: 3.2rem; padding: 0 1.2rem; font-size: 1.25rem; }
 .cp-btn.danger, .cm-item.danger { color: var(--red); }
 
-.cmenu { width: 16rem; padding: 0.5rem; border-radius: 1.2rem; }
-.cm-item { display: block; width: 100%; padding: 0.7rem 1rem; font: inherit; font-size: var(--fs-sm, 1.3rem); color: var(--text); text-align: left; background: transparent; border: 0; border-radius: 0.7rem; cursor: pointer; }
+.cmenu { width: 16rem; padding: 0.5rem; border-radius: 0.9rem; }
+.cm-item { display: block; width: 100%; padding: 0.7rem 1rem; font: inherit; font-size: var(--fs-sm, 1.3rem); color: var(--text); text-align: left; background: transparent; border: 0; border-radius: 0.525rem; cursor: pointer; }
 .cm-item:hover, .cm-item:focus-visible { background: var(--glass-3); outline: none; }
 
 /* ---- Calendars selector: the button IS the pane (same mechanics as the settings gear) ---- */
@@ -172,11 +172,11 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cm-pop.open .cm-btn { top: calc(1rem - 1px); right: calc(1rem - 1px); background: var(--glass-2); border-color: var(--line-3); }
 .cm-inner { width: calc(var(--cm-w) - 2.8rem); }
 .cm-title { margin: 0 0 0.6rem; height: 3.8rem; line-height: 3.8rem; font-size: 1.6rem; font-weight: 500; }
-.cm-row { position: relative; display: flex; align-items: center; gap: 0.8rem; height: 3.2rem; padding: 0 0.6rem; border-radius: 0.7rem; font-size: var(--fs-sm, 1.3rem); cursor: pointer; transition: background 0.15s; }
+.cm-row { position: relative; display: flex; align-items: center; gap: 0.8rem; height: 3.2rem; padding: 0 0.6rem; border-radius: 0.525rem; font-size: var(--fs-sm, 1.3rem); cursor: pointer; transition: background 0.15s; }
 .cm-row:hover { background: var(--glass-2); }
 .cm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cm-cb { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; clip-path: inset(50%); white-space: nowrap; }
-.cm-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 0.45rem; border: 1.5px solid var(--line-3); color: var(--accent-ink); transition: background 0.15s, border-color 0.15s; }
+.cm-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 0.338rem; border: 1.5px solid var(--line-3); color: var(--accent-ink); transition: background 0.15s, border-color 0.15s; }
 .cm-cb:checked + .cm-box { background: var(--accent); border-color: var(--accent); }
 .cm-cb:focus-visible + .cm-box { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cm-sep { height: 0; margin: 0.6rem 0.6rem; border: 0; border-top: 1px solid var(--line); }
