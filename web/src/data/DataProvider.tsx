@@ -7,9 +7,11 @@ import { readJson, uid, writeJson } from './storage.ts'
 export type UsageStyle = 'bars' | 'gauge' | 'rings'
 export type CalendarView = 'week' | 'month'
 export type DoneList = 'assignments' | 'exams' | 'todos'
-export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean> }
+export type ThemeId = 'midnight' | 'graphite' | 'aurora'
+export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice'
+export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; accent: AccentId }
 const UI_KEY = 'sd.ui.v1'
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false } }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'midnight', accent: 'steel' }
 
 interface Ctx {
   snapshot: Snapshot
@@ -19,6 +21,8 @@ interface Ctx {
   setUsageStyle: (s: UsageStyle) => void
   setCalendarView: (v: CalendarView) => void
   setDoneOpen: (list: DoneList, open: boolean) => void
+  setTheme: (t: ThemeId) => void
+  setAccent: (a: AccentId) => void
 }
 const DataCtx = createContext<Ctx | null>(null)
 
@@ -44,6 +48,8 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setUsageStyle: s => setUi(u => ({ ...u, usageStyle: s })),
     setCalendarView: v => setUi(u => ({ ...u, calendarView: v })),
     setDoneOpen: (list, open) => setUi(u => ({ ...u, doneOpen: { ...u.doneOpen, [list]: open } })),
+    setTheme: theme => setUi(u => ({ ...u, theme })),
+    setAccent: accent => setUi(u => ({ ...u, accent })),
   }), [snapshot, dispatch, now, ui])
 
   if (!value) return null
@@ -54,4 +60,4 @@ const use = (): Ctx => { const c = useContext(DataCtx); if (!c) throw new Error(
 export const useSnapshot = (): Snapshot => use().snapshot
 export const useDispatch = (): Ctx['dispatch'] => use().dispatch
 export const useNow = (): Date => use().now
-export const useUi = () => { const { ui, setUsageStyle, setCalendarView, setDoneOpen } = use(); return { ui, setUsageStyle, setCalendarView, setDoneOpen } }
+export const useUi = () => { const { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent } = use(); return { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent } }

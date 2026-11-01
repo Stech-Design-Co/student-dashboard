@@ -3,6 +3,7 @@
 :root {
   color-scheme: dark;
   --bg: #040509;
+  --glow-1: #221a4d; --glow-2: #0c322f; --glow-3: #341730; --glow-4: #0e2a45;
   --text: #eceefb;
   --text-2: #aab0d0;
   --text-3: #7d83a6;
@@ -14,7 +15,7 @@
   --line: rgba(255, 255, 255, 0.12);
   --line-2: rgba(255, 255, 255, 0.13);
   --line-3: rgba(255, 255, 255, 0.18);
-  --accent: #ade5f7;
+  --accent: #ade5f7; /* overridden per accent choice on <html style> */
   --accent-ink: #0c0f1e;
   --red: #fc7a79;    --red-ink: #3d0e0b;
   --yellow: #fcd072; --yellow-ink: #3a2e00;
@@ -28,3 +29,17 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 html { font-size: clamp(10px, 0.5208vw, 12.5px); }
+
+/* Themes: one block each, switched by data-theme on <html>. Accent is set separately. */
+[data-theme="graphite"] {
+  --bg: #07080b;
+  --glow-1: #1b1f27; --glow-2: #141a22; --glow-3: #1a1d24; --glow-4: #121821;
+  --text: #e6e8ee; --text-2: #9aa3b2; --text-3: #737b8a; --text-dim: #868e9d;
+  --blue: #7ea6cf;
+}
+[data-theme="midnight"] {
+  --bg: #05070e;
+  --glow-1: #121a33; --glow-2: #0e2230; --glow-3: #1a1d2c; --glow-4: #0b1a2e;
+  --text: #e9ebf2; --text-2: #a3aabb; --text-3: #788096; --text-dim: #8b93a8;
+  --blue: #6f9fd6;
+}
