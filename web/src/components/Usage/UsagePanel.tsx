@@ -17,10 +17,6 @@ const STYLES = [
   { id: 'gauge' as const, icon: <GaugeIcon />, ariaLabel: 'Gauges' },
   { id: 'rings' as const, icon: <RingsIcon />, ariaLabel: 'Rings' },
 ]
-const MODES = [
-  { id: 'used' as const, icon: <UsedIcon />, ariaLabel: 'Show usage consumed' },
-  { id: 'left' as const, icon: <LeftIcon />, ariaLabel: 'Show usage remaining' },
-]
 
 /** pct is what gets drawn and printed; color always keys off consumption. */
 function view(w: UsageWindow | undefined, now: Date, mode: 'used' | 'left'): UsageView {
@@ -37,7 +33,11 @@ export function UsagePanel() {
   const style = ui.usageStyle
   const right = (
     <div className="usage-ctl">
-      <Segmented small options={MODES} value={ui.usageMode} onChange={setUsageMode} ariaLabel="Usage figure" />
+      <button type="button" className={ui.usageMode === 'left' ? 'tgl on' : 'tgl'} aria-pressed={ui.usageMode === 'left'}
+        aria-label="Show remaining instead of used" title={ui.usageMode === 'left' ? 'Showing remaining' : 'Showing used'}
+        onClick={() => setUsageMode(ui.usageMode === 'left' ? 'used' : 'left')}>
+        {ui.usageMode === 'left' ? <LeftIcon /> : <UsedIcon />}
+      </button>
       <Segmented small options={STYLES} value={style} onChange={setUsageStyle} ariaLabel="Usage display style" />
     </div>
   )

@@ -1,4 +1,4 @@
-import type { AccentId, ThemeId } from '../../data/DataProvider.tsx'
+import type { AccentId, PaneId, ThemeId } from '../../data/DataProvider.tsx'
 
 export const THEMES: { id: ThemeId; name: string; swatch: string }[] = [
   { id: 'midnight', name: 'Midnight', swatch: 'linear-gradient(135deg, #121a33, #05070e)' },
@@ -16,3 +16,12 @@ export const ACCENTS: { id: AccentId; name: string; hex: string }[] = [
 ]
 
 export const accentHex = (id: AccentId): string => ACCENTS.find(a => a.id === id)?.hex ?? ACCENTS[0].hex
+
+/** Pane surface. Clear is the wireframe's glass; Frost is the darker near-opaque surface. */
+export const PANES: { id: PaneId; name: string; css: string }[] = [
+  { id: 'clear', name: 'Clear', css: 'rgba(255, 255, 255, 0.06)' },
+  { id: 'frost', name: 'Frost', css: 'rgba(12, 14, 22, 0.88)' },
+  { id: 'smoke', name: 'Smoke', css: 'rgba(255, 255, 255, 0.11)' },
+  { id: 'slate', name: 'Slate', css: 'rgba(30, 38, 60, 0.55)' },
+]
+export const paneCss = (id: PaneId): string => PANES.find(p => p.id === id)?.css ?? PANES[0].css

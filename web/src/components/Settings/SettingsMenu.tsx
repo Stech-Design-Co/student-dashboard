@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useUi } from '../../data/DataProvider.tsx'
 import { Gear } from '../icons.tsx'
 import { expand } from '../../motion.ts'
-import { ACCENTS, THEMES } from './themes.ts'
+import { ACCENTS, PANES, THEMES } from './themes.ts'
 import './settings.css'
 
 type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
@@ -16,9 +16,19 @@ const SECTIONS: { id: SectionId; name: string }[] = [
 ]
 
 function Appearance() {
-  const { ui, setTheme, setAccent } = useUi()
+  const { ui, setTheme, setAccent, setPane } = useUi()
   return (
     <>
+      <div className="pop-section">
+        <h3 className="h">Panes</h3>
+        <div className="swatches" role="group" aria-label="Pane surface">
+          {PANES.map(p => (
+            <button key={p.id} type="button" className="sw" aria-pressed={ui.pane === p.id} onClick={() => setPane(p.id)}>
+              <span className="chip pane-chip" style={{ background: p.css }} />{p.name}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="pop-section">
         <h3 className="h">Theme</h3>
         <div className="swatches" role="group" aria-label="Theme">
@@ -75,21 +85,23 @@ export function SettingsMenu() {
   }, [open])
 
   const Body = BODY[section]
+  // One glass element that changes size. Motion animates the box and corrects
+  // border-radius only for px values, so the radius is given in px here.
+  const rem = typeof document === 'undefined' ? 10 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 10
   return (
     <div className="settings" ref={root}>
-      <AnimatePresence initial={false} mode="popLayout">
-        {!open ? (
-          <motion.button key="gear" layoutId="settings-glass" type="button" className="gb ic" aria-label="Settings" aria-expanded={false}
-            onClick={() => setOpen(true)} transition={expand} style={{ borderRadius: '1rem' }}>
-            <Gear />
-          </motion.button>
-        ) : (
-          <motion.div key="pane" layoutId="settings-glass" role="dialog" aria-label="Settings" className="gl pop" transition={expand} style={{ borderRadius: '2rem' }}>
-            <motion.div className="pop-inner" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.12, duration: 0.2 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
-              <div className="pop-head">
-                <p className="pop-title">Settings</p>
-                <button type="button" className="gb ic" aria-label="Close settings" aria-expanded onClick={() => setOpen(false)}><Gear /></button>
-              </div>
+      <motion.div layout className={open ? 'gl pop open' : 'gl pop shut'} transition={expand}
+        style={{ borderRadius: open ? rem * 2 : rem }} role={open ? 'dialog' : undefined} aria-label={open ? 'Settings' : undefined}
+        onClick={open ? undefined : () => setOpen(true)}>
+        <motion.button layout type="button" className="gb ic gear" aria-label={open ? 'Close settings' : 'Settings'} aria-expanded={open}
+          transition={expand} style={{ borderRadius: rem }} onClick={e => { e.stopPropagation(); setOpen(o => !o) }}>
+          <Gear />
+        </motion.button>
+        <AnimatePresence>
+          {open && (
+            <motion.div key="inner" layout className="pop-inner" transition={expand}
+              initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.14, duration: 0.2 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
+              <p className="pop-title">Settings</p>
               <div className="pop-cols">
                 <nav className="pop-nav" aria-label="Settings sections">
                   {SECTIONS.map(s => (
@@ -108,9 +120,9 @@ export function SettingsMenu() {
                 </div>
               </div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
+      </motion.div>
     </div>
   )
 }

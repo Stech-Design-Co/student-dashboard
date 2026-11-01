@@ -9,6 +9,7 @@
   --text-3: #7d83a6;
   --text-dim: #8d93b5;
   --glass: rgba(255, 255, 255, 0.06);
+  --pane: var(--glass); /* panel surface; overridden per pane-tint choice on <html style> */
   --glass-2: rgba(255, 255, 255, 0.08);
   --glass-3: rgba(255, 255, 255, 0.12);
   --glass-4: rgba(255, 255, 255, 0.14);

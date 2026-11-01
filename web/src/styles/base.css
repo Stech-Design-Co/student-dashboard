@@ -19,7 +19,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 /* Glass panel */
 .gl {
-  background: var(--glass);
+  background: var(--pane);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-panel);
   box-shadow: 0 1rem 4rem rgba(0, 0, 0, 0.45);
