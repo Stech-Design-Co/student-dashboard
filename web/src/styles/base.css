@@ -87,7 +87,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 .y  { background: var(--yellow); color: var(--yellow-ink); }
 .gn { background: var(--green);  color: var(--green-ink); }
 .n  { background: var(--gray);   color: var(--gray-ink); }
-.ev.ev, .wev.ev { background: rgba(255, 255, 255, 0.10); color: var(--text); border: 1px solid var(--line-3); }
+/* .evt = class/personal events (neutral glass); .ev is the chip shape class, hence the distinct name */
+.evt { background: rgba(255, 255, 255, 0.10); color: var(--text); border: 1px solid var(--line-3); }
 
 /* Page grid */
 .app {
@@ -114,3 +115,6 @@ ul { list-style: none; margin: 0; padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Assignments may grow with its Done section but never squeeze Exams out (PLAN §3). */
+.panel.assignments { flex: 0 1 auto; min-height: 0; max-height: 55%; }

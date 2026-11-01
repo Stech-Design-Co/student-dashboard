@@ -1,0 +1,27 @@
+import { motion } from 'motion/react'
+
+export interface UsageView { pct: number; col: string; reset: string }
+
+function Group({ label, v }: { label: string; v: UsageView }) {
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: '1.4rem', gap: '1.2rem' }}>
+        <span style={{ fontWeight: 500 }}>{label} · {v.pct}%</span>
+        <span style={{ fontSize: '1.2rem', color: 'var(--text-2)' }}>{v.reset}</span>
+      </div>
+      <div className="bar" aria-hidden="true">
+        <motion.div className="fill" style={{ width: `${v.pct}%`, background: v.col, transformOrigin: 'left center' }}
+          initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }} />
+      </div>
+    </div>
+  )
+}
+
+export function UsageBars({ session, weekly }: { session: UsageView; weekly: UsageView }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2.2rem' }}>
+      <Group label="Session" v={session} />
+      <Group label="Weekly" v={weekly} />
+    </div>
+  )
+}

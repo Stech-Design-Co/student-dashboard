@@ -1,0 +1,69 @@
+/* Assignment / exam rows */
+.row { display: flex; align-items: center; gap: 0.4rem; padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+/* To-do rows (wireframe .tr: no padding, the label carries the height) */
+.tr { display: flex; align-items: center; gap: 0.4rem; border-bottom: 1px solid var(--line); }
+.tr:last-child { border-bottom: 0; }
+
+.grip {
+  width: 1.8rem; height: 2.8rem; flex: none; border: 0; background: transparent; color: #5f6588;
+  cursor: grab; display: flex; align-items: center; justify-content: center; padding: 0;
+  border-radius: 0.5rem; margin-left: -0.4rem; transition: color 0.15s, background 0.15s;
+}
+.grip:hover, .grip:focus-visible { color: #c9cde6; background: var(--glass); }
+.grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gs { width: 1.4rem; flex: none; }
+/* Drag target wrapper: Motion owns onDrag* on motion.li, so HTML5 DnD lives one level down. */
+.ri { display: flex; align-items: center; gap: 0.4rem; flex: 1; min-width: 0; }
+
+.dr.dragging { opacity: 0.35; }
+.dr.over-up { box-shadow: inset 0 2px 0 var(--accent); }
+.dr.over-down { box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Due tag that doubles as the checkbox */
+.tk { position: relative; display: flex; align-items: center; gap: 1.2rem; flex: 1; min-width: 0; cursor: pointer; }
+.tk input { position: absolute; left: 0; top: 50%; width: 3.8rem; height: 2.4rem; margin: -1.2rem 0 0; opacity: 0; cursor: pointer; }
+.tg {
+  width: 3.8rem; height: 2.4rem; flex: none; border-radius: 0.7rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
+  transition: background 0.15s, color 0.15s;
+}
+.tk input:focus-visible + .tg { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tg.done { background: var(--accent); color: var(--accent-ink); }
+.tx { min-width: 0; }
+.tx .t1 { transition: color 0.2s; }
+.is-done .t1 { color: var(--text-dim); text-decoration: line-through; text-decoration-color: rgba(170, 176, 208, 0.6); }
+
+/* To-do checkbox */
+.cb { position: relative; display: flex; align-items: center; gap: 1rem; flex: 1; min-width: 0; min-height: 4rem; font-size: 1.4rem; cursor: pointer; }
+.cb input { position: absolute; left: 0; top: 50%; width: 1.8rem; height: 1.8rem; margin: -0.9rem 0 0; opacity: 0; cursor: pointer; }
+.cb .box {
+  width: 1.8rem; height: 1.8rem; flex: none; border-radius: 0.5rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.34); background: var(--glass);
+  display: flex; align-items: center; justify-content: center; transition: background 0.15s, border-color 0.15s;
+}
+.cb .box svg { opacity: 0; transition: opacity 0.15s; }
+.cb input:checked + .box { background: var(--accent); border-color: var(--accent); }
+.cb input:checked + .box svg { opacity: 1; }
+.cb input:focus-visible + .box { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cb .tx { transition: color 0.2s; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb.is-done .tx { color: var(--text-dim); text-decoration: line-through; text-decoration-color: rgba(170, 176, 208, 0.6); }
+
+/* Scroll areas and the Done section */
+.list-scroll { overflow-y: auto; min-height: 0; flex: 1; }
+.list-scroll.capped { flex: 0 1 auto; }
+.done-head {
+  display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.8rem 0 0.4rem; margin-top: 0.4rem;
+  border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text-2); cursor: pointer; text-align: left;
+}
+.done-head .h { margin: 0; }
+.done-head svg { transition: transform 0.2s; }
+.done-head[aria-expanded="true"] svg { transform: rotate(180deg); }
+.done-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 0.4rem; }
+.done-body { overflow: hidden; }
+
+/* Add task footer */
+.add { margin-top: auto; padding-top: 1.2rem; }
+.add label { display: block; font-size: 1.2rem; font-weight: 500; color: var(--text-2); margin-bottom: 0.5rem; }
+.add .fields { display: flex; gap: 0.8rem; }

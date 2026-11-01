@@ -46,7 +46,7 @@ export function resetText(iso: string, now: Date): string {
 export interface CalendarItem {
   id: string; title: string; subtitle: string
   startsAt: Date; endsAt: Date; allDay: boolean
-  cls: DueClass | 'ev'; done: boolean
+  cls: DueClass | 'evt'; done: boolean
   kind: 'assignment' | 'exam' | 'event'
 }
 
@@ -68,7 +68,7 @@ export function calendarItems(s: Snapshot, now: Date): CalendarItem[] {
   for (const ev of s.events) {
     const st = new Date(ev.startsAt), en = new Date(ev.endsAt)
     out.push({ id: ev.id, title: ev.title, subtitle: ev.allDay ? '' : fmtTimeRange(st, en), startsAt: st, endsAt: en,
-      allDay: ev.allDay, cls: 'ev', done: false, kind: 'event' })
+      allDay: ev.allDay, cls: 'evt', done: false, kind: 'event' })
   }
   return out.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
 }

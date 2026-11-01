@@ -1,2 +1,74 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { useRef, useState } from 'react'
+import { useDispatch, useSnapshot, useUi } from '../../data/DataProvider.tsx'
+import { uid } from '../../data/storage.ts'
+import type { Todo } from '../../data/types.ts'
+import { Check, Grip, Plus } from '../icons.tsx'
 import { Panel } from '../Panel.tsx'
-export function TodoPanel() { return <Panel title="To-do" grow><p className="t2">stub</p></Panel> }
+import { IconButton } from '../Segmented.tsx'
+import { DoneSection } from './DoneSection.tsx'
+import { useReorder } from './useReorder.ts'
+import './lists.css'
+
+const rowMotion = { initial: { opacity: 0, y: 4 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: 0.2 } }
+
+export function TodoPanel() {
+  const { todos } = useSnapshot(); const dispatch = useDispatch()
+  const { ui, setDoneOpen } = useUi()
+  const [draft, setDraft] = useState(''); const inputRef = useRef<HTMLInputElement>(null)
+  const open = todos.filter(t => t.status === 'todo').sort((a, b) => a.sortOrder - b.sortOrder)
+  const done = todos.filter(t => t.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+  const { rowClass, rowProps, gripProps } = useReorder(open.map(t => t.id), ids => dispatch({ type: 'todo.reorder', ids }))
+  const toggle = (t: Todo) => dispatch({ type: 'todo.setStatus', targetId: t.id, status: t.status === 'todo' ? 'completed' : 'todo' })
+
+  const add = () => {
+    const text = draft.trim(); if (!text) return
+    const todo: Todo = { id: uid(), text, status: 'todo', completedAt: null, sortOrder: 0, createdAt: new Date().toISOString(), source: 'manual' }
+    dispatch({ type: 'todo.add', todo }); setDraft(''); inputRef.current?.focus()
+  }
+
+  const box = (t: Todo, isDone: boolean) => (
+    <label className={isDone ? 'cb is-done' : 'cb'}>
+      <input type="checkbox" checked={isDone} onChange={() => toggle(t)} />
+      <span className="box"><Check size={12} stroke="var(--accent-ink)" strokeWidth={2.25} /></span>
+      <span className="tx">{t.text}</span>
+    </label>
+  )
+
+  return (
+    <Panel title="To-do" grow>
+      <div className="list-scroll">
+        <ul>
+          <AnimatePresence initial={false}>
+            {open.map((t, i) => (
+              <motion.li key={t.id} layout className={`tr dr ${rowClass(t.id)}`} {...rowMotion}>
+                <div className="ri" {...rowProps(t.id, i)}>
+                  <button type="button" className="grip" {...gripProps(t.id, i, t.text)}><Grip /></button>
+                  {box(t, false)}
+                </div>
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
+        <DoneSection count={done.length} open={ui.doneOpen.todos} onToggle={() => setDoneOpen('todos', !ui.doneOpen.todos)}>
+          <AnimatePresence initial={false}>
+            {done.map(t => (
+              <motion.li key={t.id} layout className="tr" {...rowMotion}>
+                <span className="gs" aria-hidden="true" />
+                {box(t, true)}
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </DoneSection>
+      </div>
+      <div className="add">
+        <label htmlFor="add-task">Add task</label>
+        <div className="fields">
+          <input id="add-task" ref={inputRef} type="text" className="gi" placeholder="New task" value={draft}
+            onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add() }} />
+          <IconButton label="Add task" onClick={add}><Plus /></IconButton>
+        </div>
+      </div>
+    </Panel>
+  )
+}
