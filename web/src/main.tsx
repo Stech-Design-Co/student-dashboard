@@ -6,10 +6,11 @@ import './styles/base.css'
 import { App } from './App.tsx'
 import { DataProvider } from './data/DataProvider.tsx'
 import { MockSource } from './data/mock/source.ts'
+import { HttpSource } from './data/http/source.ts'
 
-// The one place the data source is chosen. A future ApiSource implements the
-// same interface (src/data/source.ts); nothing else changes.
-const source = new MockSource()
+// The one place the data source is chosen (VITE_DATA_SOURCE=mock|http, default mock).
+// Both implement the same interface (src/data/source.ts); nothing else changes.
+const source = import.meta.env.VITE_DATA_SOURCE === 'http' ? new HttpSource() : new MockSource()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
