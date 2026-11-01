@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard: focus layout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#04050b}
+.alt{--accent:#ade5f7;--ink:#0a0c16;--paper:#eef1ff;--muted:#8d94b8;--line:rgba(255,255,255,.1);--glass:rgba(255,255,255,.055);--glass-b:rgba(255,255,255,.11);--blue:#6ab3f5;--red:#fc7a79;--yellow:#fcd072;--green:#68e4a7;--date:#8c9cff}
+.ag{display:grid;grid-template-columns:380px minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr);column-gap:20px;row-gap:18px;padding:28px 32px 80px;max-width:1440px;height:810px;margin:0 auto;box-sizing:border-box;position:relative}
+.ah{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:24px}
+.c1{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:16px;min-height:0}
+.c2{grid-column:2;grid-row:2;display:flex;min-height:0;min-width:0}
+.c3{grid-column:3;grid-row:2;display:flex;flex-direction:column;gap:16px;min-height:0}
+.gc{background:var(--glass);border:1px solid var(--glass-b);border-radius:28px;-webkit-backdrop-filter:blur(28px) saturate(1.3);backdrop-filter:blur(28px) saturate(1.3);box-shadow:0 20px 50px rgba(0,0,0,.35);box-sizing:border-box;min-width:0}
+.lb{font-size:12.5px;color:var(--muted)}
+.chip{font-size:11px;font-weight:500;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.chip.r{background:rgba(252,122,121,.16);color:var(--red)}.chip.y{background:rgba(252,208,114,.15);color:var(--yellow)}.chip.gn{background:rgba(104,228,167,.15);color:var(--green)}.chip.n{background:rgba(255,255,255,.08);color:#c4c9e4}
+.peek{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:24px;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.focus{position:relative;z-index:2;border-radius:28px;padding:22px 24px 20px;color:var(--ink);background:linear-gradient(170deg,rgba(246,248,255,.97) 0%,rgba(224,230,255,.93) 55%,rgba(196,207,255,.9) 100%);box-shadow:0 24px 60px rgba(20,40,160,.35),inset 0 1px 0 rgba(255,255,255,.9);display:flex;flex-direction:column;gap:6px}
+.focus .lb{color:#5d6383}
+.focus .chip.r{background:#fc7a79;color:#3d0e0b}.focus .chip.y{background:#fcd072;color:#3a2e00}.focus .chip.gn{background:#68e4a7;color:#0b3320}.focus .chip.n{background:rgba(10,12,22,.08);color:#3a3f5c}
+.pb{min-height:42px;padding:0 20px 0 16px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:500 14px/1 inherit;font-family:inherit;display:inline-flex;align-items:center;gap:10px;cursor:pointer;transition:transform .15s,background .15s}
+.pb:hover{background:#1a1e33}.pb:active{transform:scale(.97)}
+.li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.li:first-child{border-top:0}
+.n1{font-size:14px;font-weight:500}.n2{font-size:12px;color:var(--muted);margin-top:2px}
+.rc{position:relative;display:flex;align-items:center;gap:12px;min-height:40px;font-size:14px;cursor:pointer;border-top:1px solid var(--line)}
+.rc:first-child{border-top:0}
+.rc input{position:absolute;left:0;top:50%;width:20px;height:20px;margin:-10px 0 0;opacity:0;cursor:pointer}
+.rc .o{width:20px;height:20px;flex:none;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s}
+.rc .o svg{opacity:0;transition:opacity .15s}
+.rc input:checked+.o{background:var(--accent);border-color:var(--accent)}
+.rc input:checked+.o svg{opacity:1}
+.rc .tx{transition:color .2s}
+.rc input:checked~.tx{color:#6f7697;text-decoration:line-through}
+.rc input:focus-visible+.o{outline:2px solid var(--accent);outline-offset:2px}
+.strip{display:grid;grid-template-columns:44px repeat(7,minmax(0,1fr));gap:4px}
+.dp{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 0 9px;border-radius:999px;font-size:11px;color:var(--muted)}
+.dp b{font-size:19px;font-weight:400;color:#e8ebfb}
+.dp i{width:4px;height:4px;border-radius:50%;background:transparent}
+.dp i.on{background:#9aa3cc}
+.dp.today{background:var(--paper);color:#5d6383;box-shadow:0 10px 30px rgba(120,140,255,.35)}
+.dp.today b{color:var(--ink);font-weight:500}
+.dp.today i.on{background:var(--ink)}
+.grid{display:grid;grid-template-columns:44px repeat(7,minmax(0,1fr));column-gap:4px;flex:1;min-height:0}
+.dc{position:relative;border-radius:14px;background-image:linear-gradient(to bottom,rgba(255,255,255,.06) 1px,transparent 1px);background-size:100% calc(100% / 17)}
+.dc.today{background-color:rgba(255,255,255,.04)}
+.hr{position:absolute;right:6px;transform:translateY(-50%);font-size:10px;color:#6f7697;white-space:nowrap}
+.ev{position:absolute;left:1px;right:1px;border-radius:9px;padding:3px 5px;box-sizing:border-box;overflow:hidden;font-size:10px;line-height:1.25}
+.ev b{font-weight:600;letter-spacing:-.01em;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}
+.ev.r{background:rgba(252,122,121,.9);color:#3d0e0b}.ev.y{background:rgba(252,208,114,.92);color:#3a2e00}.ev.gn{background:rgba(104,228,167,.9);color:#0b3320}
+.dock{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:420px;max-width:calc(100% - 32px);display:flex;align-items:center;gap:6px;padding:5px 5px 5px 18px;box-sizing:border-box;border-radius:999px;background:rgba(236,240,255,.92);box-shadow:0 14px 40px rgba(40,60,200,.35),inset 0 1px 0 #fff;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.dock input{flex:1;min-width:0;border:0;background:transparent;font:400 14px inherit;font-family:inherit;color:var(--ink);outline:none;height:34px}
+.dock input::placeholder{color:#6d7393}
+.dock button{width:34px;height:34px;flex:none;border:0;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.dock:focus-within{box-shadow:0 14px 40px rgba(40,60,200,.45),0 0 0 2px rgba(140,156,255,.8)}
+.tk{position:relative;display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}
+.tk input{position:absolute;left:0;top:50%;width:38px;height:24px;margin:-12px 0 0;opacity:0;cursor:pointer}
+.tg{width:38px;height:24px;flex:none;box-sizing:border-box;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;transition:background .15s,color .15s}
+.tg.r{background:rgba(252,122,121,.18);color:var(--red)}.tg.y{background:rgba(252,208,114,.16);color:var(--yellow)}.tg.gn{background:rgba(104,228,167,.16);color:var(--green)}.tg.n{background:rgba(255,255,255,.09);color:#c4c9e4}
+.tg svg{display:none}
+.tk input:checked+.tg{background:var(--accent);color:var(--ink)}
+.tk input:checked+.tg .d{display:none}
+.tk input:checked+.tg svg{display:block}
+.tk input:checked~.tx .n1{color:#6f7697;text-decoration:line-through}
+.tk input:focus-visible+.tg{outline:2px solid var(--accent);outline-offset:2px}
+.tx{min-width:0}
+.tx .n1,.tx .n2{display:block}
+.ftg{width:38px;height:24px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.ftg.r{background:#fc7a79;color:#3d0e0b}.ftg.y{background:#fcd072;color:#3a2e00}.ftg.gn{background:#68e4a7;color:#0b3320}.ftg.n{background:rgba(10,12,22,.08);color:#3a3f5c}
+.li{justify-content:flex-start!important;gap:4px!important}
+.tr{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line)}
+.tr:first-child{border-top:0}
+.tr .rc{border-top:0;flex:1;min-width:0}
+.grip{width:18px;height:28px;flex:none;border:0;background:transparent;color:#5c6286;cursor:grab;display:flex;align-items:center;justify-content:center;padding:0;border-radius:6px;margin-left:-4px;transition:color .15s,background .15s}
+.grip:hover,.grip:focus-visible{color:#c4c9e4;background:rgba(255,255,255,.06)}
+.grip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.gs{width:14px;flex:none}
+.scr{overflow-y:auto;min-height:0;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);padding-bottom:20px}
+.dr.dragging{opacity:.35}
+.dr.over-up{box-shadow:inset 0 2px 0 var(--accent)}
+.dr.over-down{box-shadow:inset 0 -2px 0 var(--accent)}
+.focus.over-up,.focus.over-down{box-shadow:0 0 0 2px var(--accent),0 24px 60px rgba(20,40,160,.35)}
+.peek.over-up,.peek.over-down{border-color:var(--accent)}
+.fd{animation:fd .35s ease}
+@keyframes fd{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.fd{animation:none}}
+@media (max-width:1100px){.ag{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}.c1,.c2,.c3,.ah{grid-column:auto;grid-row:auto}.c2{min-height:520px}.dock{position:fixed}}
+</style>
+</helmet>
+<div class="alt" style="min-height:810px;background:radial-gradient(900px 520px at 46% 112%,rgba(170,186,255,.38),transparent 70%),radial-gradient(1100px 640px at 50% 92%,#1d33a8,transparent 72%),radial-gradient(700px 420px at 92% 30%,rgba(45,70,190,.35),transparent 70%),linear-gradient(180deg,#03040a 0%,#05081a 45%,#0b1450 100%);color:#e8ebfb;font-family:'Geist',system-ui,sans-serif;color-scheme:dark">
+<main class="ag">
+
+<header class="ah">
+<div>
+<h1 style="margin:0;font-size:34px;font-weight:500;letter-spacing:-.02em;line-height:1.1">{{greeting}}</h1>
+<div style="margin-top:4px;font-size:22px;font-weight:300;letter-spacing:-.01em;color:var(--date)">{{dueLine}}</div>
+</div>
+</header>
+
+<div class="c1">
+<div style="display:flex;flex-direction:column">
+<div class="peek" style="margin:0 14px -26px;padding:13px 20px 38px">
+<span style="display:flex;align-items:center;gap:10px"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="2.2"></circle><circle cx="10" cy="10" r="7.5" fill="none" stroke="#eef1ff" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="{{doneDash}}" transform="rotate(-90 10 10)"></circle></svg>Assignments this week</span>
+<span style="font-weight:500">{{doneCount}} of {{total}} done</span>
+</div>
+<sc-if value="{{hasFocus}}" hint-placeholder-val="{{true}}">
+<article class="focus fd {{focusDrop.rowCls}}" onDragOver="{{focusDrop.onDragOver}}" onDrop="{{focusDrop.onDrop}}">
+<div style="display:flex;justify-content:space-between;align-items:center"><span class="lb">Today’s focus</span><span class="ftg {{focus.st}}">{{focus.d}}</span></div>
+<h2 style="margin:14px 0 0;font-size:30px;font-weight:500;letter-spacing:-.025em;line-height:1.1">{{focus.name}}</h2>
+<p style="margin:0;font-size:14px;color:#40465f">{{focus.course}} · due {{focus.due}}</p>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:26px">
+<button class="pb" onClick="{{completeFocus}}"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"></circle><path d="M6.8 10.2l2.2 2.2 4.2-4.6"></path></svg>Mark done</button>
+<span class="lb" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"></circle><path d="M10 6v4.2l2.6 1.6"></path></svg>{{focus.time}}</span>
+</div>
+</article>
+</sc-if>
+<sc-if value="{{noFocus}}" hint-placeholder-val="{{false}}">
+<article class="focus fd" style="min-height:206px;justify-content:center;align-items:center;text-align:center">
+<h2 style="margin:0;font-size:24px;font-weight:500;letter-spacing:-.02em">All caught up</h2>
+<p style="margin:0;font-size:14px;color:#40465f">Every assignment this week is done.</p>
+<button class="pb" style="margin-top:14px" onClick="{{resetDone}}">Undo all</button>
+</article>
+</sc-if>
+<div class="peek {{nextDrop.rowCls}}" style="margin:-26px 14px 0;padding:38px 20px 13px;justify-content:flex-start" onDragOver="{{nextDrop.onDragOver}}" onDrop="{{nextDrop.onDrop}}">
+<span class="lb">Next up</span><span style="font-weight:500">{{nextName}}</span>
+</div>
+</div>
+
+<section class="gc" style="padding:16px 20px 8px;flex:1;min-height:0;display:flex;flex-direction:column">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px"><h2 style="margin:0;font-size:15px;font-weight:500">Later this week</h2><span class="lb">{{laterCount}} left</span></div>
+<div style="overflow-y:auto;min-height:0">
+<sc-for list="{{later}}" as="a" hint-placeholder-count="3">
+<div class="li dr {{a.rowCls}}" draggable="true" onDragStart="{{a.onDragStart}}" onDragOver="{{a.onDragOver}}" onDrop="{{a.onDrop}}" onDragEnd="{{a.onDragEnd}}"><button class="grip" aria-label="Reorder {{a.name}}, use arrow keys" onKeyDown="{{a.onGripKey}}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 5h10M3 8h10M3 11h10"></path></svg></button><label class="tk"><input type="checkbox" checked="{{a.checked}}" onChange="{{a.complete}}"><span class="tg {{a.st}}"><span class="d">{{a.d}}</span><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"></path></svg></span><span class="tx"><span class="n1">{{a.name}}</span><span class="n2">{{a.course}} · {{a.short}}</span></span></label></div>
+</sc-for>
+</div>
+</section>
+</div>
+
+<section class="c2 gc" style="padding:20px 20px 16px;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between;align-items:baseline">
+<div style="display:flex;align-items:baseline;gap:12px"><h2 style="margin:0;font-size:15px;font-weight:500">This week</h2><span class="lb">Oct 25 – 31</span></div>
+<div style="display:flex;gap:6px">
+<button aria-label="Previous week" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--glass-b);background:transparent;color:#c4c9e4;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<button aria-label="Next week" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--glass-b);background:transparent;color:#c4c9e4;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+</div>
+</div>
+<div class="strip">
+<div></div>
+<div class="dp">S<b>25</b><i></i></div>
+<div class="dp today">M<b>26</b><i></i></div>
+<div class="dp">T<b>27</b><i class="on"></i></div>
+<div class="dp">W<b>28</b><i class="on"></i></div>
+<div class="dp">T<b>29</b><i class="on"></i></div>
+<div class="dp">F<b>30</b><i class="on"></i></div>
+<div class="dp">S<b>31</b><i class="on"></i></div>
+</div>
+<div class="grid">
+<div style="position:relative">
+<div class="hr" style="top:0%">7 AM</div><div class="hr" style="top:11.765%">9 AM</div><div class="hr" style="top:23.529%">11 AM</div><div class="hr" style="top:35.294%">1 PM</div><div class="hr" style="top:47.059%">3 PM</div><div class="hr" style="top:58.824%">5 PM</div><div class="hr" style="top:70.588%">7 PM</div><div class="hr" style="top:82.353%">9 PM</div><div class="hr" style="top:94.118%">11 PM</div>
+</div>
+<div class="dc"></div>
+<div class="dc today"></div>
+<div class="dc"><div class="ev r" style="top:94.118%;height:5.882%"><b>Lab report</b></div></div>
+<div class="dc"><div class="ev r" style="top:58.824%;height:5.882%"><b>Problem set 7</b></div></div>
+<div class="dc"><div class="ev y" style="top:17.647%;height:8.824%"><b>Midterm</b><span>10–11:30 AM</span></div></div>
+<div class="dc"><div class="ev y" style="top:94.118%;height:5.882%"><b>Essay draft</b></div></div>
+<div class="dc"><div class="ev gn" style="top:17.647%;height:5.882%"><b>Quiz 4</b></div></div>
+</div>
+</section>
+
+<div class="c3">
+<section class="gc" style="padding:16px 20px;display:flex;align-items:center;gap:16px">
+<div style="position:relative;width:84px;height:84px;flex:none">
+<svg viewBox="0 0 84 84" width="84" height="84" role="img" aria-label="Session usage {{sessionPct}} percent on the outer ring, weekly usage {{weeklyPct}} percent on the inner ring">
+<g transform="rotate(-90 42 42)">
+<circle cx="42" cy="42" r="38" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"></circle>
+<circle cx="42" cy="42" r="38" fill="none" stroke="{{sessionCol}}" stroke-width="5" stroke-linecap="round" stroke-dasharray="{{sessionDash}}"></circle>
+<circle cx="42" cy="42" r="30" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"></circle>
+<circle cx="42" cy="42" r="30" fill="none" stroke="{{weeklyCol}}" stroke-width="5" stroke-linecap="round" stroke-dasharray="{{weeklyDash}}"></circle>
+</g>
+</svg>
+<div aria-hidden="true" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"><span style="font-size:17px;font-weight:500">{{sessionPct}}%</span><span style="font-size:9.5px;color:var(--muted);margin-top:3px">session</span></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+<h2 style="margin:0;font-size:15px;font-weight:500">Claude usage</h2>
+<span style="font-size:13px;display:flex;align-items:center;gap:7px"><i style="width:7px;height:7px;border-radius:50%;flex:none;background:{{sessionCol}}"></i><span>Session {{sessionPct}}% <span class="lb">· 2h</span></span></span>
+<span style="font-size:13px;display:flex;align-items:center;gap:7px"><i style="width:7px;height:7px;border-radius:50%;flex:none;background:{{weeklyCol}}"></i><span>Weekly {{weeklyPct}}% <span class="lb">· Fri</span></span></span>
+</div>
+</section>
+<section class="gc" style="padding:16px 20px 10px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px"><h2 style="margin:0;font-size:15px;font-weight:500">Exams</h2><span class="lb">3 upcoming</span></div>
+<div class="li"><span class="gs" aria-hidden="true"></span><label class="tk"><input type="checkbox"><span class="tg y"><span class="d">3d</span><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"></path></svg></span><span class="tx"><span class="n1">Midterm</span><span class="n2">Calculus · Thu, Oct 29</span></span></label></div>
+<div class="li"><span class="gs" aria-hidden="true"></span><label class="tk"><input type="checkbox"><span class="tg gn"><span class="d">5d</span><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"></path></svg></span><span class="tx"><span class="n1">Quiz 4</span><span class="n2">Physics · Sat, Oct 31</span></span></label></div>
+<div class="li"><span class="gs" aria-hidden="true"></span><label class="tk"><input type="checkbox"><span class="tg n"><span class="d">15d</span><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"></path></svg></span><span class="tx"><span class="n1">Final exam</span><span class="n2">Physics · Tue, Nov 10</span></span></label></div>
+</section>
+<section class="gc" style="padding:16px 20px 10px;flex:1;min-height:0;display:flex;flex-direction:column">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px"><h2 style="margin:0;font-size:15px;font-weight:500">To-do</h2><span class="lb">{{todoLeft}} open</span></div>
+<div class="scr">
+<sc-for list="{{todos}}" as="t" hint-placeholder-count="5">
+<div class="tr dr {{t.rowCls}}" draggable="true" onDragStart="{{t.onDragStart}}" onDragOver="{{t.onDragOver}}" onDrop="{{t.onDrop}}" onDragEnd="{{t.onDragEnd}}"><button class="grip" aria-label="Reorder {{t.text}}, use arrow keys" onKeyDown="{{t.onGripKey}}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 5h10M3 8h10M3 11h10"></path></svg></button><label class="rc"><input type="checkbox" checked="{{t.done}}" onChange="{{t.toggle}}"><span class="o"><svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="#0a0c16" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"></path></svg></span><span class="tx">{{t.text}}</span></label></div>
+</sc-for>
+</div>
+</section>
+</div>
+
+<form class="dock" onSubmit="{{addTask}}">
+<label for="alt-add" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Add a task</label>
+<input id="alt-add" type="text" placeholder="Add a task…" value="{{draft}}" onChange="{{onDraft}}">
+<button type="submit" aria-label="Add task"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</form>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"sessionPct":{"editor":"range","min":0,"max":100,"step":1,"default":42,"unit":"%","section":"Usage"},"weeklyPct":{"editor":"range","min":0,"max":100,"step":1,"default":82,"unit":"%","section":"Usage"},"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const p = this.props;
+const h = new Date().getHours();
+const sp = Math.max(0, Math.min(100, Math.round(p.sessionPct ?? 42)));
+const wp = Math.max(0, Math.min(100, Math.round(p.weeklyPct ?? 82)));
+// Blue under 75%, yellow 75-90%, red above 90%
+const col = (v) => v > 90 ? '#fc7a79' : v >= 75 ? '#fcd072' : '#6ab3f5';
+const dash = (r, pct) => { const C = 2 * Math.PI * r; return (C * pct / 100).toFixed(1) + ' ' + C.toFixed(1); };
+// Sample assignments, soonest first; status: r <=2d, y <=4d, gn 5-6d, n 7d+
+const all = [
+{ id: 1, name: 'Lab report', d: '1d', course: 'Physics', due: 'Tue, Oct 27 at 11:59 PM', short: 'Tue, Oct 27', left: 'in 1d', st: 'r', time: 'Due tomorrow', next: 'Lab report · Tue' },
+{ id: 2, name: 'Problem set 7', d: '2d', course: 'Calculus', due: 'Wed, Oct 28 at 5:00 PM', short: 'Wed, Oct 28', left: 'in 2d', st: 'r', time: 'Due in 2 days', next: 'Problem set 7 · Wed' },
+{ id: 3, name: 'Essay draft', d: '4d', course: 'Writing', due: 'Fri, Oct 30 at 11:59 PM', short: 'Fri, Oct 30', left: 'in 4d', st: 'y', time: 'Due in 4 days', next: 'Essay draft · Fri' },
+{ id: 4, name: 'Project milestone', d: '7d', course: 'Design', due: 'Mon, Nov 2', short: 'Mon, Nov 2', left: 'in 7d', st: 'n', time: 'Due in 7 days', next: 'Project milestone · Nov 2' },
+{ id: 5, name: 'Reading response', d: '9d', course: 'Writing', due: 'Wed, Nov 4', short: 'Wed, Nov 4', left: 'in 9d', st: 'n', time: 'Due in 9 days', next: 'Reading response · Nov 4' }
+];
+const done = s.done || [];
+// Drag-to-reorder: drop onto a row to take its slot; arrow keys on the grip move one step
+const moveTo = (list, id, to) => { const arr = list.slice(); const from = arr.findIndex((x) => x.id === id); const [x] = arr.splice(from, 1); arr.splice(to, 0, x); return arr; };
+const clear = { dragList: null, dragId: null, overId: null };
+const dnd = (key, list, setList) => {
+const from = s.dragList === key ? list.findIndex((x) => x.id === s.dragId) : -1;
+return list.map((it, i) => ({ ...it,
+rowCls: from < 0 ? '' : it.id === s.dragId ? 'dragging' : it.id === s.overId ? (from < i ? 'over-down' : 'over-up') : '',
+onDragStart: (e) => { try { e.dataTransfer.setData('text/plain', String(it.id)); e.dataTransfer.effectAllowed = 'move'; } catch (_) {} this.setState({ dragList: key, dragId: it.id, overId: null }); },
+onDragOver: (e) => { const st = this.state || {}; if (st.dragList !== key) return; e.preventDefault(); if (st.overId !== it.id) this.setState({ overId: it.id }); },
+onDrop: (e) => { e.preventDefault(); const st = this.state || {}; if (st.dragList === key && st.dragId !== it.id) setList(moveTo(list, st.dragId, i)); this.setState(clear); },
+onDragEnd: () => this.setState(clear),
+onGripKey: (e) => { if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); setList(moveTo(list, it.id, i - 1)); } if (e.key === 'ArrowDown' && i < list.length - 1) { e.preventDefault(); setList(moveTo(list, it.id, i + 1)); } }
+}));
+};
+// Your order decides the focus: the first open assignment is the focus card, the second is "Next up"
+const assign = s.assign || all;
+const open = assign.filter((a) => !done.includes(a.id));
+const openD = dnd('assign', open, (arr) => this.setState({ assign: arr.concat(assign.filter((a) => done.includes(a.id))) }));
+const noDrop = { rowCls: '', onDragOver: () => {}, onDrop: () => {} };
+const focus = open[0] || null;
+const todos = s.todos || [
+{ id: 1, text: 'Reply to advisor email', done: false },
+{ id: 2, text: 'Book lab slot', done: false },
+{ id: 3, text: 'Laundry', done: false },
+{ id: 4, text: 'Renew library books', done: false },
+{ id: 5, text: 'Pay phone bill', done: true }
+];
+const soon = all.filter((a) => a.st === 'r' || a.st === 'y').length;
+return {
+greeting: h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening',
+dueLine: soon + ' deadlines in the next 4 days',
+sessionPct: sp, weeklyPct: wp, sessionCol: col(sp), weeklyCol: col(wp),
+sessionDash: dash(38, sp), weeklyDash: dash(31, wp),
+total: all.length, doneCount: done.length, doneDash: dash(7.5, done.length / all.length * 100),
+hasFocus: !!focus, noFocus: !focus,
+focus: focus || all[0],
+nextName: open[1] ? open[1].next : 'Nothing after this',
+later: openD.slice(2).map((a) => ({ ...a, checked: false, complete: () => this.setState({ done: [...done, a.id] }) })),
+focusDrop: openD[0] || noDrop, nextDrop: openD[1] || noDrop,
+laterCount: Math.max(0, open.length - 2),
+completeFocus: () => { if (focus) this.setState({ done: [...done, focus.id] }); },
+resetDone: () => this.setState({ done: [] }),
+todos: dnd('todo', todos, (arr) => this.setState({ todos: arr })).map((t) => ({ ...t, toggle: () => this.setState({ todos: todos.map((x) => x.id === t.id ? { ...x, done: !x.done } : x) }) })),
+todoLeft: todos.filter((t) => !t.done).length,
+draft: s.draft ?? '',
+onDraft: (e) => this.setState({ draft: e.target.value }),
+addTask: (e) => {
+e.preventDefault();
+const t = (s.draft || '').trim();
+if (!t) return;
+this.setState({ todos: [...todos, { id: Date.now(), text: t, done: false }], draft: '' });
+}
+};
+}
+}
+</script>
+</body>
+</html>
