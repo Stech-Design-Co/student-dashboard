@@ -1,0 +1,16 @@
+{
+  "windows": [
+    {
+      "kind": "five_hour",
+      "percentUsed": 42,
+      "resetsAt": "2026-11-01T21:00:00-04:00"
+    },
+    {
+      "kind": "seven_day",
+      "percentUsed": 82,
+      "resetsAt": "2026-11-06T09:00:00-05:00"
+    }
+  ],
+  "updatedAt": "2026-11-01T18:04:00-04:00",
+  "source": "mock"
+}

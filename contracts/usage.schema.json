@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sid.local/dashboard/usage.schema.json",
+  "type": "object",
+  "required": ["windows", "updatedAt", "source"],
+  "additionalProperties": false,
+  "properties": {
+    "windows": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": {
+        "type": "object", "required": ["kind", "percentUsed", "resetsAt"], "additionalProperties": false,
+        "properties": {
+          "kind": { "enum": ["five_hour", "seven_day"] },
+          "percentUsed": { "type": "number", "minimum": 0, "maximum": 100 },
+          "resetsAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"}
+        }
+      }
+    },
+    "updatedAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"}, "source": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/source"}
+  }
+}

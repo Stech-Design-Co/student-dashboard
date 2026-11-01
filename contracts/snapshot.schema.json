@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sid.local/dashboard/snapshot.schema.json",
+  "type": "object",
+  "required": ["generatedAt", "assignments", "exams", "events", "todos", "usage"],
+  "additionalProperties": false,
+  "properties": {
+    "generatedAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"},
+    "assignments": { "type": "array", "items": { "$ref": "https://sid.local/dashboard/assignment.schema.json" } },
+    "exams": { "type": "array", "items": { "$ref": "https://sid.local/dashboard/exam.schema.json" } },
+    "events": { "type": "array", "items": { "$ref": "https://sid.local/dashboard/event.schema.json" } },
+    "todos": { "type": "array", "items": { "$ref": "https://sid.local/dashboard/todo.schema.json" } },
+    "usage": { "$ref": "https://sid.local/dashboard/usage.schema.json" }
+  }
+}

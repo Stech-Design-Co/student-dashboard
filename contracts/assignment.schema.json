@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sid.local/dashboard/assignment.schema.json",
+  "type": "object",
+  "required": ["id", "title", "course", "dueAt", "status", "completedAt", "sortOrder", "source"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"}, "title": { "type": "string" }, "course": { "type": "string" },
+    "dueAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"}, "status": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"}, "completedAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"},
+    "sortOrder": { "type": "integer", "minimum": 0 }, "source": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/source"},
+    "url": { "type": ["string", "null"] }
+  }
+}

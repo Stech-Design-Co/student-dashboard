@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sid.local/dashboard/mutation.schema.json",
+  "type": "object",
+  "required": ["mid", "at", "type"],
+  "properties": { "mid": { "type": "string", "minLength": 1 }, "at": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"} },
+  "oneOf": [
+    { "properties": { "type": { "const": "assignment.setStatus" }, "targetId": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"}, "status": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"} }, "required": ["targetId", "status"] },
+    { "properties": { "type": { "const": "assignment.reorder" }, "ids": { "type": "array", "items": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"} } }, "required": ["ids"] },
+    { "properties": { "type": { "const": "exam.setStatus" }, "targetId": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"}, "status": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"} }, "required": ["targetId", "status"] },
+    { "properties": { "type": { "const": "todo.add" }, "todo": { "$ref": "https://sid.local/dashboard/todo.schema.json" } }, "required": ["todo"] },
+    { "properties": { "type": { "const": "todo.setStatus" }, "targetId": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"}, "status": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"} }, "required": ["targetId", "status"] },
+    { "properties": { "type": { "const": "todo.reorder" }, "ids": { "type": "array", "items": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"} } }, "required": ["ids"] }
+  ]
+}

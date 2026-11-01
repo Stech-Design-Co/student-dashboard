@@ -1,0 +1,7 @@
+{
+  "mid": "3f2c0a44-1b6e-4a7a-9d2e-0c1b2a3d4e5f",
+  "at": "2026-11-01T18:05:12-04:00",
+  "type": "assignment.setStatus",
+  "targetId": "as-1",
+  "status": "completed"
+}

@@ -1,0 +1,30 @@
+/* 1rem = 10 wireframe px. The wireframe is 1440x810; divide any px by 10 for rem.
+   Root scale: 10px at <=1920 wide (wireframe scale), up to 12.5px at 2560 (1.25x). */
+:root {
+  color-scheme: dark;
+  --bg: #040509;
+  --text: #eceefb;
+  --text-2: #aab0d0;
+  --text-3: #7d83a6;
+  --text-dim: #8d93b5;
+  --glass: rgba(255, 255, 255, 0.06);
+  --glass-2: rgba(255, 255, 255, 0.08);
+  --glass-3: rgba(255, 255, 255, 0.12);
+  --glass-4: rgba(255, 255, 255, 0.14);
+  --line: rgba(255, 255, 255, 0.12);
+  --line-2: rgba(255, 255, 255, 0.13);
+  --line-3: rgba(255, 255, 255, 0.18);
+  --accent: #ade5f7;
+  --accent-ink: #0c0f1e;
+  --red: #fc7a79;    --red-ink: #3d0e0b;
+  --yellow: #fcd072; --yellow-ink: #3a2e00;
+  --green: #68e4a7;  --green-ink: #0b3320;
+  --gray: rgba(255, 255, 255, 0.14); --gray-ink: #dfe2f5;
+  --blue: #6ab3f5;
+  --radius-panel: 2rem;
+  --radius-control: 1rem;
+  --radius-cell: 0.6rem;
+  --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html { font-size: clamp(10px, 0.5208vw, 12.5px); }

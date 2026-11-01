@@ -1,0 +1,67 @@
+{
+  "generatedAt": "2026-11-01T18:04:00-04:00",
+  "assignments": [
+    {
+      "id": "as-1",
+      "title": "Lab report",
+      "course": "Physics",
+      "dueAt": "2026-11-02T23:59:00-05:00",
+      "status": "todo",
+      "completedAt": null,
+      "sortOrder": 0,
+      "source": "mock",
+      "url": null
+    }
+  ],
+  "exams": [
+    {
+      "id": "ex-1",
+      "title": "Midterm",
+      "course": "Calculus",
+      "startsAt": "2026-11-04T10:00:00-05:00",
+      "endsAt": "2026-11-04T11:30:00-05:00",
+      "location": null,
+      "status": "todo",
+      "completedAt": null,
+      "source": "mock"
+    }
+  ],
+  "events": [
+    {
+      "id": "ev-phys-2026-11-03",
+      "title": "Physics lecture",
+      "startsAt": "2026-11-03T09:05:00-05:00",
+      "endsAt": "2026-11-03T09:55:00-05:00",
+      "allDay": false,
+      "kind": "class",
+      "source": "mock"
+    }
+  ],
+  "todos": [
+    {
+      "id": "td-5",
+      "text": "Pay phone bill",
+      "status": "completed",
+      "completedAt": "2026-10-31T18:20:00-04:00",
+      "sortOrder": 4,
+      "createdAt": "2026-10-29T09:00:00-04:00",
+      "source": "mock"
+    }
+  ],
+  "usage": {
+    "windows": [
+      {
+        "kind": "five_hour",
+        "percentUsed": 42,
+        "resetsAt": "2026-11-01T21:00:00-04:00"
+      },
+      {
+        "kind": "seven_day",
+        "percentUsed": 82,
+        "resetsAt": "2026-11-06T09:00:00-05:00"
+      }
+    ],
+    "updatedAt": "2026-11-01T18:04:00-04:00",
+    "source": "mock"
+  }
+}

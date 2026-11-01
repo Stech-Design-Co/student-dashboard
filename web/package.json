@@ -1,0 +1,28 @@
+{
+  "name": "student-dashboard-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "contracts:check": "node scripts/contracts-check.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "dependencies": {
+    "motion": "^12.43.0",
+    "react": "^19.1.10",
+    "react-dom": "^19.1.10"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "ajv": "^8.17.0",
+    "ajv-formats": "^3.0.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.7"
+  }
+}

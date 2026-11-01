@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sid.local/dashboard/exam.schema.json",
+  "type": "object",
+  "required": ["id", "title", "course", "startsAt", "endsAt", "location", "status", "completedAt", "source"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"}, "title": { "type": "string" }, "course": { "type": "string" },
+    "startsAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"}, "endsAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"}, "location": { "type": ["string", "null"] },
+    "status": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"}, "completedAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"}, "source": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/source"}
+  }
+}

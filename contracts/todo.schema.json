@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sid.local/dashboard/todo.schema.json",
+  "type": "object",
+  "required": ["id", "text", "status", "completedAt", "sortOrder", "createdAt", "source"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"}, "text": { "type": "string" }, "status": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"}, "completedAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"},
+    "sortOrder": { "type": "integer", "minimum": 0 }, "createdAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"}, "source": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/source"}
+  }
+}

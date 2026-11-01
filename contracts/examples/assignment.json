@@ -1,0 +1,11 @@
+{
+  "id": "as-1",
+  "title": "Lab report",
+  "course": "Physics",
+  "dueAt": "2026-11-02T23:59:00-05:00",
+  "status": "todo",
+  "completedAt": null,
+  "sortOrder": 0,
+  "source": "mock",
+  "url": null
+}

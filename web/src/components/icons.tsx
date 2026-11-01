@@ -1,0 +1,14 @@
+// SVG paths lifted verbatim from reference/main-layout.dc.html.
+import type { SVGProps } from 'react'
+type P = SVGProps<SVGSVGElement> & { size?: number }
+const base = (size: number): SVGProps<SVGSVGElement> => ({ width: size, height: size, fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', 'aria-hidden': true })
+
+export const ChevronLeft = ({ size = 16, ...p }: P) => <svg viewBox="0 0 24 24" strokeWidth={1.75} strokeLinejoin="round" {...base(size)} {...p}><path d="M15 5l-7 7 7 7" /></svg>
+export const ChevronRight = ({ size = 16, ...p }: P) => <svg viewBox="0 0 24 24" strokeWidth={1.75} strokeLinejoin="round" {...base(size)} {...p}><path d="M9 5l7 7-7 7" /></svg>
+export const ChevronDown = ({ size = 14, ...p }: P) => <svg viewBox="0 0 24 24" strokeWidth={1.75} strokeLinejoin="round" {...base(size)} {...p}><path d="M5 9l7 7 7-7" /></svg>
+export const Plus = ({ size = 16, ...p }: P) => <svg viewBox="0 0 24 24" strokeWidth={1.75} {...base(size)} {...p}><path d="M12 5v14M5 12h14" /></svg>
+export const Grip = ({ size = 14, ...p }: P) => <svg viewBox="0 0 16 16" strokeWidth={1.5} {...base(size)} {...p}><path d="M3 5h10M3 8h10M3 11h10" /></svg>
+export const Check = ({ size = 13, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={2.4} strokeLinejoin="round" {...base(size)} {...p}><path d="M4.5 10.5l3.5 3.5 7.5-8" /></svg>
+export const BarsIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.6} {...base(size)} {...p}><rect x="2.5" y="7.5" width="15" height="5" rx="2.5" /><path d="M5 10h5.5" /></svg>
+export const GaugeIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.5} {...base(size)} {...p}><path d="M1.5 14H5M2.6 9.8l3.1 1.7M5.8 6.6l1.7 3.1M10 5.5V9M14.2 6.6l-1.7 3.1M17.4 9.8l-3.1 1.7M18.5 14H15" /></svg>
+export const RingsIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.6} {...base(size)} {...p}><circle cx="10" cy="10" r="7.5" /><circle cx="10" cy="10" r="3.75" /></svg>
