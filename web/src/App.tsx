@@ -23,6 +23,9 @@ const PAGES = [
   { id: 'emails' as const, icon: <MailIcon />, ariaLabel: 'Email Highlights' },
   { id: 'planner' as const, icon: <PlannerIcon />, ariaLabel: 'Daily task order planner' },
 ]
+/** Column props: a saved split adds .split-set and --split (the upper panel's share); otherwise CSS defaults apply. */
+const col = (cls: string, split: number | null) =>
+  split === null ? { className: cls } : { className: `${cls} split-set`, style: { ['--split' as string]: String(split) } }
 const LEAVE_MS = 170 // the .leaving fade in base.css (.14s) plus a frame or two, so it ends before the swap
 
 export function App() {
@@ -59,10 +62,9 @@ export function App() {
       </header>
       {shown === 'home' ? (
         <div className={leaving ? 'page home leaving' : 'page home'}>
-          <div className={ui.leftSplit === null ? 'lc' : 'lc split-set'} style={ui.leftSplit === null ? undefined : { ['--split' as string]: `${ui.leftSplit}%` }}><AssignmentsPanel /><Splitter /><ExamsPanel /></div>
-          <div className="cc"><CalendarPanel /><EmailPanel /></div>
-          <div className="ac"><AgendaPanel /></div>
-          <aside className="rc"><UsagePanel /><TodoPanel /></aside>
+          <div {...col('lc', ui.leftSplit)}><AssignmentsPanel /><Splitter k="leftSplit" label="Resize assignments and exams" /><ExamsPanel /></div>
+          <div {...col('cc', ui.centerSplit)}><CalendarPanel /><Splitter k="centerSplit" label="Resize calendar and email highlights" /><EmailPanel /></div>
+          <aside {...col('rc', ui.rightSplit)}><UsagePanel /><AgendaPanel /><Splitter k="rightSplit" label="Resize agenda and to-do" /><TodoPanel /></aside>
         </div>
       ) : <div className="page blank" aria-label={PAGES.find(x => x.id === shown)?.ariaLabel} />}
       {ui.theme === 'liquid' && <LiquidFx />}
