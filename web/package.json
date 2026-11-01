@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -p .",
     "contracts:check": "node scripts/contracts-check.mjs",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "api:seed": "node scripts/api-seed.mjs"
   },
   "dependencies": {
     "motion": "^12.43.0",
