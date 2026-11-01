@@ -4,6 +4,10 @@ Sid's desktop dashboard: week-first calendar, assignments, exams, to-dos and Cla
 "Dashboard Wireframes" design canvas (source in `reference/`). `PLAN.md` is the build plan and the brief
 every sub-agent followed. Decisions and status live in the vault note (`vault-changes/Projects/student-dashboard.md`).
 
+## Status and running
+
+`STATUS.md` shows the phase we are in. `DEV.md` is the step-by-step for a local dev server.
+
 ## Run
 
 ```bash

@@ -29,7 +29,7 @@
   --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-html { font-size: clamp(10px, 0.5208vw, 12.5px); }
+html { font-size: clamp(10px, 0.5208vw, 12.5px); --gi: 1; }
 
 /* Themes: one block each, switched by data-theme on <html>. Accent is set separately. */
 [data-theme="graphite"] {
@@ -67,4 +67,22 @@ html { font-size: clamp(10px, 0.5208vw, 12.5px); }
   --glow-1: #111111; --glow-2: #0d0d0d; --glow-3: #101010; --glow-4: #0b0b0b;
   --text: #ededed; --text-2: #a2a2a2; --text-3: #767676; --text-dim: #8c8c8c;
   --blue: #8cb4d8;
+}
+[data-theme="pine"] {
+  --bg: #050806;
+  --glow-1: #0f2416; --glow-2: #0b1f1a; --glow-3: #16261a; --glow-4: #0a1a12;
+  --text: #e7ece7; --text-2: #9eb0a2; --text-3: #71847a; --text-dim: #889b8e;
+  --blue: #7fa9c4;
+}
+[data-theme="wine"] {
+  --bg: #080507;
+  --glow-1: #2c1220; --glow-2: #1e0f1a; --glow-3: #301626; --glow-4: #150c14;
+  --text: #efe8ec; --text-2: #b0a1aa; --text-3: #82737b; --text-dim: #958790;
+  --blue: #8aa3d6;
+}
+[data-theme="steel"] {
+  --bg: #06080b;
+  --glow-1: #16202c; --glow-2: #121b26; --glow-3: #18212c; --glow-4: #0f1822;
+  --text: #e8ecf1; --text-2: #a0abb9; --text-3: #737e8c; --text-dim: #8794a3;
+  --blue: #7ea6cf;
 }

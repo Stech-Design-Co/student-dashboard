@@ -1,6 +1,6 @@
 .settings { position: relative; min-width: 3.8rem; min-height: 3.8rem; }
 /* The gear IS the pane: one element, two sizes. */
-.settings { --pop-s: 3.8rem; --pop-w: 56rem; --pop-h: 50rem; }
+.settings { --pop-s: 3.8rem; --pop-w: 56rem; --pop-h: 52rem; }
 .pop { position: absolute; top: 0; right: 0; z-index: 20; overflow: hidden; padding: 1.6rem 1.8rem 1.8rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); }
 .pop.shut { cursor: pointer; box-shadow: none; }
 /* The gear is exactly the shut size; -1px cancels the shell's own border so it sits dead center. */
@@ -38,3 +38,24 @@
 .stub li { display: flex; justify-content: space-between; gap: 1.2rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line); font-size: 1.3rem; }
 .stub li:last-child { border-bottom: 0; }
 .sw .pane-chip { background-image: linear-gradient(135deg, #1a2a40, #0a0c14); background-blend-mode: normal; }
+
+/* Accent dots: ten equal cells, two rows of five, name shown in the heading. */
+.h-val { text-transform: none; letter-spacing: 0; color: var(--text); }
+.dots { display: grid; grid-template-columns: repeat(5, 4.4rem); gap: 0.6rem 0.8rem; }
+.dotbtn { width: 4.4rem; height: 4.4rem; border: 1px solid transparent; border-radius: 1rem; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.dotbtn:hover { background: var(--glass); }
+.dotbtn[aria-pressed="true"] { border-color: var(--accent); }
+.dotbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dotbtn .dot { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); }
+/* Backdrop intensity slider with a tick at the default */
+.slider { display: block; margin-top: 1.2rem; }
+.slider-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.6rem; }
+.slider-head .h { margin: 0; }
+.slider-track { position: relative; display: block; height: 2.4rem; }
+.slider-track input { position: absolute; inset: 0; width: 100%; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+.slider-track input::-webkit-slider-runnable-track { height: 0.4rem; border-radius: 0.2rem; background: var(--glass-3); }
+.slider-track input::-moz-range-track { height: 0.4rem; border-radius: 0.2rem; background: var(--glass-3); }
+.slider-track input::-webkit-slider-thumb { appearance: none; width: 1.6rem; height: 1.6rem; margin-top: -0.6rem; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); box-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.4); }
+.slider-track input::-moz-range-thumb { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+.slider-track input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 0.4rem; }
+.slider-tick { position: absolute; left: 50%; top: 50%; width: 2px; height: 1rem; margin: -0.5rem 0 0 -1px; background: var(--text-2); border-radius: 1px; pointer-events: none; }

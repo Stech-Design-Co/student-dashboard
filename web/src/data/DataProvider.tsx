@@ -8,12 +8,12 @@ export type UsageStyle = 'bars' | 'gauge' | 'rings'
 export type CalendarView = 'day' | 'week' | 'month'
 export type UsageMode = 'used' | 'left'
 export type DoneList = 'assignments' | 'exams' | 'todos'
-export type ThemeId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' | 'dusk' | 'mono'
-export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate'
+export type ThemeId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' | 'dusk' | 'mono' | 'pine' | 'wine' | 'steel'
+export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate' | 'tint'
 export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' | 'copper' | 'sage' | 'lavender' | 'coral'
-export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; accent: AccentId; pane: PaneId; usageMode: UsageMode }
+export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; accent: AccentId; pane: PaneId; usageMode: UsageMode; backdropIntensity: number }
 const UI_KEY = 'sd.ui.v1'
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'midnight', accent: 'steel', pane: 'clear', usageMode: 'used' }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'midnight', accent: 'steel', pane: 'clear', usageMode: 'used', backdropIntensity: 100 }
 
 interface Ctx {
   snapshot: Snapshot
@@ -27,6 +27,7 @@ interface Ctx {
   setAccent: (a: AccentId) => void
   setUsageMode: (m: UsageMode) => void
   setPane: (p: PaneId) => void
+  setBackdropIntensity: (n: number) => void
 }
 const DataCtx = createContext<Ctx | null>(null)
 
@@ -57,6 +58,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setAccent: accent => setUi(u => ({ ...u, accent })),
     setUsageMode: usageMode => setUi(u => ({ ...u, usageMode })),
     setPane: pane => setUi(u => ({ ...u, pane })),
+    setBackdropIntensity: backdropIntensity => setUi(u => ({ ...u, backdropIntensity })),
   }), [snapshot, dispatch, now, ui])
 
   if (!value) return null
@@ -67,4 +69,4 @@ const use = (): Ctx => { const c = useContext(DataCtx); if (!c) throw new Error(
 export const useSnapshot = (): Snapshot => use().snapshot
 export const useDispatch = (): Ctx['dispatch'] => use().dispatch
 export const useNow = (): Date => use().now
-export const useUi = () => { const { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent, setUsageMode, setPane } = use(); return { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent, setUsageMode, setPane } }
+export const useUi = () => { const { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent, setUsageMode, setPane, setBackdropIntensity } = use(); return { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent, setUsageMode, setPane, setBackdropIntensity } }

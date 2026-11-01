@@ -16,7 +16,8 @@ export function App() {
     document.documentElement.dataset.theme = ui.theme
     document.documentElement.style.setProperty('--accent', accentHex(ui.accent))
     document.documentElement.style.setProperty('--pane', paneCss(ui.pane))
-  }, [ui.theme, ui.accent, ui.pane])
+    document.documentElement.style.setProperty('--gi', String(ui.backdropIntensity / 100))
+  }, [ui.theme, ui.accent, ui.pane, ui.backdropIntensity])
   return (
     <main className="app">
       <header className="hd"><Greeting /><SettingsMenu /></header>

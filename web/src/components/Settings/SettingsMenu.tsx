@@ -16,7 +16,9 @@ const SECTIONS: { id: SectionId; name: string }[] = [
 ]
 
 function Appearance() {
-  const { ui, setTheme, setAccent, setPane } = useUi()
+  const { ui, setTheme, setAccent, setPane, setBackdropIntensity } = useUi()
+  const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
+  const snap = (v: number) => (Math.abs(v - 100) <= 6 ? 100 : v)
   return (
     <>
       <div className="pop-section">
@@ -38,13 +40,23 @@ function Appearance() {
             </button>
           ))}
         </div>
+        <label className="slider">
+          <span className="slider-head"><span className="h">Intensity</span><span className="t2">{ui.backdropIntensity}%</span></span>
+          <span className="slider-track">
+            <input type="range" min={0} max={200} step={1} value={ui.backdropIntensity} aria-label="Backdrop intensity"
+              onChange={e => setBackdropIntensity(Number(e.target.value))}
+              onPointerUp={e => setBackdropIntensity(snap(Number((e.target as HTMLInputElement).value)))}
+              onKeyUp={e => setBackdropIntensity(snap(Number((e.target as HTMLInputElement).value)))} />
+            <span className="slider-tick" aria-hidden="true" />
+          </span>
+        </label>
       </div>
       <div className="pop-section">
-        <h3 className="h">Accent</h3>
-        <div className="swatches" role="group" aria-label="Accent color">
+        <h3 className="h">Accent · <span className="h-val">{accentName}</span></h3>
+        <div className="dots" role="group" aria-label="Accent color">
           {ACCENTS.map(a => (
-            <button key={a.id} type="button" className="sw" aria-pressed={ui.accent === a.id} onClick={() => setAccent(a.id)} title={a.name}>
-              <span className="dot" style={{ background: a.hex }} />{a.name}
+            <button key={a.id} type="button" className="dotbtn" aria-pressed={ui.accent === a.id} aria-label={a.name} title={a.name} onClick={() => setAccent(a.id)}>
+              <span className="dot" style={{ background: a.hex }} />
             </button>
           ))}
         </div>

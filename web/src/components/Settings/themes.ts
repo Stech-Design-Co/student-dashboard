@@ -8,6 +8,9 @@ export const THEMES: { id: ThemeId; name: string; swatch: string }[] = [
   { id: 'ocean', name: 'Ocean', swatch: 'linear-gradient(135deg, #0c2a35, #04080c)' },
   { id: 'dusk', name: 'Dusk', swatch: 'linear-gradient(135deg, #241a3a, #07060d)' },
   { id: 'mono', name: 'Mono', swatch: 'linear-gradient(135deg, #141414, #050505)' },
+  { id: 'pine', name: 'Pine', swatch: 'linear-gradient(135deg, #0f2416, #050806)' },
+  { id: 'wine', name: 'Wine', swatch: 'linear-gradient(135deg, #2c1220, #080507)' },
+  { id: 'steel', name: 'Steel', swatch: 'linear-gradient(135deg, #16202c, #06080b)' },
 ]
 
 export const ACCENTS: { id: AccentId; name: string; hex: string }[] = [
@@ -31,5 +34,6 @@ export const PANES: { id: PaneId; name: string; css: string }[] = [
   { id: 'frost', name: 'Frost', css: 'rgba(12, 14, 22, 0.58)' },
   { id: 'smoke', name: 'Smoke', css: 'rgba(255, 255, 255, 0.11)' },
   { id: 'slate', name: 'Slate', css: 'rgba(36, 46, 72, 0.36)' },
+  { id: 'tint', name: 'Tint', css: 'color-mix(in srgb, var(--accent) 12%, rgba(255, 255, 255, 0.04))' },
 ]
 export const paneCss = (id: PaneId): string => PANES.find(p => p.id === id)?.css ?? PANES[0].css
