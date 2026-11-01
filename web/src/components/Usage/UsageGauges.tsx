@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { fill } from '../../motion.ts'
+import { useMotion } from '../../motion.ts'
 import type { UsageView } from './UsageBars.tsx'
 
 const N = 80
@@ -8,6 +8,7 @@ const R_OUT = 72
 const OFF = 'rgba(255,255,255,.18)'
 
 function Dial({ name, v }: { name: 'Session' | 'Weekly'; v: UsageView }) {
+  const { fill } = useMotion()
   const lit = Math.round((v.pct / 100) * N)
   const ticks = Array.from({ length: N + 1 }, (_, i) => {
     const a = Math.PI * (1 - i / N)

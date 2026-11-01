@@ -14,7 +14,10 @@ export const BACKDROPS: { id: BackdropId; name: string; swatch: string }[] = [
 ]
 
 /** Whole layout/design systems. Backdrop, pane and intensity are per-theme settings. */
-export const THEMES: { id: ThemeId; name: string }[] = [{ id: 'atrium', name: 'Atrium' }]
+export const THEMES: { id: ThemeId; name: string; chip?: string }[] = [
+  { id: 'atrium', name: 'Atrium' },
+  { id: 'liquid', name: 'Atrium Liquid', chip: 'liquid-chip' }, // chip class lives in styles/liquid.css
+]
 
 export const ACCENTS: { id: AccentId; name: string; hex: string }[] = [
   { id: 'steel', name: 'Steel blue', hex: '#8fb6dc' },

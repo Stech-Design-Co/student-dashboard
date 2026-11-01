@@ -1,8 +1,9 @@
 import { motion } from 'motion/react'
 import type { UsageView } from './UsageBars.tsx'
-import { fill } from '../../motion.ts'
+import { useMotion } from '../../motion.ts'
 
 function Ring({ r, v }: { r: number; v: UsageView }) {
+  const { fill } = useMotion()
   const C = 2 * Math.PI * r
   return (
     <>

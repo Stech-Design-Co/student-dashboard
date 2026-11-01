@@ -7,11 +7,12 @@ import { Panel } from '../Panel.tsx'
 import { DoneSection } from './DoneSection.tsx'
 import { DueTag } from './DueTag.tsx'
 import { useReorder } from './useReorder.ts'
-import { row as rowMotion } from '../../motion.ts'
+import { useMotion } from '../../motion.ts'
 import './lists.css'
 
 
 export function AssignmentsPanel() {
+  const { row: rowMotion } = useMotion()
   const { assignments } = useSnapshot(); const dispatch = useDispatch(); const now = useNow()
   const { ui, setDoneOpen } = useUi()
   const open = assignments.filter(a => a.status === 'todo').sort((a, b) => a.sortOrder - b.sortOrder)

@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { useUi } from '../../data/DataProvider.tsx'
+import { settingsKey, useUi } from '../../data/DataProvider.tsx'
 import { Gear } from '../icons.tsx'
-import { expand } from '../../motion.ts'
+import { useMotion, usePillMotion } from '../../motion.ts'
 import { ACCENTS, BACKDROPS, PANES, THEMES } from './themes.ts'
 import './settings.css'
 
@@ -17,7 +17,7 @@ const SECTIONS: { id: SectionId; name: string }[] = [
 
 function Appearance() {
   const { ui, setTheme, setBackdrop, setAccent, setPane, setBackdropIntensity } = useUi()
-  const cur = ui.themes[ui.theme]
+  const cur = ui.themes[settingsKey(ui.theme)]
   const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
   const themeName = THEMES.find(t => t.id === ui.theme)?.name ?? ''
   const swatch = BACKDROPS.find(b => b.id === cur.backdrop)?.swatch ?? BACKDROPS[0].swatch
@@ -29,7 +29,7 @@ function Appearance() {
         <div className="swatches" role="group" aria-label="Theme">
           {THEMES.map(t => (
             <button key={t.id} type="button" className="sw" aria-pressed={ui.theme === t.id} onClick={() => setTheme(t.id)}>
-              <span className="chip theme-chip" style={{ background: swatch }} />{t.name}
+              <span className={t.chip ? `chip theme-chip ${t.chip}` : 'chip theme-chip'} style={{ background: swatch }} />{t.name}
             </button>
           ))}
         </div>
@@ -103,6 +103,8 @@ export function SettingsMenu() {
   const [open, setOpen] = useState(false)
   const [section, setSection] = useState<SectionId>('appearance')
   const root = useRef<HTMLDivElement>(null)
+  const m = useMotion()
+  const pill = usePillMotion('expand', 'y')
 
   useEffect(() => {
     if (!open) return
@@ -119,12 +121,12 @@ export function SettingsMenu() {
     <div className="settings" ref={root}>
       <motion.div className={open ? 'gl pop open' : 'gl pop shut'} initial={false}
         animate={{ width: open ? 'var(--pop-w)' : 'var(--pop-s)', height: open ? 'var(--pop-h)' : 'var(--pop-s)', borderRadius: open ? 'var(--radius-panel)' : 'var(--radius-control)' }}
-        transition={expand} role={open ? 'dialog' : undefined} aria-label={open ? 'Settings' : undefined}
+        transition={m.expand} role={open ? 'dialog' : undefined} aria-label={open ? 'Settings' : undefined}
         onClick={open ? undefined : () => setOpen(true)}>
-        <button type="button" className="gb ic gear" aria-label={open ? 'Close settings' : 'Settings'} aria-expanded={open}
+        <motion.button type="button" className="gb ic gear" {...m.press} aria-label={open ? 'Close settings' : 'Settings'} aria-expanded={open}
           onClick={e => { e.stopPropagation(); setOpen(o => !o) }}>
           <Gear />
-        </button>
+        </motion.button>
         <AnimatePresence>
           {open && (
             <motion.div key="inner" className="pop-inner"
@@ -134,7 +136,7 @@ export function SettingsMenu() {
                 <nav className="pop-nav" aria-label="Settings sections">
                   {SECTIONS.map(s => (
                     <button key={s.id} type="button" className={section === s.id ? 'nav on' : 'nav'} aria-current={section === s.id} onClick={() => setSection(s.id)}>
-                      {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" transition={expand} aria-hidden="true" />}
+                      {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" {...pill} aria-hidden="true" />}
                       <span className="nav-label">{s.name}</span>
                     </button>
                   ))}

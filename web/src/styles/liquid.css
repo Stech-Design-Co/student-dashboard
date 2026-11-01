@@ -1,0 +1,126 @@
+/* Atrium Liquid: Atrium's layout and settings with liquid-glass lighting (reference/liquid-glass-notes.md a, b, d).
+
+   To remove Atrium Liquid: delete this file and its import, delete src/components/LiquidFx.tsx
+   and its mount in App, remove 'liquid' from ThemeId/THEMES/settingsKey, remove the LIQUID
+   profile in motion.ts (useMotion can then return the Atrium profile).
+
+   Every rule is scoped under html[data-theme="liquid"], except the picker thumbnail at the
+   end (.liquid-chip), which has to render while Atrium is active too.
+   Atrium is never touched: nothing here matches unless the theme is liquid. */
+
+/* ---- Glass panes: .gl panels and the settings pane ---------------------------------- */
+
+/* The rim pseudo needs a containing block. :where() keeps this at zero specificity so
+   .pop's position:absolute still wins. */
+:where(html[data-theme="liquid"] .gl) { position: relative; }
+
+html[data-theme="liquid"] .gl {
+  /* Tweak 1: real border kept, at lower alpha; the directional rim is the ::before below. */
+  border-color: rgba(255, 255, 255, 0.07);
+  /* Tweaks 3 + 4 + 6, bottom layer up: the Panes setting (var(--pane) stays the base fill, so
+     Clear/Frost/Smoke/Slate/Tint keep working); an 8% shade that lowers the effective tint and
+     pays back the brightness(1.05) below; the sheen, a lit lip in the top 2rem that is gone
+     before the first line of text (panels pad 2rem), so text sits on a fill no lighter than
+     Atrium's; the pointer specular (--mx/--my from LiquidFx; unset = off-pane). */
+  background:
+    radial-gradient(32rem circle at var(--mx, -999rem) var(--my, -999rem), rgba(255, 255, 255, 0.06), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025) 1rem, rgba(255, 255, 255, 0) 2rem),
+    linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08)),
+    var(--pane);
+  /* Tweak 2: thickness cue on top of Atrium's drop shadow. */
+  box-shadow: 0 1rem 4rem rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  /* Tweak 3: the glow colours behind come through a little more. */
+  -webkit-backdrop-filter: blur(20px) saturate(1.5) brightness(1.05);
+  backdrop-filter: blur(20px) saturate(1.5) brightness(1.05);
+}
+
+/* Tweak 1: light catching the top-left edge, fading round, a faint return at bottom-right.
+   A 1px gradient ring cut out with mask-composite, laid over the real border (inset -1px),
+   so the border shows through as the rim's dimmest part. */
+html[data-theme="liquid"] .gl::before,
+html[data-theme="liquid"] .gb:not(.gear)::before,
+html[data-theme="liquid"] .pop.open .gear::before,
+html[data-theme="liquid"] .seg::before {
+  content: ''; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(140deg,
+    rgba(255, 255, 255, 0.40), rgba(255, 255, 255, 0.12) 18%, rgba(255, 255, 255, 0.03) 42%,
+    rgba(255, 255, 255, 0.03) 72%, rgba(255, 255, 255, 0.14));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* The settings pane clips (overflow hidden), so its rim sits just inside the border instead. */
+html[data-theme="liquid"] .pop::before { inset: 0; }
+/* Settings pane keeps its own heavier shadow; the shut gear has none in Atrium, so only the insets. */
+html[data-theme="liquid"] .pop { box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(0, 0, 0, 0.25); }
+html[data-theme="liquid"] .pop.shut { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(0, 0, 0, 0.25); }
+
+/* ---- Controls: .gb buttons, .seg segmented controls, .gi inputs ----------------------
+   These sit inside a blurred pane, so they get no backdrop-filter of their own (notes d:
+   no glass on glass). Raised controls (.gb, .seg) get the rim, sheen and top highlight;
+   the input is a recessed well, so it gets an inner shade instead of a rim. */
+
+:where(html[data-theme="liquid"]) :is(.gb, .seg) { position: relative; }
+
+html[data-theme="liquid"] .gb:not(.gear),
+html[data-theme="liquid"] .pop.open .gear,
+html[data-theme="liquid"] .seg {
+  border-color: rgba(255, 255, 255, 0.09);
+  /* Lower base tint (Atrium: --glass-2, 8%) so the sheen doesn't lift the label background. */
+  background-color: rgba(255, 255, 255, 0.055);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 40%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.08));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+}
+html[data-theme="liquid"] .gb:not(.gear):hover,
+html[data-theme="liquid"] .pop.open .gear:hover { background-color: rgba(255, 255, 255, 0.12); }
+
+/* Hover: the reflection brightens (rim peak .35 -> .5), no size change. */
+html[data-theme="liquid"] .gb:not(.gear)::before,
+html[data-theme="liquid"] .pop.open .gear::before,
+html[data-theme="liquid"] .seg::before {
+  background: linear-gradient(140deg,
+    rgba(255, 255, 255, 0.50), rgba(255, 255, 255, 0.14) 30%, rgba(255, 255, 255, 0.04) 55%,
+    rgba(255, 255, 255, 0.04) 75%, rgba(255, 255, 255, 0.18));
+  opacity: 0.7;
+  transition: opacity 150ms ease-out;
+}
+html[data-theme="liquid"] .gb:not(.gear):hover::before,
+html[data-theme="liquid"] .pop.open .gear:hover::before,
+html[data-theme="liquid"] .seg:hover::before { opacity: 1; }
+
+/* The sliding pills: a curved, lit surface instead of a flat fill. Same average brightness
+   as Atrium's rgba(255,255,255,.2) so the active label keeps its contrast. */
+html[data-theme="liquid"] .sg-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.15));
+  box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.12);
+}
+html[data-theme="liquid"] .nav-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.09));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.12);
+}
+
+html[data-theme="liquid"] .gi {
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* ---- Tweak 5: film grain over the backdrop -------------------------------------------
+   body::before is the glow layer; the grain sits on body::after just above it and below
+   all content, so the panes blur it rather than wear it. Counters banding on the glows. */
+html[data-theme="liquid"] body::after {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 240px 240px;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+}
+
+/* ---- Picker thumbnail (unscoped on purpose: shown under either theme) ---------------- */
+.theme-chip.liquid-chip::before, .theme-chip.liquid-chip::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.05) 60%);
+  border-color: rgba(255, 255, 255, 0.55) rgba(255, 255, 255, 0.14) rgba(255, 255, 255, 0.08) rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  -webkit-backdrop-filter: blur(3px) saturate(1.6);
+  backdrop-filter: blur(3px) saturate(1.6);
+}

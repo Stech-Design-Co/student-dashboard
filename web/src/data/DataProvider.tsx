@@ -11,13 +11,17 @@ export type DoneList = 'assignments' | 'exams' | 'todos'
 export type BackdropId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' | 'dusk' | 'mono' | 'pine' | 'wine' | 'steel'
 export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate' | 'tint'
 export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' | 'copper' | 'sage' | 'lavender' | 'coral'
-export type ThemeId = 'atrium'
+export type ThemeId = 'atrium' | 'liquid'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number }
 export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings }; accent: AccentId; usageMode: UsageMode }
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100 }
 const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT }, accent: 'steel', usageMode: 'used' }
+/** Which stored settings a theme reads and writes. Atrium Liquid shares Atrium's so the two compare like for like. */
+const SETTINGS_OF: Record<ThemeId, keyof UiPrefs['themes']> = { atrium: 'atrium', liquid: 'atrium' }
+export const settingsKey = (t: ThemeId): keyof UiPrefs['themes'] => SETTINGS_OF[t] ?? 'atrium'
+const validTheme = (t: unknown): ThemeId => (typeof t === 'string' && Object.hasOwn(SETTINGS_OF, t) ? (t as ThemeId) : 'atrium')
 const BACKDROP_IDS: readonly string[] = ['midnight', 'graphite', 'aurora', 'ember', 'ocean', 'dusk', 'mono', 'pine', 'wine', 'steel']
 const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
 
@@ -27,7 +31,7 @@ interface UiV1 { usageStyle?: UsageStyle; calendarView?: CalendarView; accent?: 
 function loadUi(): UiPrefs {
   const v2 = readJson<Partial<UiPrefs> | null>(UI_KEY, null)
   if (v2) {
-    return { ...UI_DEFAULT, ...v2, themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium } }, doneOpen: { ...UI_DEFAULT.doneOpen } }
+    return { ...UI_DEFAULT, ...v2, theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium } }, doneOpen: { ...UI_DEFAULT.doneOpen } }
   }
   const v1 = readJson<UiV1 | null>(UI_KEY_V1, null)
   if (v1) {
@@ -64,7 +68,7 @@ interface Ctx {
 const DataCtx = createContext<Ctx | null>(null)
 
 /** Write into the active theme's own settings. */
-const withTheme = (u: UiPrefs, patch: Partial<AtriumSettings>): UiPrefs => ({ ...u, themes: { ...u.themes, [u.theme]: { ...u.themes[u.theme], ...patch } } })
+const withTheme = (u: UiPrefs, patch: Partial<AtriumSettings>): UiPrefs => ({ ...u, themes: { ...u.themes, [settingsKey(u.theme)]: { ...u.themes[settingsKey(u.theme)], ...patch } } })
 
 export function DataProvider({ source, children }: { source: DataSource; children: ReactNode }) {
   const [base, setBase] = useState<Snapshot | null>(null)

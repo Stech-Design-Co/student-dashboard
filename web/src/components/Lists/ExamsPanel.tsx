@@ -5,11 +5,12 @@ import type { Exam } from '../../data/types.ts'
 import { Panel } from '../Panel.tsx'
 import { DoneSection } from './DoneSection.tsx'
 import { DueTag } from './DueTag.tsx'
-import { row as rowMotion } from '../../motion.ts'
+import { useMotion } from '../../motion.ts'
 import './lists.css'
 
 
 export function ExamsPanel() {
+  const { row: rowMotion } = useMotion()
   const { exams } = useSnapshot(); const dispatch = useDispatch(); const now = useNow()
   const { ui, setDoneOpen } = useUi()
   const open = exams.filter(e => e.status === 'todo').sort((a, b) => a.startsAt.localeCompare(b.startsAt))

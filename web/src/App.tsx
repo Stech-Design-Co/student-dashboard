@@ -5,14 +5,16 @@ import { TodoPanel } from './components/Lists/TodoPanel.tsx'
 import { UsagePanel } from './components/Usage/UsagePanel.tsx'
 import { CalendarPanel } from './components/Calendar/CalendarPanel.tsx'
 import { SettingsMenu } from './components/Settings/SettingsMenu.tsx'
-import { useUi } from './data/DataProvider.tsx'
+import { settingsKey, useUi } from './data/DataProvider.tsx'
+import { LiquidFx } from './components/LiquidFx.tsx'
+import './styles/liquid.css'
 import { accentHex, paneCss } from './components/Settings/themes.ts'
 import { useEffect } from 'react'
 
 export function App() {
   const { ui } = useUi()
   // Theme, backdrop and accent live on <html> so the body background and every panel pick them up.
-  const t = ui.themes[ui.theme]
+  const t = ui.themes[settingsKey(ui.theme)]
   useEffect(() => {
     document.documentElement.dataset.theme = ui.theme
     document.documentElement.dataset.backdrop = t.backdrop
@@ -26,6 +28,7 @@ export function App() {
       <div className="lc"><AssignmentsPanel /><ExamsPanel /></div>
       <div className="cc"><CalendarPanel /></div>
       <aside className="rc"><UsagePanel /><TodoPanel /></aside>
+      {ui.theme === 'liquid' && <LiquidFx />}
     </main>
   )
 }

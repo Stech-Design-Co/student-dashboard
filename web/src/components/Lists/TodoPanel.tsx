@@ -8,11 +8,12 @@ import { Panel } from '../Panel.tsx'
 import { IconButton } from '../Segmented.tsx'
 import { DoneSection } from './DoneSection.tsx'
 import { useReorder } from './useReorder.ts'
-import { row as rowMotion } from '../../motion.ts'
+import { useMotion } from '../../motion.ts'
 import './lists.css'
 
 
 export function TodoPanel() {
+  const { row: rowMotion } = useMotion()
   const { todos } = useSnapshot(); const dispatch = useDispatch()
   const { ui, setDoneOpen } = useUi()
   const [draft, setDraft] = useState(''); const inputRef = useRef<HTMLInputElement>(null)

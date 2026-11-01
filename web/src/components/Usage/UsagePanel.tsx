@@ -5,7 +5,7 @@ import { BarsIcon, GaugeIcon, LeftIcon, RingsIcon, UsedIcon } from '../icons.tsx
 import { useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { resetText, usageColor } from '../../data/derive.ts'
 import type { UsageWindow } from '../../data/types.ts'
-import { swap } from '../../motion.ts'
+import { useMotion } from '../../motion.ts'
 import { UsageBars } from './UsageBars.tsx'
 import type { UsageView } from './UsageBars.tsx'
 import { UsageGauges } from './UsageGauges.tsx'
@@ -25,6 +25,7 @@ function view(w: UsageWindow | undefined, now: Date, mode: 'used' | 'left'): Usa
 }
 
 export function UsagePanel() {
+  const m = useMotion()
   const { usage } = useSnapshot()
   const now = useNow()
   const { ui, setUsageStyle, setUsageMode } = useUi()
@@ -45,7 +46,7 @@ export function UsagePanel() {
     <Panel title="Claude usage" right={right}>
       <div className="uz">
         <AnimatePresence mode="wait">
-          <motion.div key={`${style}-${ui.usageMode}`} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0, transition: swap.enter }} exit={{ opacity: 0, transition: swap.exit }}>
+          <motion.div key={`${style}-${ui.usageMode}`} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0, transition: m.swap.enter }} exit={{ opacity: 0, transition: m.swap.exit }}>
             {style === 'bars' && <UsageBars session={session} weekly={weekly} />}
             {style === 'gauge' && <UsageGauges session={session} weekly={weekly} />}
             {style === 'rings' && <UsageRings session={session} weekly={weekly} />}

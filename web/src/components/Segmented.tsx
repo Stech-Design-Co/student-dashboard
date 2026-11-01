@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { useId, type ReactNode } from 'react'
-import { glide } from '../motion.ts'
+import { useMotion, usePillMotion } from '../motion.ts'
 
 export interface SegOption<T extends string> { id: T; label?: string; icon?: ReactNode; ariaLabel: string }
 interface Props<T extends string> { options: SegOption<T>[]; value: T; onChange: (id: T) => void; small?: boolean; ariaLabel: string }
@@ -8,6 +8,7 @@ interface Props<T extends string> { options: SegOption<T>[]; value: T; onChange:
 /** Segmented control: one glass pill slides to the selected option (liquid-glass style). */
 export function Segmented<T extends string>({ options, value, onChange, small, ariaLabel }: Props<T>) {
   const layoutId = useId()
+  const pill = usePillMotion('glide', 'x')
   return (
     <div role="group" aria-label={ariaLabel} className={small ? 'seg sm' : 'seg'}>
       {options.map(o => {
@@ -15,7 +16,7 @@ export function Segmented<T extends string>({ options, value, onChange, small, a
         return (
           <button key={o.id} type="button" className={['sg', o.icon && !o.label ? 'ico' : '', on ? 'on' : ''].filter(Boolean).join(' ')}
             aria-pressed={on} aria-label={o.ariaLabel} title={o.label ? undefined : o.ariaLabel} onClick={() => onChange(o.id)}>
-            {on && <motion.span className="sg-pill" layoutId={layoutId} transition={glide} aria-hidden="true" />}
+            {on && <motion.span className="sg-pill" layoutId={layoutId} {...pill} aria-hidden="true" />}
             <span className="sg-label">{o.icon}{o.label}</span>
           </button>
         )
@@ -25,5 +26,6 @@ export function Segmented<T extends string>({ options, value, onChange, small, a
 }
 
 export function IconButton({ label, onClick, children }: { label: string; onClick?: () => void; children: ReactNode }) {
-  return <button type="button" className="gb ic" aria-label={label} onClick={onClick}>{children}</button>
+  const m = useMotion()
+  return <motion.button type="button" className="gb ic" {...m.press} aria-label={label} onClick={onClick}>{children}</motion.button>
 }

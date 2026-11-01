@@ -6,12 +6,13 @@ import { ChevronLeft, ChevronRight } from '../icons.tsx'
 import { calendarItems } from '../../data/derive.ts'
 import { useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { addDays, addMonths, dayTitle, monthTitle, weekTitle } from './dates.ts'
-import { swap } from '../../motion.ts'
+import { useMotion } from '../../motion.ts'
 import { WeekView } from './WeekView.tsx'
 import { MonthView } from './MonthView.tsx'
 import './calendar.css'
 
 export function CalendarPanel() {
+  const m = useMotion()
   const snapshot = useSnapshot()
   const now = useNow()
   const { ui, setCalendarView } = useUi()
@@ -30,12 +31,12 @@ export function CalendarPanel() {
           <Segmented ariaLabel="Calendar view" value={view} onChange={setCalendarView}
             options={[{ id: 'day', label: 'Day', ariaLabel: 'Day' }, { id: 'week', label: 'Week', ariaLabel: 'Week' }, { id: 'month', label: 'Month', ariaLabel: 'Month' }]} />
           <IconButton label={`Previous ${unit}`} onClick={() => move(-1)}><ChevronLeft /></IconButton>
-          <button type="button" className="gb" onClick={() => setAnchor(new Date(now))}>Today</button>
+          <motion.button type="button" className="gb" {...m.press} onClick={() => setAnchor(new Date(now))}>Today</motion.button>
           <IconButton label={`Next ${unit}`} onClick={() => move(1)}><ChevronRight /></IconButton>
         </div>
       </div>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={view} className="cal-body" initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0, transition: swap.enter }} exit={{ opacity: 0, transition: swap.exit }}>
+        <motion.div key={view} className="cal-body" initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0, transition: m.swap.enter }} exit={{ opacity: 0, transition: m.swap.exit }}>
           {view === 'month' ? <MonthView anchor={anchor} items={items} now={now} /> : <WeekView anchor={anchor} items={items} now={now} mode={view} />}
         </motion.div>
       </AnimatePresence>

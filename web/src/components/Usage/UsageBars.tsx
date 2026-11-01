@@ -1,9 +1,10 @@
 import { motion } from 'motion/react'
-import { fill } from '../../motion.ts'
+import { useMotion } from '../../motion.ts'
 
 export interface UsageView { pct: number; col: string; reset: string; word: 'used' | 'left' }
 
 function Group({ label, v }: { label: string; v: UsageView }) {
+  const { fill } = useMotion()
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: '1.4rem', gap: '1.2rem' }}>
