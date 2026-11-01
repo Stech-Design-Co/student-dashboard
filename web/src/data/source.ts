@@ -9,4 +9,6 @@ export interface DataSource {
   commit(m: Mutation): Promise<void>
   /** Mutations a backend has not acknowledged yet. */
   pending(): Mutation[]
+  /** Forget the local mutation log (mock: the stored log; http: the unsent outbox). */
+  clear(): void
 }

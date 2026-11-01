@@ -19,9 +19,9 @@ const STYLES = [
 ]
 
 /** pct is what gets drawn and printed; color always keys off consumption. */
-function view(w: UsageWindow | undefined, now: Date, mode: 'used' | 'left'): UsageView {
+function view(w: UsageWindow | undefined, now: Date, mode: 'used' | 'left', warn: number, crit: number): UsageView {
   const used = Math.max(0, Math.min(100, Math.round(w?.percentUsed ?? 0)))
-  return { pct: mode === 'left' ? 100 - used : used, col: usageColor(used), reset: w ? resetText(w.resetsAt, now) : '', word: mode === 'left' ? 'left' : 'used' }
+  return { pct: mode === 'left' ? 100 - used : used, col: usageColor(used, warn, crit), reset: w ? resetText(w.resetsAt, now) : '', word: mode === 'left' ? 'left' : 'used' }
 }
 
 export function UsagePanel() {
@@ -29,8 +29,8 @@ export function UsagePanel() {
   const { usage } = useSnapshot()
   const now = useNow()
   const { ui, setUsageStyle, setUsageMode } = useUi()
-  const session = view(usage.windows.find(w => w.kind === 'five_hour'), now, ui.usageMode)
-  const weekly = view(usage.windows.find(w => w.kind === 'seven_day'), now, ui.usageMode)
+  const session = view(usage.windows.find(w => w.kind === 'five_hour'), now, ui.usageMode, ui.usageWarn, ui.usageCrit)
+  const weekly = view(usage.windows.find(w => w.kind === 'seven_day'), now, ui.usageMode, ui.usageWarn, ui.usageCrit)
   const style = ui.usageStyle
   const right = (
     <div className="usage-ctl">

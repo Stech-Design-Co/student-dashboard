@@ -46,6 +46,7 @@ export class HttpSource implements DataSource {
   }
 
   pending(): Mutation[] { return this.outbox }
+  clear(): void { this.outbox = []; writeJson(OUTBOX_KEY, []) }
 
   private async flush(): Promise<void> {
     if (this.flushing || this.outbox.length === 0) return

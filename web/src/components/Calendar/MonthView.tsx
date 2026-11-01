@@ -1,5 +1,6 @@
 import type { CalendarItem } from '../../data/derive.ts'
-import { dayLabel, monthGrid, sameDay } from './dates.ts'
+import { useUi } from '../../data/DataProvider.tsx'
+import { dayLabel, monthGrid, sameDay, weekdays } from './dates.ts'
 import { hitProps, useInteract } from './interact.ts'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -13,11 +14,12 @@ const onDay = (items: CalendarItem[], d: Date): CalendarItem[] =>
 
 export function MonthView({ anchor, items, now, onOpenDay }: { anchor: Date; items: CalendarItem[]; now: Date; onOpenDay: (d: Date) => void }) {
   const ix = useInteract()
-  const cells = monthGrid(anchor)
+  const ws = useUi().ui.weekStart
+  const cells = monthGrid(anchor, ws)
   const rows = cells.length / 7
   return (
     <div className="mo-grid" style={{ gridTemplateRows: `auto repeat(${rows}, minmax(0, 1fr))` }}>
-      {DOW.map(d => <div key={d} className="dow">{d}</div>)}
+      {weekdays(DOW, ws).map(d => <div key={d} className="dow">{d}</div>)}
       {cells.map((d, idx) => {
         if (!d) return <div key={`b${idx}`} />
         const today = sameDay(d, now)

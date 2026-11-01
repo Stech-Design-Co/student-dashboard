@@ -33,7 +33,7 @@ export function CalendarPanel() {
   const view = ui.calendarView
   const unit = view === '5day' ? '5 days' : view
   const move = (dir: 1 | -1) => setAnchor(a => (view === 'day' ? addDays(a, dir) : view === '5day' ? addDays(a, 5 * dir) : view === 'week' ? addDays(a, 7 * dir) : addMonths(a, dir)))
-  const title = view === 'day' ? dayTitle(anchor) : view === '5day' ? rangeTitle(anchor, 5) : view === 'week' ? weekTitle(anchor) : monthTitle(anchor)
+  const title = view === 'day' ? dayTitle(anchor) : view === '5day' ? rangeTitle(anchor, 5) : view === 'week' ? weekTitle(anchor, ui.weekStart) : monthTitle(anchor)
 
   const panel = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string | null>(null)

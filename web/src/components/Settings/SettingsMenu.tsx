@@ -1,6 +1,8 @@
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { settingsKey, useUi } from '../../data/DataProvider.tsx'
+import { settingsKey, useSource, useUi } from '../../data/DataProvider.tsx'
+import { hourLabel } from '../Calendar/dates.ts'
+import { Segmented } from '../Segmented.tsx'
 import { Gear } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
 import { ACCENTS, BACKDROPS, PANES, THEMES } from './themes.ts'
@@ -116,21 +118,165 @@ function Appearance() {
   )
 }
 
-/** Placeholder rows for sections that are framework only for now. */
-function Stub({ rows }: { rows: [string, string][] }) {
+/** One settings row: label left, control right. */
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="srow"><span className="srow-l">{label}</span><div className="srow-c">{children}</div></div>
+}
+
+const hourOpts = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
+
+function HourSelect({ label, value, from, to, onChange }: { label: string; value: number; from: number; to: number; onChange: (n: number) => void }) {
   return (
-    <ul className="stub">
-      {rows.map(([k, v]) => <li key={k}><span>{k}</span><span className="t2">{v}</span></li>)}
-    </ul>
+    <select className="gi" aria-label={label} value={value} onChange={e => onChange(Number(e.target.value))}>
+      {hourOpts(from, to).map(h => <option key={h} value={h}>{hourLabel(h)}</option>)}
+    </select>
+  )
+}
+
+/** Integer 1-99 field: Enter/blur commits when valid (and ordered against its partner), otherwise flashes red and reverts. */
+function PctInput({ label, value, valid, onCommit }: { label: string; value: number; valid: (n: number) => boolean; onCommit: (n: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [bad, setBad] = useState(false)
+  const commit = () => {
+    if (draft === null) return
+    const t = draft.trim(), n = Number(t)
+    setDraft(null)
+    if (/^\d{1,2}$/.test(t) && valid(n)) { if (n !== value) onCommit(n) }
+    else { setBad(true); setTimeout(() => setBad(false), 700) }
+  }
+  return (
+    <span className="pctin">
+      <input className="gi" type="text" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={2} aria-label={label} aria-invalid={bad || undefined}
+        value={draft ?? String(value)} onFocus={e => e.currentTarget.select()} onChange={e => setDraft(e.target.value)} onBlur={commit}
+        onKeyDown={e => {
+          if (e.key === 'Enter') { e.preventDefault(); commit(); e.currentTarget.select() }
+          else if (e.key === 'Escape' && draft !== null) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setDraft(null) }
+        }} />
+      <span aria-hidden="true">%</span>
+    </span>
+  )
+}
+
+function CalendarSection() {
+  const { ui, setCalendarView, setWeekStart, setDayHours, setNowLine } = useUi()
+  return (
+    <>
+      <div className="pop-section">
+        <h3 className="h">View</h3>
+        <Row label="Default view">
+          <Segmented small ariaLabel="Default calendar view" value={ui.calendarView} onChange={setCalendarView}
+            options={[{ id: 'day', label: 'D', ariaLabel: 'Day' }, { id: '5day', label: '5D', ariaLabel: '5 days' }, { id: 'week', label: 'W', ariaLabel: 'Week' }, { id: 'month', label: 'M', ariaLabel: 'Month' }]} />
+        </Row>
+        <Row label="Week starts on">
+          <Segmented small ariaLabel="Week starts on" value={String(ui.weekStart) as '0' | '1'} onChange={v => setWeekStart(v === '1' ? 1 : 0)}
+            options={[{ id: '0', label: 'Sunday', ariaLabel: 'Sunday' }, { id: '1', label: 'Monday', ariaLabel: 'Monday' }]} />
+        </Row>
+      </div>
+      <div className="pop-section">
+        <h3 className="h">Day</h3>
+        <Row label="Default hours">
+          <HourSelect label="First hour shown" value={ui.dayStartHour} from={0} to={ui.dayEndHour - 6} onChange={n => setDayHours(n, ui.dayEndHour)} />
+          <span className="t2" aria-hidden="true">to</span>
+          <HourSelect label="Last hour shown" value={ui.dayEndHour} from={ui.dayStartHour + 6} to={24} onChange={n => setDayHours(ui.dayStartHour, n)} />
+        </Row>
+        <Row label="Current-time line">
+          <Segmented small ariaLabel="Current-time line" value={ui.nowLine ? 'on' : 'off'} onChange={v => setNowLine(v === 'on')}
+            options={[{ id: 'on', label: 'On', ariaLabel: 'On' }, { id: 'off', label: 'Off', ariaLabel: 'Off' }]} />
+        </Row>
+      </div>
+    </>
+  )
+}
+
+function UsageSection() {
+  const { ui, setUsageStyle, setUsageMode, setUsageThresholds } = useUi()
+  return (
+    <>
+      <div className="pop-section">
+        <h3 className="h">Display</h3>
+        <Row label="Default style">
+          <Segmented small ariaLabel="Default usage style" value={ui.usageStyle} onChange={setUsageStyle}
+            options={[{ id: 'bars', label: 'Bars', ariaLabel: 'Bars' }, { id: 'gauge', label: 'Gauge', ariaLabel: 'Gauge' }, { id: 'rings', label: 'Rings', ariaLabel: 'Rings' }]} />
+        </Row>
+        <Row label="Figure">
+          <Segmented small ariaLabel="Usage figure" value={ui.usageMode} onChange={setUsageMode}
+            options={[{ id: 'used', label: 'Used', ariaLabel: 'Used' }, { id: 'left', label: 'Left', ariaLabel: 'Left' }]} />
+        </Row>
+      </div>
+      <div className="pop-section">
+        <h3 className="h">Warning thresholds (% used)</h3>
+        <Row label="Yellow at">
+          <PctInput label="Yellow threshold percent" value={ui.usageWarn} valid={n => n >= 1 && n < ui.usageCrit} onCommit={n => setUsageThresholds(n, ui.usageCrit)} />
+        </Row>
+        <Row label="Red at">
+          <PctInput label="Red threshold percent" value={ui.usageCrit} valid={n => n <= 99 && n > ui.usageWarn} onCommit={n => setUsageThresholds(ui.usageWarn, n)} />
+        </Row>
+      </div>
+    </>
+  )
+}
+
+function download(name: string, data: unknown) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function DataSection() {
+  const source = useSource()
+  const [, tick] = useState(0)
+  const [armed, setArmed] = useState(false)
+  // The outbox drains asynchronously (acks), so re-read now and then while this section is open.
+  useEffect(() => { const t = setInterval(() => tick(n => n + 1), 2000); return () => clearInterval(t) }, [])
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t) }, [armed])
+  const count = source.pending().length
+  const isHttp = source.name === 'http'
+  const base = isHttp ? ((import.meta.env.VITE_API_BASE as string | undefined) || '/api') : '—'
+  const exportChanges = () => download(`dashboard-mutations-${new Date().toLocaleDateString('sv')}.json`, source.pending())
+  const clear = () => {
+    if (!armed) return setArmed(true)
+    source.clear(); location.reload()
+  }
+  return (
+    <>
+      <div className="pop-section">
+        <h3 className="h">Connection</h3>
+        <Row label="Source"><span className="t2">{source.name}</span></Row>
+        <Row label="API base"><span className="t2">{base}</span></Row>
+        <Row label="Pending changes"><span className="t2">{count}</span></Row>
+      </div>
+      <div className="pop-section">
+        <h3 className="h">Local changes</h3>
+        <Row label="Export changes">
+          <button type="button" className="gb sbtn" disabled={count === 0} onClick={exportChanges}>Export</button>
+        </Row>
+        <Row label="Clear local changes">
+          <button type="button" className={armed ? 'gb sbtn danger' : 'gb sbtn'} disabled={count === 0} onClick={clear}>{armed ? 'Click again to clear' : 'Clear'}</button>
+        </Row>
+      </div>
+    </>
+  )
+}
+
+function About() {
+  const source = useSource()
+  return (
+    <div className="pop-section">
+      <h3 className="h">About</h3>
+      <Row label="Version"><span className="t2">0.1.0</span></Row>
+      <Row label="Branch"><span className="t2">dashboard</span></Row>
+      <Row label="Build"><span className="t2">{source.name} data</span></Row>
+    </div>
   )
 }
 
 const BODY: Record<SectionId, () => React.JSX.Element> = {
   appearance: Appearance,
-  calendar: () => <Stub rows={[['Default view', 'Week'], ['Week starts on', 'Sunday'], ['Hours shown', '7 AM – 12 AM'], ['Current-time line', 'Off']]} />,
-  usage: () => <Stub rows={[['Default style', 'Bars'], ['Figure', 'Used'], ['Source', 'Mock'], ['Refresh', '—']]} />,
-  data: () => <Stub rows={[['Assignments', 'Mock'], ['Exams', 'Mock'], ['Calendar events', 'Mock'], ['Backend', 'Not connected']]} />,
-  about: () => <Stub rows={[['Version', '0.1.0'], ['Branch', 'dashboard'], ['Build', 'mock data']]} />,
+  calendar: CalendarSection,
+  usage: UsageSection,
+  data: DataSection,
+  about: About,
 }
 
 /** The gear is the settings center: it expands into the pane and collapses back into the corner. */

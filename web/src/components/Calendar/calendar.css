@@ -38,11 +38,11 @@
 .ad-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .wk-view { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid rgba(255, 255, 255, 0.12); }
-/* Size container: the hour height is CSS, 1/17 of the visible height (minus the label pads), so
-   7 AM to 12 AM fills the view at any size with no JS on resize. Wheel/trackpad scroll is native. */
+/* Size container: the hour height is CSS, 1/span of the visible height (minus the label pads), so
+   the chosen hour range (default 7 AM to 12 AM) fills the view at any size with no JS on resize. Wheel/trackpad scroll is native. */
 .wk-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; container-type: size; outline: none; overscroll-behavior: contain; }
 .wk-scroll.smooth { scroll-behavior: smooth; }
-.wk-body { --pad: 1rem; --hh: calc((100cqh - 2 * var(--pad)) / 17); display: grid; grid-template-rows: calc(var(--hh) * 24); padding: var(--pad) 0; }
+.wk-body { --pad: 1rem; --hh: calc((100cqh - 2 * var(--pad)) / var(--span, 17)); display: grid; grid-template-rows: calc(var(--hh) * 24); padding: var(--pad) 0; }
 .wk-axis { position: relative; }
 .hl { position: absolute; right: 0.8rem; transform: translateY(-50%); font-size: var(--fs-xs, 1.2rem); font-variant-numeric: tabular-nums; color: #aab0d0; white-space: nowrap; line-height: 1; }
 .col {

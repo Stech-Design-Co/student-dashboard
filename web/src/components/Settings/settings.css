@@ -1,6 +1,6 @@
 .settings { position: relative; min-width: 3.8rem; min-height: 3.8rem; }
 /* The gear IS the pane: one element, two sizes. */
-.settings { --pop-s: 3.8rem; --pop-w: 56rem; --pop-h: 56.6rem; }
+.settings { --pop-s: 3.8rem; --pop-w: 56rem; --pop-h: 57.4rem; }
 .pop { position: absolute; top: 0; right: 0; z-index: 20; overflow: hidden; padding: 1.6rem 1.8rem 1.8rem; box-shadow: none; }
 .pop.shut { cursor: pointer; }
 /* Drop shadow on its own layer (sized in step with the pane by SettingsMenu) so its opacity can fade. */
@@ -36,9 +36,6 @@
 .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .sw .chip { width: 4.4rem; height: 2.8rem; border-radius: 0.7rem; border: 1px solid var(--line-3); }
 .sw .dot { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); }
-.stub { display: flex; flex-direction: column; }
-.stub li { display: flex; justify-content: space-between; gap: 1.2rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line); font-size: 1.3rem; }
-.stub li:last-child { border-bottom: 0; }
 .sw .pane-chip { background-image: linear-gradient(135deg, #1a2a40, #0a0c14); background-blend-mode: normal; }
 
 /* Accent dots: ten equal cells, two rows of five, name shown in the heading. */
@@ -98,3 +95,16 @@ html[data-theme="liquid"] .pct:hover, html[data-theme="liquid"] .pct:focus-withi
 html[data-theme="liquid"] .slider-track input::-webkit-slider-runnable-track { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
 html[data-theme="liquid"] .slider-track input::-moz-range-track { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
 html[data-theme="liquid"] .slider-track input::-webkit-slider-thumb { background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.55), transparent 55%), var(--accent); }
+
+/* Rows for the non-Appearance sections: label left, control right, hairline between. */
+.srow { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; height: 4.4rem; box-sizing: border-box; border-bottom: 1px solid var(--line); font-size: 1.3rem; }
+.srow:last-child { border-bottom: 0; }
+.srow-c { display: flex; align-items: center; justify-content: flex-end; gap: 0.8rem; min-width: 0; }
+.srow .gi { flex: none; min-height: 3rem; height: 3rem; padding: 0 0.8rem; font-size: 1.3rem; }
+.srow select.gi { cursor: pointer; }
+.pctin { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--text-2); }
+.pctin .gi { width: 5rem; text-align: right; padding: 0 0.8rem; font-variant-numeric: tabular-nums; }
+.gi[aria-invalid="true"] { border-color: var(--red); color: var(--red); }
+.sbtn { min-height: 3rem; padding: 0 1.2rem; font-size: 1.3rem; }
+.sbtn:disabled { opacity: 0.4; cursor: default; }
+.sbtn.danger { color: var(--red); border-color: var(--red); }

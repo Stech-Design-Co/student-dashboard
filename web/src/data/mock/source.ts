@@ -22,4 +22,5 @@ export class MockSource implements DataSource {
   }
   async commit(m: Mutation): Promise<void> { this.log = [...this.log, m]; writeJson(LOG_KEY, this.log) }
   pending(): Mutation[] { return this.log }
+  clear(): void { this.log = []; writeJson(LOG_KEY, []) }
 }

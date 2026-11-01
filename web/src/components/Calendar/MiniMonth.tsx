@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CalendarItem } from '../../data/derive.ts'
 import { IconButton } from '../Segmented.tsx'
 import { ChevronLeft, ChevronRight } from '../icons.tsx'
-import { addMonths, dayLabel, miniGrid, monthTitle, sameDay } from './dates.ts'
+import { useUi } from '../../data/DataProvider.tsx'
+import { addMonths, dayLabel, miniGrid, monthTitle, sameDay, weekdays } from './dates.ts'
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const ymd = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
@@ -23,7 +24,8 @@ export function MiniMonth({ anchor, now, items, onPick }: { anchor: Date; now: D
     }
     return s
   }, [items])
-  const cells = miniGrid(shown)
+  const ws = useUi().ui.weekStart
+  const cells = miniGrid(shown, ws)
   return (
     <section className="mini" aria-label="Month">
       <div className="mini-head">
@@ -34,7 +36,7 @@ export function MiniMonth({ anchor, now, items, onPick }: { anchor: Date; now: D
         </div>
       </div>
       <div className="mini-grid">
-        {DOW.map((d, i) => <div key={i} className="mini-dow" aria-hidden="true">{d}</div>)}
+        {weekdays(DOW, ws).map((d, i) => <div key={i} className="mini-dow" aria-hidden="true">{d}</div>)}
         {cells.map(d => {
           const out = d.getMonth() !== shown.getMonth()
           const today = sameDay(d, now)

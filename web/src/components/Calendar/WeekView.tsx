@@ -1,13 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CalendarItem } from '../../data/derive.ts'
-import { addDays, dayLabel, sameDay, startOfWeek } from './dates.ts'
+import { useUi } from '../../data/DataProvider.tsx'
+import { addDays, dayLabel, hourLabel, sameDay, startOfWeek } from './dates.ts'
 import { hitProps, keyOf, useInteract } from './interact.ts'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const hourLabel = (h: number): string => (h % 24 === 0 ? '12 AM' : h === 12 ? 'Noon' : `${h % 12} ${h < 12 ? 'AM' : 'PM'}`)
 const HOURS = Array.from({ length: 25 }, (_, i) => i)
-/** The default window: 7 AM to 12 AM fills the visible height exactly. */
-const WIN_START = 7 // the 17 hours from here fill the view (CSS --hh)
 /** All-day rows shown before the rest fold into "+N". */
 const AD_ROWS = 3
 
@@ -83,12 +81,14 @@ function spans(items: CalendarItem[], days: Date[]): Span[] {
 export type GridMode = 'day' | '5day' | 'week'
 const COUNT: Record<GridMode, number> = { day: 1, '5day': 5, week: 7 }
 
-/** Hour grid for one, five or seven days. Day and 5-day start at the anchor; week starts on Sunday.
+/** Hour grid for one, five or seven days. Day and 5-day start at the anchor; week starts on the chosen weekday.
  *  Day headers and the all-day row stay put; the 24 hours scroll beneath them. */
 export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; items: CalendarItem[]; now: Date; mode?: GridMode }) {
   const ix = useInteract()
+  const { ui } = useUi()
+  const { weekStart, dayStartHour: winStart, dayEndHour: winEnd, nowLine } = ui
   const n = COUNT[mode]
-  const first = mode === 'week' ? startOfWeek(anchor) : new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())
+  const first = mode === 'week' ? startOfWeek(anchor, weekStart) : new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())
   const firstMs = first.getTime()
   const days = useMemo(() => Array.from({ length: n }, (_, i) => addDays(new Date(firstMs), i)), [firstMs, n])
   const scroller = useRef<HTMLDivElement>(null)
@@ -96,20 +96,21 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
   const [adOpen, setAdOpen] = useState(false)
   const cols = `5rem repeat(${n}, minmax(0, 1fr))`
 
-  // Initial scroll, instant, before paint: 7 AM at the top, unless now is outside the default window
-  // (midnight to 7 AM), then now sits about a third of the way down. Afterwards programmatic scrolls
+  // Initial scroll, instant, before paint: the start hour at the top, unless now is before the start
+  // hour, then now sits about a third of the way down. Reruns when the hour range changes. Afterwards programmatic scrolls
   // may be smooth; wheel and trackpad stay native. On resize the hour height changes (it is
-  // CSS: 100cqh / 17), so the hour at the top is kept by rescaling scrollTop.
+  // CSS: 100cqh / visible hours), so the hour at the top is kept by rescaling scrollTop.
   useLayoutEffect(() => {
     const el = scroller.current, col = el?.querySelector<HTMLElement>('.col')
     if (!el || !col) return
+    el.classList.remove('smooth')
     const geo = () => ({ pad: col.offsetTop, hh: col.offsetHeight / 24 })
     const { pad, hh } = geo()
     const t = new Date()
     const h = t.getHours() + t.getMinutes() / 60
-    // The body pads top and bottom so the edge hour labels are never clipped: at scrollTop = 7h the
-    // 7 AM line sits one pad below the top and 12 AM one pad above the bottom (that is also max scroll).
-    el.scrollTop = h >= WIN_START ? WIN_START * hh : pad + h * hh - el.clientHeight / 3
+    // The body pads top and bottom so the edge hour labels are never clipped: at scrollTop = start * hh the
+    // start line sits one pad below the top and the end line one pad above the bottom.
+    el.scrollTop = h >= winStart ? winStart * hh : pad + h * hh - el.clientHeight / 3
     setSbw(el.offsetWidth - el.clientWidth)
     let last = { pad, hh }
     const ro = new ResizeObserver(() => {
@@ -121,7 +122,7 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
     ro.observe(el)
     const raf = requestAnimationFrame(() => el.classList.add('smooth'))
     return () => { ro.disconnect(); cancelAnimationFrame(raf) }
-  }, [])
+  }, [winStart, winEnd])
 
   const placedByDay = useMemo(() => days.map(d => place(items, d)), [days, items])
   const adSpans = useMemo(() => spans(items, days), [days, items])
@@ -177,7 +178,7 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
       </div>
       <div className="wk-view">
         <div className="wk-scroll" ref={scroller} tabIndex={-1}>
-          <div className="wk-body" style={{ gridTemplateColumns: cols }}>
+          <div className="wk-body" style={{ gridTemplateColumns: cols, '--span': winEnd - winStart } as React.CSSProperties}>
             <div className="wk-axis" aria-hidden="true">
               {HOURS.map(h => <div key={h} className="hl" style={{ top: `${h / 24 * 100}%` }}>{hourLabel(h)}</div>)}
             </div>
@@ -206,7 +207,7 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
                       })}
                     </ul>
                   )}
-                  {today && <div className="now" style={{ top: `${nowMin / 1440 * 100}%` }} aria-hidden="true" />}
+                  {today && nowLine && <div className="now" style={{ top: `${nowMin / 1440 * 100}%` }} aria-hidden="true" />}
                 </div>
               )
             })}
