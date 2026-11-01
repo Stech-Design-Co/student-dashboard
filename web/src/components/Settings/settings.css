@@ -1,6 +1,6 @@
 .settings { position: relative; min-width: 3.8rem; min-height: 3.8rem; }
 /* The gear IS the pane: one element, two sizes. */
-.settings { --pop-s: 3.8rem; --pop-w: 56rem; --pop-h: 52rem; }
+.settings { --pop-s: 3.8rem; --pop-w: 56rem; --pop-h: 56.6rem; }
 .pop { position: absolute; top: 0; right: 0; z-index: 20; overflow: hidden; padding: 1.6rem 1.8rem 1.8rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); }
 .pop.shut { cursor: pointer; box-shadow: none; }
 /* The gear is exactly the shut size; -1px cancels the shell's own border so it sits dead center. */
@@ -47,15 +47,26 @@
 .dotbtn[aria-pressed="true"] { border-color: var(--accent); }
 .dotbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dotbtn .dot { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); }
-/* Backdrop intensity slider with a tick at the default */
-.slider { display: block; margin-top: 1.2rem; }
-.slider-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.6rem; }
-.slider-head .h { margin: 0; }
-.slider-track { position: relative; display: block; height: 2.4rem; }
+/* Theme thumbnail: two overlapping glass panes over the selected backdrop. No transforms, so backdrop-filter survives. */
+.sw .theme-chip { position: relative; overflow: hidden; }
+.theme-chip::before, .theme-chip::after {
+  content: ''; position: absolute; border-radius: 0.5rem; background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.28); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  box-sizing: border-box; width: 52%; height: 50%;
+}
+.theme-chip::before { left: 14%; top: 16%; }
+.theme-chip::after { left: 36%; top: 36%; }
+
+/* Backdrop heading row: title left, compact intensity control right (with a tick at the default). */
+.pop-section .h-row { display: flex; justify-content: space-between; align-items: center; height: 2.4rem; margin-bottom: 0.8rem; }
+.pop-section .h-row .h { margin: 0; }
+.intensity { display: flex; align-items: center; gap: 0.8rem; }
+.intensity-val { min-width: 3.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+.slider-track { position: relative; display: block; width: 16rem; height: 2.4rem; }
 .slider-track input { position: absolute; inset: 0; width: 100%; margin: 0; appearance: none; background: transparent; cursor: pointer; }
 .slider-track input::-webkit-slider-runnable-track { height: 0.4rem; border-radius: 0.2rem; background: var(--glass-3); }
 .slider-track input::-moz-range-track { height: 0.4rem; border-radius: 0.2rem; background: var(--glass-3); }
-.slider-track input::-webkit-slider-thumb { appearance: none; width: 1.6rem; height: 1.6rem; margin-top: -0.6rem; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); box-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.4); }
-.slider-track input::-moz-range-thumb { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+.slider-track input::-webkit-slider-thumb { appearance: none; width: 1.4rem; height: 1.4rem; margin-top: -0.5rem; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); box-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.4); }
+.slider-track input::-moz-range-thumb { width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
 .slider-track input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 0.4rem; }
-.slider-tick { position: absolute; left: 50%; top: 50%; width: 2px; height: 1rem; margin: -0.5rem 0 0 -1px; background: var(--text-2); border-radius: 1px; pointer-events: none; }
+.slider-tick { position: absolute; left: 50%; top: 50%; width: 2px; height: 0.8rem; margin: -0.4rem 0 0 -1px; background: var(--text-2); border-radius: 1px; pointer-events: none; }

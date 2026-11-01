@@ -1,6 +1,6 @@
-import type { AccentId, PaneId, ThemeId } from '../../data/DataProvider.tsx'
+import type { AccentId, BackdropId, PaneId, ThemeId } from '../../data/DataProvider.tsx'
 
-export const THEMES: { id: ThemeId; name: string; swatch: string }[] = [
+export const BACKDROPS: { id: BackdropId; name: string; swatch: string }[] = [
   { id: 'midnight', name: 'Midnight', swatch: 'linear-gradient(135deg, #121a33, #05070e)' },
   { id: 'graphite', name: 'Graphite', swatch: 'linear-gradient(135deg, #1b1f27, #07080b)' },
   { id: 'aurora', name: 'Aurora', swatch: 'linear-gradient(135deg, #221a4d, #0c322f)' },
@@ -12,6 +12,9 @@ export const THEMES: { id: ThemeId; name: string; swatch: string }[] = [
   { id: 'wine', name: 'Wine', swatch: 'linear-gradient(135deg, #2c1220, #080507)' },
   { id: 'steel', name: 'Steel', swatch: 'linear-gradient(135deg, #16202c, #06080b)' },
 ]
+
+/** Whole layout/design systems. Backdrop, pane and intensity are per-theme settings. */
+export const THEMES: { id: ThemeId; name: string }[] = [{ id: 'atrium', name: 'Atrium' }]
 
 export const ACCENTS: { id: AccentId; name: string; hex: string }[] = [
   { id: 'steel', name: 'Steel blue', hex: '#8fb6dc' },

@@ -8,12 +8,43 @@ export type UsageStyle = 'bars' | 'gauge' | 'rings'
 export type CalendarView = 'day' | 'week' | 'month'
 export type UsageMode = 'used' | 'left'
 export type DoneList = 'assignments' | 'exams' | 'todos'
-export type ThemeId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' | 'dusk' | 'mono' | 'pine' | 'wine' | 'steel'
+export type BackdropId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' | 'dusk' | 'mono' | 'pine' | 'wine' | 'steel'
 export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate' | 'tint'
 export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' | 'copper' | 'sage' | 'lavender' | 'coral'
-export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; accent: AccentId; pane: PaneId; usageMode: UsageMode; backdropIntensity: number }
-const UI_KEY = 'sd.ui.v1'
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'midnight', accent: 'steel', pane: 'clear', usageMode: 'used', backdropIntensity: 100 }
+export type ThemeId = 'atrium'
+export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number }
+export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings }; accent: AccentId; usageMode: UsageMode }
+const UI_KEY = 'sd.ui.v2'
+const UI_KEY_V1 = 'sd.ui.v1'
+const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100 }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT }, accent: 'steel', usageMode: 'used' }
+const BACKDROP_IDS: readonly string[] = ['midnight', 'graphite', 'aurora', 'ember', 'ocean', 'dusk', 'mono', 'pine', 'wine', 'steel']
+const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
+
+interface UiV1 { usageStyle?: UsageStyle; calendarView?: CalendarView; accent?: AccentId; usageMode?: UsageMode; theme?: string; pane?: string; backdropIntensity?: number }
+
+/** v2 wins if present; otherwise migrate v1 (left untouched); otherwise defaults. doneOpen is never restored. */
+function loadUi(): UiPrefs {
+  const v2 = readJson<Partial<UiPrefs> | null>(UI_KEY, null)
+  if (v2) {
+    return { ...UI_DEFAULT, ...v2, themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium } }, doneOpen: { ...UI_DEFAULT.doneOpen } }
+  }
+  const v1 = readJson<UiV1 | null>(UI_KEY_V1, null)
+  if (v1) {
+    const { usageStyle, calendarView, accent, usageMode } = v1
+    const defined = { usageStyle, calendarView, accent, usageMode }
+    const prefs = Object.fromEntries(Object.entries(defined).filter(([, v]) => v !== undefined))
+    return {
+      ...UI_DEFAULT, ...prefs, theme: 'atrium', doneOpen: { ...UI_DEFAULT.doneOpen },
+      themes: { atrium: {
+        backdrop: v1.theme && BACKDROP_IDS.includes(v1.theme) ? (v1.theme as BackdropId) : ATRIUM_DEFAULT.backdrop,
+        pane: v1.pane && PANE_IDS.includes(v1.pane) ? (v1.pane as PaneId) : ATRIUM_DEFAULT.pane,
+        intensity: typeof v1.backdropIntensity === 'number' ? v1.backdropIntensity : ATRIUM_DEFAULT.intensity,
+      } },
+    }
+  }
+  return { ...UI_DEFAULT, doneOpen: { ...UI_DEFAULT.doneOpen } }
+}
 
 interface Ctx {
   snapshot: Snapshot
@@ -26,17 +57,21 @@ interface Ctx {
   setTheme: (t: ThemeId) => void
   setAccent: (a: AccentId) => void
   setUsageMode: (m: UsageMode) => void
+  setBackdrop: (b: BackdropId) => void
   setPane: (p: PaneId) => void
   setBackdropIntensity: (n: number) => void
 }
 const DataCtx = createContext<Ctx | null>(null)
+
+/** Write into the active theme's own settings. */
+const withTheme = (u: UiPrefs, patch: Partial<AtriumSettings>): UiPrefs => ({ ...u, themes: { ...u.themes, [u.theme]: { ...u.themes[u.theme], ...patch } } })
 
 export function DataProvider({ source, children }: { source: DataSource; children: ReactNode }) {
   const [base, setBase] = useState<Snapshot | null>(null)
   const [log, setLog] = useState<Mutation[]>(() => source.pending())
   const [now, setNow] = useState(() => new Date())
   // doneOpen is deliberately not restored: Done sections start folded on every load.
-  const [ui, setUi] = useState<UiPrefs>(() => ({ ...UI_DEFAULT, ...readJson<Partial<UiPrefs>>(UI_KEY, {}), doneOpen: { ...UI_DEFAULT.doneOpen } }))
+  const [ui, setUi] = useState<UiPrefs>(loadUi)
 
   useEffect(() => { source.load().then(setBase) }, [source])
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t) }, [])
@@ -57,8 +92,9 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setTheme: theme => setUi(u => ({ ...u, theme })),
     setAccent: accent => setUi(u => ({ ...u, accent })),
     setUsageMode: usageMode => setUi(u => ({ ...u, usageMode })),
-    setPane: pane => setUi(u => ({ ...u, pane })),
-    setBackdropIntensity: backdropIntensity => setUi(u => ({ ...u, backdropIntensity })),
+    setBackdrop: backdrop => setUi(u => withTheme(u, { backdrop })),
+    setPane: pane => setUi(u => withTheme(u, { pane })),
+    setBackdropIntensity: intensity => setUi(u => withTheme(u, { intensity })),
   }), [snapshot, dispatch, now, ui])
 
   if (!value) return null
@@ -69,4 +105,4 @@ const use = (): Ctx => { const c = useContext(DataCtx); if (!c) throw new Error(
 export const useSnapshot = (): Snapshot => use().snapshot
 export const useDispatch = (): Ctx['dispatch'] => use().dispatch
 export const useNow = (): Date => use().now
-export const useUi = () => { const { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent, setUsageMode, setPane, setBackdropIntensity } = use(); return { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setAccent, setUsageMode, setPane, setBackdropIntensity } }
+export const useUi = () => { const { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setBackdrop, setAccent, setUsageMode, setPane, setBackdropIntensity } = use(); return { ui, setUsageStyle, setCalendarView, setDoneOpen, setTheme, setBackdrop, setAccent, setUsageMode, setPane, setBackdropIntensity } }

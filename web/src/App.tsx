@@ -11,13 +11,15 @@ import { useEffect } from 'react'
 
 export function App() {
   const { ui } = useUi()
-  // Theme and accent live on <html> so the body background and every panel pick them up.
+  // Theme, backdrop and accent live on <html> so the body background and every panel pick them up.
+  const t = ui.themes[ui.theme]
   useEffect(() => {
     document.documentElement.dataset.theme = ui.theme
+    document.documentElement.dataset.backdrop = t.backdrop
     document.documentElement.style.setProperty('--accent', accentHex(ui.accent))
-    document.documentElement.style.setProperty('--pane', paneCss(ui.pane))
-    document.documentElement.style.setProperty('--gi', String(ui.backdropIntensity / 100))
-  }, [ui.theme, ui.accent, ui.pane, ui.backdropIntensity])
+    document.documentElement.style.setProperty('--pane', paneCss(t.pane))
+    document.documentElement.style.setProperty('--gi', String(t.intensity / 100))
+  }, [ui.theme, t.backdrop, ui.accent, t.pane, t.intensity])
   return (
     <main className="app">
       <header className="hd"><Greeting /><SettingsMenu /></header>

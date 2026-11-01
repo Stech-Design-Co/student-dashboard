@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useUi } from '../../data/DataProvider.tsx'
 import { Gear } from '../icons.tsx'
 import { expand } from '../../motion.ts'
-import { ACCENTS, PANES, THEMES } from './themes.ts'
+import { ACCENTS, BACKDROPS, PANES, THEMES } from './themes.ts'
 import './settings.css'
 
 type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
@@ -16,40 +16,56 @@ const SECTIONS: { id: SectionId; name: string }[] = [
 ]
 
 function Appearance() {
-  const { ui, setTheme, setAccent, setPane, setBackdropIntensity } = useUi()
+  const { ui, setTheme, setBackdrop, setAccent, setPane, setBackdropIntensity } = useUi()
+  const cur = ui.themes[ui.theme]
   const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
+  const themeName = THEMES.find(t => t.id === ui.theme)?.name ?? ''
+  const swatch = BACKDROPS.find(b => b.id === cur.backdrop)?.swatch ?? BACKDROPS[0].swatch
   const snap = (v: number) => (Math.abs(v - 100) <= 6 ? 100 : v)
   return (
     <>
       <div className="pop-section">
-        <h3 className="h">Panes</h3>
-        <div className="swatches" role="group" aria-label="Pane surface">
-          {PANES.map(p => (
-            <button key={p.id} type="button" className="sw" aria-pressed={ui.pane === p.id} onClick={() => setPane(p.id)}>
-              <span className="chip pane-chip" style={{ background: p.css }} />{p.name}
+        <h3 className="h">Theme · <span className="h-val">{themeName}</span></h3>
+        <div className="swatches" role="group" aria-label="Theme">
+          {THEMES.map(t => (
+            <button key={t.id} type="button" className="sw" aria-pressed={ui.theme === t.id} onClick={() => setTheme(t.id)}>
+              <span className="chip theme-chip" style={{ background: swatch }} />{t.name}
             </button>
           ))}
         </div>
       </div>
       <div className="pop-section">
-        <h3 className="h">Backdrop</h3>
+        <div className="h-row">
+          <h3 className="h">Backdrop</h3>
+          <label className="intensity">
+            <span className="t2">Intensity</span>
+            <span className="slider-track">
+              <input type="range" min={0} max={200} step={1} value={cur.intensity} aria-label="Backdrop intensity"
+                onChange={e => setBackdropIntensity(Number(e.target.value))}
+                onPointerUp={e => setBackdropIntensity(snap(Number((e.target as HTMLInputElement).value)))}
+                onKeyUp={e => setBackdropIntensity(snap(Number((e.target as HTMLInputElement).value)))} />
+              <span className="slider-tick" aria-hidden="true" />
+            </span>
+            <span className="t2 intensity-val">{cur.intensity}%</span>
+          </label>
+        </div>
         <div className="swatches" role="group" aria-label="Backdrop">
-          {THEMES.map(t => (
-            <button key={t.id} type="button" className="sw" aria-pressed={ui.theme === t.id} onClick={() => setTheme(t.id)}>
-              <span className="chip" style={{ background: t.swatch }} />{t.name}
+          {BACKDROPS.map(b => (
+            <button key={b.id} type="button" className="sw" aria-pressed={cur.backdrop === b.id} onClick={() => setBackdrop(b.id)}>
+              <span className="chip" style={{ background: b.swatch }} />{b.name}
             </button>
           ))}
         </div>
-        <label className="slider">
-          <span className="slider-head"><span className="h">Intensity</span><span className="t2">{ui.backdropIntensity}%</span></span>
-          <span className="slider-track">
-            <input type="range" min={0} max={200} step={1} value={ui.backdropIntensity} aria-label="Backdrop intensity"
-              onChange={e => setBackdropIntensity(Number(e.target.value))}
-              onPointerUp={e => setBackdropIntensity(snap(Number((e.target as HTMLInputElement).value)))}
-              onKeyUp={e => setBackdropIntensity(snap(Number((e.target as HTMLInputElement).value)))} />
-            <span className="slider-tick" aria-hidden="true" />
-          </span>
-        </label>
+      </div>
+      <div className="pop-section">
+        <h3 className="h">Panes</h3>
+        <div className="swatches" role="group" aria-label="Pane surface">
+          {PANES.map(p => (
+            <button key={p.id} type="button" className="sw" aria-pressed={cur.pane === p.id} onClick={() => setPane(p.id)}>
+              <span className="chip pane-chip" style={{ background: p.css }} />{p.name}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="pop-section">
         <h3 className="h">Accent · <span className="h-val">{accentName}</span></h3>

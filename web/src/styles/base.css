@@ -105,7 +105,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   grid-template-rows: auto minmax(0, 1fr);
   gap: 1.6rem;
   padding: 2.6rem 2.8rem 2.4rem;
-  max-width: 2560px;
+  max-width: 204.8rem; /* 2560px at the old 12.5px rem: page keeps its proportions, spare width stays blank */
   margin: 0 auto;
 }
 .app > .hd { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 4rem; position: relative; }
