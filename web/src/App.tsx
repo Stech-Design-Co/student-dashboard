@@ -18,7 +18,7 @@ type Page = 'home' | 'assignments' | 'emails' | 'planner'
 const PAGES = [
   { id: 'home' as const, icon: <HomeIcon />, ariaLabel: 'Home' },
   { id: 'assignments' as const, icon: <ChecklistIcon />, ariaLabel: 'Assignments' },
-  { id: 'emails' as const, icon: <MailIcon />, ariaLabel: 'Emails' },
+  { id: 'emails' as const, icon: <MailIcon />, ariaLabel: 'Email Highlights' },
   { id: 'planner' as const, icon: <PlannerIcon />, ariaLabel: 'Daily task order planner' },
 ]
 const LEAVE_MS = 170 // the .leaving fade in base.css (.14s) plus a frame or two, so it ends before the swap

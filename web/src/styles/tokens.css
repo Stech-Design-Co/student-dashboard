@@ -31,7 +31,7 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* Scale: 85% of the original wireframe mapping (Sid, 2026-11-01). Was clamp(10px, 0.5208vw, 12.5px). */
-html { font-size: clamp(8.5px, 0.4427vw, 10.625px); --gi: 1; }
+html { font-size: clamp(6px, 0.4427vw, 10.625px); --gi: 1; } /* floor lowered so scaled laptops (1707 CSS px wide at 150%) keep the monitor's proportions */
 
 /* Backdrops: one block each, switched by data-backdrop on <html>. Accent is set separately. */
 [data-backdrop="graphite"] {
