@@ -1,6 +1,6 @@
 .settings { position: relative; min-width: 3.8rem; min-height: 3.8rem; }
 /* The gear IS the pane: one element, two sizes. */
-.settings { --pop-s: 3.8rem; --pop-w: 56rem; --pop-h: 42rem; }
+.settings { --pop-s: 3.8rem; --pop-w: 56rem; --pop-h: 50rem; }
 .pop { position: absolute; top: 0; right: 0; z-index: 20; overflow: hidden; padding: 1.6rem 1.8rem 1.8rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); }
 .pop.shut { cursor: pointer; box-shadow: none; }
 /* The gear is exactly the shut size; -1px cancels the shell's own border so it sits dead center. */

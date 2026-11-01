@@ -30,8 +30,8 @@ function Appearance() {
         </div>
       </div>
       <div className="pop-section">
-        <h3 className="h">Theme</h3>
-        <div className="swatches" role="group" aria-label="Theme">
+        <h3 className="h">Backdrop</h3>
+        <div className="swatches" role="group" aria-label="Backdrop">
           {THEMES.map(t => (
             <button key={t.id} type="button" className="sw" aria-pressed={ui.theme === t.id} onClick={() => setTheme(t.id)}>
               <span className="chip" style={{ background: t.swatch }} />{t.name}

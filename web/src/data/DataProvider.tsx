@@ -8,9 +8,9 @@ export type UsageStyle = 'bars' | 'gauge' | 'rings'
 export type CalendarView = 'day' | 'week' | 'month'
 export type UsageMode = 'used' | 'left'
 export type DoneList = 'assignments' | 'exams' | 'todos'
-export type ThemeId = 'midnight' | 'graphite' | 'aurora'
+export type ThemeId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' | 'dusk' | 'mono'
 export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate'
-export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice'
+export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' | 'copper' | 'sage' | 'lavender' | 'coral'
 export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; accent: AccentId; pane: PaneId; usageMode: UsageMode }
 const UI_KEY = 'sd.ui.v1'
 const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'midnight', accent: 'steel', pane: 'clear', usageMode: 'used' }
