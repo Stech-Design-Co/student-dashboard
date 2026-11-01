@@ -85,22 +85,22 @@ export function SettingsMenu() {
   }, [open])
 
   const Body = BODY[section]
-  // One glass element that changes size. Motion animates the box and corrects
-  // border-radius only for px values, so the radius is given in px here.
-  const rem = typeof document === 'undefined' ? 10 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 10
+  // Width and height animate directly (no transform), so the glass blur and the
+  // border-radius stay intact through the whole morph. Sizes are in rem via CSS vars.
   return (
     <div className="settings" ref={root}>
-      <motion.div layout className={open ? 'gl pop open' : 'gl pop shut'} transition={expand}
-        style={{ borderRadius: open ? rem * 2 : rem }} role={open ? 'dialog' : undefined} aria-label={open ? 'Settings' : undefined}
+      <motion.div className={open ? 'gl pop open' : 'gl pop shut'} initial={false}
+        animate={{ width: open ? 'var(--pop-w)' : 'var(--pop-s)', height: open ? 'var(--pop-h)' : 'var(--pop-s)', borderRadius: open ? 'var(--radius-panel)' : 'var(--radius-control)' }}
+        transition={expand} role={open ? 'dialog' : undefined} aria-label={open ? 'Settings' : undefined}
         onClick={open ? undefined : () => setOpen(true)}>
-        <motion.button layout type="button" className="gb ic gear" aria-label={open ? 'Close settings' : 'Settings'} aria-expanded={open}
-          transition={expand} style={{ borderRadius: rem }} onClick={e => { e.stopPropagation(); setOpen(o => !o) }}>
+        <button type="button" className="gb ic gear" aria-label={open ? 'Close settings' : 'Settings'} aria-expanded={open}
+          onClick={e => { e.stopPropagation(); setOpen(o => !o) }}>
           <Gear />
-        </motion.button>
+        </button>
         <AnimatePresence>
           {open && (
-            <motion.div key="inner" layout className="pop-inner" transition={expand}
-              initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.14, duration: 0.2 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
+            <motion.div key="inner" className="pop-inner"
+              initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.12, duration: 0.22 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
               <p className="pop-title">Settings</p>
               <div className="pop-cols">
                 <nav className="pop-nav" aria-label="Settings sections">

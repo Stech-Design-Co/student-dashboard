@@ -10,4 +10,4 @@ export const swap = { enter: { duration: 0.32, ease: [0.2, 0.8, 0.2, 1] as const
 /** A value filling toward its reading: bars, rings, gauge ticks. */
 export const fill: Transition = { duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }
 /** Rows entering or leaving a list. */
-export const row = { initial: { opacity: 0, y: 4 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] as const } }
+export const row = { initial: { opacity: 0, y: 4 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] as const, layout: expand } }

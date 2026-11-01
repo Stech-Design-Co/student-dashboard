@@ -40,7 +40,7 @@ export function TodoPanel() {
     <Panel title="To-do" grow>
       <div className="list-scroll">
         <ul>
-          <AnimatePresence initial={false}>
+          <AnimatePresence initial={false} mode="popLayout">
             {open.map((t, i) => (
               <motion.li key={t.id} layout layoutDependency={dep} className={`tr dr ${rowClass(t.id)}`} {...rowMotion}>
                 <div className="ri" {...rowProps(t.id, i)}>
@@ -52,7 +52,7 @@ export function TodoPanel() {
           </AnimatePresence>
         </ul>
         <DoneSection count={done.length} open={ui.doneOpen.todos} onToggle={() => setDoneOpen('todos', !ui.doneOpen.todos)}>
-          <AnimatePresence initial={false}>
+          <AnimatePresence initial={false} mode="popLayout">
             {done.map(t => (
               <motion.li key={t.id} layout layoutDependency={dep} className="tr" {...rowMotion}>
                 <span className="gs" aria-hidden="true" />

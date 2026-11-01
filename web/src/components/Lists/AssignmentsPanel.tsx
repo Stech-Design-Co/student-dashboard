@@ -26,7 +26,7 @@ export function AssignmentsPanel() {
     <Panel title="Assignments" className="assignments">
       <div className="list-scroll capped">
         <ul>
-          <AnimatePresence initial={false}>
+          <AnimatePresence initial={false} mode="popLayout">
             {open.map((a, i) => (
               <motion.li key={a.id} layout layoutDependency={dep} className={`row dr ${rowClass(a.id)}`} {...rowMotion}>
                 <div className="ri" {...rowProps(a.id, i)}>
@@ -38,7 +38,7 @@ export function AssignmentsPanel() {
           </AnimatePresence>
         </ul>
         <DoneSection count={done.length} open={ui.doneOpen.assignments} onToggle={() => setDoneOpen('assignments', !ui.doneOpen.assignments)}>
-          <AnimatePresence initial={false}>
+          <AnimatePresence initial={false} mode="popLayout">
             {done.map(a => (
               <motion.li key={a.id} layout layoutDependency={dep} className="row" {...rowMotion}>
                 <span className="gs" aria-hidden="true" />

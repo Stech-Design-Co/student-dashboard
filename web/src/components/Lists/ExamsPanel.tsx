@@ -29,9 +29,9 @@ export function ExamsPanel() {
   return (
     <Panel title="Upcoming exams" grow>
       <div className="list-scroll">
-        <ul><AnimatePresence initial={false}>{open.map(e => row(e, false))}</AnimatePresence></ul>
+        <ul><AnimatePresence initial={false} mode="popLayout">{open.map(e => row(e, false))}</AnimatePresence></ul>
         <DoneSection count={done.length} open={ui.doneOpen.exams} onToggle={() => setDoneOpen('exams', !ui.doneOpen.exams)}>
-          <AnimatePresence initial={false}>{done.map(e => row(e, true))}</AnimatePresence>
+          <AnimatePresence initial={false} mode="popLayout">{done.map(e => row(e, true))}</AnimatePresence>
         </DoneSection>
       </div>
     </Panel>
