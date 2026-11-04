@@ -1,4 +1,4 @@
-import type { AccentId, BackdropId, PaneId, ThemeId } from '../../data/DataProvider.tsx'
+import type { AccentId, BackdropId, LiquidAccentId, LiquidSurfaceId, PaneId, ThemeId } from '../../data/DataProvider.tsx'
 
 export const BACKDROPS: { id: BackdropId; name: string; swatch: string }[] = [
   { id: 'midnight', name: 'Midnight', swatch: 'linear-gradient(135deg, #121a33, #05070e)' },
@@ -13,10 +13,10 @@ export const BACKDROPS: { id: BackdropId; name: string; swatch: string }[] = [
   { id: 'steel', name: 'Steel', swatch: 'linear-gradient(135deg, #16202c, #06080b)' },
 ]
 
-/** Whole layout/design systems. Backdrop, pane and intensity are per-theme settings. */
+/** Whole layout/design systems. Each brings its own Appearance options. */
 export const THEMES: { id: ThemeId; name: string; chip?: string }[] = [
   { id: 'atrium', name: 'Atrium' },
-  { id: 'liquid', name: 'Atrium Liquid', chip: 'liquid-chip' }, // chip class lives in styles/liquid.css
+  { id: 'liquid', name: 'Liquid', chip: 'liquid-chip' }, // chip class lives in styles/liquid.css
 ]
 
 export const ACCENTS: { id: AccentId; name: string; hex: string }[] = [
@@ -55,3 +55,27 @@ export const paneOpacity = (id: PaneId, level = PANE_LEVEL_DEFAULT): number => {
 }
 export const paneCss = (id: PaneId, level?: number): string =>
   `color-mix(in srgb, ${paneOf(id).color} ${paneOpacity(id, level)}%, transparent)`
+
+/** Liquid's solid surfaces: base is the ground and the tray's boxes, tray is the darker floating layer. */
+export const SURFACES: { id: LiquidSurfaceId; name: string; base: string; tray: string }[] = [
+  { id: 'graphite', name: 'Graphite', base: '#1f1f22', tray: '#131315' },
+  { id: 'charcoal', name: 'Charcoal', base: '#151517', tray: '#0a0a0c' },
+  { id: 'slate', name: 'Slate', base: '#1c2128', tray: '#11151a' },
+  { id: 'stone', name: 'Stone', base: '#24221e', tray: '#161512' },
+]
+export const surfaceOf = (id: LiquidSurfaceId) => SURFACES.find(x => x.id === id) ?? SURFACES[0]
+
+/** Blue and green are the dark-mode values Glisse measured from iOS 26; the rest are Apple's dark-mode system colors. */
+export const LIQUID_ACCENTS: { id: LiquidAccentId; name: string; hex: string; ink: string }[] = [
+  { id: 'blue', name: 'Blue', hex: '#0091ff', ink: '#ffffff' },
+  { id: 'green', name: 'Green', hex: '#30d158', ink: '#06210e' },
+  { id: 'indigo', name: 'Indigo', hex: '#5e5ce6', ink: '#ffffff' },
+  { id: 'teal', name: 'Teal', hex: '#40c8e0', ink: '#06222a' },
+  { id: 'orange', name: 'Orange', hex: '#ff9f0a', ink: '#2b1a00' },
+  { id: 'pink', name: 'Pink', hex: '#ff375f', ink: '#ffffff' },
+  { id: 'purple', name: 'Purple', hex: '#bf5af2', ink: '#ffffff' },
+  { id: 'red', name: 'Red', hex: '#ff453a', ink: '#ffffff' },
+  { id: 'yellow', name: 'Yellow', hex: '#ffd60a', ink: '#2b2500' },
+  { id: 'silver', name: 'Silver', hex: '#c7c7cc', ink: '#17171a' },
+]
+export const liquidAccentOf = (id: LiquidAccentId) => LIQUID_ACCENTS.find(x => x.id === id) ?? LIQUID_ACCENTS[0]

@@ -1,11 +1,11 @@
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { settingsKey, useSource, useUi } from '../../data/DataProvider.tsx'
+import { useSource, useUi } from '../../data/DataProvider.tsx'
 import { hourLabel } from '../Calendar/dates.ts'
 import { Segmented } from '../Segmented.tsx'
 import { Gear } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
-import { ACCENTS, BACKDROPS, PANES, PANE_LEVEL_DEFAULT, THEMES, paneCss } from './themes.ts'
+import { ACCENTS, BACKDROPS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
 import './settings.css'
 
 type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
@@ -68,24 +68,68 @@ function PctSlider({ value, max, label, onChange }: { value: number; max: number
   )
 }
 
-function Appearance() {
-  const { ui, setTheme, setBackdrop, setAccent, setPane, setBackdropIntensity, setPaneLevel } = useUi()
-  const cur = ui.themes[settingsKey(ui.theme)]
-  const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
+function ThemePicker() {
+  const { ui, setTheme } = useUi()
   const themeName = THEMES.find(t => t.id === ui.theme)?.name ?? ''
-  const swatch = BACKDROPS.find(b => b.id === cur.backdrop)?.swatch ?? BACKDROPS[0].swatch
+  const swatch = BACKDROPS.find(b => b.id === ui.themes.atrium.backdrop)?.swatch ?? BACKDROPS[0].swatch
+  return (
+    <div className="pop-section">
+      <h3 className="h">Theme · <span className="h-val">{themeName}</span></h3>
+      <div className="swatches" role="group" aria-label="Theme">
+        {THEMES.map(t => (
+          <button key={t.id} type="button" className="sw" aria-pressed={ui.theme === t.id} onClick={() => setTheme(t.id)}>
+            <span className={t.chip ? `chip theme-chip ${t.chip}` : 'chip theme-chip'} style={t.chip ? undefined : { background: swatch }} />{t.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function LiquidAppearance() {
+  const { ui, setLiquid } = useUi()
+  const lq = ui.themes.liquid
   return (
     <>
+      <ThemePicker />
       <div className="pop-section">
-        <h3 className="h">Theme · <span className="h-val">{themeName}</span></h3>
-        <div className="swatches" role="group" aria-label="Theme">
-          {THEMES.map(t => (
-            <button key={t.id} type="button" className="sw" aria-pressed={ui.theme === t.id} onClick={() => setTheme(t.id)}>
-              <span className={t.chip ? `chip theme-chip ${t.chip}` : 'chip theme-chip'} style={{ background: swatch }} />{t.name}
+        <h3 className="h">Surface · <span className="h-val">{surfaceOf(lq.surface).name}</span></h3>
+        <div className="swatches" role="group" aria-label="Surface">
+          {SURFACES.map(s => (
+            <button key={s.id} type="button" className="sw" aria-pressed={lq.surface === s.id} onClick={() => setLiquid({ surface: s.id })}>
+              <span className="chip" style={{ background: s.base }} />{s.name}
             </button>
           ))}
         </div>
       </div>
+      <div className="pop-section">
+        <div className="h-row">
+          <h3 className="h">Glass</h3>
+          <PctSlider value={lq.glass} max={100} label="Glass amount" onChange={glass => setLiquid({ glass })} />
+        </div>
+      </div>
+      <div className="pop-section">
+        <h3 className="h">Accent · <span className="h-val">{liquidAccentOf(lq.accent).name}</span></h3>
+        <div className="dots" role="group" aria-label="Accent color">
+          {LIQUID_ACCENTS.map(a => (
+            <button key={a.id} type="button" className="dotbtn" aria-pressed={lq.accent === a.id} aria-label={a.name} title={a.name} onClick={() => setLiquid({ accent: a.id })}>
+              <span className="dot" style={{ background: a.hex }} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function Appearance() {
+  const { ui, setBackdrop, setAccent, setPane, setBackdropIntensity, setPaneLevel } = useUi()
+  const cur = ui.themes.atrium
+  const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
+  if (ui.theme === 'liquid') return <LiquidAppearance />
+  return (
+    <>
+      <ThemePicker />
       <div className="pop-section">
         <div className="h-row">
           <h3 className="h">Backdrop</h3>
@@ -197,15 +241,29 @@ function CalendarSection() {
 }
 
 function UsageSection() {
-  const { ui, setUsageStyle, setUsageMode, setUsageThresholds } = useUi()
+  const { ui, setUsageStyle, setUsageMode, setUsageThresholds, setLiquid } = useUi()
+  const liquid = ui.theme === 'liquid'
   return (
     <>
       <div className="pop-section">
         <h3 className="h">Display</h3>
-        <Row label="Default style">
-          <Segmented small ariaLabel="Default usage style" value={ui.usageStyle} onChange={setUsageStyle}
-            options={[{ id: 'bars', label: 'Bars', ariaLabel: 'Bars' }, { id: 'gauge', label: 'Gauge', ariaLabel: 'Gauge' }, { id: 'rings', label: 'Rings', ariaLabel: 'Rings' }]} />
-        </Row>
+        {liquid ? (
+          <>
+            <Row label="Sidebar open">
+              <Segmented small ariaLabel="Usage style with the sidebar open" value={ui.usageStyle === 'gauge' ? 'gauge' : 'bars'} onChange={setUsageStyle}
+                options={[{ id: 'bars', label: 'Bars', ariaLabel: 'Bars' }, { id: 'gauge', label: 'Gauge', ariaLabel: 'Gauge' }]} />
+            </Row>
+            <Row label="Sidebar collapsed">
+              <Segmented small ariaLabel="Usage style with the sidebar collapsed" value={ui.themes.liquid.railUsage} onChange={railUsage => setLiquid({ railUsage })}
+                options={[{ id: 'both', label: 'Rings + %', ariaLabel: 'Rings and percent' }, { id: 'rings', label: 'Rings', ariaLabel: 'Rings' }, { id: 'bars', label: 'Bars', ariaLabel: 'Bars' }, { id: 'nums', label: '%', ariaLabel: 'Percent' }]} />
+            </Row>
+          </>
+        ) : (
+          <Row label="Default style">
+            <Segmented small ariaLabel="Default usage style" value={ui.usageStyle} onChange={setUsageStyle}
+              options={[{ id: 'bars', label: 'Bars', ariaLabel: 'Bars' }, { id: 'gauge', label: 'Gauge', ariaLabel: 'Gauge' }, { id: 'rings', label: 'Rings', ariaLabel: 'Rings' }]} />
+          </Row>
+        )}
         <Row label="Figure">
           <Segmented small ariaLabel="Usage figure" value={ui.usageMode} onChange={setUsageMode}
             options={[{ id: 'used', label: 'Used', ariaLabel: 'Used' }, { id: 'left', label: 'Left', ariaLabel: 'Left' }]} />

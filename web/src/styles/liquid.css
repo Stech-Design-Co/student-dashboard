@@ -1,130 +1,172 @@
-/* Atrium Liquid: Atrium's layout and settings with liquid-glass lighting (reference/liquid-glass-notes.md a, b, d).
+/* Liquid: solid surfaces, with mild glass only on what floats (sidebar, tray, popovers, controls).
+   Layout lives in components/Liquid/. Every rule is scoped to html[data-theme="liquid"] or a .lq-* class,
+   except the picker thumbnail at the end, which also shows under Atrium.
+   --lq-base, --lq-tray, --accent and --g (glass amount, 0-1) are set on <html> by App. */
 
-   To remove Atrium Liquid: delete this file and its import, delete src/components/LiquidFx.tsx
-   and its mount in App, remove 'liquid' from ThemeId/THEMES/settingsKey, remove the LIQUID
-   profile in motion.ts (useMotion can then return the Atrium profile).
-
-   Every rule is scoped under html[data-theme="liquid"], except the picker thumbnail at the
-   end (.liquid-chip), which has to render while Atrium is active too.
-   Atrium is never touched: nothing here matches unless the theme is liquid. */
-
-/* Registered so a pointermove only restyles the pane itself, not every descendant (inherits: false).
-   LiquidFx writes them as px lengths. */
-@property --mx { syntax: '<length>'; inherits: false; initial-value: -9999px; }
-@property --my { syntax: '<length>'; inherits: false; initial-value: -9999px; }
-
-/* ---- Glass panes: .gl panels and the settings pane ---------------------------------- */
-
-/* The rim pseudo needs a containing block. :where() keeps this at zero specificity so
-   .pop's position:absolute still wins. */
-:where(html[data-theme="liquid"] .gl) { position: relative; }
-
-html[data-theme="liquid"] .gl {
-  /* Tweak 1: real border kept, at lower alpha; the directional rim is the ::before below. */
-  border-color: rgba(255, 255, 255, 0.07);
-  /* Tweaks 3 + 4 + 6, bottom layer up: the Panes setting (var(--pane) stays the base fill, so
-     Clear/Frost/Smoke/Slate/Tint keep working); an 8% shade that lowers the effective tint and
-     pays back the brightness(1.05) below; the sheen, a lit lip in the top 1.6rem that is gone
-     before the first line of text (panels pad 1.6rem), so text sits on a fill no lighter than
-     Atrium's; the pointer specular (--mx/--my from LiquidFx; unset = off-pane). */
-  background:
-    radial-gradient(32rem circle at var(--mx) var(--my), rgba(255, 255, 255, 0.03), transparent 60%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025) 1rem, rgba(255, 255, 255, 0) 1.6rem),
-    linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08)),
-    var(--pane);
-  /* Tweak 2: thickness cue on top of Atrium's drop shadow. */
-  box-shadow: 0 1rem 4rem rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
-  /* Tweak 3: the glow colours behind come through a little more. */
-  -webkit-backdrop-filter: blur(20px) saturate(1.5) brightness(1.05);
-  backdrop-filter: blur(20px) saturate(1.5) brightness(1.05);
+html[data-theme="liquid"] {
+  --bg: var(--lq-base);
+  --text: #f2f2f5; --text-2: #a6a6ad; --text-dim: #8b8b93;
+  --glass: rgba(255, 255, 255, 0.06); --glass-2: rgba(255, 255, 255, 0.09); --glass-3: rgba(255, 255, 255, 0.13); --glass-4: rgba(255, 255, 255, 0.16);
+  --line: rgba(255, 255, 255, 0.1); --line-2: rgba(255, 255, 255, 0.1); --line-3: rgba(255, 255, 255, 0.16);
+  --red: #ff453a; --red-ink: #ffffff; --yellow: #ffd60a; --yellow-ink: #2b2500; --green: #30d158; --green-ink: #06210e; --blue: #0091ff;
+  --gray: rgba(255, 255, 255, 0.14); --gray-ink: #e6e6ea;
+  --radius-panel: 2rem; --radius-control: 1.9rem; --radius-cell: 0.6rem;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --lq-raised: color-mix(in srgb, white 11%, var(--lq-tray));
+  --pane-overlay: color-mix(in srgb, color-mix(in srgb, white 13%, var(--lq-tray)) calc(96% - 26% * var(--g)), transparent);
+  /* The material: how see-through, how frosted, how bright the rim, all from the Glass setting */
+  --lq-fill: color-mix(in srgb, var(--lq-tray) calc(100% - 28% * var(--g)), transparent);
+  --lq-blur: blur(calc(6px + 26px * var(--g))) saturate(calc(1 + 0.7 * var(--g)));
+  --lq-sheen: linear-gradient(180deg, rgba(255, 255, 255, calc(0.13 * var(--g))), rgba(255, 255, 255, 0) 3rem);
+  --lq-shadow: 0 1.2rem 4rem rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, calc(0.16 * var(--g)));
+  --lq-rim: linear-gradient(140deg, rgba(255, 255, 255, calc(0.1 + 0.42 * var(--g))), rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0.02) 62%, rgba(255, 255, 255, calc(0.03 + 0.2 * var(--g))));
 }
+html[data-theme="liquid"] body::before { display: none; }
+html[data-theme="liquid"] body { font-feature-settings: 'tnum' 0; }
 
-/* Tweak 1: light catching the top-left edge, fading round, a faint return at bottom-right.
-   A 1px gradient ring cut out with mask-composite, laid over the real border (inset -1px),
-   so the border shows through as the rim's dimmest part. */
-html[data-theme="liquid"] .gl::before,
-html[data-theme="liquid"] .gb:not(.gear)::before,
-html[data-theme="liquid"] .pop.open .gear::before,
-html[data-theme="liquid"] .seg::before {
-  content: ''; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(140deg,
-    rgba(255, 255, 255, 0.40), rgba(255, 255, 255, 0.12) 18%, rgba(255, 255, 255, 0.03) 42%,
-    rgba(255, 255, 255, 0.03) 72%, rgba(255, 255, 255, 0.14));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
+/* A 1px directional rim on anything floating: bright where the light lands, faint opposite. */
+.lq-side::after, .lq-page > .rc::before, .lq-fly::before,
+html[data-theme="liquid"] .gl.pop.open::before, html[data-theme="liquid"] .gl.cal-float::before, html[data-theme="liquid"] .hd-r::after,
+html[data-theme="liquid"] .gb:not(.gear)::before, html[data-theme="liquid"] .seg::before {
+  content: ''; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: var(--lq-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 
-/* The settings pane clips (overflow hidden), so its rim sits just inside the border instead. */
-html[data-theme="liquid"] .pop::before { inset: 0; }
-/* The settings pane's drop shadow is the separate .pop-shadow layer (settings.css); the pane itself keeps only the insets, open or shut. */
-html[data-theme="liquid"] .pop { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(0, 0, 0, 0.25); }
+/* ---- Layout -------------------------------------------------------------------------- */
+.lq { --rail: 6.8rem; --open: 31rem; --w: var(--open); height: 100dvh; display: grid; grid-template-columns: var(--w) minmax(0, 1fr); gap: 1.2rem; padding: 1.2rem; transition: grid-template-columns .26s var(--ease-out); }
+.lq.closed { --w: var(--rail); }
+.lq-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.8rem; }
+.lq-main > .hd { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 4rem; }
+.lq-hello { display: flex; align-items: baseline; gap: 1.4rem; padding-left: 0.6rem; }
+.lq-date { color: var(--text-2); font-size: 1.4rem; }
+html[data-theme="liquid"] .greeting { font-size: 2.6rem; font-weight: 600; letter-spacing: 0; }
+.lq-page { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 34rem; gap: 1.2rem; }
 
-/* ---- Controls: .gb buttons, .seg segmented controls, .gi inputs ----------------------
-   These sit inside a blurred pane, so they get no backdrop-filter of their own (notes d:
-   no glass on glass). Raised controls (.gb, .seg) get the rim, sheen and top highlight;
-   the input is a recessed well, so it gets an inner shade instead of a rim. */
+/* Panels are plain sections here; only floating things get a surface of their own. */
+html[data-theme="liquid"] .gl { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-theme="liquid"] .h { font-size: 1.35rem; letter-spacing: 0; text-transform: none; }
+html[data-theme="liquid"] .panel-head .h, html[data-theme="liquid"] .lq-fly > .h { font-size: 1.5rem; font-weight: 600; color: var(--text); }
+html[data-theme="liquid"] .done-head .h { font-size: 1.3rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
 
-:where(html[data-theme="liquid"]) :is(.gb, .seg) { position: relative; }
+/* Ground: calendar and email sit straight on the base surface */
+.lq-main .lq-page > .cc { grid-column: 1; gap: 0; min-width: 0; }
+.lq-page > .cc > .gl { padding: 0.4rem 0.6rem 0.8rem; border-radius: 0; }
+.lq-page > .cc > .email-panel { border-top: 1px solid var(--line); padding-top: 1rem; }
+.lq-page > .cc > .splitter { height: 1.2rem; margin: -0.6rem 0; }
 
-html[data-theme="liquid"] .gb:not(.gear),
-html[data-theme="liquid"] .pop.open .gear,
-html[data-theme="liquid"] .seg {
-  border-color: rgba(255, 255, 255, 0.09);
-  /* Lower base tint (Atrium: --glass-2, 8%) so the sheen doesn't lift the label background. */
-  background-color: rgba(255, 255, 255, 0.055);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 40%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.08));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.2);
-}
-html[data-theme="liquid"] .gb:not(.gear):hover,
-html[data-theme="liquid"] .pop.open .gear:hover { background-color: rgba(255, 255, 255, 0.12); }
+/* Tray: the floating right column */
+.lq-main .lq-page > .rc { grid-column: 2; position: relative; gap: 0.8rem; min-height: 0; padding: 0.8rem; border-radius: 2.4rem; background: var(--lq-sheen), var(--lq-fill); box-shadow: var(--lq-shadow); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
+.lq-page > .rc > .gl { background: var(--lq-base); border-radius: 1.6rem; border: 0; padding: 1.3rem 1.4rem; }
+.lq-page > .rc > .panel.assignments { flex: none; height: 40%; }
+.lq-page > .rc > .splitter { height: 0.8rem; margin: -0.8rem 0; }
 
-/* Hover: the reflection brightens (rim peak .35 -> .5), no size change. */
-html[data-theme="liquid"] .gb:not(.gear)::before,
-html[data-theme="liquid"] .pop.open .gear::before,
-html[data-theme="liquid"] .seg::before {
-  background: linear-gradient(140deg,
-    rgba(255, 255, 255, 0.50), rgba(255, 255, 255, 0.14) 30%, rgba(255, 255, 255, 0.04) 55%,
-    rgba(255, 255, 255, 0.04) 75%, rgba(255, 255, 255, 0.18));
-  opacity: 0.7;
-  transition: opacity 150ms ease-out;
-}
-html[data-theme="liquid"] .gb:not(.gear):hover::before,
-html[data-theme="liquid"] .pop.open .gear:hover::before,
-html[data-theme="liquid"] .seg:hover::before { opacity: 1; }
+/* ---- Sidebar ------------------------------------------------------------------------- */
+/* The glass sits on a layer behind the sidebar, so popovers inside it can still blur the page. */
+.lq-side { position: relative; z-index: 5; min-width: 0; min-height: 0; border-radius: 2.4rem; }
+.lq-side::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--lq-sheen), var(--lq-fill); box-shadow: var(--lq-shadow); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
+.lq-side.open { overflow: hidden; }
+.lq-side-in { width: var(--open); height: 100%; display: flex; flex-direction: column; gap: 1.6rem; padding: 1.2rem; overflow-y: auto; scrollbar-width: none; animation: lq-in .24s ease-out; }
+@keyframes lq-in { from { opacity: 0; } }
+.lq-usage { padding: 0 0.4rem; }
+.lq-usage .panel-head { margin-bottom: 0.8rem; }
 
-/* The sliding pills: a curved, lit surface instead of a flat fill. Same average brightness
-   as Atrium's rgba(255,255,255,.2) so the active label keeps its contrast. */
-html[data-theme="liquid"] .sg-pill {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.15));
-  box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.12);
-}
-html[data-theme="liquid"] .nav-pill {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.09));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.12);
-}
+/* Collapse: a round glass button in the accent color */
+html[data-theme="liquid"] .gb.lq-collapse { position: relative; flex: none; width: 3.4rem; height: 3.4rem; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; color: var(--accent-ink);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%), color-mix(in srgb, var(--accent) calc(100% - 14% * var(--g)), transparent);
+  box-shadow: 0 0.3rem 1.2rem color-mix(in srgb, var(--accent) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+html[data-theme="liquid"] .gb.lq-collapse:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06) 55%), var(--accent); }
+.lq-rail .lq-collapse svg { transform: rotate(180deg); }
 
-html[data-theme="liquid"] .gi {
-  border-color: rgba(255, 255, 255, 0.10);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
-}
+/* Page links: selection is a full pill */
+.lq-nav { display: flex; flex-direction: column; gap: 0.2rem; }
+.lq-nav button { position: relative; display: flex; align-items: center; gap: 1.1rem; width: 100%; height: 3.8rem; padding: 0 1.2rem; border: 0; border-radius: 1.9rem; background: transparent; color: var(--text-2); font-size: 1.4rem; text-align: left; cursor: pointer; transition: color .15s, background .15s; }
+.lq-nav button:hover { color: var(--text); background: var(--glass); }
+.lq-nav button.on { color: var(--text); font-weight: 600; background: transparent; }
+.lq-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lq-nav-pill { position: absolute; inset: 0; border-radius: 1.9rem; background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.09)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0.2rem 0.8rem rgba(0, 0, 0, 0.25); }
+.lq-nav-ic, .lq-nav-name { position: relative; z-index: 1; display: inline-flex; }
 
-/* ---- Tweak 5: film grain over the backdrop -------------------------------------------
-   body::before is the glow layer; the grain sits on body::after just above it and below
-   all content, so the panes blur it rather than wear it. Counters banding on the glows. */
-html[data-theme="liquid"] body::after {
-  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 240px 240px;
-  opacity: 0.05;
-  mix-blend-mode: overlay;
+/* Dropdowns: a pill in the lighter gray, contents framed in the darker gray when open */
+.lq-dd { flex: none; border-radius: 1.9rem; background: var(--lq-raised); }
+.lq-dd-head { display: flex; align-items: center; gap: 0.8rem; width: 100%; height: 3.8rem; padding: 0 1.4rem; border: 0; border-radius: 1.9rem; background: transparent; color: var(--text); font-size: 1.4rem; font-weight: 500; cursor: pointer; }
+.lq-dd-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lq-dd-title { flex: 1; text-align: left; }
+.lq-dd-meta { color: var(--text-2); font-size: 1.3rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.lq-dd-head svg { flex: none; color: var(--text-2); transition: transform .2s var(--ease-out); }
+.lq-dd.open .lq-dd-head svg { transform: rotate(180deg); }
+.lq-dd-in { margin: 0 0.4rem 0.4rem; padding: 0.4rem 1rem; border-radius: 1.5rem; background: var(--lq-tray); }
+.lq-dd-in .list-scroll, .lq-fly .list-scroll { padding-inline: 0; margin-inline: 0; overflow: visible; }
+.lq-dd-in .gs, .lq-fly .gs { display: none; }
+.lq-dd-in .cm-sep, .lq-fly .cm-sep { margin-inline: 0.2rem; }
+
+/* Collapsed rail */
+.lq-rail { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; height: 100%; padding: 1rem 0.6rem; animation: lq-in .24s ease-out; }
+.lq-rail .lq-collapse { margin-bottom: 0.4rem; }
+.lq-rule { width: 3.6rem; height: 0; margin: 0.4rem 0; border: 0; border-top: 1px solid var(--line); }
+.lq-rail .lq-nav { width: 100%; }
+.lq-rail .lq-nav button { justify-content: center; height: 4.2rem; padding: 0; border-radius: 2.1rem; }
+.lq-rail .lq-nav-pill { border-radius: 2.1rem; }
+.lq-ri { position: relative; width: 100%; }
+.lq-ri-btn { display: grid; justify-items: center; align-content: center; gap: 0.3rem; width: 100%; min-height: 4.4rem; padding: 0.6rem 0; border: 0; border-radius: 2rem; background: transparent; color: var(--text-2); cursor: pointer; transition: background .15s, color .15s; }
+.lq-ri-btn small { font-size: 1.1rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.lq-ri:hover > .lq-ri-btn, .lq-ri:focus-within > .lq-ri-btn { color: var(--text); background: var(--glass-2); }
+.lq-ri-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lq-fly { display: none; position: absolute; z-index: 8; left: calc(100% + 1.4rem); top: 0; width: 32rem; padding: 1.3rem 1.4rem; border-radius: 2rem; color: var(--text); background: var(--lq-sheen), var(--pane-overlay); box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
+/* Bridges the gap so moving from the icon to the popover doesn't close it. */
+.lq-fly::after { content: ''; position: absolute; left: -1.8rem; width: 1.8rem; top: 0; bottom: 0; }
+.lq-ri:hover > .lq-fly, .lq-ri:focus-within > .lq-fly { display: block; animation: lq-in .14s ease-out; }
+.lq-fly > .h { margin: 0 0 0.8rem; }
+
+/* Claude usage at rail size */
+.um-rings { display: block; width: 4.4rem; height: 4.4rem; transform: rotate(-90deg); fill: none; stroke-width: 4; stroke-linecap: round; }
+.um-both { font-size: 1.1rem; font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.um-bars { display: flex; justify-content: center; gap: 0.8rem; }
+.um-bar { display: grid; justify-items: center; gap: 0.3rem; }
+.um-bar small { font-size: 1.05rem; font-weight: 500; color: var(--text-2); }
+.um-track { display: flex; align-items: flex-end; width: 1.2rem; height: 4.2rem; overflow: hidden; border-radius: 0.5rem; background: rgba(255, 255, 255, 0.14); }
+.um-track i { display: block; width: 100%; }
+.um-nums { display: grid; gap: 0.1rem; color: var(--text); font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.um-nums small { margin-right: 0.3rem; font-size: 1.05rem; font-weight: 500; color: var(--text-2); }
+
+/* ---- Controls: pills with a little glass ---------------------------------------------- */
+html[data-theme="liquid"] .gb, html[data-theme="liquid"] .seg, html[data-theme="liquid"] .gi { border-radius: 1.9rem; }
+html[data-theme="liquid"] .gb:not(.gear):not(.lq-collapse), html[data-theme="liquid"] .seg { position: relative; border-color: transparent; background-color: var(--glass-2); background-image: var(--lq-sheen); }
+html[data-theme="liquid"] .gb:not(.gear):not(.lq-collapse):hover { background-color: var(--glass-4); }
+html[data-theme="liquid"] .gb.lq-collapse::before { display: none; }
+html[data-theme="liquid"] .seg.sm { border-radius: 1.6rem; }
+html[data-theme="liquid"] .sg, html[data-theme="liquid"] .sg-pill { border-radius: 1.6rem; }
+html[data-theme="liquid"] .sg { color: var(--text-2); }
+html[data-theme="liquid"] .sg:hover, html[data-theme="liquid"] .sg.on { color: var(--text); }
+html[data-theme="liquid"] .sg-pill { background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.13)); box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.26); }
+html[data-theme="liquid"] .gi { border-color: var(--line-3); background: var(--glass-2); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25); padding-inline: 1.6rem; }
+html[data-theme="liquid"] .nav-pill { background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.09)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+html[data-theme="liquid"] .sw, html[data-theme="liquid"] .dotbtn { border-radius: 1.2rem; }
+html[data-theme="liquid"] .add label { display: none; }
+
+/* Gear: a round glass button; the bar behind it is just the circle */
+html[data-theme="liquid"] .hd-r { border-radius: 50%; width: 3.8rem; padding: 0; justify-content: center; }
+html[data-theme="liquid"] .hd-r::before { inset: 0; border: 0; background: var(--lq-sheen), var(--lq-fill); box-shadow: var(--lq-shadow); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
+html[data-theme="liquid"] .hd-r::after { z-index: -1; }
+html[data-theme="liquid"] .hd-r:has(.pop.open)::after { opacity: 0; }
+html[data-theme="liquid"] .hd-r .settings { min-width: 3.8rem; min-height: 3.8rem; }
+html[data-theme="liquid"] .hd-r .pop, html[data-theme="liquid"] .hd-r .pop-shadow { top: 0; right: 0; }
+
+/* Floating overlays over real content: this is where the glass has something to blur */
+html[data-theme="liquid"] .gl.pop.open, html[data-theme="liquid"] .gl.cal-float { border-color: transparent; -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
+html[data-theme="liquid"] .gl.pop.open { background: var(--lq-sheen), var(--pane-overlay); }
+html[data-theme="liquid"] .gl.cal-float { --pane: var(--pane-overlay); }
+html[data-theme="liquid"] .settings { --pop-h: 50.4rem; }
+
+@media (max-width: 1100px) {
+  .lq { height: auto; min-height: 100dvh; align-items: start; }
+  .lq-side { position: sticky; top: 1.2rem; height: calc(100dvh - 2.4rem); }
+  .lq-page { grid-template-columns: minmax(0, 1fr); }
+  .lq-page > .rc > .panel.assignments { height: auto; }
 }
 
 /* ---- Picker thumbnail (unscoped on purpose: shown under either theme) ---------------- */
-.theme-chip.liquid-chip::before, .theme-chip.liquid-chip::after {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.05) 60%);
-  border-color: rgba(255, 255, 255, 0.55) rgba(255, 255, 255, 0.14) rgba(255, 255, 255, 0.08) rgba(255, 255, 255, 0.42);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  -webkit-backdrop-filter: blur(3px) saturate(1.6);
-  backdrop-filter: blur(3px) saturate(1.6);
-}
+.sw .theme-chip.liquid-chip { background: #1f1f22; }
+.theme-chip.liquid-chip::before { left: 8%; top: 12%; width: 22%; height: 76%; border-radius: 0.5rem; background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.5); }
+.theme-chip.liquid-chip::after { left: 70%; top: 12%; width: 22%; height: 76%; border-radius: 0.5rem; background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.5); }

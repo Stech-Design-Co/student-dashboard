@@ -145,7 +145,7 @@ export function CalendarPanel() {
           <div className="cal-head">
             <h2 className="cal-title">{title}</h2>
             <div className="cal-ctl">
-              <CalendarsMenu />
+              {ui.theme !== 'liquid' && <CalendarsMenu />}
               <Segmented ariaLabel="Calendar view" value={view} onChange={setCalendarView}
                 options={[{ id: 'day', label: 'D', ariaLabel: 'Day' }, { id: '5day', label: '5D', ariaLabel: '5 days' }, { id: 'week', label: 'W', ariaLabel: 'Week' }, { id: 'month', label: 'M', ariaLabel: 'Month' }]} />
               <IconButton label={`Previous ${unit}`} onClick={() => move(-1)}><ChevronLeft /></IconButton>

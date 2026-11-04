@@ -32,7 +32,7 @@ export interface MotionProfile {
 /** Atrium: the values above, unchanged. */
 const ATRIUM: MotionProfile = { glide, expand, swap, fill, row, press: {} }
 
-/** Atrium Liquid: a hint of settle on springs, a softer row rise, pill stretch and press compress. */
+/** Liquid: a hint of settle on springs, a softer row rise, pill stretch and press compress. */
 const liquidExpand: Transition = { type: 'spring', stiffness: 300, damping: 28, mass: 1 }
 const LIQUID: MotionProfile = {
   glide: { type: 'spring', stiffness: 380, damping: 30, mass: 0.9 },

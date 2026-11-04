@@ -15,17 +15,20 @@ export type BackdropId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' 
 export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate' | 'tint'
 export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' | 'copper' | 'sage' | 'lavender' | 'coral'
 export type ThemeId = 'atrium' | 'liquid'
+export type LiquidSurfaceId = 'graphite' | 'charcoal' | 'slate' | 'stone'
+export type LiquidAccentId = 'blue' | 'green' | 'indigo' | 'teal' | 'orange' | 'pink' | 'purple' | 'red' | 'yellow' | 'silver'
+/** Claude usage in the collapsed sidebar. */
+export type RailUsage = 'both' | 'rings' | 'bars' | 'nums'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneLevel: Partial<Record<PaneId, number>> }
-export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean
+export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage }
+export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null }
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null }
-/** Which stored settings a theme reads and writes. Atrium Liquid shares Atrium's so the two compare like for like. */
-const SETTINGS_OF: Record<ThemeId, keyof UiPrefs['themes']> = { atrium: 'atrium', liquid: 'atrium' }
-export const settingsKey = (t: ThemeId): keyof UiPrefs['themes'] => SETTINGS_OF[t] ?? 'atrium'
-const validTheme = (t: unknown): ThemeId => (typeof t === 'string' && Object.hasOwn(SETTINGS_OF, t) ? (t as ThemeId) : 'atrium')
+const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both' }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null }
+const validTheme = (t: unknown): ThemeId => (t === 'liquid' ? 'liquid' : 'atrium')
 const BACKDROP_IDS: readonly string[] = ['midnight', 'graphite', 'aurora', 'ember', 'ocean', 'dusk', 'mono', 'pine', 'wine', 'steel']
 const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
 
@@ -51,7 +54,7 @@ function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStart
 function loadUi(): UiPrefs {
   const v2 = readJson<Partial<UiPrefs> | null>(UI_KEY, null)
   if (v2) {
-    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium } },
+    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid } },
       hiddenCalendars: Array.isArray(v2.hiddenCalendars) ? v2.hiddenCalendars.filter((x): x is string => typeof x === 'string') : [],
       hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, ...validExtras(v2), doneOpen: { ...UI_DEFAULT.doneOpen } }
   }
@@ -67,7 +70,7 @@ function loadUi(): UiPrefs {
         pane: v1.pane && PANE_IDS.includes(v1.pane) ? (v1.pane as PaneId) : ATRIUM_DEFAULT.pane,
         intensity: typeof v1.backdropIntensity === 'number' ? v1.backdropIntensity : ATRIUM_DEFAULT.intensity,
         paneLevel: {},
-      } },
+      }, liquid: LIQUID_DEFAULT },
     }
   }
   return { ...UI_DEFAULT, doneOpen: { ...UI_DEFAULT.doneOpen } }
@@ -89,6 +92,7 @@ interface Ctx {
   setPane: (p: PaneId) => void
   setBackdropIntensity: (n: number) => void
   setPaneLevel: (n: number) => void
+  setLiquid: (patch: Partial<LiquidSettings>) => void
   toggleCalendar: (id: string) => void
   setHideAssignments: (b: boolean) => void
   setHideExams: (b: boolean) => void
@@ -100,8 +104,7 @@ interface Ctx {
 }
 const DataCtx = createContext<Ctx | null>(null)
 
-/** Write into the active theme's own settings. */
-const withTheme = (u: UiPrefs, patch: Partial<AtriumSettings>): UiPrefs => ({ ...u, themes: { ...u.themes, [settingsKey(u.theme)]: { ...u.themes[settingsKey(u.theme)], ...patch } } })
+const withAtrium = (u: UiPrefs, patch: Partial<AtriumSettings>): UiPrefs => ({ ...u, themes: { ...u.themes, atrium: { ...u.themes.atrium, ...patch } } })
 
 export function DataProvider({ source, children }: { source: DataSource; children: ReactNode }) {
   const [base, setBase] = useState<Snapshot | null>(null)
@@ -129,10 +132,11 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setTheme: theme => setUi(u => ({ ...u, theme })),
     setAccent: accent => setUi(u => ({ ...u, accent })),
     setUsageMode: usageMode => setUi(u => ({ ...u, usageMode })),
-    setBackdrop: backdrop => setUi(u => withTheme(u, { backdrop })),
-    setPane: pane => setUi(u => withTheme(u, { pane })),
-    setBackdropIntensity: intensity => setUi(u => withTheme(u, { intensity })),
-    setPaneLevel: n => setUi(u => { const s = u.themes[settingsKey(u.theme)]; return withTheme(u, { paneLevel: { ...s.paneLevel, [s.pane]: n } }) }),
+    setBackdrop: backdrop => setUi(u => withAtrium(u, { backdrop })),
+    setPane: pane => setUi(u => withAtrium(u, { pane })),
+    setBackdropIntensity: intensity => setUi(u => withAtrium(u, { intensity })),
+    setPaneLevel: n => setUi(u => withAtrium(u, { paneLevel: { ...u.themes.atrium.paneLevel, [u.themes.atrium.pane]: n } })),
+    setLiquid: patch => setUi(u => ({ ...u, themes: { ...u.themes, liquid: { ...u.themes.liquid, ...patch } } })),
     toggleCalendar: id => setUi(u => ({ ...u, hiddenCalendars: u.hiddenCalendars.includes(id) ? u.hiddenCalendars.filter(x => x !== id) : [...u.hiddenCalendars, id] })),
     setHideAssignments: hideAssignments => setUi(u => ({ ...u, hideAssignments })),
     setHideExams: hideExams => setUi(u => ({ ...u, hideExams })),

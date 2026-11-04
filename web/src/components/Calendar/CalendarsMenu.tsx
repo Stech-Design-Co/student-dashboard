@@ -29,11 +29,29 @@ function Row({ on, color, label, onToggle }: { on: boolean; color?: string; labe
   )
 }
 
+/** The calendar on/off lists, shared with Liquid's sidebar. */
+export function CalendarToggles() {
+  const { calendars } = useSnapshot()
+  const { ui, toggleCalendar, setHideAssignments, setHideExams } = useUi()
+  const hidden = new Set(ui.hiddenCalendars)
+  return (
+    <>
+      <ul className="cm-list">
+        {calendars.map(c => <Row key={c.id} on={!hidden.has(c.id)} color={c.color} label={c.name} onToggle={() => toggleCalendar(c.id)} />)}
+      </ul>
+      <hr className="cm-sep" />
+      <ul className="cm-list">
+        <Row on={!ui.hideAssignments} label="Assignments" onToggle={() => setHideAssignments(!ui.hideAssignments)} />
+        <Row on={!ui.hideExams} label="Exams" onToggle={() => setHideExams(!ui.hideExams)} />
+      </ul>
+    </>
+  )
+}
+
 /** The calendars button expands into the calendar list and collapses back, like the settings gear:
  *  one glass element animating width/height/borderRadius (no transform, so the blur holds). */
 export function CalendarsMenu() {
   const { calendars } = useSnapshot()
-  const { ui, toggleCalendar, setHideAssignments, setHideExams } = useUi()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const slot = useRef<HTMLDivElement>(null)
@@ -81,7 +99,6 @@ export function CalendarsMenu() {
   const h = TOP + (calendars.length + 2) * ROW + SEP + BOTTOM
   const size = { width: open ? 'var(--cm-w)' : 'var(--cm-s)', height: open ? `${h}rem` : 'var(--cm-s)', borderRadius: open ? 'var(--radius-panel)' : 'var(--radius-control)' }
   const shadowFade = open ? { duration: 0.2, ease: [0.2, 0.8, 0.2, 1] as const } : { duration: 0.12, ease: 'easeOut' as const, delay: reduce ? 0 : 0.24 }
-  const hidden = new Set(ui.hiddenCalendars)
   return (
     <div className="calsel" ref={slot}>
       {at && createPortal(
@@ -100,14 +117,7 @@ export function CalendarsMenu() {
             <motion.div key="inner" className="cm-inner"
               initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.12, duration: 0.22 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
               <p className="cm-title">Calendars</p>
-              <ul className="cm-list">
-                {calendars.map(c => <Row key={c.id} on={!hidden.has(c.id)} color={c.color} label={c.name} onToggle={() => toggleCalendar(c.id)} />)}
-              </ul>
-              <hr className="cm-sep" />
-              <ul className="cm-list">
-                <Row on={!ui.hideAssignments} label="Assignments" onToggle={() => setHideAssignments(!ui.hideAssignments)} />
-                <Row on={!ui.hideExams} label="Exams" onToggle={() => setHideExams(!ui.hideExams)} />
-              </ul>
+              <CalendarToggles />
             </motion.div>
           )}
         </AnimatePresence>

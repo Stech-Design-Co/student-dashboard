@@ -1,6 +1,10 @@
 import { useRef } from 'react'
 import { useUi, type SplitKey } from '../data/DataProvider.tsx'
 
+/** Column props: a saved split adds .split-set and --split (the upper panel's share); otherwise CSS defaults apply. */
+export const splitCol = (cls: string, split: number | null) =>
+  split === null ? { className: cls } : { className: `${cls} split-set`, style: { ['--split' as string]: String(split) } }
+
 const clamp = (n: number) => Math.round(Math.min(85, Math.max(15, n)))
 
 /** Drag handle between two panels in a column. --split is the upper panel's share of the pair (CSS turns it into flex ratios);

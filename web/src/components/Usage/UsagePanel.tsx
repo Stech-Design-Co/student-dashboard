@@ -24,13 +24,20 @@ function view(w: UsageWindow | undefined, now: Date, mode: 'used' | 'left', warn
   return { pct: mode === 'left' ? 100 - used : used, col: usageColor(used, warn, crit), reset: w ? resetText(w.resetsAt, now) : '', word: mode === 'left' ? 'left' : 'used' }
 }
 
-export function UsagePanel() {
-  const m = useMotion()
+export function useUsageViews() {
   const { usage } = useSnapshot()
   const now = useNow()
+  const { ui } = useUi()
+  return {
+    session: view(usage.windows.find(w => w.kind === 'five_hour'), now, ui.usageMode, ui.usageWarn, ui.usageCrit),
+    weekly: view(usage.windows.find(w => w.kind === 'seven_day'), now, ui.usageMode, ui.usageWarn, ui.usageCrit),
+  }
+}
+
+export function UsagePanel() {
+  const m = useMotion()
   const { ui, setUsageStyle, setUsageMode } = useUi()
-  const session = view(usage.windows.find(w => w.kind === 'five_hour'), now, ui.usageMode, ui.usageWarn, ui.usageCrit)
-  const weekly = view(usage.windows.find(w => w.kind === 'seven_day'), now, ui.usageMode, ui.usageWarn, ui.usageCrit)
+  const { session, weekly } = useUsageViews()
   const style = ui.usageStyle
   const right = (
     <div className="usage-ctl">

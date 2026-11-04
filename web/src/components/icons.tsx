@@ -17,6 +17,10 @@ export const Gear = ({ size = 16, ...p }: P) => <svg viewBox="0 0 24 24" strokeW
 export const UsedIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.6} {...base(size)} {...p}><path d="M4.6 7.4v5.2M2 10h5.2M11.6 6l-3.2 8M13 10h5.2" /></svg>
 export const LeftIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.6} {...base(size)} {...p}><path d="M4.6 7.4v5.2M2 10h5.2M11.6 6l-3.2 8M13 10h5.2" /></svg>
 
+export const CapIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 24 24" strokeWidth={1.5} strokeLinejoin="round" {...base(size)} {...p}><path d="M2 9.5 12 4.5l10 5-10 5z" /><path d="M6 11.5v4.8c0 1.5 3 2.9 6 2.9s6-1.4 6-2.9v-4.8" /></svg>
+/** Calendar page showing today's date. */
+export const CalendarIcon = ({ size = 16, day, ...p }: P & { day: number }) => <svg viewBox="0 0 24 24" strokeWidth={1.5} strokeLinejoin="round" {...base(size)} {...p}><rect x="3" y="5" width="18" height="16" rx="2.5" /><path d="M3 9.8h18M8 3v4M16 3v4" /><text x="12" y="18.6" fontSize="7.5" fontWeight="600" textAnchor="middle" fill="currentColor" stroke="none">{day}</text></svg>
+
 // Page selector icons (top bar).
 export const HomeIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.5} strokeLinejoin="round" {...base(size)} {...p}><path d="M3 9.5 10 3.8l7 5.7M5 8.2V16.5h10V8.2" /></svg>
 export const ChecklistIcon = ({ size = 16, ...p }: P) => <svg viewBox="0 0 20 20" strokeWidth={1.5} strokeLinejoin="round" {...base(size)} {...p}><path d="M2.8 5.2l1.4 1.4 2.3-2.4M2.8 10.2l1.4 1.4 2.3-2.4M2.8 15.2l1.4 1.4 2.3-2.4M9.5 5.5H17M9.5 10.5H17M9.5 15.5H17" /></svg>

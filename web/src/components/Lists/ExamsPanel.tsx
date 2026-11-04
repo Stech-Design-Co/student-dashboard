@@ -10,7 +10,8 @@ import { useHold } from './useHold.ts'
 import './lists.css'
 
 
-export function ExamsPanel() {
+/** The exam list and its Done section, without a panel around them. */
+export function ExamsList() {
   const { row: rowMotion } = useListMotion()
   const { exams } = useSnapshot(); const dispatch = useDispatch(); const now = useNow()
   const { ui, setDoneOpen } = useUi()
@@ -29,13 +30,15 @@ export function ExamsPanel() {
   )
 
   return (
-    <Panel title="Upcoming exams" grow>
       <div className="list-scroll">
         <ul><AnimatePresence initial={false}>{open.map(e => row(e))}</AnimatePresence></ul>
         <DoneSection count={done.length} open={ui.doneOpen.exams} onToggle={() => setDoneOpen('exams', !ui.doneOpen.exams)}>
           <AnimatePresence initial={false}>{done.map(e => row(e))}</AnimatePresence>
         </DoneSection>
       </div>
-    </Panel>
   )
+}
+
+export function ExamsPanel() {
+  return <Panel title="Upcoming exams" grow><ExamsList /></Panel>
 }
