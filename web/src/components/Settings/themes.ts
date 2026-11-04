@@ -34,12 +34,14 @@ export const ACCENTS: { id: AccentId; name: string; hex: string }[] = [
 
 export const accentHex = (id: AccentId): string => ACCENTS.find(a => a.id === id)?.hex ?? ACCENTS[0].hex
 
-/** Pane surface. Clear is the wireframe's glass; Frost is the darker near-opaque surface. */
-export const PANES: { id: PaneId; name: string; css: string }[] = [
-  { id: 'clear', name: 'Clear', css: 'rgba(255, 255, 255, 0.06)' },
-  { id: 'frost', name: 'Frost', css: 'rgba(12, 14, 22, 0.58)' },
-  { id: 'smoke', name: 'Smoke', css: 'rgba(255, 255, 255, 0.11)' },
-  { id: 'slate', name: 'Slate', css: 'rgba(36, 46, 72, 0.36)' },
-  { id: 'tint', name: 'Tint', css: 'color-mix(in srgb, var(--accent) 12%, rgba(255, 255, 255, 0.04))' },
+/** Pane surface: a solid color and its default opacity (0-100). Clear is the wireframe's glass; Frost is the darker near-opaque surface. */
+export const PANES: { id: PaneId; name: string; color: string; opacity: number }[] = [
+  { id: 'clear', name: 'Clear', color: 'rgb(255, 255, 255)', opacity: 6 },
+  { id: 'frost', name: 'Frost', color: 'rgb(12, 14, 22)', opacity: 58 },
+  { id: 'smoke', name: 'Smoke', color: 'rgb(255, 255, 255)', opacity: 11 },
+  { id: 'slate', name: 'Slate', color: 'rgb(36, 46, 72)', opacity: 36 },
+  { id: 'tint', name: 'Tint', color: 'color-mix(in srgb, var(--accent) 77.3%, white)', opacity: 16 },
 ]
-export const paneCss = (id: PaneId): string => PANES.find(p => p.id === id)?.css ?? PANES[0].css
+export const paneDefault = (id: PaneId): number => PANES.find(p => p.id === id)?.opacity ?? PANES[0].opacity
+export const paneCss = (id: PaneId, opacity = paneDefault(id)): string =>
+  `color-mix(in srgb, ${PANES.find(p => p.id === id)?.color ?? PANES[0].color} ${opacity}%, transparent)`

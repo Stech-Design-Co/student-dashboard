@@ -11,7 +11,7 @@ import { SettingsMenu } from './components/Settings/SettingsMenu.tsx'
 import { settingsKey, useUi } from './data/DataProvider.tsx'
 import { LiquidFx } from './components/LiquidFx.tsx'
 import './styles/liquid.css'
-import { accentHex, paneCss } from './components/Settings/themes.ts'
+import { accentHex, paneCss, paneDefault } from './components/Settings/themes.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Segmented } from './components/Segmented.tsx'
 import { ChecklistIcon, HomeIcon, MailIcon, PlannerIcon } from './components/icons.tsx'
@@ -43,13 +43,17 @@ export function App() {
   }
   // Theme, backdrop and accent live on <html> so the body background and every panel pick them up.
   const t = ui.themes[settingsKey(ui.theme)]
+  const paneOpacity = t.paneOpacity[t.pane] ?? paneDefault(t.pane)
   useEffect(() => {
     document.documentElement.dataset.theme = ui.theme
     document.documentElement.dataset.backdrop = t.backdrop
     document.documentElement.style.setProperty('--accent', accentHex(ui.accent))
-    document.documentElement.style.setProperty('--pane', paneCss(t.pane))
+    document.documentElement.style.setProperty('--pane', paneCss(t.pane, paneOpacity))
+    // Overlays sit over the panes' blur, so they darken as opacity rises above the default and stay readable.
+    const veil = Math.max(0, paneOpacity - paneDefault(t.pane)) / (100 - paneDefault(t.pane)) * 85
+    document.documentElement.style.setProperty('--pane-overlay', `color-mix(in srgb, rgb(6, 8, 14) ${veil}%, ${paneCss(t.pane)})`)
     document.documentElement.style.setProperty('--gi', String(t.intensity / 100))
-  }, [ui.theme, t.backdrop, ui.accent, t.pane, t.intensity])
+  }, [ui.theme, t.backdrop, ui.accent, t.pane, paneOpacity, t.intensity])
   return (
     <main className="app">
       <header className="hd">

@@ -5,7 +5,7 @@ import { hourLabel } from '../Calendar/dates.ts'
 import { Segmented } from '../Segmented.tsx'
 import { Gear } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
-import { ACCENTS, BACKDROPS, PANES, THEMES } from './themes.ts'
+import { ACCENTS, BACKDROPS, PANES, THEMES, paneCss, paneDefault } from './themes.ts'
 import './settings.css'
 
 type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
@@ -17,8 +17,8 @@ const SECTIONS: { id: SectionId; name: string }[] = [
   { id: 'about', name: 'About' },
 ]
 
-/** The NN% readout, editable: Enter/blur commits an integer 0-200, Esc reverts, anything else shakes and flashes red. */
-function IntensityField({ value, onCommit }: { value: number; onCommit: (n: number) => void }) {
+/** The NN% readout, editable: Enter/blur commits an integer 0-max, Esc reverts, anything else shakes and flashes red. */
+function PctField({ value, max, label, onCommit }: { value: number; max: number; label: string; onCommit: (n: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
   const box = useRef<HTMLSpanElement>(null)
   const reduce = useReducedMotion()
@@ -33,14 +33,14 @@ function IntensityField({ value, onCommit }: { value: number; onCommit: (n: numb
     if (draft === null) return
     const t = draft.trim()
     const n = Number(t)
-    if (!/^\d+$/.test(t) || n > 200) return reject()
+    if (!/^\d+$/.test(t) || n > max) return reject()
     setDraft(null)
     if (n !== value) onCommit(n)
   }
   return (
     <span className="pct" ref={box}>
       <input className="pct-in" type="text" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={4}
-        aria-label="Backdrop intensity percent" value={draft ?? String(value)}
+        aria-label={`${label} percent`} value={draft ?? String(value)}
         onFocus={e => e.currentTarget.select()}
         onChange={e => setDraft(e.target.value)}
         onBlur={commit}
@@ -53,13 +53,27 @@ function IntensityField({ value, onCommit }: { value: number; onCommit: (n: numb
   )
 }
 
+/** Slider with a tick at the default and an editable value. A drag released within `snap` of the default lands on it. */
+function PctSlider({ value, max, def, snap, label, onChange }: { value: number; max: number; def: number; snap: number; label: string; onChange: (n: number) => void }) {
+  return (
+    <div className="intensity">
+      <span className="slider-track" style={{ '--p': value / max, '--d': def / max } as React.CSSProperties}>
+        <span className="slider-tick" aria-hidden="true" />
+        <input type="range" min={0} max={max} step={1} value={value} aria-label={label}
+          onChange={e => onChange(Number(e.target.value))}
+          onPointerUp={e => { const v = Number((e.target as HTMLInputElement).value); onChange(Math.abs(v - def) <= snap ? def : v) }} />
+      </span>
+      <PctField value={value} max={max} label={label} onCommit={onChange} />
+    </div>
+  )
+}
+
 function Appearance() {
-  const { ui, setTheme, setBackdrop, setAccent, setPane, setBackdropIntensity } = useUi()
+  const { ui, setTheme, setBackdrop, setAccent, setPane, setBackdropIntensity, setPaneOpacity } = useUi()
   const cur = ui.themes[settingsKey(ui.theme)]
   const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
   const themeName = THEMES.find(t => t.id === ui.theme)?.name ?? ''
   const swatch = BACKDROPS.find(b => b.id === cur.backdrop)?.swatch ?? BACKDROPS[0].swatch
-  const snap = (v: number) => (Math.abs(v - 100) <= 6 ? 100 : v)
   return (
     <>
       <div className="pop-section">
@@ -75,16 +89,7 @@ function Appearance() {
       <div className="pop-section">
         <div className="h-row">
           <h3 className="h">Backdrop</h3>
-          <div className="intensity">
-            <span className="slider-track" style={{ '--p': cur.intensity / 200 } as React.CSSProperties}>
-              <span className="slider-tick" aria-hidden="true" />
-              <input type="range" min={0} max={200} step={1} value={cur.intensity} aria-label="Backdrop intensity"
-                onChange={e => setBackdropIntensity(Number(e.target.value))}
-                onPointerUp={e => setBackdropIntensity(snap(Number((e.target as HTMLInputElement).value)))}
-                onKeyUp={e => setBackdropIntensity(snap(Number((e.target as HTMLInputElement).value)))} />
-            </span>
-            <IntensityField value={cur.intensity} onCommit={setBackdropIntensity} />
-          </div>
+          <PctSlider value={cur.intensity} max={200} def={100} snap={6} label="Backdrop intensity" onChange={setBackdropIntensity} />
         </div>
         <div className="swatches" role="group" aria-label="Backdrop">
           {BACKDROPS.map(b => (
@@ -95,11 +100,14 @@ function Appearance() {
         </div>
       </div>
       <div className="pop-section">
-        <h3 className="h">Panes</h3>
+        <div className="h-row">
+          <h3 className="h">Panes</h3>
+          <PctSlider value={cur.paneOpacity[cur.pane] ?? paneDefault(cur.pane)} max={100} def={paneDefault(cur.pane)} snap={2} label="Pane opacity" onChange={setPaneOpacity} />
+        </div>
         <div className="swatches" role="group" aria-label="Pane surface">
           {PANES.map(p => (
             <button key={p.id} type="button" className="sw" aria-pressed={cur.pane === p.id} onClick={() => setPane(p.id)}>
-              <span className="chip pane-chip" style={{ background: p.css }} />{p.name}
+              <span className="chip pane-chip" style={{ background: paneCss(p.id) }} />{p.name}
             </button>
           ))}
         </div>
