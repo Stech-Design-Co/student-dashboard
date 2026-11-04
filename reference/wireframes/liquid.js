@@ -7,6 +7,11 @@ const ICON = {
   plan: '<path d="M5 6h14M5 12h9M5 18h5M18 12v8M15 17l3 3 3-3"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
   layers: '<path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>',
+  cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>',
+  paper: '<path d="M6 3h9l4 4v14H6zM9 9h5M9 13h7M9 17h4"/>',
+  board: '<path d="M8 5H5v16h14V5h-3"/><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M9 17l3-7 3 7M10 15h4"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><text x="12" y="18.5" font-size="7.5" text-anchor="middle" fill="currentColor" stroke="none">4</text>',
+  chev: '<path d="M15 6l-6 6 6 6"/>',
 }
 const svg = n => `<svg viewBox="0 0 24 24">${ICON[n]}</svg>`
 
@@ -24,6 +29,18 @@ const meters = `<div class="meter"><div class="lbl"><span>Session · 42% used</s
 const todoRows = TODO.map(t => `<li class="row"><span class="box"></span><div class="main"><div class="ti">${t}</div></div></li>`).join('')
 const agendaRows = AGENDA.map((t, i) => `<li class="row"><span class="num">${i + 1}</span><div class="main"><div class="ti">${t}</div></div></li>`).join('')
 const mailRows = EMAIL.map(([a, b, c, d]) => `<div class="mail"><b>${a}</b><span class="sb">${b}</span><span class="tg">${c}</span><span class="tm">${d}</span></div>`).join('')
+
+const gauge = (p, t) => `<div class="gauge"><svg viewBox="0 0 44 26"><path class="tr" pathLength="100" d="M4 24a18 18 0 0 1 36 0"/><path class="fl" pathLength="100" stroke-dasharray="${p} 100" d="M4 24a18 18 0 0 1 36 0"/></svg><b>${p}%</b><small>${t}</small></div>`
+const gauges = `<div class="gauges">${gauge(42, 'Session')}${gauge(82, 'Weekly')}</div>`
+const rings = `<svg class="rings" viewBox="0 0 44 44"><circle class="tr" cx="22" cy="22" r="19"/><circle class="fl" pathLength="100" stroke-dasharray="42 100" cx="22" cy="22" r="19"/><circle class="tr" cx="22" cy="22" r="13"/><circle class="fl" pathLength="100" stroke-dasharray="82 100" cx="22" cy="22" r="13"/></svg>`
+const vbar = (p, t) => `<div class="vb"><span><i style="height:${p}%"></i></span><small>${t}</small></div>`
+// The four collapsed forms of Claude usage
+const RAIL_USAGE = {
+  both: () => `${rings}<div class="rn">42 · 82</div>`,
+  rings: () => rings,
+  vbars: () => `<div class="vbs">${vbar(42, 'S')}${vbar(82, 'W')}</div>`,
+  nums: () => `<div class="nums"><div><small>S</small>42</div><div><small>W</small>82</div></div>`,
+}
 
 const PANELS = {
   assignments: () => head('Assignments', ASSIGN.length) + `<ul>${ASSIGN.map(row).join('')}</ul>`,
@@ -49,6 +66,10 @@ const PANELS = {
   listExams: () => `<ul>${EXAMS.map(row).join('')}</ul>`,
   listAgenda: () => `<ul>${agendaRows}</ul>`,
   listUsage: () => meters,
+  // Pop-out sidebar: the same links carry labels when open and icons alone when collapsed
+  railNav: () => [['home', 'Home', 1], ['tasks', 'Assignments'], ['mail', 'Email highlights'], ['plan', 'Daily planner']].map(([i, t, on]) => `<a href="#" class="${on ? 'on g' : ''}" aria-label="${t}"><span class="sv">${svg(i)}</span><span class="open-only">${t}</span></a>`).join(''),
+  calSwitches: () => ['Classes', 'Personal', 'Deadlines', 'Clubs'].map((c, i) => `<div class="toggle" style="justify-content:space-between">${c}<span class="sw${i === 3 ? '' : ' on'}"><i class="g"></i></span></div>`).join(''),
+  iconCap: () => svg('cap'), iconPaper: () => svg('paper'), iconBoard: () => svg('board'), iconCal: () => svg('cal'), iconChev: () => svg('chev'),
   // Top bar right side
   actions: () => `<div class="capsule g"><button class="ic on" aria-label="Home">${svg('home')}</button><button class="ic" aria-label="Assignments">${svg('tasks')}</button><button class="ic" aria-label="Email">${svg('mail')}</button><button class="ic" aria-label="Planner">${svg('plan')}</button><span class="sep"></span><button class="ic" data-gear aria-label="Settings">${svg('gear')}</button></div>`,
   gear: () => `<div class="capsule g"><button class="ic" data-gear aria-label="Settings">${svg('gear')}</button></div>`,
@@ -56,7 +77,7 @@ const PANELS = {
 document.querySelectorAll('[data-p]').forEach(el => { el.insertAdjacentHTML('beforeend', PANELS[el.dataset.p]()) })
 
 // Liquid's own Appearance section. Backdrop and Panes are Atrium's and don't appear.
-const layouts = [['Fused', 'liquid-a-fused.html'], ['Sidebar', 'liquid-b-sidebar.html'], ['Stage', 'liquid-c-stage.html']]
+const layouts = [['Fused', 'liquid-a-fused.html'], ['Sidebar', 'liquid-b-sidebar.html'], ['Stage', 'liquid-c-stage.html'], ['Floating', 'liquid-d-floating.html'], ['Pop-out', 'liquid-e-sidebar.html']]
 const here = location.pathname.split('/').pop()
 const slider = (p, held) => `<span class="sl${held ? ' held' : ''}" style="--p:${p}%"><span class="rail"></span><span class="fill"></span><span class="tick"></span><span class="thumb g"></span></span>`
 document.querySelector('.win').insertAdjacentHTML('beforeend', `

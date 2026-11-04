@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Liquid D: Floating</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="liquid.css">
+<style>.float-grid { grid-template-columns: 34rem minmax(0, 1fr) 34rem; }</style></head>
+<body><div class="win">
+  <header class="bar flat"><h1>Good afternoon</h1><span class="date">Wednesday, November 4</span>
+    <span class="note">Liquid D · Floating. Calendar and email are the backdrop; the side columns float. Dashed blue = mild glass. Click the gear.</span><div data-p="actions"></div></header>
+  <main class="float-grid">
+    <aside class="tray"><section class="tbox" style="--f:2" data-p="assignments"></section><section class="tbox" style="--f:1" data-p="exams"></section></aside>
+    <div class="ground"><section class="cell cal" style="--f:3" data-p="calendar"></section><section class="cell ruled" style="--f:1" data-p="email"></section></div>
+    <aside class="tray"><section class="tbox" style="flex:none" data-p="usage"></section><section class="tbox" data-p="agenda"></section><section class="tbox" data-p="todo"></section></aside>
+  </main>
+</div><script src="liquid.js"></script></body></html>
