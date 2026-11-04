@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Liquid C: Stage</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="liquid.css">
+<style>.fused { grid-template-columns: minmax(0, 1fr) 46rem; }</style></head>
+<body><div class="win">
+  <header class="bar"><h1>Good afternoon</h1><span class="date">Wednesday, November 4</span>
+    <span class="note">Liquid C · Stage and list. The sections really open and close. Dashed blue = mild glass. Click the gear.</span><div data-p="actions"></div></header>
+  <main class="fused">
+    <section class="cell cal" data-p="calendar"></section>
+    <div class="list">
+      <details class="grp focus" open><summary><h2>Assignments</h2><span class="sum">Next: Lab report · 1d</span><span class="chev">›</span></summary><div class="grp-in" data-p="listAssign"></div></details>
+      <details class="grp"><summary><h2>Upcoming exams</h2><span class="sum">Next: Midterm · 3d</span><span class="chev">›</span></summary><div class="grp-in" data-p="listExams"></div></details>
+      <details class="grp" open><summary><h2>To-do</h2><span class="sum">4 open</span><span class="chev">›</span></summary><div class="grp-in" data-p="listTodo"></div></details>
+      <details class="grp"><summary><h2>Agenda</h2><span class="sum">1. Finish Thermo problem set</span><span class="chev">›</span></summary><div class="grp-in" data-p="listAgenda"></div></details>
+      <details class="grp"><summary><h2>Email highlights</h2><span class="sum">Dr. Okafor · 2h</span><span class="chev">›</span></summary><div class="grp-in"><ul data-p="listEmail"></ul></div></details>
+      <details class="grp"><summary><h2>Claude usage</h2><span class="sum">Session 42% · Weekly 82%</span><span class="chev">›</span></summary><div class="grp-in" data-p="listUsage"></div></details>
+    </div>
+  </main>
+</div><script src="liquid.js"></script></body></html>
