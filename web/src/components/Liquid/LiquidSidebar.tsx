@@ -97,8 +97,8 @@ export function LiquidSidebar<T extends string>({ pages, page, go }: { pages: Li
           {nav}
           <hr className="lq-rule" />
           <RailFly label={`Upcoming exams${examMeta ? `, next in ${examMeta}` : ''}`} title="Upcoming exams"
-            icon={<><CapIcon size={21} />{examMeta && <small>{examMeta}</small>}</>}><ExamsList /></RailFly>
-          <RailFly label="Calendars" title="Calendars" icon={<CalendarIcon size={21} day={now.getDate()} />}><CalendarToggles /></RailFly>
+            icon={<><span className="lq-ri-ic"><CapIcon size={21} /></span>{examMeta && <small>{examMeta}</small>}</>}><ExamsList /></RailFly>
+          <RailFly label="Calendars" title="Calendars" icon={<span className="lq-ri-ic"><CalendarIcon size={21} day={now.getDate()} /></span>}><CalendarToggles /></RailFly>
         </div>
       )}
     </aside>

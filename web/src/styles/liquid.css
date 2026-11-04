@@ -11,7 +11,8 @@ html[data-theme="liquid"] {
   --red: #ff453a; --red-ink: #ffffff; --yellow: #ffd60a; --yellow-ink: #2b2500; --green: #30d158; --green-ink: #06210e; --blue: #0091ff;
   --gray: rgba(255, 255, 255, 0.14); --gray-ink: #e6e6ea;
   --radius-panel: 2rem; --radius-control: 1.9rem; --radius-cell: 0.6rem;
-  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  /* Apple devices get their own system font; everywhere else gets Inter, bundled under the SIL Open Font License. SF Pro's licence bars shipping it. */
+  --font: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Helvetica Neue', Arial, sans-serif;
   --lq-raised: color-mix(in srgb, white 11%, var(--lq-tray));
   --pane-overlay: color-mix(in srgb, color-mix(in srgb, white 13%, var(--lq-tray)) calc(96% - 26% * var(--g)), transparent);
   /* The material: how see-through, how frosted, how bright the rim, all from the Glass setting */
@@ -22,7 +23,7 @@ html[data-theme="liquid"] {
   --lq-rim: linear-gradient(140deg, rgba(255, 255, 255, calc(0.1 + 0.42 * var(--g))), rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0.02) 62%, rgba(255, 255, 255, calc(0.03 + 0.2 * var(--g))));
 }
 html[data-theme="liquid"] body::before { display: none; }
-html[data-theme="liquid"] body { font-feature-settings: 'tnum' 0; }
+html[data-theme="liquid"] body { font-feature-settings: 'tnum' 0; letter-spacing: -0.006em; }
 
 /* A 1px directional rim on anything floating: bright where the light lands, faint opposite. */
 .lq-side::after, .lq-page > .rc::before, .lq-fly::before,
@@ -41,14 +42,15 @@ html[data-theme="liquid"] .gb:not(.gear)::before, html[data-theme="liquid"] .seg
 .lq-main > .hd { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 4rem; }
 .lq-hello { display: flex; align-items: baseline; gap: 1.4rem; padding-left: 0.6rem; }
 .lq-date { color: var(--text-2); font-size: 1.4rem; }
-html[data-theme="liquid"] .greeting { font-size: 2.6rem; font-weight: 600; letter-spacing: 0; }
+html[data-theme="liquid"] .greeting { font-size: 2.6rem; font-weight: 600; letter-spacing: -0.008em; }
 .lq-page { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 34rem; gap: 1.2rem; }
 
 /* Panels are plain sections here; only floating things get a surface of their own. */
 html[data-theme="liquid"] .gl { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-theme="liquid"] .h { font-size: 1.35rem; letter-spacing: 0; text-transform: none; }
+html[data-theme="liquid"] .h { font-size: 1.35rem; letter-spacing: -0.01em; text-transform: none; }
 html[data-theme="liquid"] .panel-head .h, html[data-theme="liquid"] .lq-fly > .h { font-size: 1.5rem; font-weight: 600; color: var(--text); }
-html[data-theme="liquid"] .done-head .h { font-size: 1.3rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+html[data-theme="liquid"] .done-head .h { font-size: 1.3rem; font-weight: 500; text-transform: none; }
+html[data-theme="liquid"] .wt { font-weight: 500; letter-spacing: inherit; }
 
 /* Ground: calendar and email sit straight on the base surface */
 .lq-main .lq-page > .cc { grid-column: 1; gap: 0; min-width: 0; }
@@ -66,17 +68,18 @@ html[data-theme="liquid"] .done-head .h { font-size: 1.3rem; font-weight: 500; l
 /* .lq-low has a --split of its own for agenda/to-do, so it takes its share of the tray from the tray's value. */
 .lq-page > .rc { --tray-split: var(--split); }
 .lq-page > .rc.split-set > .lq-low { flex: calc(100 - var(--tray-split)) 1 0; }
-/* Grab handles: always faintly visible in the tray's gaps, accent on hover or drag. */
+/* Grab handles, in the tray and between calendar and email: always faintly visible, accent on hover or drag. */
 .lq-page > .rc .splitter { height: 0.8rem; margin: -0.8rem 0; }
-.lq-page > .rc .splitter::after { background: var(--text-2); opacity: 0.4; transition: opacity .15s ease-out, background .15s ease-out; }
-.lq-page > .rc .splitter:hover::after, .lq-page > .rc .splitter.dragging::after, .lq-page > .rc .splitter:focus-visible::after { background: var(--accent); opacity: 1; }
+.lq-page .splitter::after { background: var(--text-2); opacity: 0.4; transition: opacity .15s ease-out, background .15s ease-out; }
+.lq-page .splitter:hover::after, .lq-page .splitter.dragging::after, .lq-page .splitter:focus-visible::after { background: var(--accent); opacity: 1; }
 
 /* ---- Sidebar ------------------------------------------------------------------------- */
 /* The glass sits on a layer behind the sidebar, so popovers inside it can still blur the page. */
-.lq-side { position: relative; z-index: 5; min-width: 0; min-height: 0; border-radius: 2.4rem; }
+/* The rail's width makes this radius a true capsule; the open sidebar keeps it, so it reads as the same object grown. */
+.lq-side { position: relative; z-index: 5; min-width: 0; min-height: 0; border-radius: calc(var(--rail) / 2); }
 .lq-side::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--lq-sheen), var(--lq-fill); box-shadow: var(--lq-shadow); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
 .lq-side.open { overflow: hidden; }
-.lq-side-in { width: var(--open); height: 100%; display: flex; flex-direction: column; gap: 1.6rem; padding: 1.2rem; overflow-y: auto; scrollbar-width: none; animation: lq-in .24s ease-out; }
+.lq-side-in { width: var(--open); height: 100%; display: flex; flex-direction: column; gap: 1.6rem; padding: 1.7rem 1.3rem; overflow-y: auto; scrollbar-width: none; animation: lq-in .24s ease-out; }
 @keyframes lq-in { from { opacity: 0; } }
 .lq-usage { padding: 0 0.4rem; }
 .lq-usage .panel-head { margin-bottom: 0.8rem; }
@@ -111,17 +114,23 @@ html[data-theme="liquid"] .gb.lq-collapse:hover { background: linear-gradient(18
 .lq-dd-in .cm-sep, .lq-fly .cm-sep { margin-inline: 0.2rem; }
 
 /* Collapsed rail */
-.lq-rail { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; height: 100%; padding: 1rem 0.6rem; animation: lq-in .24s ease-out; }
+/* 1.7rem at the ends centers the round button in the capsule's curve. */
+.lq-rail { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; height: 100%; padding: 1.7rem 0.6rem; animation: lq-in .24s ease-out; }
 .lq-rail .lq-collapse { margin-bottom: 0.4rem; }
 .lq-rule { width: 3.6rem; height: 0; margin: 0.4rem 0; border: 0; border-top: 1px solid var(--line); }
-.lq-rail .lq-nav { width: 100%; }
-.lq-rail .lq-nav button { justify-content: center; height: 4.2rem; padding: 0; border-radius: 2.1rem; }
-.lq-rail .lq-nav-pill { border-radius: 2.1rem; }
+.lq-rail .lq-nav { width: 100%; align-items: center; }
+.lq-rail .lq-nav button { justify-content: center; width: 4.2rem; height: 4.2rem; padding: 0; border-radius: 50%; }
+.lq-rail .lq-nav-pill { border-radius: 50%; }
 .lq-ri { position: relative; width: 100%; }
-.lq-ri-btn { display: grid; justify-items: center; align-content: center; gap: 0.3rem; width: 100%; min-height: 4.4rem; padding: 0.6rem 0; border: 0; border-radius: 2rem; background: transparent; color: var(--text-2); cursor: pointer; transition: background .15s, color .15s; }
+.lq-ri-btn { display: grid; justify-items: center; align-content: center; gap: 0.3rem; width: 100%; min-height: 4.4rem; padding: 0.6rem 0; border: 0; border-radius: 2rem; background: transparent; color: var(--text-2); cursor: pointer; transition: color .15s; }
+/* The hover circle sits around the icon alone, with any label below it. */
+.lq-ri-ic { display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: 50%; transition: background .15s; }
+.lq-ri:hover .lq-ri-ic, .lq-ri:focus-within .lq-ri-ic { background: var(--glass-2); }
 .lq-ri-btn small { font-size: 1.1rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
-.lq-ri:hover > .lq-ri-btn, .lq-ri:focus-within > .lq-ri-btn { color: var(--text); background: var(--glass-2); }
+.lq-ri:hover > .lq-ri-btn, .lq-ri:focus-within > .lq-ri-btn { color: var(--text); }
 .lq-ri-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lq-ri-btn:has(.lq-ri-ic):focus-visible { outline: none; }
+.lq-ri-btn:focus-visible .lq-ri-ic { outline: 2px solid var(--accent); outline-offset: -2px; }
 .lq-fly { display: none; position: absolute; z-index: 8; left: calc(100% + 1.4rem); top: 0; width: 32rem; padding: 1.3rem 1.4rem; border-radius: 2rem; color: var(--text); background: var(--lq-sheen), var(--pane-overlay); box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
 /* Bridges the gap so moving from the icon to the popover doesn't close it. */
 .lq-fly::after { content: ''; position: absolute; left: -1.8rem; width: 1.8rem; top: 0; bottom: 0; }
