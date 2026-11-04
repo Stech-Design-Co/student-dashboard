@@ -7,7 +7,7 @@ import { readJson, uid, writeJson } from './storage.ts'
 
 export type UsageStyle = 'bars' | 'gauge' | 'rings'
 /** Saved share (15–85) of the panel above each column's drag handle; null = layout default. */
-export type SplitKey = 'leftSplit' | 'centerSplit' | 'rightSplit'
+export type SplitKey = 'leftSplit' | 'centerSplit' | 'rightSplit' | 'trayTopSplit'
 export type CalendarView = 'day' | '5day' | 'week' | 'month'
 export type UsageMode = 'used' | 'left'
 export type DoneList = 'assignments' | 'exams' | 'todos'
@@ -22,12 +22,12 @@ export type RailUsage = 'both' | 'rings' | 'bars' | 'nums'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneLevel: Partial<Record<PaneId, number>> }
 export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage }
 export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean
-  weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null }
+  weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null; trayTopSplit: number | null }
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both' }
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
 const validTheme = (t: unknown): ThemeId => (t === 'liquid' ? 'liquid' : 'atrium')
 const BACKDROP_IDS: readonly string[] = ['midnight', 'graphite', 'aurora', 'ember', 'ocean', 'dusk', 'mono', 'pine', 'wine', 'steel']
 const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
@@ -47,6 +47,7 @@ function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStart
     leftSplit: isInt(v.leftSplit, 15, 85) ? v.leftSplit : null,
     centerSplit: isInt(v.centerSplit, 15, 85) ? v.centerSplit : null,
     rightSplit: isInt(v.rightSplit, 15, 85) ? v.rightSplit : null,
+    trayTopSplit: isInt(v.trayTopSplit, 15, 85) ? v.trayTopSplit : null,
   }
 }
 

@@ -58,9 +58,18 @@ html[data-theme="liquid"] .done-head .h { font-size: 1.3rem; font-weight: 500; l
 
 /* Tray: the floating right column */
 .lq-main .lq-page > .rc { grid-column: 2; position: relative; gap: 0.8rem; min-height: 0; padding: 0.8rem; border-radius: 2.4rem; background: var(--lq-sheen), var(--lq-fill); box-shadow: var(--lq-shadow); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
-.lq-page > .rc > .gl { background: var(--lq-base); border-radius: 1.6rem; border: 0; padding: 1.3rem 1.4rem; }
-.lq-page > .rc > .panel.assignments { flex: none; height: 40%; }
-.lq-page > .rc > .splitter { height: 0.8rem; margin: -0.8rem 0; }
+.lq-page > .rc .gl { background: var(--lq-base); border-radius: 1.6rem; border: 0; padding: 1.3rem 1.4rem; }
+.lq-low { display: flex; flex-direction: column; gap: 0.8rem; min-height: 0; }
+/* Defaults until a handle is dragged: assignments 40%, then agenda and to-do share the rest. */
+.lq-page > .rc:not(.split-set) > .panel.assignments { flex: 40 1 0; }
+.lq-page > .rc:not(.split-set) > .lq-low { flex: 60 1 0; }
+/* .lq-low has a --split of its own for agenda/to-do, so it takes its share of the tray from the tray's value. */
+.lq-page > .rc { --tray-split: var(--split); }
+.lq-page > .rc.split-set > .lq-low { flex: calc(100 - var(--tray-split)) 1 0; }
+/* Grab handles: always faintly visible in the tray's gaps, accent on hover or drag. */
+.lq-page > .rc .splitter { height: 0.8rem; margin: -0.8rem 0; }
+.lq-page > .rc .splitter::after { background: var(--text-2); opacity: 0.4; transition: opacity .15s ease-out, background .15s ease-out; }
+.lq-page > .rc .splitter:hover::after, .lq-page > .rc .splitter.dragging::after, .lq-page > .rc .splitter:focus-visible::after { background: var(--accent); opacity: 1; }
 
 /* ---- Sidebar ------------------------------------------------------------------------- */
 /* The glass sits on a layer behind the sidebar, so popovers inside it can still blur the page. */
@@ -163,7 +172,7 @@ html[data-theme="liquid"] .settings { --pop-h: 50.4rem; }
   .lq { height: auto; min-height: 100dvh; align-items: start; }
   .lq-side { position: sticky; top: 1.2rem; height: calc(100dvh - 2.4rem); }
   .lq-page { grid-template-columns: minmax(0, 1fr); }
-  .lq-page > .rc > .panel.assignments { height: auto; }
+  .lq-page > .rc > .panel.assignments, .lq-page > .rc > .lq-low { flex: none; }
 }
 
 /* ---- Picker thumbnail (unscoped on purpose: shown under either theme) ---------------- */

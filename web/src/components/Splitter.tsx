@@ -13,7 +13,11 @@ export function Splitter({ k, label }: { k: SplitKey; label: string }) {
   const { ui, setSplit } = useUi()
   const live = useRef<number | null>(null)
   const show = (el: HTMLElement, pct: number) => { const c = el.parentElement!; c.style.setProperty('--split', String(pct)); c.classList.add('split-set') }
-  const nudge = (d: number) => setSplit(k, clamp((ui[k] ?? 50) + d))
+  const nudge = (el: HTMLElement, d: number) => {
+    const a = (el.previousElementSibling as HTMLElement).getBoundingClientRect().height
+    const b = (el.nextElementSibling as HTMLElement).getBoundingClientRect().height
+    setSplit(k, clamp((ui[k] ?? (a / (a + b)) * 100) + d))
+  }
   return (
     <div className="splitter" role="separator" aria-orientation="horizontal" aria-label={label}
       aria-valuemin={15} aria-valuemax={85} aria-valuenow={ui[k] ?? undefined} tabIndex={0}
@@ -35,7 +39,7 @@ export function Splitter({ k, label }: { k: SplitKey; label: string }) {
         window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
       }}
       onDoubleClick={e => { e.currentTarget.parentElement!.classList.remove('split-set'); setSplit(k, null) }}
-      onKeyDown={e => { if (e.key === 'ArrowUp') { e.preventDefault(); nudge(-2) } else if (e.key === 'ArrowDown') { e.preventDefault(); nudge(2) } }}
+      onKeyDown={e => { if (e.key === 'ArrowUp') { e.preventDefault(); nudge(e.currentTarget, -2) } else if (e.key === 'ArrowDown') { e.preventDefault(); nudge(e.currentTarget, 2) } }}
     />
   )
 }

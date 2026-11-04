@@ -31,7 +31,11 @@ export function LiquidShell<T extends string>({ pages, page, shown, leaving, go,
         {shown === home ? (
           <div className={leaving ? 'page home lq-page leaving' : 'page home lq-page'}>
             <div {...splitCol('cc', ui.centerSplit)}><CalendarPanel /><Splitter k="centerSplit" label="Resize calendar and email highlights" /><EmailPanel /></div>
-            <aside {...splitCol('rc', ui.rightSplit)}><AssignmentsPanel /><AgendaPanel /><Splitter k="rightSplit" label="Resize agenda and to-do" /><TodoPanel /></aside>
+            <aside {...splitCol('rc', ui.trayTopSplit)}>
+              <AssignmentsPanel />
+              <Splitter k="trayTopSplit" label="Resize assignments and agenda" />
+              <div {...splitCol('lq-low', ui.rightSplit)}><AgendaPanel /><Splitter k="rightSplit" label="Resize agenda and to-do" /><TodoPanel /></div>
+            </aside>
           </div>
         ) : <div className="page blank" aria-label={pages.find(x => x.id === shown)?.name} />}
       </div>
