@@ -15,12 +15,12 @@ export type BackdropId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' 
 export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate' | 'tint'
 export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' | 'copper' | 'sage' | 'lavender' | 'coral'
 export type ThemeId = 'atrium' | 'liquid'
-export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneOpacity: Partial<Record<PaneId, number>> }
+export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneLevel: Partial<Record<PaneId, number>> }
 export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null }
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
-const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneOpacity: {} }
+const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
 const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null }
 /** Which stored settings a theme reads and writes. Atrium Liquid shares Atrium's so the two compare like for like. */
 const SETTINGS_OF: Record<ThemeId, keyof UiPrefs['themes']> = { atrium: 'atrium', liquid: 'atrium' }
@@ -66,7 +66,7 @@ function loadUi(): UiPrefs {
         backdrop: v1.theme && BACKDROP_IDS.includes(v1.theme) ? (v1.theme as BackdropId) : ATRIUM_DEFAULT.backdrop,
         pane: v1.pane && PANE_IDS.includes(v1.pane) ? (v1.pane as PaneId) : ATRIUM_DEFAULT.pane,
         intensity: typeof v1.backdropIntensity === 'number' ? v1.backdropIntensity : ATRIUM_DEFAULT.intensity,
-        paneOpacity: {},
+        paneLevel: {},
       } },
     }
   }
@@ -88,7 +88,7 @@ interface Ctx {
   setBackdrop: (b: BackdropId) => void
   setPane: (p: PaneId) => void
   setBackdropIntensity: (n: number) => void
-  setPaneOpacity: (n: number) => void
+  setPaneLevel: (n: number) => void
   toggleCalendar: (id: string) => void
   setHideAssignments: (b: boolean) => void
   setHideExams: (b: boolean) => void
@@ -132,7 +132,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setBackdrop: backdrop => setUi(u => withTheme(u, { backdrop })),
     setPane: pane => setUi(u => withTheme(u, { pane })),
     setBackdropIntensity: intensity => setUi(u => withTheme(u, { intensity })),
-    setPaneOpacity: n => setUi(u => { const s = u.themes[settingsKey(u.theme)]; return withTheme(u, { paneOpacity: { ...s.paneOpacity, [s.pane]: n } }) }),
+    setPaneLevel: n => setUi(u => { const s = u.themes[settingsKey(u.theme)]; return withTheme(u, { paneLevel: { ...s.paneLevel, [s.pane]: n } }) }),
     toggleCalendar: id => setUi(u => ({ ...u, hiddenCalendars: u.hiddenCalendars.includes(id) ? u.hiddenCalendars.filter(x => x !== id) : [...u.hiddenCalendars, id] })),
     setHideAssignments: hideAssignments => setUi(u => ({ ...u, hideAssignments })),
     setHideExams: hideExams => setUi(u => ({ ...u, hideExams })),

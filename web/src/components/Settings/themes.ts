@@ -34,14 +34,24 @@ export const ACCENTS: { id: AccentId; name: string; hex: string }[] = [
 
 export const accentHex = (id: AccentId): string => ACCENTS.find(a => a.id === id)?.hex ?? ACCENTS[0].hex
 
-/** Pane surface: a solid color and its default opacity (0-100). Clear is the wireframe's glass; Frost is the darker near-opaque surface. */
-export const PANES: { id: PaneId; name: string; color: string; opacity: number }[] = [
-  { id: 'clear', name: 'Clear', color: 'rgb(255, 255, 255)', opacity: 6 },
-  { id: 'frost', name: 'Frost', color: 'rgb(12, 14, 22)', opacity: 58 },
-  { id: 'smoke', name: 'Smoke', color: 'rgb(255, 255, 255)', opacity: 11 },
-  { id: 'slate', name: 'Slate', color: 'rgb(36, 46, 72)', opacity: 36 },
-  { id: 'tint', name: 'Tint', color: 'color-mix(in srgb, var(--accent) 77.3%, white)', opacity: 16 },
+/**
+ * Pane surface: a solid color, its default opacity and the highest opacity it allows (real %).
+ * The caps keep secondary text readable over the dark backdrops; white and tinted surfaces wash out early.
+ * Clear is the wireframe's glass; Frost is the darker near-opaque surface.
+ */
+export const PANES: { id: PaneId; name: string; color: string; opacity: number; cap: number }[] = [
+  { id: 'clear', name: 'Clear', color: 'rgb(255, 255, 255)', opacity: 6, cap: 24 },
+  { id: 'frost', name: 'Frost', color: 'rgb(12, 14, 22)', opacity: 58, cap: 90 },
+  { id: 'smoke', name: 'Smoke', color: 'rgb(255, 255, 255)', opacity: 11, cap: 24 },
+  { id: 'slate', name: 'Slate', color: 'rgb(36, 46, 72)', opacity: 36, cap: 90 },
+  { id: 'tint', name: 'Tint', color: 'color-mix(in srgb, var(--accent) 77.3%, white)', opacity: 16, cap: 28 },
 ]
-export const paneDefault = (id: PaneId): number => PANES.find(p => p.id === id)?.opacity ?? PANES[0].opacity
-export const paneCss = (id: PaneId, opacity = paneDefault(id)): string =>
-  `color-mix(in srgb, ${PANES.find(p => p.id === id)?.color ?? PANES[0].color} ${opacity}%, transparent)`
+const paneOf = (id: PaneId) => PANES.find(p => p.id === id) ?? PANES[0]
+export const PANE_LEVEL_DEFAULT = 50
+/** The slider's 0-100 level as real opacity: 0 is none, 50 the surface's default, 100 its cap. */
+export const paneOpacity = (id: PaneId, level = PANE_LEVEL_DEFAULT): number => {
+  const { opacity, cap } = paneOf(id)
+  return level <= 50 ? opacity * level / 50 : opacity + (cap - opacity) * (level - 50) / 50
+}
+export const paneCss = (id: PaneId, level?: number): string =>
+  `color-mix(in srgb, ${paneOf(id).color} ${paneOpacity(id, level)}%, transparent)`

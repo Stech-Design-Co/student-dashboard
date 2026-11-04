@@ -73,7 +73,7 @@
 .slider-track input:hover::-webkit-slider-thumb, .slider-track input:active::-webkit-slider-thumb { transform: scale(1.08); }
 .slider-track input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 0.975rem; }
 /* Default tick: sits under the thumb and is taller than the track, so it shows as notches above and below. */
-.slider-tick { position: absolute; left: calc(var(--th) / 2 + (100% - var(--th)) * var(--d, 0.5)); top: 50%; width: 2px; height: 1.6rem; margin: -0.8rem 0 0 -1px; background: var(--text-2); border-radius: 1px; pointer-events: none; }
+.slider-tick { position: absolute; left: 50%; top: 50%; width: 2px; height: 1.6rem; margin: -0.8rem 0 0 -1px; background: var(--text-2); border-radius: 1px; pointer-events: none; }
 
 /* Editable value: reads as plain text until hovered or focused. --bad (0..1) is animated by SettingsMenu on invalid input. */
 .pct {

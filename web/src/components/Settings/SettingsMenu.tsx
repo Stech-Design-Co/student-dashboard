@@ -5,7 +5,7 @@ import { hourLabel } from '../Calendar/dates.ts'
 import { Segmented } from '../Segmented.tsx'
 import { Gear } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
-import { ACCENTS, BACKDROPS, PANES, THEMES, paneCss, paneDefault } from './themes.ts'
+import { ACCENTS, BACKDROPS, PANES, PANE_LEVEL_DEFAULT, THEMES, paneCss } from './themes.ts'
 import './settings.css'
 
 type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
@@ -53,15 +53,15 @@ function PctField({ value, max, label, onCommit }: { value: number; max: number;
   )
 }
 
-/** Slider with a tick at the default and an editable value. A drag released within `snap` of the default lands on it. */
-function PctSlider({ value, max, def, snap, label, onChange }: { value: number; max: number; def: number; snap: number; label: string; onChange: (n: number) => void }) {
+/** Slider with a tick at its middle (the default) and an editable value. A drag released within 3% of the middle lands on it. */
+function PctSlider({ value, max, label, onChange }: { value: number; max: number; label: string; onChange: (n: number) => void }) {
   return (
     <div className="intensity">
-      <span className="slider-track" style={{ '--p': value / max, '--d': def / max } as React.CSSProperties}>
+      <span className="slider-track" style={{ '--p': value / max } as React.CSSProperties}>
         <span className="slider-tick" aria-hidden="true" />
         <input type="range" min={0} max={max} step={1} value={value} aria-label={label}
           onChange={e => onChange(Number(e.target.value))}
-          onPointerUp={e => { const v = Number((e.target as HTMLInputElement).value); onChange(Math.abs(v - def) <= snap ? def : v) }} />
+          onPointerUp={e => { const v = Number((e.target as HTMLInputElement).value); onChange(Math.abs(v - max / 2) <= max * 0.03 ? max / 2 : v) }} />
       </span>
       <PctField value={value} max={max} label={label} onCommit={onChange} />
     </div>
@@ -69,7 +69,7 @@ function PctSlider({ value, max, def, snap, label, onChange }: { value: number; 
 }
 
 function Appearance() {
-  const { ui, setTheme, setBackdrop, setAccent, setPane, setBackdropIntensity, setPaneOpacity } = useUi()
+  const { ui, setTheme, setBackdrop, setAccent, setPane, setBackdropIntensity, setPaneLevel } = useUi()
   const cur = ui.themes[settingsKey(ui.theme)]
   const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
   const themeName = THEMES.find(t => t.id === ui.theme)?.name ?? ''
@@ -89,7 +89,7 @@ function Appearance() {
       <div className="pop-section">
         <div className="h-row">
           <h3 className="h">Backdrop</h3>
-          <PctSlider value={cur.intensity} max={200} def={100} snap={6} label="Backdrop intensity" onChange={setBackdropIntensity} />
+          <PctSlider value={cur.intensity} max={200} label="Backdrop intensity" onChange={setBackdropIntensity} />
         </div>
         <div className="swatches" role="group" aria-label="Backdrop">
           {BACKDROPS.map(b => (
@@ -102,7 +102,7 @@ function Appearance() {
       <div className="pop-section">
         <div className="h-row">
           <h3 className="h">Panes</h3>
-          <PctSlider value={cur.paneOpacity[cur.pane] ?? paneDefault(cur.pane)} max={100} def={paneDefault(cur.pane)} snap={2} label="Pane opacity" onChange={setPaneOpacity} />
+          <PctSlider value={cur.paneLevel[cur.pane] ?? PANE_LEVEL_DEFAULT} max={100} label="Pane opacity" onChange={setPaneLevel} />
         </div>
         <div className="swatches" role="group" aria-label="Pane surface">
           {PANES.map(p => (
