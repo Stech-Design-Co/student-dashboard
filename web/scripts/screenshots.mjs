@@ -64,5 +64,5 @@ for (const c of cases) {
   await ctx.close()
 }
 await browser.close()
-server.kill()
+execSync(`taskkill /pid ${server.pid} /T /F`, { stdio: 'ignore' }) // server.kill() stops only the shell on Windows, leaving vite running
 process.exit(failures.length ? 1 : 0)
