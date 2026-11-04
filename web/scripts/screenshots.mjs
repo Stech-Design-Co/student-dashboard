@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const require = createRequire(import.meta.url)
-const { chromium } = require('playwright')
+const { chromium } = require('playwright-core')
 const here = path.dirname(fileURLToPath(import.meta.url))
 const web = path.resolve(here, '..')
 const out = path.resolve(web, '../reference/screenshots')
@@ -14,22 +14,25 @@ mkdirSync(out, { recursive: true })
 
 execSync('npx vite build', { cwd: web, stdio: 'inherit' })
 const PORT = 4174
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: web, stdio: 'ignore' })
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: web, stdio: 'ignore', shell: true })
 await new Promise(r => setTimeout(r, 2500))
 
+// Real page viewports (STATUS.md): monitors 2560x1277 CSS at 1x, laptop 1707x903 CSS at 1.5x.
+const M = { w: 2560, h: 1277, dpr: 1, tag: 'monitor' }
+const L = { w: 1707, h: 903, dpr: 1.5, tag: 'laptop' }
 const cases = [
-  { name: '2560x1440-week-bars', w: 2560, h: 1440, url: '/' },
-  { name: '2560x1600-week-bars', w: 2560, h: 1600, url: '/' },
-  { name: '1920x1080-week-bars', w: 1920, h: 1080, url: '/' },
-  { name: '2560x1440-month', w: 2560, h: 1440, url: '/', click: 'button[aria-label="Month"]' },
-  { name: '2560x1440-gauges-hot', w: 2560, h: 1440, url: '/?session=95&weekly=80', click: 'button[aria-label="Gauges"]' },
-  { name: '2560x1440-rings-hot', w: 2560, h: 1440, url: '/?session=95&weekly=80', click: 'button[aria-label="Rings"]' },
+  { ...M, name: 'monitor-2560x1277-week-bars', url: '/' },
+  { ...L, name: 'laptop-1707x903-week-bars', url: '/' },
+  { ...M, name: 'monitor-2560x1277-month', url: '/', click: 'button[aria-label="Month"]' },
+  { ...L, name: 'laptop-1707x903-month', url: '/', click: 'button[aria-label="Month"]' },
+  { ...M, name: 'monitor-2560x1277-gauges-hot', url: '/?session=95&weekly=80', click: 'button[aria-label="Gauges"]' },
+  { ...M, name: 'monitor-2560x1277-rings-hot', url: '/?session=95&weekly=80', click: 'button[aria-label="Rings"]' },
 ]
 
 const failures = []
-const browser = await chromium.launch()
+const browser = await chromium.launch({ channel: 'msedge' }) // ponytail: Edge ships with Windows; no browser download
 for (const c of cases) {
-  const ctx = await browser.newContext({ viewport: { width: c.w, height: c.h }, deviceScaleFactor: 1 })
+  const ctx = await browser.newContext({ viewport: { width: c.w, height: c.h }, deviceScaleFactor: c.dpr })
   const page = await ctx.newPage()
   const errors = []
   page.on('pageerror', e => errors.push(`pageerror: ${e.message}`))
