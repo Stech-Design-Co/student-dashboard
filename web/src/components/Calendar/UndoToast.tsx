@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { CalendarEvent } from '../../data/types.ts'
 
@@ -6,17 +6,19 @@ const SHOW_MS = 20_000
 
 /** "Event deleted" + Undo, bottom-left. A newer delete (new event) restarts the timer and replaces it. The live region stays mounted so screen readers hear it. */
 export function UndoToast({ event, onUndo, onDone }: { event: CalendarEvent | null; onUndo: () => void; onDone: () => void }) {
+  const [held, setHeld] = useState(false) // hover or focus inside pauses the timer; leaving restarts it
   useEffect(() => {
-    if (!event) return
+    if (!event || held) return
     const t = setTimeout(onDone, SHOW_MS)
     return () => clearTimeout(t)
-  }, [event]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [event, held]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="cal-toast-live" role="status" aria-live="polite">
       <AnimatePresence mode="wait">
         {event && (
-          <motion.div key={event.id} className="gl cal-toast" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <span>Event deleted</span>
+          <motion.div key={event.id} className="gl cal-toast" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
+            onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+            <span>Deleted “{event.title}”</span>
             <button type="button" onClick={onUndo}>Undo</button>
           </motion.div>
         )}

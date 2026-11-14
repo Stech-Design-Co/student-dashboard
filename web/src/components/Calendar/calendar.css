@@ -71,11 +71,12 @@ html[data-theme="liquid"] .cal-nav { border-radius: 1.9rem; }
 .evs { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .day .evs { position: static; padding: 0; }
 .wev-li { position: absolute; container-type: size; }
+.wev-li:has(.wev[data-sel]) { z-index: 2 } /* container-type makes each li a stacking context, so raise the li, not the block */
 .wev {
   height: calc(100% - 0.2rem); margin-top: 0.1rem; border-radius: 0.3rem;
   padding: 0.2rem 0.4rem 0.2rem 0.5rem; overflow: hidden; line-height: 1.2;
 }
-/* Two lines need about 3.6rem; a shorter block goes to one line, a much shorter one drops the time. Decided by the block's real height. */
+/* Thresholds are tied to --fs-sm (1.3rem) + --fs-xs (1.2rem) at line-height 1.2 (about 3.6rem for two lines, 1.8rem for one); container conditions can't use var(), so retune if those tokens change. Two lines need about 3.6rem; a shorter block goes to one line, a much shorter one drops the time. Decided by the block's real height. */
 @container (max-height: 3.7rem) {
   .wev { display: flex; align-items: baseline; gap: 0.5rem; padding-top: 0; padding-bottom: 0; }
   .wev .wt { flex: 0 1 auto; }
