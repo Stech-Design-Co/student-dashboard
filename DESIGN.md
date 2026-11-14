@@ -81,7 +81,9 @@ rounded:
   tray: 2.4rem
   full: 9999px
 spacing:
-  page: 1.2rem
+  page: 3rem
+  page-compact: 1.2rem
+  page-roomy: 5rem
   tray-padding: 0.8rem
   stack: 0.8rem
   panel-padding: 1.3rem
@@ -100,8 +102,8 @@ components:
   icon-button-hover:
     backgroundColor: "{colors.glass-4}"
   collapse-button:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.glass-2}"
+    textColor: "{colors.on-surface-variant}"
     rounded: "{rounded.full}"
     size: 3.4rem
   nav-item:
@@ -194,7 +196,7 @@ One family: **Inter Variable** (bundled through `@fontsource-variable/inter`, SI
 
 ## Layout
 
-A full-height grid with no page scroll on desktop: sidebar column (31rem open, 6.8rem collapsed rail) plus the main area, with 1.2rem gaps and outer padding. The main area is a greeting row over a two-column page: the calendar and email column (fluid) and the tray (34rem). Inside the tray, panels stack with 0.8rem gaps. Grab handles between panels let the user resize, and the split is saved.
+A full-height grid with no page scroll on desktop: sidebar column (31rem open, 6.8rem collapsed rail) plus the main area, with 1.2rem gaps. Outer padding follows the Edges setting: Compact 1.2rem, Comfortable 3rem (default), Roomy 5rem; only the outer edge changes, never the gaps between panels, so the mouse never travels further. The root size scales with the viewport width and with browser zoom (`--zoom`, read from outer/inner window width), so Ctrl + enlarges everything while the laptop at 100% keeps the monitor's proportions. The main area is a greeting row over a two-column page: the calendar and email column (fluid) and the tray (34rem). Inside the tray, panels stack with 0.8rem gaps. Grab handles between panels let the user resize, and the split is saved.
 
 Spacing is tight and even, on a loose 0.2rem step; the common values are tokens above. Below 1100px wide, the page stacks into one column and the sidebar becomes sticky.
 
@@ -221,10 +223,15 @@ Deliberately iOS-leaning:
 ## Components
 
 - **Icon buttons:** 3.8rem circles with the glass-2 fill and sheen, glass-4 on hover, and a directional rim.
-- **Nav items:** capsule rows, variant text color; selection is a brighter pill behind the item with a slight inner highlight, and the text turns full on-surface at weight 600. On the rail they become 4.2rem circles.
+- **Icons:** Phosphor (MIT), one weight for the whole app (bold), sized in rem so they scale with the text. The only custom glyph is the calendar with today's date.
+- **Collapse button:** a neutral 3.4rem circle like the other icon buttons (no accent, no glow), SidebarSimple glyph in variant text, full text on hover.
+- **Nav items:** capsule rows, variant text color; selection is a brighter pill behind the item with a slight inner highlight, the text turns full on-surface at weight 600, and the icon switches to its filled form in the accent. On the rail they become 4.2rem circles.
 - **Rail items:** an icon in a 4.2rem circle with an optional small number under it; hovering opens a glass popover beside the rail, bridged so the cursor can travel to it.
 - **Dropdowns:** a raised-gray capsule head; when open, the content sits in a darker tray-colored inset with 1.5rem corners.
 - **Grab handles:** a thin bar in variant gray at 40% opacity, full accent on hover, drag or keyboard focus. The same look everywhere.
+- **Calendar navigation:** previous, Today and next share one capsule with thin dividers, beside the D/5D/W/M selector.
+- **Undo toast:** after deleting an event, a glass capsule in the sidebar's bottom-left corner says what was deleted with an Undo button, for 20 s (paused while hovered or focused); Ctrl+Z also undoes.
+- **Add task:** the one filled accent button on the page.
 - **Focus:** a 2px accent outline on every interactive element, never removed without a replacement.
 
 ## Do's and Don'ts
@@ -244,9 +251,7 @@ Deliberately iOS-leaning:
 
 These are not settled; don't decide them while doing other work, ask Sid. Status is tracked in `STATUS.md`.
 
-- Collapse button color: currently the accent (blue); the recommendation is neutral, with blue moving to the selected page icon and the add-task button.
-- Icon set: current icons thickened, or Phosphor (licence to confirm first).
-- Tray: currently glass; the planned change is a solid tray, so the glass stays on the sidebar and controls.
+- Glass: Sid has his own idea for it; until then the tray stays glass.
 - Hover sidebar: open over the page floating or edge to edge, and whether the hover trigger is the expand button only or the whole rail.
 - Reduced transparency and increased contrast are rules above but not yet implemented.
 - Small white text on blue (3.23:1) and red (3.41:1) misses WCAG AA: where it occurs (due chips, accent buttons with text), either darken the fill, use dark ink, or accept it as Apple's own pairing.
