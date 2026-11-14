@@ -191,13 +191,12 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
                     <ul className="evs" aria-label={dayLabel(d)}>
                       {timed.map(p => {
                         const hp = hitProps(ix, p.item)
-                        const short = p.height * 14.4 < 45 // under 45 minutes: one line
                         return (
                           <li key={`${p.item.id}@${d.getTime()}`} className="wev-li" style={{
                             top: `${p.top}%`, height: `${p.height}%`,
                             left: `calc(${p.lane / p.lanes * 100}% + .3rem)`, width: `calc(${100 / p.lanes}% - .6rem)`,
                           }}>
-                            <button type="button" className={`wev ${p.item.cls}${p.item.done ? ' done' : ''}${short ? ' short' : ''}`}
+                            <button type="button" className={`wev ${p.item.cls}${p.item.done ? ' done' : ''}`}
                               title={`${p.item.title} ${p.item.subtitle}`.trim()} {...hp}>
                               <span className="wt">{p.item.title}</span>
                               <span className="ws">{p.item.subtitle}</span>

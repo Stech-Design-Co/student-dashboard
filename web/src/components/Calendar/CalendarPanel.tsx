@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Panel } from '../Panel.tsx'
-import { Segmented, IconButton } from '../Segmented.tsx'
+import { Segmented } from '../Segmented.tsx'
 import { ChevronLeft, ChevronRight } from '../icons.tsx'
 import { useCalendarItems, useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { uid } from '../../data/storage.ts'
@@ -13,6 +13,7 @@ import { MonthView } from './MonthView.tsx'
 import { MiniMonth } from './MiniMonth.tsx'
 import { CalendarsMenu } from './CalendarsMenu.tsx'
 import { ContextMenu, EventPopover } from './EventPopover.tsx'
+import { UndoToast } from './UndoToast.tsx'
 import { CalCtx, keyOf, type CalInteract } from './interact.ts'
 import './calendar.css'
 
@@ -71,11 +72,16 @@ export function CalendarPanel() {
     setSelected(copy.id); closeAll(false)
     setPending({ key: copy.id, fresh: false, focusOnly: !openCopy })
   }
+  // Every delete (popover, right-click menu, key) comes through here; the event is kept for Undo.
+  const [deleted, setDeleted] = useState<CalendarEvent | null>(null)
   const remove = (key: string) => {
-    if (!eventOf(key)) return
+    const ev = eventOf(key)
+    if (!ev) return
     dispatch({ type: 'event.delete', targetId: key })
+    setDeleted(ev)
     setSelected(null); closeAll()
   }
+  const undo = () => { if (deleted) { dispatch({ type: 'event.add', event: deleted }); setDeleted(null) } }
 
   // After an add, open (or just focus) the new block once it has rendered.
   useLayoutEffect(() => {
@@ -109,7 +115,7 @@ export function CalendarPanel() {
     },
   }), [selected, snapshot, ui.hiddenCalendars, dispatch])
 
-  // Outside clicks close the floating layers and drop the selection; Esc closes; Delete/Backspace removes the selected event.
+  // Outside clicks close the floating layers and drop the selection; Esc closes; Delete (Cmd+Backspace on a Mac) removes the selected event; Ctrl/Cmd+Z undoes a delete while its toast shows.
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node
@@ -121,7 +127,10 @@ export function CalendarPanel() {
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && (pop || menu)) { closeAll(); return }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !typing(e.target) && !e.repeat && eventOf(selected)) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && deleted && !typing(e.target)) {
+        e.preventDefault(); undo(); return
+      }
+      if ((e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey)) && selected && !typing(e.target) && !e.repeat && eventOf(selected)) {
         e.preventDefault(); remove(selected)
       }
     }
@@ -148,9 +157,11 @@ export function CalendarPanel() {
               {ui.theme !== 'liquid' && <CalendarsMenu />}
               <Segmented ariaLabel="Calendar view" value={view} onChange={setCalendarView}
                 options={[{ id: 'day', label: 'D', ariaLabel: 'Day' }, { id: '5day', label: '5D', ariaLabel: '5 days' }, { id: 'week', label: 'W', ariaLabel: 'Week' }, { id: 'month', label: 'M', ariaLabel: 'Month' }]} />
-              <IconButton label={`Previous ${unit}`} onClick={() => move(-1)}><ChevronLeft /></IconButton>
-              <motion.button type="button" className="gb" {...m.press} onClick={() => setAnchor(new Date(now))}>Today</motion.button>
-              <IconButton label={`Next ${unit}`} onClick={() => move(1)}><ChevronRight /></IconButton>
+              <div role="group" aria-label="Navigate" className="cal-nav">
+                <button type="button" className="cn ic" aria-label={`Previous ${unit}`} onClick={() => move(-1)}><ChevronLeft /></button>
+                <button type="button" className="cn" onClick={() => setAnchor(new Date(now))}>Today</button>
+                <button type="button" className="cn ic" aria-label={`Next ${unit}`} onClick={() => move(1)}><ChevronRight /></button>
+              </div>
             </div>
           </div>
           <AnimatePresence mode="wait" initial={false}>
@@ -174,6 +185,7 @@ export function CalendarPanel() {
             onDuplicate={() => duplicate(menu.key, false)} onDelete={() => remove(menu.key)} />
         )}
       </AnimatePresence>
+      <UndoToast event={deleted} onUndo={undo} onDone={() => setDeleted(null)} />
     </CalCtx.Provider>
   )
 }

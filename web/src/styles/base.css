@@ -34,7 +34,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   min-height: 0;
 }
 /* Overlays use their own surface so the Pane opacity setting can't make the settings pane unreadable. */
-.gl.pop, .gl.cm-pop, .gl.cal-float { --pane: var(--pane-overlay); }
+.gl.pop, .gl.cm-pop, .gl.cal-float, .gl.cal-toast { --pane: var(--pane-overlay); }
 .panel { padding: 1.6rem; display: flex; flex-direction: column; }
 .panel.grow { flex: 1; min-height: 0; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin-bottom: 0.4rem; }

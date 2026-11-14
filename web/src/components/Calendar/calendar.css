@@ -3,6 +3,22 @@
 .cal-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
 .cal-title { margin: 0; font-size: 2.1rem; font-weight: 300; }
 .cal-ctl { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+/* Previous / Today / next: one capsule, one outline, thin dividers. */
+.cal-nav { display: flex; height: 3.8rem; overflow: hidden; border: 1px solid var(--line-3); background: var(--glass-2); border-radius: var(--radius-control); }
+html[data-theme="liquid"] .cal-nav { border-radius: 1.9rem; }
+.cn { min-width: 0; padding: 0 1.4rem; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: 1.3rem; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s; }
+.cn.ic { width: 3.8rem; padding: 0; }
+.cn + .cn { border-left: 1px solid var(--line-3); }
+.cn:hover { background: var(--glass-4); }
+.cn:active { background: var(--glass-3); }
+.cn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Undo toast: bottom-left, above everything. */
+.cal-toast-live { position: fixed; left: 2rem; bottom: 2rem; z-index: 60; }
+.cal-toast { display: flex; align-items: center; gap: 1.6rem; padding: 0.8rem 0.8rem 0.8rem 1.8rem; font-size: 1.4rem; color: var(--text); border-radius: 1.9rem; }
+.cal-toast button { min-height: 3rem; padding: 0 1.4rem; border: 0; border-radius: 1.5rem; background: var(--glass-3); color: var(--accent); font-size: 1.3rem; font-weight: 600; cursor: pointer; }
+.cal-toast button:hover { background: var(--glass-4); }
+.cal-toast button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cal-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 /* Shared button reset for blocks and chips (they are buttons inside the screen-reader ul/li). */
@@ -54,14 +70,18 @@
 .col.today { background-color: rgba(255, 255, 255, 0.05); }
 .evs { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .day .evs { position: static; padding: 0; }
-.wev-li { position: absolute; }
+.wev-li { position: absolute; container-type: size; }
 .wev {
   height: calc(100% - 0.2rem); margin-top: 0.1rem; border-radius: 0.3rem;
   padding: 0.2rem 0.4rem 0.2rem 0.5rem; overflow: hidden; line-height: 1.2;
 }
-.wev.short { display: flex; align-items: baseline; gap: 0.5rem; padding-top: 0; padding-bottom: 0; }
-.wev.short .wt { flex: 0 1 auto; }
-.wev.short .ws { flex: 1 1 0; }
+/* Two lines need about 3.6rem; a shorter block goes to one line, a much shorter one drops the time. Decided by the block's real height. */
+@container (max-height: 3.7rem) {
+  .wev { display: flex; align-items: baseline; gap: 0.5rem; padding-top: 0; padding-bottom: 0; }
+  .wev .wt { flex: 0 1 auto; }
+  .wev .ws { flex: 1 1 0; }
+}
+@container (max-height: 1.8rem) { .wev .ws { display: none; } }
 .wt { display: block; font-size: var(--fs-sm, 1.3rem); font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ws { display: block; font-size: var(--fs-xs, 1.2rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk-empty { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
