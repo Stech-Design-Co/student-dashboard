@@ -61,7 +61,7 @@ export function LiquidSidebar<T extends string>({ pages, page, go }: { pages: Li
   const collapse = (
     <motion.button ref={collapseRef} type="button" className="gb ic lq-collapse" {...m.press} aria-expanded={open}
       aria-label={open ? 'Collapse sidebar' : 'Expand sidebar'} title={open ? 'Collapse sidebar' : 'Expand sidebar'}
-      onClick={() => { refocus.current = true; setLiquid({ sidebarOpen: !open }) }}>
+      onClick={e => { refocus.current = e.detail === 0; setLiquid({ sidebarOpen: !open }) }}>
       <CollapseIcon size={17} />
     </motion.button>
   )
