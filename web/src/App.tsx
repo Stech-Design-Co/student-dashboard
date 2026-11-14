@@ -18,6 +18,8 @@ import { Segmented } from './components/Segmented.tsx'
 import { ChecklistIcon, HomeIcon, MailIcon, PlannerIcon } from './components/icons.tsx'
 
 type Page = 'home' | 'assignments' | 'emails' | 'planner'
+const EDGES = { compact: '1.2rem', comfortable: '3rem', roomy: '5rem' }
+
 const PAGES = [
   { id: 'home' as const, icon: <HomeIcon />, ariaLabel: 'Home' },
   { id: 'assignments' as const, icon: <ChecklistIcon />, ariaLabel: 'Assignments' },
@@ -61,9 +63,10 @@ export function App() {
       root.style.setProperty('--lq-base', surface.base)
       root.style.setProperty('--lq-tray', surface.tray)
       root.style.setProperty('--g', String(lq.glass / 100))
+      root.style.setProperty('--edge', EDGES[lq.edges] ?? EDGES.comfortable)
       return
     }
-    for (const p of ['--accent-ink', '--lq-base', '--lq-tray', '--g']) root.style.removeProperty(p)
+    for (const p of ['--accent-ink', '--lq-base', '--lq-tray', '--g', '--edge']) root.style.removeProperty(p)
     document.documentElement.dataset.backdrop = t.backdrop
     document.documentElement.style.setProperty('--accent', accentHex(ui.accent))
     document.documentElement.style.setProperty('--pane', paneCss(t.pane, paneLevel))
@@ -71,7 +74,7 @@ export function App() {
     const veil = Math.max(0, paneOpacity(t.pane, paneLevel) - paneOpacity(t.pane)) / (100 - paneOpacity(t.pane)) * 85
     document.documentElement.style.setProperty('--pane-overlay', `color-mix(in srgb, rgb(6, 8, 14) ${veil}%, ${paneCss(t.pane)})`)
     document.documentElement.style.setProperty('--gi', String(t.intensity / 100))
-  }, [ui.theme, t.backdrop, ui.accent, t.pane, paneLevel, t.intensity, lq.surface, lq.accent, lq.glass])
+  }, [ui.theme, t.backdrop, ui.accent, t.pane, paneLevel, t.intensity, lq.surface, lq.accent, lq.glass, lq.edges])
   if (ui.theme === 'liquid') return <LiquidShell pages={LIQUID_PAGES} page={page} shown={shown} leaving={leaving} go={go} home="home" />
   return (
     <main className="app">

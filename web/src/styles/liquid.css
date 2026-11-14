@@ -36,7 +36,7 @@ html[data-theme="liquid"] .gb:not(.gear)::before, html[data-theme="liquid"] .seg
 }
 
 /* ---- Layout -------------------------------------------------------------------------- */
-.lq { --rail: 6.8rem; --open: 31rem; --w: var(--open); height: 100dvh; display: grid; grid-template-columns: var(--w) minmax(0, 1fr); gap: 1.2rem; padding: 1.2rem; transition: grid-template-columns .26s var(--ease-out); }
+.lq { --rail: 6.8rem; --open: 31rem; --w: var(--open); height: 100dvh; display: grid; grid-template-columns: var(--w) minmax(0, 1fr); gap: 1.2rem; padding: var(--edge, 1.2rem); transition: grid-template-columns .26s var(--ease-out); }
 .lq.closed { --w: var(--rail); }
 .lq-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.8rem; }
 .lq-main > .hd { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 4rem; }
@@ -179,7 +179,7 @@ html[data-theme="liquid"] .settings { --pop-h: 50.4rem; }
 
 @media (max-width: 1100px) {
   .lq { height: auto; min-height: 100dvh; align-items: start; }
-  .lq-side { position: sticky; top: 1.2rem; height: calc(100dvh - 2.4rem); }
+  .lq-side { position: sticky; top: var(--edge, 1.2rem); height: calc(100dvh - 2 * var(--edge, 1.2rem)); }
   .lq-page { grid-template-columns: minmax(0, 1fr); }
   .lq-page > .rc > .panel.assignments, .lq-page > .rc > .lq-low { flex: none; }
 }

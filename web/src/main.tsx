@@ -7,6 +7,9 @@ import { App } from './App.tsx'
 import { DataProvider } from './data/DataProvider.tsx'
 import { MockSource } from './data/mock/source.ts'
 import { HttpSource } from './data/http/source.ts'
+import { watchZoom } from './zoom.ts'
+
+watchZoom()
 
 // The one place the data source is chosen (VITE_DATA_SOURCE=mock|http, default mock).
 // Both implement the same interface (src/data/source.ts); nothing else changes.

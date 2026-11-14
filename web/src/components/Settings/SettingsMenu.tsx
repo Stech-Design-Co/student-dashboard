@@ -118,6 +118,12 @@ function LiquidAppearance() {
           ))}
         </div>
       </div>
+      <div className="pop-section">
+        <Row label="Edges">
+          <Segmented small ariaLabel="Space around the layout" value={lq.edges} onChange={edges => setLiquid({ edges })}
+            options={[{ id: 'compact', label: 'Compact', ariaLabel: 'Compact' }, { id: 'comfortable', label: 'Comfortable', ariaLabel: 'Comfortable' }, { id: 'roomy', label: 'Roomy', ariaLabel: 'Roomy' }]} />
+        </Row>
+      </div>
     </>
   )
 }
