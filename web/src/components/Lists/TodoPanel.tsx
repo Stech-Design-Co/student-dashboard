@@ -36,7 +36,7 @@ export function TodoPanel() {
     return (
     <label className={isDone ? 'cb is-done' : 'cb'}>
       <input type="checkbox" checked={isDone} onChange={() => toggle(t)} />
-      <span className="box"><Check size={12} stroke="var(--accent-ink)" strokeWidth={2.25} /></span>
+      <span className="box"><Check size={12} color="var(--accent-ink)" /></span>
       <span className="tx">{t.text}</span>
     </label>
     )
@@ -73,7 +73,7 @@ export function TodoPanel() {
         <div className="fields">
           <input id="add-task" ref={inputRef} type="text" className="gi" placeholder="New task" value={draft}
             onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add() }} />
-          <IconButton label="Add task" onClick={add}><Plus /></IconButton>
+          <IconButton label="Add task" accent onClick={add}><Plus /></IconButton>
         </div>
       </div>
     </Panel>

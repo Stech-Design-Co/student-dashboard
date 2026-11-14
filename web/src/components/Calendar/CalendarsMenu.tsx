@@ -3,14 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { useMotion } from '../../motion.ts'
-import { Check } from '../icons.tsx'
-
-/** Three stacked sheets: the calendars icon. */
-const Stack = () => (
-  <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-    <path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8z" /><path d="M3.5 12l8.5 4.5 8.5-4.5" /><path d="M3.5 16l8.5 4.5 8.5-4.5" />
-  </svg>
-)
+import { Check, StackIcon } from '../icons.tsx'
 
 /* Size math in rem, mirrored in calendar.css (.cm-*): padding 1 top / 1 bottom, title row 3.8 + gap 0.6,
    rows 3.2 each, separator 1.2 + 1px, border 2px. Kept here so the pane morphs to its exact content height. */
@@ -110,7 +103,7 @@ export function CalendarsMenu() {
         onClick={open ? undefined : () => setOpen(true)}>
         <motion.button ref={btn} type="button" className="gb ic cm-btn" {...m.press} aria-label={open ? 'Close calendars' : 'Calendars'} aria-expanded={open}
           title={open ? undefined : 'Calendars'} onClick={e => { e.stopPropagation(); setOpen(o => !o) }}>
-          <Stack />
+          <StackIcon />
         </motion.button>
         <AnimatePresence>
           {open && (

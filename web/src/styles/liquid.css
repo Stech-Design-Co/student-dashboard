@@ -84,18 +84,16 @@ html[data-theme="liquid"] .wt { font-weight: 500; letter-spacing: inherit; }
 .lq-usage { padding: 0 0.4rem; }
 .lq-usage .panel-head { margin-bottom: 0.8rem; }
 
-/* Collapse: a round glass button in the accent color */
-html[data-theme="liquid"] .gb.lq-collapse { position: relative; flex: none; width: 3.4rem; height: 3.4rem; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; color: var(--accent-ink);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%), color-mix(in srgb, var(--accent) calc(100% - 14% * var(--g)), transparent);
-  box-shadow: 0 0.3rem 1.2rem color-mix(in srgb, var(--accent) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-html[data-theme="liquid"] .gb.lq-collapse:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06) 55%), var(--accent); }
-.lq-rail .lq-collapse svg { transform: rotate(180deg); }
+/* Collapse: a neutral round button, same fill and rim as the other round buttons */
+html[data-theme="liquid"] .gb.lq-collapse { position: relative; flex: none; width: 3.4rem; height: 3.4rem; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; color: var(--text-2); transition: background .15s, color .15s; }
+html[data-theme="liquid"] .gb.lq-collapse:hover { color: var(--text); }
 
 /* Page links: selection is a full pill */
 .lq-nav { display: flex; flex-direction: column; gap: 0.2rem; }
 .lq-nav button { position: relative; display: flex; align-items: center; gap: 1.1rem; width: 100%; height: 3.8rem; padding: 0 1.2rem; border: 0; border-radius: 1.9rem; background: transparent; color: var(--text-2); font-size: 1.4rem; text-align: left; cursor: pointer; transition: color .15s, background .15s; }
 .lq-nav button:hover { color: var(--text); background: var(--glass); }
 .lq-nav button.on { color: var(--text); font-weight: 600; background: transparent; }
+.lq-nav button.on .lq-nav-ic { color: var(--accent); }
 .lq-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lq-nav-pill { position: absolute; inset: 0; border-radius: 1.9rem; background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.09)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0.2rem 0.8rem rgba(0, 0, 0, 0.25); }
 .lq-nav-ic, .lq-nav-name { position: relative; z-index: 1; display: inline-flex; }
@@ -150,9 +148,10 @@ html[data-theme="liquid"] .gb.lq-collapse:hover { background: linear-gradient(18
 
 /* ---- Controls: pills with a little glass ---------------------------------------------- */
 html[data-theme="liquid"] .gb, html[data-theme="liquid"] .seg, html[data-theme="liquid"] .gi { border-radius: 1.9rem; }
-html[data-theme="liquid"] .gb:not(.gear):not(.lq-collapse), html[data-theme="liquid"] .seg { position: relative; border-color: transparent; background-color: var(--glass-2); background-image: var(--lq-sheen); }
-html[data-theme="liquid"] .gb:not(.gear):not(.lq-collapse):hover { background-color: var(--glass-4); }
-html[data-theme="liquid"] .gb.lq-collapse::before { display: none; }
+html[data-theme="liquid"] .gb:not(.gear), html[data-theme="liquid"] .seg { position: relative; border-color: transparent; background-color: var(--glass-2); background-image: var(--lq-sheen); }
+html[data-theme="liquid"] .gb:not(.gear):hover { background-color: var(--glass-4); }
+html[data-theme="liquid"] .gb.accent:not(.gear), html[data-theme="liquid"] .gb.accent:not(.gear):hover { background-color: var(--accent); background-image: none; color: var(--accent-ink); }
+html[data-theme="liquid"] .gb.accent:not(.gear):hover { background-color: color-mix(in srgb, var(--accent) 85%, white); }
 html[data-theme="liquid"] .seg.sm { border-radius: 1.6rem; }
 html[data-theme="liquid"] .sg, html[data-theme="liquid"] .sg-pill { border-radius: 1.6rem; }
 html[data-theme="liquid"] .sg { color: var(--text-2); }

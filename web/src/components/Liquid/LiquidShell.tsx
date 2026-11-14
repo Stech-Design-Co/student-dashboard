@@ -10,7 +10,7 @@ import { SettingsMenu } from '../Settings/SettingsMenu.tsx'
 import { Splitter, splitCol } from '../Splitter.tsx'
 import { LiquidSidebar } from './LiquidSidebar.tsx'
 
-export interface LiquidPage<T extends string> { id: T; name: string; icon: ReactNode }
+export interface LiquidPage<T extends string> { id: T; name: string; icon: ReactNode; iconOn: ReactNode }
 
 /** Liquid's layout: floating sidebar, calendar and email on the base surface, floating tray on the right. */
 export function LiquidShell<T extends string>({ pages, page, shown, leaving, go, home }: { pages: LiquidPage<T>[]; page: T; shown: T; leaving: boolean; go: (p: T) => void; home: T }) {

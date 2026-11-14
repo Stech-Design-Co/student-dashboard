@@ -1,10 +1,10 @@
 import { motion } from 'motion/react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { dueDays } from '../../data/derive.ts'
 import { useMotion, usePillMotion } from '../../motion.ts'
 import { CalendarToggles } from '../Calendar/CalendarsMenu.tsx'
-import { CalendarIcon, CapIcon, ChevronDown, ChevronLeft } from '../icons.tsx'
+import { CalendarIcon, CapIcon, ChevronDown, CollapseIcon } from '../icons.tsx'
 import { Collapse } from '../Lists/Collapse.tsx'
 import { ExamsList } from '../Lists/ExamsPanel.tsx'
 import { UsageBars } from '../Usage/UsageBars.tsx'
@@ -54,11 +54,15 @@ export function LiquidSidebar<T extends string>({ pages, page, go }: { pages: Li
   const examMeta = nextExam ? `${dueDays(nextExam.startsAt, now)}d` : ''
   const shownCals = calendars.filter(c => !ui.hiddenCalendars.includes(c.id)).length
 
+  // The button is rebuilt in a different parent when the sidebar toggles; put focus back on the new one.
+  const collapseRef = useRef<HTMLButtonElement>(null)
+  const refocus = useRef(false)
+  useEffect(() => { if (refocus.current) { refocus.current = false; collapseRef.current?.focus({ preventScroll: true }) } }, [open])
   const collapse = (
-    <motion.button type="button" className="gb ic lq-collapse" {...m.press} aria-expanded={open}
+    <motion.button ref={collapseRef} type="button" className="gb ic lq-collapse" {...m.press} aria-expanded={open}
       aria-label={open ? 'Collapse sidebar' : 'Expand sidebar'} title={open ? 'Collapse sidebar' : 'Expand sidebar'}
-      onClick={() => setLiquid({ sidebarOpen: !open })}>
-      <ChevronLeft size={15} />
+      onClick={() => { refocus.current = true; setLiquid({ sidebarOpen: !open }) }}>
+      <CollapseIcon size={17} />
     </motion.button>
   )
   const nav = (
@@ -67,7 +71,7 @@ export function LiquidSidebar<T extends string>({ pages, page, go }: { pages: Li
         <button key={p.id} type="button" className={p.id === page ? 'on' : ''} aria-current={p.id === page ? 'page' : undefined}
           aria-label={p.name} title={open ? undefined : p.name} onClick={() => go(p.id)}>
           {p.id === page && <motion.span className="lq-nav-pill" layoutId="lq-nav" {...pill} aria-hidden="true" />}
-          <span className="lq-nav-ic">{p.icon}</span>
+          <span className="lq-nav-ic">{p.id === page ? p.iconOn : p.icon}</span>
           {open && <span className="lq-nav-name">{p.name}</span>}
         </button>
       ))}

@@ -25,7 +25,7 @@ export function Segmented<T extends string>({ options, value, onChange, small, a
   )
 }
 
-export function IconButton({ label, onClick, children }: { label: string; onClick?: () => void; children: ReactNode }) {
+export function IconButton({ label, onClick, accent, children }: { label: string; onClick?: () => void; accent?: boolean; children: ReactNode }) {
   const m = useMotion()
-  return <motion.button type="button" className="gb ic" {...m.press} aria-label={label} onClick={onClick}>{children}</motion.button>
+  return <motion.button type="button" className={accent ? 'gb ic accent' : 'gb ic'} {...m.press} aria-label={label} onClick={onClick}>{children}</motion.button>
 }

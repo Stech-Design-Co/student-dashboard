@@ -25,10 +25,10 @@ const PAGES = [
   { id: 'planner' as const, icon: <PlannerIcon />, ariaLabel: 'Daily task order planner' },
 ]
 const LIQUID_PAGES = [
-  { id: 'home' as const, name: 'Home', icon: <HomeIcon size={19} /> },
-  { id: 'assignments' as const, name: 'Assignments', icon: <ChecklistIcon size={19} /> },
-  { id: 'emails' as const, name: 'Email highlights', icon: <MailIcon size={19} /> },
-  { id: 'planner' as const, name: 'Daily planner', icon: <PlannerIcon size={19} /> },
+  { id: 'home' as const, name: 'Home', icon: <HomeIcon size={19} />, iconOn: <HomeIcon size={19} weight="fill" /> },
+  { id: 'assignments' as const, name: 'Assignments', icon: <ChecklistIcon size={19} />, iconOn: <ChecklistIcon size={19} weight="fill" /> },
+  { id: 'emails' as const, name: 'Email highlights', icon: <MailIcon size={19} />, iconOn: <MailIcon size={19} weight="fill" /> },
+  { id: 'planner' as const, name: 'Daily planner', icon: <PlannerIcon size={19} />, iconOn: <PlannerIcon size={19} weight="fill" /> },
 ]
 const LEAVE_MS = 170 // the .leaving fade in base.css (.14s) plus a frame or two, so it ends before the swap
 
