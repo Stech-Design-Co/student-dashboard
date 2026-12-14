@@ -1,0 +1,84 @@
+# Running the dashboard locally
+
+For a plain browser tab on your own machine, with live reload while files change.
+Everything runs from the `web` folder of the repo. Windows PowerShell shown; any shell works.
+
+## One-time setup
+
+1. Node 20.19 or newer. Check:
+   ```powershell
+   node --version
+   ```
+   If that errors, install the LTS build from nodejs.org, then close and reopen PowerShell.
+
+2. Clone the repo, then install the app's packages. **`web` is the folder every npm command runs from:**
+   ```powershell
+   git clone https://github.com/Stech-Design-Co/student-dashboard.git
+   cd student-dashboard\web
+   npm install
+   ```
+
+## Every time
+
+From `web`:
+
+```powershell
+npm run dev
+```
+
+It prints `Local: http://localhost:5173/`. Open that in a browser. Leave the window open; Ctrl+C stops it.
+Edits to files under `web/src` show up in the browser without a restart.
+
+## After new commits
+
+From `web`:
+
+```powershell
+git pull
+```
+
+Then refresh the browser. Run `npm install` again only if `package.json` changed (git will say so in the pull output).
+
+## Useful extras
+
+| Want | Do |
+|---|---|
+| Test the usage color thresholds | add `?session=95&weekly=80` to the URL |
+| Reset saved checks, order, tasks and settings | browser dev tools → Application → Local Storage → delete the `sd.*` keys |
+| Production build in a folder | `npm run build` → `web/dist/` |
+| The screenshot and layout checks | `npm run screenshots` |
+
+## If it fails
+
+- `ENOENT ... package.json`: you are not in `web`. `cd` there.
+- `'vite' is not recognized`: `npm install` has not run in this folder yet.
+- Port 5173 in use: Vite picks the next free port and prints it; use that one.
+
+## Optional: local API
+
+The default `npm run dev` uses mock data in the browser and needs nothing else. To try the stub backend (`api/`), use two terminals.
+
+Terminal 1, from `api` (PowerShell):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app:app --port 8787
+```
+
+Terminal 2, from `web`:
+
+```powershell
+$env:VITE_DATA_SOURCE = "http"
+npm run dev
+```
+
+(macOS/Linux: `VITE_DATA_SOURCE=http npm run dev`.) Vite proxies `/api` to `http://127.0.0.1:8787`. To make it permanent, copy `web/.env.example` to `web/.env.local` and set `VITE_DATA_SOURCE=http`.
+
+| Behavior | Detail |
+|---|---|
+| API stopped | the app shows mock data and logs a console warning; your changes queue in `sd.outbox.v1` and send when the API is back (retry every 30 s) |
+| Full mock data in the API | stop the API, run `npm run api:seed` from `web`, start the API again (otherwise it seeds from the small contract example) |
+| Reset API data | stop the API, delete `api\data\state.json` |
+| Reset queued changes | delete the `sd.outbox.v1` key in Local Storage |

@@ -249,7 +249,7 @@ Deliberately iOS-leaning:
 
 ## Open decisions
 
-These are not settled; don't decide them while doing other work, ask Sid. Status is tracked in `STATUS.md`.
+These are not settled; don't decide them while doing other work, ask Sid. Status is tracked in `.claude/project/state.md`.
 
 - Glass: Sid has his own idea for it; until then the tray stays glass.
 - Hover sidebar: open over the page floating or edge to edge, and whether the hover trigger is the expand button only or the whole rail.
