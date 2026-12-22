@@ -59,7 +59,7 @@ function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStart
 function loadUi(): UiPrefs {
   const v2 = readJson<Partial<UiPrefs> | null>(UI_KEY, null)
   if (v2) {
-    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid }, blueprint: { mode: v2.themes?.blueprint?.mode === 'light' ? 'light' : 'dark' } },
+    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium, paneLevel: v2.themes?.atrium?.paneLevel ?? {} }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid }, blueprint: { mode: v2.themes?.blueprint?.mode === 'light' ? 'light' : 'dark' } },
       hiddenCalendars: Array.isArray(v2.hiddenCalendars) ? v2.hiddenCalendars.filter((x): x is string => typeof x === 'string') : [],
       hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, ...validExtras(v2), doneOpen: { ...UI_DEFAULT.doneOpen } }
   }
@@ -122,6 +122,11 @@ export function DataProvider({ source, children }: { source: DataSource; childre
   const [failed, setFailed] = useState(false)
   const load = useCallback(() => { setFailed(false); source.load().then(setBase, () => setFailed(true)) }, [source])
   useEffect(load, [load])
+  // Changes made in another tab: add the ones this tab doesn't have.
+  useEffect(() => source.watch(more => setLog(l => {
+    const have = new Set(l.map(m => m.mid)), fresh = more.filter(m => !have.has(m.mid))
+    return fresh.length ? [...l, ...fresh] : l
+  })), [source])
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t) }, [])
   useEffect(() => { const { doneOpen: _d, ...persisted } = ui; void _d; writeJson(UI_KEY, persisted) }, [ui])
 

@@ -1,16 +1,27 @@
+/** Values the browser refused to store (blocked, or full). While one is here it is newer than what's on disk. */
 const mem = new Map<string, string>()
 
+const readRaw = (key: string): string | null => {
+  if (mem.has(key)) return mem.get(key)!
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
+/** Unreadable data is set aside under `<key>.damaged` before anything writes over it. */
+export function keepDamaged(key: string): void {
+  const raw = readRaw(key)
+  console.warn(`[storage] ${key} is damaged; the original is kept in ${key}.damaged`)
+  if (raw) try { localStorage.setItem(`${key}.damaged`, raw) } catch { /* nowhere to keep it */ }
+}
+
 export function readJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key) ?? mem.get(key)
-    return raw ? (JSON.parse(raw) as T) : fallback
-  } catch { return fallback }
+  const raw = readRaw(key)
+  if (!raw) return fallback
+  try { return (JSON.parse(raw) as T) ?? fallback } catch { keepDamaged(key); return fallback }
 }
 
 export function writeJson(key: string, value: unknown): void {
   const raw = JSON.stringify(value)
-  mem.set(key, raw)
-  try { localStorage.setItem(key, raw) } catch { /* storage blocked: memory copy stands */ }
+  try { localStorage.setItem(key, raw); mem.delete(key) } catch { mem.set(key, raw) }
 }
 
 /** randomUUID is undefined on plain-http LAN origins; fall back to getRandomValues. */

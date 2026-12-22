@@ -1,9 +1,12 @@
 import type { DataSource } from '../source.ts'
 import type { Mutation, Snapshot } from '../types.ts'
 import { MockSource } from '../mock/source.ts'
-import { readJson, writeJson } from '../storage.ts'
+import { appendLog, readLog, watchLog } from '../log.ts'
+import { writeJson } from '../storage.ts'
 
 const OUTBOX_KEY = 'sd.outbox.v1'
+/** Changes the API answered 422 to: kept for a look, never sent again. */
+const REFUSED_KEY = 'sd.refused.v1'
 const RETRY_MS = 30_000
 const TIMEOUT_MS = 8_000
 
@@ -19,8 +22,7 @@ const TIMEOUT_MS = 8_000
 export class HttpSource implements DataSource {
   readonly name = 'http'
   offline = false
-  private base = (import.meta.env.VITE_API_BASE as string | undefined) || '/api'
-  private outbox: Mutation[] = readJson<Mutation[]>(OUTBOX_KEY, [])
+  private base = (import.meta.env?.VITE_API_BASE as string | undefined) || '/api'
   private flushing = false
 
   constructor() {
@@ -34,6 +36,8 @@ export class HttpSource implements DataSource {
       const res = await fetch(`${this.base}/snapshot`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const snapshot = (await res.json()) as Snapshot
+      const lists = [snapshot?.assignments, snapshot?.exams, snapshot?.events, snapshot?.todos, snapshot?.calendars, snapshot?.usage?.windows]
+      if (!lists.every(Array.isArray)) throw new Error('not a snapshot')
       this.offline = false
       return snapshot
     } catch (e) {
@@ -44,30 +48,51 @@ export class HttpSource implements DataSource {
   }
 
   async commit(m: Mutation): Promise<void> {
-    this.outbox = [...this.outbox, m]
-    writeJson(OUTBOX_KEY, this.outbox)
+    appendLog(OUTBOX_KEY, m)
     await this.flush()
   }
 
-  pending(): Mutation[] { return this.outbox }
-  clear(): void { this.outbox = []; writeJson(OUTBOX_KEY, []) }
+  pending(): Mutation[] { return readLog(OUTBOX_KEY) }
+  clear(): void { writeJson(OUTBOX_KEY, []) }
+  watch(onChange: (log: Mutation[]) => void): () => void { return watchLog(OUTBOX_KEY, onChange) }
+
+  /** The acknowledged mids, or null if the API refuses the content (a retry can't help). Throws on anything else. */
+  private async post(list: Mutation[]): Promise<string[] | null> {
+    const res = await fetch(`${this.base}/mutations`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(list), signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    if (res.status === 422) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return ((await res.json()) as { acknowledged: string[] }).acknowledged
+  }
+
+  /** Reads the outbox again first: this tab or another may have added to it while the request was out. */
+  private drop(mids: string[]): void {
+    const gone = new Set(mids)
+    writeJson(OUTBOX_KEY, readLog(OUTBOX_KEY).filter(m => !gone.has(m.mid)))
+  }
 
   private async flush(): Promise<void> {
-    if (this.flushing || this.outbox.length === 0) return
+    if (this.flushing) return
     this.flushing = true
     try {
-      const res = await fetch(`${this.base}/mutations`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.outbox), signal: AbortSignal.timeout(TIMEOUT_MS),
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const { acknowledged } = (await res.json()) as { acknowledged: string[] }
-      const acked = new Set(acknowledged)
-      // Re-read this.outbox: commits made while the request was in flight stay queued.
-      this.outbox = this.outbox.filter(m => !acked.has(m.mid))
-      writeJson(OUTBOX_KEY, this.outbox)
+      for (let sent = this.pending(); sent.length; sent = this.pending()) {
+        const acked = await this.post(sent)
+        if (acked) {
+          this.drop(acked)
+          if (!acked.length) return // nothing taken: wait for the next retry
+          continue
+        }
+        // One bad change must not hold up the rest: send them one by one and set aside the refused.
+        for (const m of sent) {
+          const one = await this.post([m])
+          if (!one) { appendLog(REFUSED_KEY, m); console.warn(`[http source] the API refused a ${m.type}; kept in ${REFUSED_KEY}`) }
+          this.drop([m.mid])
+        }
+      }
     } catch (e) {
-      console.warn(`[http source] POST ${this.base}/mutations failed (${String(e)}); ${this.outbox.length} queued, retrying`)
+      console.warn(`[http source] POST ${this.base}/mutations failed (${String(e)}); ${this.pending().length} queued, retrying`)
     } finally { this.flushing = false }
   }
 }

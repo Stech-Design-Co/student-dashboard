@@ -2,12 +2,13 @@
 import copy
 import json
 import os
+import shutil
 import tempfile
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from jsonschema import Draft202012Validator, FormatChecker
@@ -17,6 +18,7 @@ from referencing.jsonschema import DRAFT202012
 HERE = Path(__file__).resolve().parent
 CONTRACTS = HERE.parent / "contracts"
 STATE = HERE / "data" / "state.json"  # {"snapshot": Snapshot, "applied": [mid, ...]}
+BACKUP = HERE / "data" / "state.bak.json"  # the state before the last save
 BASE = "https://sid.local/dashboard/"
 
 registry = Registry().with_resources(
@@ -46,11 +48,32 @@ lock = threading.Lock()
 now = lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")  # noqa: E731
 
 
+def read_state(path: Path) -> dict:
+    """Raises ValueError or OSError if the file isn't a usable state."""
+    st = json.loads(path.read_text("utf-8"))
+    snap = st.get("snapshot") if isinstance(st, dict) else None
+    lists = ("assignments", "exams", "events", "todos", "calendars")
+    if not isinstance(snap, dict) or not isinstance(st.get("applied"), list) or not all(isinstance(snap.get(k), list) for k in lists):
+        raise ValueError("not a state file")
+    return st
+
+
 def load_state() -> dict:
     if not STATE.exists():
         snap = json.loads((CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
         save_state({"snapshot": snap, "applied": []})
-    return json.loads(STATE.read_text("utf-8"))
+    try:
+        return read_state(STATE)
+    except ValueError as e:
+        # Damaged: go back one save, and keep the damaged file. Never start over on the examples by itself.
+        try:
+            st = read_state(BACKUP)
+        except (ValueError, OSError):
+            raise HTTPException(503, f"{STATE.name} is damaged and there is no usable backup; fix or delete it") from e
+        os.replace(STATE, STATE.with_name(f"state.damaged-{datetime.now():%Y%m%d-%H%M%S}.json"))
+        save_state(st)
+        print(f"{STATE.name} was damaged; restored the save before it")
+        return st
 
 
 def save_state(st: dict) -> None:
@@ -61,6 +84,8 @@ def save_state(st: dict) -> None:
         json.dump(st, f, indent=2)
         f.flush()
         os.fsync(f.fileno())
+    if STATE.exists():
+        shutil.copyfile(STATE, BACKUP)
     os.replace(tmp, STATE)
 
 

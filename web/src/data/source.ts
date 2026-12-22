@@ -9,6 +9,8 @@ export interface DataSource {
   load(): Promise<Snapshot>
   /** Persist or forward one mutation. */
   commit(m: Mutation): Promise<void>
+  /** Calls back with mutations made in another tab. Returns the unsubscribe. */
+  watch(onChange: (log: Mutation[]) => void): () => void
   /** Mutations a backend has not acknowledged yet. */
   pending(): Mutation[]
   /** Forget the local mutation log (mock: the stored log; http: the unsent outbox). */

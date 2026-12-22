@@ -1,0 +1,44 @@
+import type { Mutation } from './types.ts'
+import { keepDamaged, readJson, writeJson } from './storage.ts'
+
+/* Mutation logs in localStorage. Storage is the truth, not a copy in memory: every open tab shares it,
+   so a tab adds to what is there now instead of writing back what it read when it opened. */
+
+const str = (v: unknown) => typeof v === 'string'
+const date = (v: unknown) => str(v) && !Number.isNaN(Date.parse(v as string))
+
+/** Enough of contracts/mutation.schema.json that applying it and drawing the result can't throw. */
+export function isMutation(v: unknown): v is Mutation {
+  const m = v as Record<string, any> | null // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!m || typeof m !== 'object' || !str(m.mid) || !date(m.at)) return false
+  switch (m.type) {
+    case 'assignment.setStatus': case 'exam.setStatus': case 'todo.setStatus': return str(m.targetId) && str(m.status)
+    case 'assignment.reorder': case 'todo.reorder': return Array.isArray(m.ids) && m.ids.every(str)
+    case 'todo.add': return str(m.todo?.id) && str(m.todo.text)
+    case 'event.add': return str(m.event?.id) && str(m.event.title) && date(m.event.startsAt) && date(m.event.endsAt)
+    case 'event.update': return str(m.targetId) && !!m.patch && typeof m.patch === 'object' && ['startsAt', 'endsAt'].every(k => m.patch[k] === undefined || date(m.patch[k])) && (m.patch.title === undefined || str(m.patch.title))
+    case 'event.delete': return str(m.targetId)
+    default: return false
+  }
+}
+
+/** The readable mutations. If some aren't, the whole original is set aside first. */
+export function readLog(key: string): Mutation[] {
+  const v = readJson<unknown>(key, [])
+  const good = Array.isArray(v) ? v.filter(isMutation) : []
+  if (!Array.isArray(v) || good.length < v.length) { keepDamaged(key); writeJson(key, good) }
+  return good
+}
+
+// ponytail: read-then-write isn't locked across tabs; navigator.locks if two tabs ever save in the same millisecond.
+export const appendLog = (key: string, m: Mutation): void => writeJson(key, [...readLog(key), m])
+
+/** Calls back with the log after another tab changes it. Returns the unsubscribe. */
+export function watchLog(key: string, onChange: (log: Mutation[]) => void): () => void {
+  const on = (e: StorageEvent) => {
+    if (e.key !== key || !e.newValue) return
+    try { const v: unknown = JSON.parse(e.newValue); if (Array.isArray(v)) onChange(v.filter(isMutation)) } catch { /* the tab that reads it next sets it aside */ }
+  }
+  addEventListener('storage', on)
+  return () => removeEventListener('storage', on)
+}

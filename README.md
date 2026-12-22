@@ -21,6 +21,7 @@ Other scripts, all from `web/`:
 |---|---|
 | `npm run build` | typecheck + production build to `web/dist/` |
 | `npm run typecheck` | `tsc` only |
+| `npm test` | saving: two tabs, damaged data, undo, the outbox. The API has its own: `python -m unittest` in `api/` |
 | `npm run contracts:check` | validates `contracts/examples/*.json` and the live mock fixtures against the JSON Schemas |
 | `npm run screenshots` | builds, serves, screenshots six states into `design/screenshots/`, fails on layout breaks |
 | `npm run blueprint:check` | Blueprint in every view, state and pop-up at seven sizes, dark and light, into `web/.shots/`; fails on layout breaks, console errors or blur in a panel. Optional arguments: folder, name filter |

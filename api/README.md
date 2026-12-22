@@ -48,8 +48,8 @@ First run seeds from the small `contracts/examples/snapshot.json`. For the full 
 
 ## State
 
-`data/state.json` holds `{snapshot, applied}`. It is created on first request from `contracts/examples/snapshot.json`, written atomically (temp file, then rename), and git-ignored. Delete it to reset.
+`data/state.json` holds `{snapshot, applied}`. It is created on first request from `contracts/examples/snapshot.json`, written atomically (temp file, then rename), and git-ignored. Delete it to reset. Each save first copies the previous state to `data/state.bak.json`; if `state.json` turns out damaged, the API keeps it as `state.damaged-<time>.json` and goes back to that copy. With no usable copy it answers 503 instead of starting over.
 
 ## Not built
 
-SQLite, auth, pagination, snapshot history, ingest merge, and the Python port being checked automatically against `reduce.ts`. When you change a mutation in `reduce.ts`, change `apply_mutation` in `app.py` too.
+SQLite, auth, pagination, snapshot history, and ingest merge. When you change a mutation in `reduce.ts`, change `apply_mutation` in `app.py` too; `python -m unittest` (in `api/`) checks that the two agree.

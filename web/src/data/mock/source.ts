@@ -2,7 +2,8 @@ import type { DataSource } from '../source.ts'
 import type { Mutation, Snapshot } from '../types.ts'
 import { makeSnapshot } from './fixtures.ts'
 import { withState } from './states.ts'
-import { readJson, writeJson } from '../storage.ts'
+import { appendLog, readLog, watchLog } from '../log.ts'
+import { writeJson } from '../storage.ts'
 
 const LOG_KEY = 'sd.mutations.v1'
 
@@ -10,7 +11,6 @@ const LOG_KEY = 'sd.mutations.v1'
  *  `?state=empty|busy|loading|error` shows that state. */
 export class MockSource implements DataSource {
   readonly name = 'mock'
-  private log: Mutation[] = readJson<Mutation[]>(LOG_KEY, [])
 
   async load(): Promise<Snapshot> {
     const q = new URLSearchParams(location.search)
@@ -26,7 +26,8 @@ export class MockSource implements DataSource {
     override('five_hour', 'session'); override('seven_day', 'weekly')
     return s
   }
-  async commit(m: Mutation): Promise<void> { this.log = [...this.log, m]; writeJson(LOG_KEY, this.log) }
-  pending(): Mutation[] { return this.log }
-  clear(): void { this.log = []; writeJson(LOG_KEY, []) }
+  async commit(m: Mutation): Promise<void> { appendLog(LOG_KEY, m) }
+  pending(): Mutation[] { return readLog(LOG_KEY) }
+  clear(): void { writeJson(LOG_KEY, []) }
+  watch(onChange: (log: Mutation[]) => void): () => void { return watchLog(LOG_KEY, onChange) }
 }
