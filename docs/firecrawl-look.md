@@ -1,0 +1,67 @@
+# Firecrawl's look, and how Blueprint uses it
+
+Studied 2026-12-22 from the signed-in user dashboard (overview, usage, activity logs, one menu), the public
+playground and its mega menu, and the branding data for the site and docs. Look only: nothing was changed.
+Not opened: billing, API keys, and Settings (its page can open on billing or show keys). Light mode was read
+from the CSS tokens and branding data, not from the signed-in dashboard, which was in dark mode.
+
+This is a style reference. No logo, name, flame, icons, artwork or licensed font goes into the app.
+
+## What it looks like
+
+| Thing | Dark | Light |
+|---|---|---|
+| Ground | `#0a0a0a` | `#f9f9f9` |
+| Surface (menus, cards) | `#171717` | `#ffffff` |
+| Raised surface | `#1f1f1f` | `#ffffff` |
+| Text | `#f5f5f5`, then white at 72%, 56% | `#262626`, then the same at 72%, 56% |
+| Section labels | white at 24% (too faint to copy) | `#262626` at about 24-32% |
+| Hairline: faint / muted / loud | `#2a2a2a` / `#333333` / `#404040` | `#ededed` / `#e8e8e8` / `#e6e6e6` |
+| Accent | `#fa5d19` | `#fa5d19` (`#ff4c00` as measured on the page) |
+| Status red / yellow / green | `#f05545` / `#f0c550` / `#5cd47f` | `#eb3424` / `#ecb730` / `#42c366` |
+
+- **Layout:** 256px sidebar, 64px top bar, content in a ruled frame with 24px gutters. Panels are not cards: they
+  are cells of one grid, split by 1px hairlines that run past the frame, with a small cross where lines meet.
+- **Density:** low. One headline number or one table per cell, 24px padding, log rows about 80px tall.
+- **Type:** Suisse (licensed) for text, Geist Mono for code. Page title about 40px/500, cell title 20px/450,
+  controls 14px/450, secondary 13px, section labels 11px/500 uppercase with 0.05em tracking. Weights stay
+  between 400 and 500; size and grey do the work.
+- **Spacing:** 4px steps. Controls are 32 or 36px tall, padding 8px 12px.
+- **Corners:** 8px on small controls, 10px on buttons and nav rows, 16px on menus, 20px on the big input card.
+  Cells have square corners.
+- **Controls:** white at 4% fill, no border. Selected segment: a lighter pill. Selected nav row: accent text and
+  icon on an 8% accent tint; hover uses the same tint. Primary button: solid accent with an inner glow.
+- **Pop-ups:** opaque `#171717`, 1px `#2a2a2a` border, 16px corners, shadow `0 12px 24px` at 32% plus
+  `0 4px 8px` at 16%. **No blur.** They open under their button; no slide was visible.
+- **Motion:** 0.2s colour changes, 0.1s press scale. Content fades in.
+- **Focus:** 2px accent outline, 2px offset.
+
+Check of the first reading (Dec 22): `#F9F9F9`, `#262626`, 4px steps, hairlines, soft shadows and Suisse are
+right for light mode. Corners are 8 to 20px by element, not a flat 8. The accent token is `#fa5d19`.
+
+## Compared with the Blueprint wireframe
+
+| | Wireframe decides | Firecrawl | Used |
+|---|---|---|---|
+| Ground, lines | `#0a0a0a`, `#2a2a2a` | the same | the same |
+| Accent | `#ff5a1f` | `#fa5d19` | wireframe |
+| Grid | lines past the frame, `+` in accent at the six corners | same idea, grey crosses | wireframe |
+| Nav | left, text only, uppercase monospace, `[ Alex ]`, `>` on the current page | icons, sentence case | wireframe |
+| Headings | uppercase monospace, small accent square | sentence case, large | wireframe |
+| Columns | 1.2 / 2 / 1.1, four equal rows | n/a | wireframe |
+| Cells | square corners, no fill | same | the same |
+| Pop-ups | nothing | opaque | frosted (Sid's ask; Slab shows glass on overlays only) |
+
+## Choices neither one answers
+
+See `DESIGN.md`, "Blueprint", for the values. The reasons:
+
+- **Notes has no panel in the app,** and the wireframe's "Calendar (cont.) / Agenda" cell offers two readings.
+  The calendar continues to full height and the agenda takes the Notes cell, so no cell is empty.
+- **Gutter 3.2rem, not 8rem.** The wireframe was drawn at 2560x1440; the real page is 1277px tall.
+- **Text font:** Inter, already bundled and free. **Label font:** the system monospace font. Geist Mono is free
+  (SIL OFL) but would be a new package.
+- **Orange against the due tags:** the accent only marks structure and selection, never a deadline. Due colours move away
+  from orange (red toward crimson, yellow toward lemon), always sit in a tinted box, and always carry "2d".
+- **Smallest text:** the shared scale shrinks with the window. Blueprint keeps it at Sid's screens but stops
+  shrinking at the laptop's size, and uses larger steps on tablets and phones.
