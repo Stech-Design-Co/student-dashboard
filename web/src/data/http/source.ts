@@ -18,6 +18,7 @@ const TIMEOUT_MS = 8_000
  */
 export class HttpSource implements DataSource {
   readonly name = 'http'
+  offline = false
   private base = (import.meta.env.VITE_API_BASE as string | undefined) || '/api'
   private outbox: Mutation[] = readJson<Mutation[]>(OUTBOX_KEY, [])
   private flushing = false
@@ -32,9 +33,12 @@ export class HttpSource implements DataSource {
     try {
       const res = await fetch(`${this.base}/snapshot`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      return (await res.json()) as Snapshot
+      const snapshot = (await res.json()) as Snapshot
+      this.offline = false
+      return snapshot
     } catch (e) {
       console.warn(`[http source] GET ${this.base}/snapshot failed (${String(e)}); showing mock data instead`)
+      this.offline = true
       return new MockSource().load()
     }
   }

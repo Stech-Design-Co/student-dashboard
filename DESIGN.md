@@ -255,3 +255,17 @@ These are not settled; don't decide them while doing other work, ask Sid. Status
 - Hover sidebar: open over the page floating or edge to edge, and whether the hover trigger is the expand button only or the whole rail.
 - Reduced transparency and increased contrast are rules above but not yet implemented.
 - Small white text on blue (3.23:1) and red (3.41:1) misses WCAG AA: where it occurs (due chips, accent buttons with text), either darken the fill, use dark ink, or accept it as Apple's own pairing.
+
+# Blueprint
+
+The third theme (built 2026-12-22). Everything above is Liquid only. Source of truth: `web/src/styles/blueprint.css` and `web/src/components/Blueprint/`. Where the look came from, and what was left out: `docs/firecrawl-look.md`.
+
+- **Idea:** one ruled frame. Panels are cells of a single grid, divided by 1px lines that run past the frame to the window's edges, with small accent crosses where the frame's lines meet. No cards, no shadows, no rounded panels.
+- **Frosted glass on pop-ups only:** event details, right-click menu, calendars list, Settings, tooltips and the undo toast. 72% tint, `blur(20px) saturate(1.5)`, a 1px edge, a soft shadow. Solid under reduced transparency or increased contrast. A panel never blurs; `npm run blueprint:check` fails if one does.
+- **Modes:** dark (default, `#0a0a0a`) and light (`#f9f9f9`), in Settings > Appearance. The other settings of the look are fixed.
+- **Type:** Inter for content; the system's monospace for labels, headings, times and the nav. Panel headings are small uppercase with an accent square.
+- **Accent:** orange, `#ff5a1f` (light `#f0500f`, and `#b83604` where it is text). It marks structure and selection: crosses, heading squares, the current page, today, the time line, checked boxes, the add button. **It never marks a deadline.** Ink on it is near-black; white misses AA.
+- **Due colours:** kept away from the accent by hue and by shape. Red leans crimson (`#ff5c77`, light `#b81035`), yellow leans lemon (`#f4dc4e`, light `#665200`), green `#4fd483` (light `#116337`). A tag is a tinted box with an outline in its own colour and always has its text ("2d"); the accent is only ever a solid fill, a line or plain text. A done tag is neutral, not accent.
+- **Usage colours** stay the ones chosen for the usage panel.
+- **Sizes:** the shared `rem` scale, but it stops shrinking at 7.18px (Sid's laptop). Under 1100px: one column, the page scrolls. Under 720px: nav on top, 44px targets, week and month scroll sideways.
+- **Motion:** quick and flat, no overshoot; reduced motion is respected as in the other themes.

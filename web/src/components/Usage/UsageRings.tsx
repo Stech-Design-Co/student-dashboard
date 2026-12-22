@@ -8,7 +8,7 @@ function Ring({ r, v }: { r: number; v: UsageView }) {
   const C = 2 * Math.PI * r
   return (
     <>
-      <circle cx={60} cy={60} r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth={10} />
+      <circle cx={60} cy={60} r={r} fill="none" stroke="var(--usage-track, rgba(255,255,255,.12))" strokeWidth={10} />
       <motion.circle cx={60} cy={60} r={r} fill="none" stroke={v.col} strokeWidth={10} strokeLinecap="round"
         initial={reduce ? false : { strokeDasharray: `0 ${C}` }} animate={{ strokeDasharray: `${(C * v.pct) / 100} ${C}` }}
         transition={fill} />

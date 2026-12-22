@@ -1,0 +1,271 @@
+/* Blueprint: one ruled frame, flat cells, monospace labels, one accent. Frosted glass on pop-ups only.
+   Layout lives in components/Blueprint/, the reasons in docs/firecrawl-look.md, the tokens in DESIGN.md.
+   Every rule is scoped to html[data-theme="blueprint"], except the picker thumbnail at the end. */
+
+html[data-theme="blueprint"] {
+  color-scheme: dark;
+  --bg: #0a0a0a; --surface: #171717; --raised: #2b2b2b;
+  --text: #f5f5f5; --text-2: #a8a8a8; --text-dim: #8a8a8a;
+  --line: #2a2a2a; --line-2: #2a2a2a; --line-3: #404040;
+  --glass: rgba(255, 255, 255, 0.04); --glass-2: rgba(255, 255, 255, 0.06); --glass-3: rgba(255, 255, 255, 0.1); --glass-4: rgba(255, 255, 255, 0.12);
+  /* The accent marks structure and selection, never a deadline. --accent-text is the same colour where it has to be read. */
+  --accent: #ff5a1f; --accent-ink: #0a0a0a; --accent-text: #ff5a1f;
+  /* Due colours lean away from the accent: red toward crimson, yellow toward lemon. */
+  --red: #ff5c77; --yellow: #f4dc4e; --green: #4fd483;
+  --red-tint: #361a1e; --yellow-tint: #343017; --green-tint: #162e20;
+  --usage-track: rgba(255, 255, 255, 0.14);
+  --frost: rgba(28, 28, 28, 0.72); --frost-line: rgba(255, 255, 255, 0.14);
+  --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.36), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.2);
+  --radius-panel: 0; --radius-control: 0.8rem; --radius-cell: 0.4rem; --radius-pop: 1.4rem;
+  --font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --gutter: 3.2rem; --side: 20rem;
+  /* The shared scale, but it stops shrinking at the size Sid's laptop gets, so smaller windows stay readable. */
+  font-size: clamp(7.18px, calc(0.4206vw * var(--zoom, 1)), 10.094px);
+
+  &[data-mode="light"] {
+    color-scheme: light;
+    --bg: #f9f9f9; --surface: #ffffff; --raised: #ffffff;
+    --text: #262626; --text-2: #5c5c5c; --text-dim: #6e6e6e;
+    --line: #dedede; --line-2: #dedede; --line-3: #c4c4c4;
+    --glass: rgba(0, 0, 0, 0.03); --glass-2: rgba(0, 0, 0, 0.05); --glass-3: rgba(0, 0, 0, 0.08); --glass-4: rgba(0, 0, 0, 0.1);
+    --accent: #f0500f; --accent-text: #b83604;
+    --red: #b81035; --yellow: #665200; --green: #116337;
+    --red-tint: #fbe3e8; --yellow-tint: #fbf0b4; --green-tint: #dcf3e4;
+    --usage-track: rgba(0, 0, 0, 0.12);
+    --frost: rgba(255, 255, 255, 0.74); --frost-line: rgba(0, 0, 0, 0.12);
+    --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.1), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.05);
+  }
+
+  body::before { display: none; }
+  /* base.css draws a slim scrollbar, but its scrollbar-color wins in Chromium and brings back arrows. */
+  * { scrollbar-color: var(--line-3) transparent; }
+  @supports selector(::-webkit-scrollbar) {
+    * { scrollbar-width: auto; scrollbar-color: auto; }
+    ::-webkit-scrollbar-thumb { background-color: var(--line-3); }
+  }
+
+  /* ---- Frame ---------------------------------------------------------------------------- */
+  /* Five hairlines that run past the frame to the window's edges, as in the wireframe. */
+  .bp {
+    --l: linear-gradient(var(--line), var(--line)) no-repeat;
+    position: relative; height: 100dvh; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); gap: 1px; padding: calc(var(--gutter) + 1px);
+    background: var(--l) 0 var(--gutter) / 100% 1px, var(--l) 0 calc(100% - var(--gutter)) / 100% 1px,
+      var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(var(--gutter) + 1px + var(--side)) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%;
+  }
+  /* Each cross is anchored to the one pixel where its lines meet, so it can't sit beside them. */
+  .bp-x { position: absolute; z-index: 1; width: 1px; height: 1px; pointer-events: none; }
+  .bp-x::before, .bp-x::after { content: ''; position: absolute; inset: 0 -0.55rem; background: var(--accent); }
+  .bp-x::after { inset: -0.55rem 0; }
+  .bp-x.x-tl, .bp-x.x-tm, .bp-x.x-tr { top: var(--gutter); }
+  .bp-x.x-bl, .bp-x.x-bm, .bp-x.x-br { bottom: var(--gutter); }
+  .bp-x.x-tl, .bp-x.x-bl { left: var(--gutter); }
+  .bp-x.x-tm, .bp-x.x-bm { left: calc(var(--gutter) + 1px + var(--side)); }
+  .bp-x.x-tr, .bp-x.x-br { right: var(--gutter); }
+
+  /* The gaps are the lines: a 1px gap over the line colour, each cell painted with the ground. */
+  .bp-grid { min-width: 0; min-height: 0; display: grid; gap: 1px; background: var(--line);
+    grid-template: "assignments calendar emails" minmax(0, 1fr) "assignments calendar emails" minmax(0, 1fr) "exams calendar usage" minmax(0, 1fr) "todo calendar agenda" minmax(0, 1fr) / minmax(0, 1.2fr) minmax(0, 2fr) minmax(0, 1.1fr); }
+  .bp-c { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .bp-c.assignments { grid-area: assignments; } .bp-c.exams { grid-area: exams; } .bp-c.todo { grid-area: todo; }
+  .bp-c.calendar { grid-area: calendar; } .bp-c.emails { grid-area: emails; } .bp-c.usage { grid-area: usage; } .bp-c.agenda { grid-area: agenda; }
+  .bp-c > .gl { flex: 1 1 0; background: none; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 1.8rem 2rem 1.4rem; }
+
+  .bp-msg { grid-column: 2; align-self: start; padding: 1.8rem 2rem; font-size: 1.4rem; color: var(--text-2); }
+  .bp-msg p { margin: 0 0 1.6rem; }
+  .bp-loading .bp-c { padding: 5.4rem 2rem; gap: 1.2rem; }
+  .bp-loading i { height: 1.2rem; width: 80%; background: var(--glass-2); animation: bp-pulse 1.4s ease-in-out infinite alternate; }
+  .bp-loading i:nth-child(odd) { width: 95%; }
+
+  /* ---- Nav ------------------------------------------------------------------------------ */
+  .bp-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 1.8rem 1.2rem; overflow-y: auto; }
+  .bp-brand, .bp-nav button { font-family: var(--mono); font-size: 1.3rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  .bp-brand { margin: 0 0 1.4rem; padding: 0 0.8rem; font-weight: 600; color: var(--accent-text); }
+  .bp-nav { display: flex; flex-direction: column; gap: 0.2rem; }
+  .bp-nav button { min-height: 3.4rem; padding: 0 0.8rem; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-2); text-align: left; white-space: pre; cursor: pointer; transition: color 0.15s, background 0.15s; }
+  .bp-nav button:hover { color: var(--text); background: var(--glass-2); }
+  .bp-nav button.on { color: var(--accent-text); font-weight: 600; }
+  .bp-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .bp-foot { margin-top: auto; padding: 1.6rem 0.8rem 0; }
+  .bp-foot .greeting { font-size: 1.6rem; font-weight: 500; letter-spacing: -0.01em; }
+  .bp-date { margin: 0.4rem 0 0; font-family: var(--mono); font-size: 1.2rem; color: var(--text-2); }
+  .bp-offline { margin: 0 0 1.6rem; padding-left: 1rem; border-left: 2px solid var(--line-3); font-size: 1.2rem; line-height: 1.45; color: var(--text-2); }
+
+  /* ---- Type ----------------------------------------------------------------------------- */
+  .h, .cp-kind, .dow, .mini-dow, .tl { font-family: var(--mono); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+  .h { font-size: 1.25rem; }
+  .h-val { font-family: var(--font); }
+  .panel-head { min-height: 3rem; margin-bottom: 0.6rem; }
+  .panel-head .h::before, .cal-title::before, .bp-dialog-head .h::before, .bp-msg .h::before { content: ''; display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 1rem; background: var(--accent); }
+  .cal-title { font-size: 1.8rem; font-weight: 500; letter-spacing: -0.01em; }
+  .cal-title::before { vertical-align: 0.15em; }
+  .t2, .em-when, .hl, .ad-label, .wd, .mini-n, .ag-n { font-variant-numeric: tabular-nums; }
+  .hl, .ad-label, .tg, .em-when, .ag-n, .ws { font-family: var(--mono); letter-spacing: -0.02em; }
+
+  /* ---- Controls ------------------------------------------------------------------------- */
+  .gb, .seg, .cal-nav, .tgl { border-color: transparent; background-color: var(--glass-2); }
+  .gb { font-weight: 500; }
+  .gb:hover, .tgl:hover { background-color: var(--glass-4); }
+  .gb.accent { background: var(--accent); color: var(--accent-ink); }
+  .gb.accent:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
+  .gb:disabled:hover { background-color: var(--glass-2); }
+  .gi { background: var(--glass); border-color: var(--line-3); }
+  .gi:focus { outline-width: 2px; }
+  select.gi option { background: var(--surface); color: var(--text); }
+  .sg, .tgl { color: var(--text-2); }
+  .sg:hover, .sg.on, .tgl:hover, .tgl.on { color: var(--text); }
+  .sg.on { font-weight: 500; }
+  .sg, .sg-pill { border-radius: 0.6rem; }
+  .sg-pill { background: var(--raised); box-shadow: 0 0 0 1px var(--line-3); }
+  .tgl.on { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-3); }
+  .cn + .cn { border-left-color: var(--line); }
+
+  /* ---- Lists ---------------------------------------------------------------------------- */
+  .grip { color: var(--line-3); }
+  .grip:hover, .grip:focus-visible { color: var(--text); }
+  .t1 { font-weight: 450; }
+  .tx .t1, .cb .tx { overflow-wrap: anywhere; }
+  .is-done .t1, .cb.is-done .tx { text-decoration-color: var(--text-dim); }
+  .r { background: var(--red-tint); color: var(--red); }
+  .y { background: var(--yellow-tint); color: var(--yellow); }
+  .gn { background: var(--green-tint); color: var(--green); }
+  .n { background: var(--glass-3); color: var(--text); }
+  .tg, .cp-status { border-radius: var(--radius-cell); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); }
+  /* Done is neutral: the accent never sits in the column where due colours are read. */
+  .tg.done, .cb input:checked + .box { background: var(--text); border-color: var(--text); color: var(--bg); --accent-ink: var(--bg); }
+  .cb .box { border-color: var(--text-dim); }
+  /* The list's own "nothing here", so an empty cell doesn't look broken. */
+  .bp-c .list-scroll > ul:empty::before { display: block; padding: 0.8rem 0; font-size: 1.4rem; color: var(--text-dim); }
+  .assignments .list-scroll > ul:empty::before { content: 'No open assignments'; }
+  .exams .list-scroll > ul:empty::before { content: 'No upcoming exams'; }
+  .todo .list-scroll > ul:empty::before { content: 'Nothing to do'; }
+  .add { padding-top: 0.8rem; }
+  .add label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* Email: sender and time, then the subject, then why it was picked. */
+  .em { grid-template: "from when" auto "subj subj" auto "chip chip" auto / minmax(0, 1fr) auto; row-gap: 0.3rem; padding: 1.1rem 0.4rem; }
+  .em-from { grid-area: from; font-weight: 500; } .em-when { grid-area: when; } .em-subj { grid-area: subj; font-size: 1.3rem; }
+  .em-chip, .em-chip.acc { grid-area: chip; padding: 0; border: 0; background: none; font-family: var(--mono); font-size: 1.15rem; font-weight: 400; color: var(--text-dim); }
+  .em-chip.acc { color: var(--text); }
+
+  .uz { flex: 1; height: auto; min-height: 0; justify-content: flex-start; padding-top: 1rem; }
+  .bar { height: 0.8rem; border-radius: 0.2rem; background: var(--usage-track); }
+  .fill { border-radius: 0.2rem; }
+
+  /* ---- Calendar ------------------------------------------------------------------------- */
+  .ad-label, .ad-row, .ad-cell, .wk-view, .col { border-color: var(--line); }
+  .hl, .mo-more { color: var(--text-2); }
+  .col { background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px); }
+  .col.today, .ad-cell.today { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .wh.today { background: none; box-shadow: none; }
+  .wh.today .dow, .wh.today .wd, .day.today .dn, .day.today .tl, .mini-d.today .mini-n { color: var(--accent-text); }
+  .wd { font-weight: 400; }
+  .wh.today .wd { font-weight: 600; }
+  .wev, .cal-panel .ev { border-radius: var(--radius-cell); }
+  .wt { font-weight: 500; letter-spacing: -0.01em; }
+  .ws { opacity: 0.85; }
+  .evt { background: var(--surface); border-color: var(--line-3); }
+  .cal-panel .evt[data-sel] { background: var(--raised); }
+  .wev[data-sel], .cal-panel .ev[data-sel] { box-shadow: 0 0 0 1.5px var(--text); }
+  .mo-grid { gap: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .day { background: none; border-radius: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+  .day.today { background: color-mix(in srgb, var(--accent) 5%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .mini-n, .mini .gb.ic { border-radius: 0.6rem; }
+  .mini-d.out { opacity: 1; }
+  .mini-d.out .mini-n { opacity: 0.7; }
+  .mini-d.sel.today .mini-n { color: var(--accent-ink); }
+
+  /* ---- Pop-ups: the only frosted surfaces -------------------------------------------------- */
+  .bp-dialog, .cal-float.gl, .gl.cm-pop.open, .gl.cal-toast, .bp-tip {
+    --pane: var(--frost); background: var(--frost); border: 1px solid var(--frost-line); color: var(--text);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); box-shadow: var(--frost-shadow);
+  }
+  .cal-float.gl { border-radius: var(--radius-pop); }
+  .cmenu.gl { border-radius: 1rem; }
+  .cp-title { font-weight: 500; }
+  .cp-callist { background: var(--glass); }
+  .cm-item { border-radius: 0.6rem; }
+  .cm-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .gl.cal-toast { border-radius: 1.2rem; }
+  .cal-toast button { border-radius: 0.8rem; }
+  /* Centred at the bottom: on the left it would cover the new-task field. */
+  .cal-toast-live { inset-inline: 0; bottom: calc(var(--gutter) + 1rem); width: fit-content; max-width: calc(100vw - 2.4rem); margin-inline: auto; }
+
+  /* The calendars button is its own pane (CalendarsMenu.tsx): flat when shut, frosted when open. */
+  .cm-pop, .cm-shadow { --radius-panel: 1.4rem; }
+  .cm-shadow { box-shadow: none; }
+  .gl.cm-pop.shut { background: var(--glass-2); border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .gl.cm-pop.shut:hover { background: var(--glass-4); }
+  .gl.cm-pop.shut .cm-btn:hover { background: transparent; }
+
+  .bp-dialog { width: 62rem; max-width: calc(100vw - 3.2rem); height: 50rem; max-height: calc(100dvh - 3.2rem); padding: 0; border-radius: 1.6rem; overflow: hidden;
+    opacity: 0; transform: translateY(0.4rem); transition: opacity 0.16s ease-out, transform 0.16s ease-out, display 0.16s allow-discrete, overlay 0.16s allow-discrete; }
+  .bp-dialog[open] { opacity: 1; transform: none; }
+  @starting-style { .bp-dialog[open] { opacity: 0; transform: translateY(0.4rem); } }
+  .bp-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
+  &[data-mode="light"] .bp-dialog::backdrop { background: rgba(0, 0, 0, 0.15); }
+  .bp-dialog-in { height: 100%; display: flex; flex-direction: column; padding: 1.8rem 2rem 2rem; }
+  .bp-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.6rem; }
+  .bp-dialog-head .h { margin: 0; }
+  .bp-dialog .pop-cols { flex: 1; min-height: 0; grid-template-columns: 15rem minmax(0, 1fr); gap: 2rem; }
+  .bp-dialog .pop-nav, .bp-dialog hr, .bp-dialog .srow { border-color: var(--frost-line); }
+  .bp-dialog .pop-body { overflow-y: auto; padding: 0.3rem; margin: -0.3rem; }
+  .bp-dialog .gb { border-radius: var(--radius-control); }
+
+  .bp-tip { position: fixed; z-index: 70; max-width: 24rem; padding: 0.6rem 1rem; border-radius: 0.8rem; font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; pointer-events: none; transform: translate(-50%, -100%); animation: bp-fade 0.12s ease-out; }
+  .bp-tip.below { transform: translate(-50%, 0); }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    --frost: var(--surface);
+  }
+  @media (prefers-contrast: more) { --text-2: var(--text); --text-dim: var(--text); --line: var(--line-3); --frost-line: var(--text-2); }
+
+  /* ---- Tablet and phone: one column, page scrolls ------------------------------------------ */
+  @media (max-width: 1100px) {
+    font-size: 9px;
+    .bp { --side: 16rem; height: auto; min-height: 100dvh; }
+    .bp-side { position: sticky; top: 0; height: calc(100dvh - 2 * var(--gutter)); }
+    .bp-grid { grid-template: none; align-content: start; }
+    .bp-c { grid-area: auto !important; }
+    .bp-c > .gl { flex: none; }
+    .bp-c .list-scroll { max-height: 44rem; }
+    .bp-c.calendar .wk-view { flex: none; height: 60rem; }
+    .bp-c.calendar .mo-grid { flex: none; height: 64rem; }
+    .uz { min-height: 14rem; }
+  }
+  @media (max-width: 720px) {
+    font-size: 10px;
+    --gutter: 1.2rem;
+    /* The nav becomes a strip on top, so the inner vertical line and its crosses go. */
+    .bp { display: block; background: var(--l) 0 var(--gutter) / 100% 1px, var(--l) 0 calc(100% - var(--gutter)) / 100% 1px, var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%; }
+    .bp-x.x-tm, .bp-x.x-bm { display: none; }
+    .bp-side { position: static; height: auto; padding: 1.4rem 1rem 1rem; border-bottom: 1px solid var(--line); }
+    .bp-brand { margin-bottom: 0.6rem; }
+    .bp-nav { flex-flow: row wrap; gap: 0; margin: 0 -0.4rem; }
+    .bp-nav button { min-height: 4.4rem; padding: 0 0.6rem; font-size: 1.15rem; letter-spacing: 0; }
+    .bp-foot { padding-top: 1rem; }
+    .bp-c > .gl { padding: 1.6rem 1.4rem 1.2rem; }
+    /* Seven days don't fit a phone: the grid keeps a readable width and scrolls sideways. */
+    .cal-body { overflow-x: auto; }
+    .cal-body > .wk, .cal-body > .mo-grid { min-width: 74rem; }
+    .dv > .wk { flex: 1 1 100%; }
+    .dv > .mini { flex: 1 1 100%; }
+    .gi { font-size: 1.6rem; } /* under 16px, iOS zooms the page on focus */
+    /* The calendars button goes at the end of the title row: its list opens to the left. */
+    .cal-head { position: relative; }
+    .cal-title { line-height: 3.8rem; }
+    .calsel { position: absolute; top: 0; right: 0; }
+    .bp-dialog { height: fit-content; }
+    .bp-dialog .pop-cols { display: flex; flex-direction: column; gap: 1.2rem; }
+    .bp-dialog .pop-nav { flex-flow: row wrap; padding: 0 0 1rem; border-right: 0; border-bottom: 1px solid var(--frost-line); }
+    .bp-dialog .pop-body { min-height: 30rem; }
+    .srow { height: auto; min-height: 4.8rem; flex-wrap: wrap; padding: 0.6rem 0; }
+  }
+}
+@keyframes bp-pulse { to { opacity: 0.35; } }
+@keyframes bp-fade { from { opacity: 0; } }
+
+/* ---- Picker thumbnail (unscoped on purpose: shown under every theme) ---------------------- */
+.sw .theme-chip.blueprint-chip { background: linear-gradient(#3a3a3a, #3a3a3a) 0 70% / 100% 1px no-repeat, #0a0a0a; }
+.theme-chip.blueprint-chip::before { left: 26%; top: 0; width: 1px; height: 100%; border: 0; border-radius: 0; background: #3a3a3a; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.theme-chip.blueprint-chip::after { left: 38%; top: 22%; width: 0.5rem; height: 0.5rem; border: 0; border-radius: 0; background: #ff5a1f; backdrop-filter: none; -webkit-backdrop-filter: none; }

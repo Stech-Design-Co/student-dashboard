@@ -23,9 +23,10 @@ Other scripts, all from `web/`:
 | `npm run typecheck` | `tsc` only |
 | `npm run contracts:check` | validates `contracts/examples/*.json` and the live mock fixtures against the JSON Schemas |
 | `npm run screenshots` | builds, serves, screenshots six states into `design/screenshots/`, fails on layout breaks |
+| `npm run blueprint:check` | Blueprint in every view, state and pop-up at seven sizes, dark and light, into `web/.shots/`; fails on layout breaks, console errors or blur in a panel. Optional arguments: folder, name filter |
 | `npm run api:seed` | fills the local API (`api/data/state.json`) with the full mock snapshot dated from today; run with the API stopped |
 
-Dev aid: `?session=95&weekly=80` on the URL overrides the mock usage percentages to check the color thresholds.
+Dev aid: `?session=95&weekly=80` on the URL overrides the mock usage percentages to check the color thresholds. `?state=empty`, `busy` (60 assignments, very long names, overlapping events), `loading` or `error` shows that state.
 
 ## Layout
 
@@ -35,7 +36,7 @@ web/            Vite + React + TypeScript app
   src/data/     types, reducer, DataSource interface, storage, derive, mock source + fixtures, provider
   src/data/http/ HttpSource (talks to api/)
   src/components/{Lists,Usage,Calendar,Settings}/
-  src/styles/   tokens, base, liquid.css (Atrium Liquid theme)
+  src/styles/   tokens, base, liquid.css and blueprint.css (themes)
 api/            local FastAPI stub: snapshot, mutations, /ingest/* (loopback, no auth)
 design/         wireframe sources, screenshots, reviews/ (interface and motion reviews)
 docs/           running it locally

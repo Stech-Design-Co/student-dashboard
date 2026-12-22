@@ -26,7 +26,7 @@ function Dial({ name, v }: { name: 'Session' | 'Weekly'; v: UsageView }) {
             t.on && !reduce
               ? <motion.line key={t.i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={v.col} strokeWidth={1.1} strokeLinecap="round"
                   initial={{ stroke: OFF }} animate={{ stroke: v.col }} transition={{ duration: 0.12, delay: (t.i / Math.max(lit, 1)) * (total / 1000) }} />
-              : <line key={t.i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={t.on ? v.col : OFF} strokeWidth={1.1} strokeLinecap="round" />
+              : <line key={t.i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={t.on ? v.col : `var(--usage-track, ${OFF})`} strokeWidth={1.1} strokeLinecap="round" />
           ))}
         </svg>
         <span className="gv" aria-hidden="true">{v.pct}%</span>

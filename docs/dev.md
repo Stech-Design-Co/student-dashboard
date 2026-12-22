@@ -44,9 +44,10 @@ Then refresh the browser. Run `npm install` again only if `package.json` changed
 | Want | Do |
 |---|---|
 | Test the usage color thresholds | add `?session=95&weekly=80` to the URL |
+| See an empty, crowded, loading or failed dashboard | add `?state=empty`, `busy`, `loading` or `error` to the URL |
 | Reset saved checks, order, tasks and settings | browser dev tools → Application → Local Storage → delete the `sd.*` keys |
 | Production build in a folder | `npm run build` → `web/dist/` |
-| The screenshot and layout checks | `npm run screenshots` |
+| The screenshot and layout checks | `npm run screenshots`; for Blueprint `npm run blueprint:check` |
 
 ## If it fails
 

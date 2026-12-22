@@ -4,6 +4,7 @@ import type { Mutation, MutationInput, Snapshot } from './types.ts'
 import { applyMutation } from './reduce.ts'
 import { calendarItems, type CalendarItem } from './derive.ts'
 import { readJson, uid, writeJson } from './storage.ts'
+import { BlueprintBoot } from '../components/Blueprint/BlueprintBoot.tsx'
 
 export type UsageStyle = 'bars' | 'gauge' | 'rings'
 /** Saved share (15–85) of the panel above each column's drag handle; null = layout default. */
@@ -14,7 +15,7 @@ export type DoneList = 'assignments' | 'exams' | 'todos'
 export type BackdropId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' | 'dusk' | 'mono' | 'pine' | 'wine' | 'steel'
 export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate' | 'tint'
 export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' | 'copper' | 'sage' | 'lavender' | 'coral'
-export type ThemeId = 'atrium' | 'liquid'
+export type ThemeId = 'atrium' | 'liquid' | 'blueprint'
 export type LiquidSurfaceId = 'graphite' | 'charcoal' | 'slate' | 'stone'
 export type LiquidAccentId = 'blue' | 'green' | 'indigo' | 'teal' | 'orange' | 'pink' | 'purple' | 'red' | 'yellow' | 'silver'
 /** Claude usage in the collapsed sidebar. */
@@ -22,14 +23,16 @@ export type RailUsage = 'both' | 'rings' | 'bars' | 'nums'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneLevel: Partial<Record<PaneId, number>> }
 export type LiquidEdges = 'compact' | 'comfortable' | 'roomy'
 export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage; edges: LiquidEdges }
-export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean
+export interface BlueprintSettings { mode: 'dark' | 'light' }
+export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null; trayTopSplit: number | null }
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', edges: 'comfortable' }
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
-const validTheme = (t: unknown): ThemeId => (t === 'liquid' ? 'liquid' : 'atrium')
+const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark' }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
+const validTheme = (t: unknown): ThemeId => (t === 'liquid' || t === 'blueprint' ? t : 'atrium')
 const BACKDROP_IDS: readonly string[] = ['midnight', 'graphite', 'aurora', 'ember', 'ocean', 'dusk', 'mono', 'pine', 'wine', 'steel']
 const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
 
@@ -56,7 +59,7 @@ function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStart
 function loadUi(): UiPrefs {
   const v2 = readJson<Partial<UiPrefs> | null>(UI_KEY, null)
   if (v2) {
-    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid } },
+    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid }, blueprint: { mode: v2.themes?.blueprint?.mode === 'light' ? 'light' : 'dark' } },
       hiddenCalendars: Array.isArray(v2.hiddenCalendars) ? v2.hiddenCalendars.filter((x): x is string => typeof x === 'string') : [],
       hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, ...validExtras(v2), doneOpen: { ...UI_DEFAULT.doneOpen } }
   }
@@ -72,7 +75,7 @@ function loadUi(): UiPrefs {
         pane: v1.pane && PANE_IDS.includes(v1.pane) ? (v1.pane as PaneId) : ATRIUM_DEFAULT.pane,
         intensity: typeof v1.backdropIntensity === 'number' ? v1.backdropIntensity : ATRIUM_DEFAULT.intensity,
         paneLevel: {},
-      }, liquid: LIQUID_DEFAULT },
+      }, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT },
     }
   }
   return { ...UI_DEFAULT, doneOpen: { ...UI_DEFAULT.doneOpen } }
@@ -95,6 +98,7 @@ interface Ctx {
   setBackdropIntensity: (n: number) => void
   setPaneLevel: (n: number) => void
   setLiquid: (patch: Partial<LiquidSettings>) => void
+  setBlueprint: (patch: Partial<BlueprintSettings>) => void
   toggleCalendar: (id: string) => void
   setHideAssignments: (b: boolean) => void
   setHideExams: (b: boolean) => void
@@ -115,7 +119,9 @@ export function DataProvider({ source, children }: { source: DataSource; childre
   // doneOpen is deliberately not restored: Done sections start folded on every load.
   const [ui, setUi] = useState<UiPrefs>(loadUi)
 
-  useEffect(() => { source.load().then(setBase) }, [source])
+  const [failed, setFailed] = useState(false)
+  const load = useCallback(() => { setFailed(false); source.load().then(setBase, () => setFailed(true)) }, [source])
+  useEffect(load, [load])
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t) }, [])
   useEffect(() => { const { doneOpen: _d, ...persisted } = ui; void _d; writeJson(UI_KEY, persisted) }, [ui])
 
@@ -139,6 +145,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setBackdropIntensity: intensity => setUi(u => withAtrium(u, { intensity })),
     setPaneLevel: n => setUi(u => withAtrium(u, { paneLevel: { ...u.themes.atrium.paneLevel, [u.themes.atrium.pane]: n } })),
     setLiquid: patch => setUi(u => ({ ...u, themes: { ...u.themes, liquid: { ...u.themes.liquid, ...patch } } })),
+    setBlueprint: patch => setUi(u => ({ ...u, themes: { ...u.themes, blueprint: { ...u.themes.blueprint, ...patch } } })),
     toggleCalendar: id => setUi(u => ({ ...u, hiddenCalendars: u.hiddenCalendars.includes(id) ? u.hiddenCalendars.filter(x => x !== id) : [...u.hiddenCalendars, id] })),
     setHideAssignments: hideAssignments => setUi(u => ({ ...u, hideAssignments })),
     setHideExams: hideExams => setUi(u => ({ ...u, hideExams })),
@@ -149,7 +156,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setUsageThresholds: (usageWarn, usageCrit) => setUi(u => ({ ...u, usageWarn, usageCrit })),
   }), [snapshot, source, dispatch, now, ui])
 
-  if (!value) return null
+  if (!value) return ui.theme === 'blueprint' ? <BlueprintBoot mode={ui.themes.blueprint.mode} failed={failed} onRetry={load} /> : null
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>
 }
 

@@ -17,6 +17,7 @@ export const BACKDROPS: { id: BackdropId; name: string; swatch: string }[] = [
 export const THEMES: { id: ThemeId; name: string; chip?: string }[] = [
   { id: 'atrium', name: 'Atrium' },
   { id: 'liquid', name: 'Liquid', chip: 'liquid-chip' }, // chip class lives in styles/liquid.css
+  { id: 'blueprint', name: 'Blueprint', chip: 'blueprint-chip' }, // styles/blueprint.css
 ]
 
 export const ACCENTS: { id: AccentId; name: string; hex: string }[] = [

@@ -44,7 +44,11 @@ const LIQUID: MotionProfile = {
   press: { whileTap: { scale: 0.97 }, transition: { type: 'spring', stiffness: 500, damping: 30 } },
 }
 
-const PROFILES: Record<ThemeId, MotionProfile> = { atrium: ATRIUM, liquid: LIQUID }
+/** Blueprint: quick and flat, no settle; only a small press. */
+const crisp: Transition = { type: 'spring', stiffness: 620, damping: 50, mass: 1 }
+const BLUEPRINT: MotionProfile = { glide: crisp, expand: crisp, swap: { enter: { ...swap.enter, duration: 0.2 }, exit: { ...swap.exit, duration: 0.1 } }, fill: { ...fill, duration: 0.5 }, row: { ...row, transition: { ...row.transition, duration: 0.18, layout: crisp } }, press: { whileTap: { scale: 0.97 }, transition: { duration: 0.1 } } }
+
+const PROFILES: Record<ThemeId, MotionProfile> = { atrium: ATRIUM, liquid: LIQUID, blueprint: BLUEPRINT }
 
 /**
  * The active theme's motion profile. Under reduced motion the extras (stretch, press) are

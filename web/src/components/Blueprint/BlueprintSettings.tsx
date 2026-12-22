@@ -1,0 +1,34 @@
+import { useEffect, useRef, useState } from 'react'
+import { usePillMotion } from '../../motion.ts'
+import { SettingsPages, type SectionId } from '../Settings/SettingsMenu.tsx'
+
+const FADE_MS = 160 // .bp-dialog's fade in blueprint.css: the contents stay until it ends
+
+/** Settings as a frosted native dialog: the browser traps focus, returns it, and blocks the page behind. */
+export function BlueprintSettings({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [section, setSection] = useState<SectionId>('appearance')
+  const [shown, setShown] = useState(open)
+  const pill = usePillMotion('expand', 'y')
+  if (open && !shown) setShown(true)
+  useEffect(() => {
+    if (open) { ref.current?.showModal(); return }
+    ref.current?.close()
+    const t = setTimeout(() => setShown(false), FADE_MS)
+    return () => clearTimeout(t)
+  }, [open])
+  return (
+    <dialog ref={ref} className="bp-dialog" aria-label="Settings" onClose={onClose}
+      // Esc: a field with a draft reverts and stops the event; otherwise it closes. The native cancel would do both.
+      onKeyDownCapture={e => { if (e.key === 'Escape') e.preventDefault() }}
+      onKeyDown={e => { if (e.key === 'Escape') onClose() }}
+      onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      {shown && (
+        <div className="bp-dialog-in">
+          <div className="bp-dialog-head"><h2 className="h">Settings</h2><button type="button" className="gb cp-btn" onClick={onClose}>Close</button></div>
+          <SettingsPages section={section} setSection={setSection} pill={pill} />
+        </div>
+      )}
+    </dialog>
+  )
+}

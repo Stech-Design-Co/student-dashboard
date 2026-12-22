@@ -1,18 +1,24 @@
 import type { DataSource } from '../source.ts'
 import type { Mutation, Snapshot } from '../types.ts'
 import { makeSnapshot } from './fixtures.ts'
+import { withState } from './states.ts'
 import { readJson, writeJson } from '../storage.ts'
 
 const LOG_KEY = 'sd.mutations.v1'
 
-/** Mock fixtures + a localStorage mutation log. `?session=NN&weekly=NN` overrides usage for threshold checks. */
+/** Mock fixtures + a localStorage mutation log. `?session=NN&weekly=NN` overrides usage for threshold checks;
+ *  `?state=empty|busy|loading|error` shows that state. */
 export class MockSource implements DataSource {
   readonly name = 'mock'
   private log: Mutation[] = readJson<Mutation[]>(LOG_KEY, [])
 
   async load(): Promise<Snapshot> {
-    const s = makeSnapshot(new Date())
     const q = new URLSearchParams(location.search)
+    const state = q.get('state')
+    if (state === 'loading') return new Promise(() => {})
+    if (state === 'error') throw new Error('mock load error')
+    const base = makeSnapshot(new Date())
+    const s = state === 'empty' || state === 'busy' ? withState(base, state) : base
     const override = (kind: 'five_hour' | 'seven_day', key: string) => {
       const v = Number(q.get(key)); if (!q.has(key) || Number.isNaN(v)) return
       const w = s.usage.windows.find(x => x.kind === kind); if (w) w.percentUsed = Math.max(0, Math.min(100, v))

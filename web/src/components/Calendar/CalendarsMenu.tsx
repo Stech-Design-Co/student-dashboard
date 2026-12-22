@@ -45,6 +45,7 @@ export function CalendarToggles() {
  *  one glass element animating width/height/borderRadius (no transform, so the blur holds). */
 export function CalendarsMenu() {
   const { calendars } = useSnapshot()
+  const theme = useUi().ui.theme
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const slot = useRef<HTMLDivElement>(null)
@@ -63,9 +64,12 @@ export function CalendarsMenu() {
     const pin = () => { const r = el.getBoundingClientRect(); setAt(a => (a && a.top === r.top && a.right === innerWidth - r.right ? a : { top: r.top, right: innerWidth - r.right })) }
     pin()
     const ro = new ResizeObserver(pin); ro.observe(el); ro.observe(document.documentElement)
+    // The slot also moves when panels above it grow, or its row changes width as fonts load.
+    // Atrium has the same offset (a few px after load); left as it was, so this is Blueprint only for now.
+    if (theme === 'blueprint') { ro.observe(el.closest('main')!); ro.observe(el.parentElement!) }
     addEventListener('resize', pin); addEventListener('scroll', pin, true)
     return () => { ro.disconnect(); removeEventListener('resize', pin); removeEventListener('scroll', pin, true) }
-  }, [])
+  }, [theme])
 
   useEffect(() => {
     if (!open) return

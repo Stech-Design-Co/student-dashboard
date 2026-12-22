@@ -8,7 +8,7 @@ import { useMotion, usePillMotion } from '../../motion.ts'
 import { ACCENTS, BACKDROPS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
 import './settings.css'
 
-type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
+export type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
 const SECTIONS: { id: SectionId; name: string }[] = [
   { id: 'appearance', name: 'Appearance' },
   { id: 'calendar', name: 'Calendar' },
@@ -128,11 +128,27 @@ function LiquidAppearance() {
   )
 }
 
+function BlueprintAppearance() {
+  const { ui, setBlueprint } = useUi()
+  return (
+    <>
+      <ThemePicker />
+      <div className="pop-section">
+        <Row label="Mode">
+          <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
+            options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
+        </Row>
+      </div>
+    </>
+  )
+}
+
 function Appearance() {
   const { ui, setBackdrop, setAccent, setPane, setBackdropIntensity, setPaneLevel } = useUi()
   const cur = ui.themes.atrium
   const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
   if (ui.theme === 'liquid') return <LiquidAppearance />
+  if (ui.theme === 'blueprint') return <BlueprintAppearance />
   return (
     <>
       <ThemePicker />
@@ -351,6 +367,30 @@ const BODY: Record<SectionId, () => React.JSX.Element> = {
   about: About,
 }
 
+/** Section list and the chosen section's controls. The pill comes from the owner, which outlives this (see usePillMotion). */
+export function SettingsPages({ section, setSection, pill }: { section: SectionId; setSection: (s: SectionId) => void; pill: ReturnType<typeof usePillMotion> }) {
+  const Body = BODY[section]
+  return (
+    <div className="pop-cols">
+      <nav className="pop-nav" aria-label="Settings sections">
+        {SECTIONS.map(s => (
+          <button key={s.id} type="button" className={section === s.id ? 'nav on' : 'nav'} aria-current={section === s.id} onClick={() => setSection(s.id)}>
+            {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" {...pill} aria-hidden="true" />}
+            <span className="nav-label">{s.name}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="pop-body">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={section} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+            <Body />
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
+  )
+}
+
 /** The gear is the settings center: it expands into the pane and collapses back into the corner. */
 export function SettingsMenu() {
   const [open, setOpen] = useState(false)
@@ -387,7 +427,6 @@ export function SettingsMenu() {
     }
   }, [open])
 
-  const Body = BODY[section]
   const size = { width: open ? 'var(--pop-w)' : 'var(--pop-s)', height: open ? 'var(--pop-h)' : 'var(--pop-s)', borderRadius: open ? 'var(--radius-panel)' : 'var(--radius-control)' }
   // The drop shadow lives on its own layer that tracks the pane's size, so it can fade
   // instead of snapping: quick in on open; on close it holds until the pane is nearly gear-sized.
@@ -411,23 +450,7 @@ export function SettingsMenu() {
             <motion.div key="inner" className="pop-inner"
               initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.12, duration: 0.22 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
               <p className="pop-title">Settings</p>
-              <div className="pop-cols">
-                <nav className="pop-nav" aria-label="Settings sections">
-                  {SECTIONS.map(s => (
-                    <button key={s.id} type="button" className={section === s.id ? 'nav on' : 'nav'} aria-current={section === s.id} onClick={() => setSection(s.id)}>
-                      {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" {...pill} aria-hidden="true" />}
-                      <span className="nav-label">{s.name}</span>
-                    </button>
-                  ))}
-                </nav>
-                <div className="pop-body">
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.div key={section} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-                      <Body />
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-              </div>
+              <SettingsPages section={section} setSection={setSection} pill={pill} />
             </motion.div>
           )}
         </AnimatePresence>

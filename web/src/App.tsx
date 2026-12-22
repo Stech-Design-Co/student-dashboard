@@ -12,12 +12,15 @@ import { useUi } from './data/DataProvider.tsx'
 import { LiquidShell } from './components/Liquid/LiquidShell.tsx'
 import '@fontsource-variable/inter/opsz.css'
 import './styles/liquid.css'
+import { BlueprintShell } from './components/Blueprint/BlueprintShell.tsx'
+import { applyBlueprint } from './components/Blueprint/BlueprintBoot.tsx'
+import './styles/blueprint.css'
 import { accentHex, liquidAccentOf, paneCss, paneOpacity, surfaceOf } from './components/Settings/themes.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Segmented } from './components/Segmented.tsx'
 import { ChecklistIcon, HomeIcon, MailIcon, PlannerIcon } from './components/icons.tsx'
 
-type Page = 'home' | 'assignments' | 'emails' | 'planner'
+export type Page = 'home' | 'assignments' | 'emails' | 'planner'
 const EDGES = { compact: '1.2rem', comfortable: '3rem', roomy: '5rem' }
 
 const PAGES = [
@@ -53,7 +56,9 @@ export function App() {
   const paneLevel = t.paneLevel[t.pane]
   useEffect(() => {
     const root = document.documentElement
+    if (ui.theme === 'blueprint') { applyBlueprint(ui.themes.blueprint.mode); return }
     root.dataset.theme = ui.theme
+    delete root.dataset.mode
     if (ui.theme === 'liquid') {
       const surface = surfaceOf(lq.surface), accent = liquidAccentOf(lq.accent)
       delete root.dataset.backdrop
@@ -74,8 +79,9 @@ export function App() {
     const veil = Math.max(0, paneOpacity(t.pane, paneLevel) - paneOpacity(t.pane)) / (100 - paneOpacity(t.pane)) * 85
     document.documentElement.style.setProperty('--pane-overlay', `color-mix(in srgb, rgb(6, 8, 14) ${veil}%, ${paneCss(t.pane)})`)
     document.documentElement.style.setProperty('--gi', String(t.intensity / 100))
-  }, [ui.theme, t.backdrop, ui.accent, t.pane, paneLevel, t.intensity, lq.surface, lq.accent, lq.glass, lq.edges])
+  }, [ui.theme, t.backdrop, ui.accent, t.pane, paneLevel, t.intensity, lq.surface, lq.accent, lq.glass, lq.edges, ui.themes.blueprint.mode])
   if (ui.theme === 'liquid') return <LiquidShell pages={LIQUID_PAGES} page={page} shown={shown} leaving={leaving} go={go} home="home" />
+  if (ui.theme === 'blueprint') return <BlueprintShell page={page} go={go} />
   return (
     <main className="app">
       <header className="hd">

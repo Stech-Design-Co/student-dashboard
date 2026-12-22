@@ -3,6 +3,8 @@ import type { Mutation, Snapshot } from './types.ts'
 /** The only seam between the UI and wherever data lives. */
 export interface DataSource {
   readonly name: string
+  /** True when the last load fell back to sample data because the backend did not answer. */
+  readonly offline?: boolean
   /** Base snapshot with no local mutations applied. */
   load(): Promise<Snapshot>
   /** Persist or forward one mutation. */
