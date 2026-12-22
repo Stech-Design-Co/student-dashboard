@@ -53,7 +53,9 @@ def read_state(path: Path) -> dict:
     st = json.loads(path.read_text("utf-8"))
     snap = st.get("snapshot") if isinstance(st, dict) else None
     lists = ("assignments", "exams", "events", "todos", "calendars")
-    if not isinstance(snap, dict) or not isinstance(st.get("applied"), list) or not all(isinstance(snap.get(k), list) for k in lists):
+    if not isinstance(snap, dict) or not isinstance(st.get("applied"), list) or not all(
+        isinstance(snap.get(k), list) and all(isinstance(x, dict) and "id" in x for x in snap[k]) for k in lists
+    ) or not isinstance(snap.get("usage"), dict):
         raise ValueError("not a state file")
     return st
 
@@ -70,8 +72,9 @@ def load_state() -> dict:
             st = read_state(BACKUP)
         except (ValueError, OSError):
             raise HTTPException(503, f"{STATE.name} is damaged and there is no usable backup; fix or delete it") from e
-        os.replace(STATE, STATE.with_name(f"state.damaged-{datetime.now():%Y%m%d-%H%M%S}.json"))
-        save_state(st)
+        # Copies only: if this stops halfway, state.json must still exist (missing means "start over") and the backup stay whole.
+        shutil.copyfile(STATE, STATE.with_name(f"state.damaged-{datetime.now():%Y%m%d-%H%M%S}.json"))
+        shutil.copyfile(BACKUP, STATE)
         print(f"{STATE.name} was damaged; restored the save before it")
         return st
 

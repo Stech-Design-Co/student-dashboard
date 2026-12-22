@@ -72,6 +72,13 @@ test('full or blocked storage: changes last until the page closes, and are store
   assert.deepEqual(readJson('missing', 'fallback'), 'fallback')
 })
 
+test('storage full for a while in one tab: another tab’s change made meanwhile survives', async () => {
+  const s = new MockSource(); await s.commit(todo(1)); full = true; await s.commit(todo(2)); full = false
+  disk.set(LOG, JSON.stringify([...JSON.parse(disk.get(LOG)), todo(3)])) // the other tab
+  await s.commit(todo(4))
+  assert.deepEqual(JSON.parse(disk.get(LOG)).map(m => m.mid).sort(), ['m1', 'm2', 'm3', 'm4'])
+})
+
 const reply = (status, body) => ({ status, ok: status === 200, json: async () => body })
 test('outbox: a refused change is set aside and the rest still save', async () => {
   const saved = []

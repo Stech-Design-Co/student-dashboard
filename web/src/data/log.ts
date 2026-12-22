@@ -1,5 +1,5 @@
 import type { Mutation } from './types.ts'
-import { keepDamaged, readJson, writeJson } from './storage.ts'
+import { heldBack, keepDamaged, readJson, writeJson } from './storage.ts'
 
 /* Mutation logs in localStorage. Storage is the truth, not a copy in memory: every open tab shares it,
    so a tab adds to what is there now instead of writing back what it read when it opened. */
@@ -31,13 +31,19 @@ export function readLog(key: string): Mutation[] {
 }
 
 // ponytail: read-then-write isn't locked across tabs; navigator.locks if two tabs ever save in the same millisecond.
-export const appendLog = (key: string, m: Mutation): void => writeJson(key, [...readLog(key), m])
+export function appendLog(key: string, m: Mutation): void {
+  const log = readLog(key), have = new Set(log.map(x => x.mid)), disk = heldBack(key)
+  writeJson(key, [...log, ...(disk ? parse(disk).filter(x => !have.has(x.mid)) : []), m])
+}
+
+const parse = (raw: string): Mutation[] => {
+  try { const v: unknown = JSON.parse(raw); return Array.isArray(v) ? v.filter(isMutation) : [] } catch { return [] }
+}
 
 /** Calls back with the log after another tab changes it. Returns the unsubscribe. */
 export function watchLog(key: string, onChange: (log: Mutation[]) => void): () => void {
   const on = (e: StorageEvent) => {
-    if (e.key !== key || !e.newValue) return
-    try { const v: unknown = JSON.parse(e.newValue); if (Array.isArray(v)) onChange(v.filter(isMutation)) } catch { /* the tab that reads it next sets it aside */ }
+    if (e.key === key && e.newValue) onChange(parse(e.newValue))
   }
   addEventListener('storage', on)
   return () => removeEventListener('storage', on)

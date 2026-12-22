@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
@@ -23,6 +24,11 @@ class ApiTest(unittest.TestCase):
         api.STATE, api.BACKUP = (Path(self.dir.name) / "data" / f for f in ("state.json", "state.bak.json"))
         self.http = TestClient(api.app)
 
+    def with_null_event(self):
+        st = json.loads(api.STATE.read_text("utf-8"))
+        st["snapshot"]["events"].append(None)
+        return json.dumps(st)
+
     def texts(self):
         return [t["text"] for t in self.http.get("/snapshot").json()["todos"]]
 
@@ -41,10 +47,20 @@ class ApiTest(unittest.TestCase):
     def test_damaged_state_goes_back_one_save(self):
         self.http.post("/mutations", json=[todo(1)])
         self.http.post("/mutations", json=[todo(2)])
-        for junk in ("", "{oops", "[]", '{"snapshot": {}, "applied": []}'):
+        for junk in ("", "{oops", "[]", '{"snapshot": {}, "applied": []}', self.with_null_event()):
             api.STATE.write_text(junk, "utf-8")
             self.assertIn("Task 1", self.texts())
+            self.assertNotIn(None, self.http.get("/snapshot").json()["events"])
         self.assertTrue(list(api.STATE.parent.glob("state.damaged-*.json")))
+
+    def test_failed_restore_never_starts_over(self):
+        self.http.post("/mutations", json=[todo(1)])
+        self.http.post("/mutations", json=[todo(2)])
+        api.STATE.write_text("{oops", "utf-8")
+        http = TestClient(api.app, raise_server_exceptions=False)
+        with mock.patch.object(api.shutil, "copyfile", side_effect=OSError("disk full")), mock.patch.object(api, "save_state", side_effect=OSError("disk full")):
+            self.assertEqual(http.get("/snapshot").status_code, 500)
+        self.assertIn("Task 1", self.texts())
 
     def test_damaged_state_without_backup_is_an_error(self):
         api.STATE.parent.mkdir()

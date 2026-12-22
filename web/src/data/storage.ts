@@ -19,6 +19,12 @@ export function readJson<T>(key: string, fallback: T): T {
   try { return (JSON.parse(raw) as T) ?? fallback } catch { keepDamaged(key); return fallback }
 }
 
+/** What's on disk while this tab holds a newer, unstored value; otherwise null. Another tab may have added to it. */
+export function heldBack(key: string): string | null {
+  if (!mem.has(key)) return null
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
 export function writeJson(key: string, value: unknown): void {
   const raw = JSON.stringify(value)
   try { localStorage.setItem(key, raw); mem.delete(key) } catch { mem.set(key, raw) }
