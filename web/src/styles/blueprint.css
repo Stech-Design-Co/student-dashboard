@@ -148,7 +148,7 @@ html[data-theme="blueprint"] {
   .em-chip, .em-chip.acc { grid-area: chip; padding: 0; border: 0; background: none; font-family: var(--mono); font-size: 1.15rem; font-weight: 400; color: var(--text-dim); }
   .em-chip.acc { color: var(--text); }
 
-  .uz { flex: 1; height: auto; min-height: 0; justify-content: flex-start; padding-top: 1rem; }
+  .uz { flex: 1; height: auto; min-height: 0; justify-content: flex-start; padding-top: 1rem; overflow-y: auto; } /* gauges are taller than a short window's cell */
   .bar { height: 0.8rem; border-radius: 0.2rem; background: var(--usage-track); }
   .fill { border-radius: 0.2rem; }
 
@@ -163,16 +163,17 @@ html[data-theme="blueprint"] {
   .wh.today .wd { font-weight: 600; }
   .wev, .cal-panel .ev { border-radius: var(--radius-cell); }
   .wt { font-weight: 500; letter-spacing: -0.01em; }
-  .ws { opacity: 0.85; }
+  .ws { opacity: 1; }
   .evt { background: var(--surface); border-color: var(--line-3); }
   .cal-panel .evt[data-sel] { background: var(--raised); }
   .wev[data-sel], .cal-panel .ev[data-sel] { box-shadow: 0 0 0 1.5px var(--text); }
   .mo-grid { gap: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .day { background: none; border-radius: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
   .day.today { background: color-mix(in srgb, var(--accent) 5%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .mo-grid .ev { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } /* a long name must not push out the rest of its day */
   .mini-n, .mini .gb.ic { border-radius: 0.6rem; }
   .mini-d.out { opacity: 1; }
-  .mini-d.out .mini-n { opacity: 0.7; }
+  .mini-d.out .mini-n { opacity: 1; color: var(--text-dim); }
   .mini-d.sel.today .mini-n { color: var(--accent-ink); }
 
   /* ---- Pop-ups: the only frosted surfaces -------------------------------------------------- */
@@ -216,9 +217,9 @@ html[data-theme="blueprint"] {
   .bp-tip.below { transform: translate(-50%, 0); }
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    --frost: var(--surface);
+    &, &[data-mode] { --frost: var(--surface); }
   }
-  @media (prefers-contrast: more) { --text-2: var(--text); --text-dim: var(--text); --line: var(--line-3); --frost-line: var(--text-2); }
+  @media (prefers-contrast: more) { &, &[data-mode] { --text-2: var(--text); --text-dim: var(--text); --line: var(--line-3); --frost-line: var(--text-2); } }
 
   /* ---- Tablet and phone: one column, page scrolls ------------------------------------------ */
   @media (max-width: 1100px) {

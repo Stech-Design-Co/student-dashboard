@@ -126,6 +126,7 @@ export function CalendarPanel() {
       if (pop && hit !== pop.el) setPop(null)
     }
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return // Blueprint's Settings: the calendar behind it is out of reach
       if (e.key === 'Escape' && (pop || menu)) { closeAll(); return }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && deleted && !typing(e.target)) {
         e.preventDefault(); undo(); return
