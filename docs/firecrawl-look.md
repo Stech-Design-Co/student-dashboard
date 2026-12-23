@@ -87,10 +87,9 @@ Sid's point: Blueprint still used Atrium's icons and small parts. What the conso
 | Fields | `#141414`, hairline, 8px corners, icon inside at the left | same |
 | Segments | one 4% groove, the current one a lighter pill, counts beside the label, hairline between groups | same |
 | Group and column labels | 11-12px capitals, spaced, very faint | same, but readable (4.5:1) |
-| States and codes | monospace capitals in the state's colour, **no box** | due tags lose their box: `2D`, `LATE 3D` |
+| States and codes | monospace capitals in the state's colour, **no box** | due tags lose their box and get brackets, like `[ Alex ]`: `[2D]` |
 | Rows | hairline between, code left, value, state, then one quiet square button | same |
 | Cells | lines meet in a small star, and each cell's corner is notched round | stars kept, notches added |
 | Numbers | mono label, big 24/500 figure, faint note under it | Claude usage |
 | Empty | one centred line in the text colour, the frame stays | same |
 | Behind charts | a field of faint typed characters | our own dot field behind empty space |
-| Foot of a list | "0 monitors" left | count of what is shown |

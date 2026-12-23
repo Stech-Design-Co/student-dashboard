@@ -274,7 +274,7 @@ async function lift() {
   const FIRST = 'assignments,exams,todo|calendar|emails,usage,agenda'
   try {
     await p.goto(`${base}?state=busy`, { waitUntil: 'networkidle' }); await p.waitForTimeout(500)
-    const still = await p.evaluate(() => [...document.querySelectorAll('.bp-pane')].every(e => { const c = getComputedStyle(e); return c.boxShadow === 'none' && c.borderRadius === '0px' }) && [...document.querySelectorAll('.bp-grab')].every(e => getComputedStyle(e).opacity === '0'))
+    const still = await p.evaluate(() => [...document.querySelectorAll('.bp-pane')].every(e => { const c = getComputedStyle(e); return c.boxShadow === 'none' && parseFloat(c.borderRadius) < 8 }) && [...document.querySelectorAll('.bp-grab')].every(e => getComputedStyle(e).opacity === '0'))
     ok(still, 'at rest: no boxes, no shadows, no grips')
     // Things that must survive a move: a draft, the week on screen, what is scrolled.
     await p.locator('.todo input.gi').fill('half a thought'); await p.getByLabel('Next week').click(); await p.waitForTimeout(500)

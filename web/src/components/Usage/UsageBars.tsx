@@ -9,7 +9,7 @@ function Group({ label, v }: { label: string; v: UsageView }) {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: '1.4rem', gap: '1.2rem' }}>
-        <span style={{ fontWeight: 500 }}>{label} · {v.pct}% {v.word}</span>
+        <span className="uz-t" style={{ fontWeight: 500 }}><span className="uz-l">{label}<i> · </i></span>{v.pct}% {v.word}</span>
         <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>{v.reset}</span>
       </div>
       <div className="bar" aria-hidden="true">
