@@ -44,7 +44,9 @@ async function open(theme, size = { width: 1440, height: 810 }) {
 const CHECKS = {
   async offline(theme, ok) {
     const { ctx, p, api, errors, add, shot } = await open(theme)
-    api.snapshot.events[0].title = 'Only on the server'
+    const today = api.snapshot.events.find(e => new Date(e.startsAt).toDateString() === NOW.toDateString()).id // one that's on screen
+    const rename = title => { api.snapshot = { ...api.snapshot, events: api.snapshot.events.map(e => (e.id === today ? { ...e, title } : e)) } }
+    rename('Only on the server')
     await p.goto(base); await p.locator('.cal-title').waitFor()
     ok(!await p.locator('.data-note').count(), 'no note while all is well')
     await add('Sent before'); await p.waitForTimeout(300)
@@ -55,7 +57,7 @@ const CHECKS = {
     ok(/3 hours ago/.test(note) && !/sample/.test(note), `says how old: ${note}`)
     ok(await p.getByText('Only on the server').count() && await p.getByText('Sent before').count(), 'last real data, with the change sent since')
     await add('Made offline'); await shot('offline')
-    api.snapshot = { ...api.snapshot, events: api.snapshot.events.map((e, i) => (i ? e : { ...e, title: 'Newer on the server' })) }
+    rename('Newer on the server')
     api.down = false
     await p.clock.fastForward(35_000); await p.getByText('Newer on the server').first().waitFor({ timeout: 5000 })
     ok(!await p.locator('.data-note').count(), 'the note goes by itself')
@@ -77,6 +79,7 @@ const CHECKS = {
     await p.goto(base); await p.locator('.cal-title').waitFor()
     await add('bad one'); await add('bad two'); await add('Fine')
     await p.getByText('2 changes not accepted').waitFor()
+    await p.locator('.cb', { hasText: 'bad' }).last().waitFor({ state: 'detached', timeout: 3000 }) // rows fade out before they go
     ok(!await p.locator('.cb', { hasText: 'bad one' }).count() && await p.getByText('Fine', { exact: true }).count(), 'refused ones leave the lists, the rest stay')
     await shot('refused-note')
     await p.click('.data-note-link'); await p.locator('.rf[open]').waitFor(); await p.waitForTimeout(200)
