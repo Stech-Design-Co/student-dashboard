@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sid.local/dashboard/plan.schema.json",
+  "type": "object",
+  "required": [
+    "ref",
+    "day",
+    "minutes",
+    "doneAt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ref": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/ref"
+    },
+    "day": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/day"
+    },
+    "minutes": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/minutes"
+    },
+    "doneAt": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"
+    }
+  }
+}

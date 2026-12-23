@@ -3,6 +3,9 @@
   "$id": "https://sid.local/dashboard/common.schema.json",
   "$defs": {
     "id": { "type": "string", "minLength": 1 },
+    "day": { "type": "string", "format": "date" },
+    "ref": { "type": "string", "pattern": "^(assignment|exam|todo):." },
+    "minutes": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 1440 }, { "type": "null" }] },
     "dateTime": { "type": "string", "format": "date-time" },
     "status": { "enum": ["todo", "completed"] },
     "source": { "enum": ["mock", "canvas", "manual", "icloud", "hermes", "ribbon"] },

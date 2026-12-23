@@ -27,11 +27,20 @@ export interface Todo {
   id: Id; text: string; status: Status; completedAt: DateTime | null
   sortOrder: number; createdAt: DateTime; source: Source
 }
+/** need: what it asks of you, in plain words; null when it's only news. */
+export interface Email {
+  id: Id; from: string; subject: string; receivedAt: DateTime; need: string | null; dueAt: DateTime | null
+  status: Status; completedAt: DateTime | null; snoozedUntil: DateTime | null; source: Source
+}
+/** What a planned thing points at, such as `assignment:as-1`. */
+export type Ref = `${'assignment' | 'exam' | 'todo'}:${string}`
+/** Your order is the order of the list. day is local, YYYY-MM-DD. doneAt is only for exams: you studied, the exam itself is still to come. */
+export interface PlanItem { ref: Ref; day: string; minutes: number | null; doneAt: DateTime | null }
 export interface UsageWindow { kind: 'five_hour' | 'seven_day'; percentUsed: number; resetsAt: DateTime }
 export interface Usage { windows: UsageWindow[]; updatedAt: DateTime; source: Source }
 export interface Snapshot {
   generatedAt: DateTime; assignments: Assignment[]; exams: Exam[]
-  calendars: Calendar[]; events: CalendarEvent[]; todos: Todo[]; usage: Usage
+  calendars: Calendar[]; events: CalendarEvent[]; todos: Todo[]; emails: Email[]; plan: PlanItem[]; usage: Usage
 }
 
 interface MutationBase { mid: string; at: DateTime }
@@ -45,5 +54,11 @@ export type Mutation = MutationBase & (
   | { type: 'event.add'; event: CalendarEvent }
   | { type: 'event.update'; targetId: Id; patch: EventPatch }
   | { type: 'event.delete'; targetId: Id }
+  | { type: 'plan.put'; ref: Ref; day: string; before: Ref | null }
+  | { type: 'plan.remove'; ref: Ref }
+  | { type: 'plan.length'; ref: Ref; minutes: number | null }
+  | { type: 'plan.setDone'; ref: Ref; done: boolean }
+  | { type: 'email.setStatus'; targetId: Id; status: Status }
+  | { type: 'email.snooze'; targetId: Id; until: DateTime | null }
 )
 export type MutationInput = Mutation extends infer M ? (M extends MutationBase ? Omit<M, 'mid' | 'at'> : never) : never

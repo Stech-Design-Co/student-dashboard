@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sid.local/dashboard/email.schema.json",
+  "type": "object",
+  "required": [
+    "id",
+    "from",
+    "subject",
+    "receivedAt",
+    "need",
+    "dueAt",
+    "status",
+    "completedAt",
+    "snoozedUntil",
+    "source"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+    },
+    "from": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "receivedAt": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"
+    },
+    "need": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dueAt": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"
+    },
+    "status": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"
+    },
+    "completedAt": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"
+    },
+    "snoozedUntil": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"
+    },
+    "source": {
+      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/source"
+    }
+  }
+}

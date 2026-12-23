@@ -1,6 +1,6 @@
-import type { Assignment, Calendar, CalendarEvent, Exam, Snapshot, Todo } from '../types.ts'
+import type { Assignment, Calendar, CalendarEvent, Email, Exam, PlanItem, Snapshot, Todo } from '../types.ts'
 
-const iso = (d: Date): string => {
+export const iso = (d: Date): string => {
   // ISO 8601 with the local offset, as the contract requires.
   const off = -d.getTimezoneOffset(); const sign = off >= 0 ? '+' : '-'
   const p = (n: number) => String(Math.abs(n)).padStart(2, '0')
@@ -67,13 +67,33 @@ export function makeSnapshot(now: Date): Snapshot {
     { id: 'td-5', text: 'Pay phone bill', sortOrder: 4, createdAt: created, status: 'completed', completedAt: iso(D(-1, now.getHours(), now.getMinutes())), source: 'mock' },
   ]
 
+  // The same six mails as Home's Email Highlights (EmailPanel.tsx).
+  const mail = (id: string, from: string, subject: string, received: Date, need: string | null, due: Date | null): Email =>
+    ({ id, from, subject, receivedAt: iso(received), need, dueAt: due && iso(due), snoozedUntil: null, ...base })
+  const ago = (h: number) => new Date(now.getTime() - h * 3_600_000)
+  const emails: Email[] = [
+    mail('m1', 'Dr. Okafor', 'Re: Thermo midterm review session moved to Thursday', ago(2), null, null),
+    mail('m2', 'Canvas', 'Grade posted: Statics Homework 7', ago(5), null, null),
+    mail('m3', 'Priya Nair', 'Can you send the lab data before Friday?', D(-1, 16, 20), 'Send Priya the lab data', D(2, 17)),
+    mail('m4', 'University Registrar', 'Spring course registration closes November 15', D(-1, 9), 'Register for spring courses', D(11, 23, 59)),
+    mail('m5', 'Prof. Lindqvist', 'Fluid Mechanics project groups assigned', D(-2, 11), 'Find your project group and say hello', null),
+    mail('m6', 'Career Services', 'Reminder: internship fair RSVP due this week', D(-3, 10), 'RSVP for the internship fair', D(3, 23, 59)),
+  ]
+  const plan: PlanItem[] = [
+    { ref: 'todo:td-1', day: ymdOf(-1), minutes: 15, doneAt: null },
+    { ref: 'assignment:as-1', day: ymdOf(0), minutes: 90, doneAt: null },
+    { ref: 'exam:ex-1', day: ymdOf(0), minutes: 45, doneAt: null },
+    { ref: 'assignment:as-2', day: ymdOf(0), minutes: null, doneAt: null },
+    { ref: 'todo:td-2', day: ymdOf(1), minutes: null, doneAt: null },
+  ]
+
   const nextHour = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1)
   const sessionReset = new Date(nextHour.getTime() + 2 * 3_600_000)
   const daysToFri = ((5 - now.getDay()) + 7) % 7 || 7
   const weeklyReset = D(daysToFri, 9)
 
   return {
-    generatedAt: iso(now), assignments, exams, calendars, events, todos,
+    generatedAt: iso(now), assignments, exams, calendars, events, todos, emails, plan,
     usage: {
       windows: [
         { kind: 'five_hour', percentUsed: 42, resetsAt: iso(sessionReset) },

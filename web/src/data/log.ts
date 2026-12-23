@@ -5,6 +5,7 @@ import { heldBack, keepDamaged, readJson, writeJson } from './storage.ts'
    so a tab adds to what is there now instead of writing back what it read when it opened. */
 
 const str = (v: unknown) => typeof v === 'string'
+const ref = (v: unknown) => str(v) && /^(assignment|exam|todo):./.test(v as string)
 const date = (v: unknown) => str(v) && !Number.isNaN(Date.parse(v as string))
 
 /** Enough of contracts/mutation.schema.json that applying it and drawing the result can't throw. */
@@ -12,12 +13,17 @@ export function isMutation(v: unknown): v is Mutation {
   const m = v as Record<string, any> | null // eslint-disable-line @typescript-eslint/no-explicit-any
   if (!m || typeof m !== 'object' || !str(m.mid) || !date(m.at)) return false
   switch (m.type) {
-    case 'assignment.setStatus': case 'exam.setStatus': case 'todo.setStatus': return str(m.targetId) && str(m.status)
+    case 'assignment.setStatus': case 'exam.setStatus': case 'todo.setStatus': case 'email.setStatus': return str(m.targetId) && str(m.status)
     case 'assignment.reorder': case 'todo.reorder': return Array.isArray(m.ids) && m.ids.every(str)
     case 'todo.add': return str(m.todo?.id) && str(m.todo.text)
     case 'event.add': return str(m.event?.id) && str(m.event.title) && date(m.event.startsAt) && date(m.event.endsAt)
     case 'event.update': return str(m.targetId) && !!m.patch && typeof m.patch === 'object' && ['startsAt', 'endsAt'].every(k => m.patch[k] === undefined || date(m.patch[k])) && (m.patch.title === undefined || str(m.patch.title))
     case 'event.delete': return str(m.targetId)
+    case 'email.snooze': return str(m.targetId) && (m.until === null || date(m.until))
+    case 'plan.put': return ref(m.ref) && /^\d{4}-\d\d-\d\d$/.test(m.day) && date(m.day) && (m.before === null || ref(m.before))
+    case 'plan.remove': return ref(m.ref)
+    case 'plan.length': return ref(m.ref) && (m.minutes === null || Number.isInteger(m.minutes))
+    case 'plan.setDone': return ref(m.ref) && typeof m.done === 'boolean'
     default: return false
   }
 }

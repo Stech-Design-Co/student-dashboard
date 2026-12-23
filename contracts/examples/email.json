@@ -1,0 +1,12 @@
+{
+  "id": "m3",
+  "from": "Priya Nair",
+  "subject": "Can you send the lab data before Friday?",
+  "receivedAt": "2026-10-31T14:20:00-04:00",
+  "need": "Send the lab data",
+  "dueAt": "2026-11-06T17:00:00-05:00",
+  "status": "todo",
+  "completedAt": null,
+  "snoozedUntil": null,
+  "source": "mock"
+}

@@ -61,6 +61,8 @@ def read_state(path: Path) -> dict:
         isinstance(snap.get(k), list) and all(isinstance(x, dict) and "id" in x for x in snap[k]) for k in lists
     ) or not isinstance(snap.get("usage"), dict):
         raise ValueError("not a state file")
+    for k in ("emails", "plan"):  # a state from before these existed
+        snap.setdefault(k, [])
     if "feed" not in st:
         # A seeded state nobody has changed is all feed. Otherwise nobody knows which parts are yours, so all of it is.
         st["feed"] = {k: {} if st["applied"] else {x["id"]: {"item": x} for x in copy.deepcopy(snap[k])} for k in FED}
@@ -144,6 +146,24 @@ def apply_mutation(s: dict, m: dict) -> None:
                 e.update(m["patch"])  # JSON has no undefined; null clears notes
     elif t == "event.delete":
         s["events"] = [e for e in s["events"] if e["id"] != m["targetId"]]
+    elif t == "plan.put":
+        old = next((p for p in s["plan"] if p["ref"] == m["ref"]), None)
+        rest = [p for p in s["plan"] if p["ref"] != m["ref"]]
+        at = next((n for n, p in enumerate(rest) if p["ref"] == m["before"]), len(rest))
+        rest.insert(at, {"ref": m["ref"], "day": m["day"], "minutes": old and old["minutes"], "doneAt": old["doneAt"] if old and old["day"] == m["day"] else None})
+        s["plan"] = rest
+    elif t == "plan.remove":
+        s["plan"] = [p for p in s["plan"] if p["ref"] != m["ref"]]
+    elif t in ("plan.length", "plan.setDone"):
+        for p in s["plan"]:
+            if p["ref"] == m["ref"]:
+                p.update({"minutes": m["minutes"]} if t == "plan.length" else {"doneAt": m["at"] if m["done"] else None})
+    elif t == "email.setStatus":
+        _set_status(s["emails"], m["targetId"], m["status"], m["at"])
+    elif t == "email.snooze":
+        for e in s["emails"]:
+            if e["id"] == m["targetId"]:
+                e["snoozedUntil"] = m["until"]
 
 
 # --- Imports: the rule is in docs/imports.md ---------------------------------------------------
@@ -208,6 +228,9 @@ def revive(st: dict, m: dict) -> None:
             if st["feed"][key].get(i, {}).get("gone"):
                 st["feed"][key][i].update(order=n, ordered=True)
         return
+    if m["type"] == "plan.put":
+        kind, _, tid = m["ref"].partition(":")
+        key, m = kind + "s", {"targetId": tid}
     old = st["feed"].get(key, {}).get(m.get("targetId") or m.get("event", {}).get("id"))
     if old and old.pop("gone", False):
         order = old.pop("order", None)
@@ -295,7 +318,7 @@ async def ingest(kind: str, request: Request, force: bool = False):
         else:
             if not body and snap[key]:
                 return JSONResponse({"detail": ["an empty list never replaces a full one; nothing was changed"]}, status_code=409)
-            in_use = {e["calendarId"] for e in snap["events"]} if key == "calendars" else set()
+            in_use = {e["calendarId"] for e in snap["events"]} if key == "calendars" else {i for k, _, i in (p["ref"].partition(":") for p in snap["plan"]) if k + "s" == key}
             snap[key], removed = merge(snap[key], st["feed"][key], body, in_use)
             if removed > max(3, len(body)) and not force:
                 return JSONResponse({"detail": [f"this would remove {removed} items and bring only {len(body)}, so it is probably cut off; nothing was changed. If it is right, send it again with ?force=true"]}, status_code=409)

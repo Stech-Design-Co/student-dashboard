@@ -29,6 +29,16 @@ export function applyMutation(s: Snapshot, m: Mutation): Snapshot {
       const patch = Object.fromEntries(Object.entries(m.patch).filter(([, v]) => v !== undefined))
       return { ...s, events: s.events.map(e => (e.id === m.targetId ? { ...e, ...patch } : e)) }
     }
+    case 'plan.put': {
+      const old = s.plan.find(p => p.ref === m.ref), rest = s.plan.filter(p => p.ref !== m.ref), at = rest.findIndex(p => p.ref === m.before)
+      const item = { ref: m.ref, day: m.day, minutes: old?.minutes ?? null, doneAt: old?.day === m.day ? old.doneAt : null }
+      return { ...s, plan: at < 0 ? [...rest, item] : [...rest.slice(0, at), item, ...rest.slice(at)] }
+    }
+    case 'plan.remove': return { ...s, plan: s.plan.filter(p => p.ref !== m.ref) }
+    case 'plan.length': return { ...s, plan: s.plan.map(p => (p.ref === m.ref ? { ...p, minutes: m.minutes } : p)) }
+    case 'plan.setDone': return { ...s, plan: s.plan.map(p => (p.ref === m.ref ? { ...p, doneAt: m.done ? m.at : null } : p)) }
+    case 'email.setStatus': return { ...s, emails: setStatus(s.emails, m.targetId, m.status, m.at) }
+    case 'email.snooze': return { ...s, emails: s.emails.map(e => (e.id === m.targetId ? { ...e, snoozedUntil: m.until } : e)) }
     case 'event.delete': return s.events.some(e => e.id === m.targetId) ? { ...s, events: s.events.filter(e => e.id !== m.targetId) } : s
   }
 }

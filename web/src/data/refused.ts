@@ -6,7 +6,18 @@ export function describe(m: Mutation, s: Snapshot): string {
     const x = list.find(i => i.id === id)
     return x ? `“${x.title ?? x.text}”` : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} that is gone`
   }
+  const planned = (ref: string) => {
+    const [kind, id] = [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)]
+    return kind === 'todo' ? named(s.todos, id, 'task') : named(kind === 'exam' ? s.exams : s.assignments, id, kind)
+  }
+  const mail = (id: string) => { const e = s.emails.find(x => x.id === id); return e ? `“${e.need ?? e.subject}”` : 'an email that is gone' }
   switch (m.type) {
+    case 'plan.put': return `Plan ${planned(m.ref)} for ${new Date(`${m.day}T12:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}`
+    case 'plan.remove': return `Take ${planned(m.ref)} out of your plan`
+    case 'plan.length': return `Change how long ${planned(m.ref)} takes`
+    case 'plan.setDone': return `Mark studying for ${planned(m.ref)} as ${m.done ? 'done' : 'not done'}`
+    case 'email.setStatus': return `Mark ${mail(m.targetId)} as ${m.status === 'completed' ? 'done' : 'not done'}`
+    case 'email.snooze': return m.until ? `Snooze ${mail(m.targetId)}` : `Bring back ${mail(m.targetId)}`
     case 'assignment.setStatus': return `Mark ${named(s.assignments, m.targetId, 'assignment')} as ${m.status === 'completed' ? 'done' : 'not done'}`
     case 'exam.setStatus': return `Mark ${named(s.exams, m.targetId, 'exam')} as ${m.status === 'completed' ? 'done' : 'not done'}`
     case 'todo.setStatus': return `Mark ${named(s.todos, m.targetId, 'task')} as ${m.status === 'completed' ? 'done' : 'not done'}`

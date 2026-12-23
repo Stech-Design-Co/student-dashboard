@@ -85,6 +85,11 @@ class ApiTest(unittest.TestCase):
             todo(1), todo(1), todo(2), {"type": "todo.setStatus", "targetId": "t1", "status": "completed"}, {"type": "todo.reorder", "ids": ["t2", "t1"]},
             {"type": "event.update", "targetId": e["id"], "patch": {"title": "New", "notes": None}},
             {"type": "event.add", "event": {**e, "id": "copy"}}, {"type": "event.add", "event": e}, {"type": "event.delete", "targetId": e["id"]}, {"type": "event.delete", "targetId": e["id"]},
+            {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-01", "before": f"assignment:{a}"}, {"type": "plan.put", "ref": f"exam:{x}", "day": "2026-11-01", "before": "todo:unknown"},
+            {"type": "plan.length", "ref": f"exam:{x}", "minutes": 45}, {"type": "plan.setDone", "ref": f"exam:{x}", "done": True}, {"type": "plan.put", "ref": f"exam:{x}", "day": "2026-11-01", "before": "todo:t1"},
+            {"type": "plan.setDone", "ref": "todo:t1", "done": True}, {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-02", "before": None}, {"type": "plan.put", "ref": "todo:t2", "day": "2026-11-02", "before": "todo:t2"},
+            {"type": "plan.remove", "ref": f"assignment:{a}"}, {"type": "plan.length", "ref": "todo:unknown", "minutes": None},
+            {"type": "email.setStatus", "targetId": "m3", "status": "completed"}, {"type": "email.snooze", "targetId": "m3", "until": AT}, {"type": "email.snooze", "targetId": "unknown", "until": None},
         ]
         muts = [{"mid": str(n), "at": AT, **m} for n, m in enumerate(muts)]
         js = "import { applyMutation } from './reduce.ts'; let t=''; for await (const c of process.stdin) t+=c; const [s,m]=JSON.parse(t); console.log(JSON.stringify(m.reduce(applyMutation,s)))"
@@ -291,6 +296,17 @@ class ImportTest(unittest.TestCase):
         self.edit(1, notes="mine")
         self.send("calendars", [{"id": "c2", "name": "Work", "color": "#445566", "source": "icloud"}])
         self.assertEqual(set(self.get("calendars")), {"c1", "c2"})
+
+    def test_planned_stays_until_it_leaves_the_plan(self):
+        self.send("assignments", [hw(n) for n in range(6)])
+        self.do("plan.put", ref="assignment:a5", day="2026-11-03", before=None)
+        self.send("assignments", [hw(n) for n in range(5)])
+        self.assertIn("a5", [a["id"] for a in self.http.get("/snapshot").json()["assignments"]])
+        self.do("plan.remove", ref="assignment:a5")
+        self.send("assignments", [hw(n) for n in range(5)])
+        self.assertNotIn("a5", [a["id"] for a in self.http.get("/snapshot").json()["assignments"]])
+        self.do("plan.put", ref="assignment:a5", day="2026-11-03", before=None)  # planned offline, before the feed dropped it
+        self.assertIn("a5", [a["id"] for a in self.http.get("/snapshot").json()["assignments"]])
 
     def test_state_from_before_this_rule(self):
         self.send("events", [ev(1)])

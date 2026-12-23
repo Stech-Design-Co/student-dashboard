@@ -1,0 +1,8 @@
+{
+  "mid": "2f0c9f0e-6a0b-4b53-9d3a-0f3f0e7f1a11",
+  "at": "2026-11-01T18:10:00-04:00",
+  "type": "plan.put",
+  "ref": "exam:ex-1",
+  "day": "2026-11-02",
+  "before": "assignment:as-1"
+}

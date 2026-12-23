@@ -22,6 +22,9 @@ const isSnapshot = (v: unknown): v is Snapshot => {
   return lists.every(l => Array.isArray(l) && l.every(x => x && typeof x.id === 'string')) && Array.isArray(s?.usage?.windows)
 }
 
+/** An API or a saved copy from before these lists existed. */
+const filled = (s: Snapshot): Snapshot => ({ ...s, emails: Array.isArray(s.emails) ? s.emails : [], plan: Array.isArray(s.plan) ? s.plan : [] })
+
 /**
  * Talks to api/app.py. The server applies mutations itself, so:
  *  - load() returns the server's state, which already includes every acknowledged mutation;
@@ -58,7 +61,7 @@ export class HttpSource implements DataSource {
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const body: unknown = await res.json()
       if (!isSnapshot(body)) throw new Error('not a snapshot')
-      const snapshot = this.acked.slice(seen).reduce(applyMutation, body)
+      const snapshot = this.acked.slice(seen).reduce(applyMutation, filled(body))
       // Another tab may have added a change this answer is too old to know: then its copy stays.
       const touched = this.last()?.touched ?? 0
       if (touched < began || touched === this.stamp) writeJson(LAST_KEY, { at: new Date().toISOString(), snapshot } satisfies Last)
@@ -105,7 +108,7 @@ export class HttpSource implements DataSource {
   }
   private last(): Last | null {
     const v = readJson<Last | null>(LAST_KEY, null)
-    return v && !Number.isNaN(Date.parse(v.at)) && isSnapshot(v.snapshot) ? v : null
+    return v && !Number.isNaN(Date.parse(v.at)) && isSnapshot(v.snapshot) ? { ...v, snapshot: filled(v.snapshot) } : null
   }
 
   /** The acknowledged mids, or why the API refuses the content (a retry can't help). Throws on anything else. */

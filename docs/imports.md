@@ -14,6 +14,7 @@ An import is a feed (calendar, assignments) sending its newest list to the API. 
 | You deleted it, the feed still has it | It stays deleted, also if the feed drops it and brings it back |
 | The feed dropped an item you never touched | It's removed. If the feed brings it back, it returns to its old place |
 | The feed dropped an item you changed or completed | It stays, with your changes |
+| The feed dropped an assignment or exam that's in your plan | It stays while it's in your plan |
 | You changed it while offline, and the feed dropped it before that change arrived | It comes back, with your change |
 | The same import twice | Nothing changes the second time |
 | An empty list | Refused. Nothing changes |

@@ -13,8 +13,10 @@ fixtures; run `npm run contracts:check` from `web/`. `web/src/data/types.ts` mir
 | Calendar | `id`, `name`, `color` (`#rrggbb`), `source` |
 | CalendarEvent | `id`, `title`, `startsAt`, `endsAt`, `allDay`, `calendarId` (must reference a `Snapshot.calendars` id), `notes?` (string or null), `kind` (`class`/`personal`/`other`), `source` |
 | Todo | `id`, `text`, `status`, `completedAt`, `sortOrder`, `createdAt`, `source` |
+| Email | `id`, `from`, `subject`, `receivedAt`, `need` (what it asks of you; null when it's only news), `dueAt` (nullable), `status`, `completedAt`, `snoozedUntil` (nullable), `source` |
+| PlanItem | `ref` (`assignment:<id>`, `exam:<id>` or `todo:<id>`), `day` (local `YYYY-MM-DD`), `minutes` (rough length or null), `doneAt` (exams only: studied, the exam itself is still to come) |
 | Usage | `windows` (exactly one `five_hour` and one `seven_day`, each `percentUsed` 0–100 and `resetsAt`), `updatedAt`, `source` |
-| Snapshot | `generatedAt`, `assignments`, `exams`, `calendars`, `events`, `todos`, `usage` |
+| Snapshot | `generatedAt`, `assignments`, `exams`, `calendars`, `events`, `todos`, `emails`, `plan`, `usage` |
 
 All timestamps are ISO 8601 with offset. `status` is `todo` or `completed`. `source` is where the record came
 from: `mock`, `canvas`, `manual`, `icloud`, `hermes`, `ribbon`.
@@ -33,6 +35,9 @@ the log via `DataSource.pending()` and applies the same semantics:
 | `event.add` | `event` (client id from `uid()`, `source: manual`, `calendarId` of an existing calendar) | appends; duplicate id ignored |
 | `event.update` | `targetId`, `patch` (`title?`, `startsAt?`, `endsAt?`, `allDay?`, `calendarId?`, `notes?`; at least one key) | merges the patch into the event (any event, mock or manual); `undefined` keys are skipped, `notes: null` clears; unknown `targetId` ignored |
 | `event.delete` | `targetId` | removes the event; unknown `targetId` ignored |
+| `plan.put` | `ref`, `day`, `before` (a ref or null) | plans it, or moves it, right before `before`; at the end when that isn't in the plan. Keeps its length; `doneAt` clears when the day changes |
+| `plan.remove`, `plan.length`, `plan.setDone` | `ref`, and `minutes` or `done` | takes it out, sets its rough length, marks an exam as studied for |
+| `email.setStatus`, `email.snooze` | `targetId`, and `status` or `until` (null brings it back) | nothing is ever sent to a mailbox |
 
 **Duplicating an event is UI-side, not a mutation:** the UI dispatches `event.add` with a copy of the event (new `uid()` id, same times, title unchanged, `source: manual`).
 
@@ -45,6 +50,7 @@ Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mut
 - Usage color (defaults; adjustable in Settings): `≥ 80` used red `#C24944`, `≥ 60` yellow `#FBB315`, else blue `#257DE0` (Claude app colors).
 - Reset text: same day → `resets in Nh`/`Nm`; within 7 days → `resets Fri`; else `resets Nov 14`.
 - Done lists sort by `completedAt` desc; open lists by `sortOrder` asc.
+- Plan (`web/src/data/plan.ts`): the order of `plan` is your order, over all days. Today shows every unfinished item planned for today or earlier, so nothing left over is lost.
 - Calendar: an assignment draws as a 1-hour block starting at the top of the hour containing `dueAt`.
 
 ## Calendars and all-day events

@@ -9,7 +9,9 @@
     "events",
     "calendars",
     "todos",
-    "usage"
+    "usage",
+    "emails",
+    "plan"
   ],
   "additionalProperties": false,
   "properties": {
@@ -48,6 +50,18 @@
     },
     "usage": {
       "$ref": "https://sid.local/dashboard/usage.schema.json"
+    },
+    "emails": {
+      "type": "array",
+      "items": {
+        "$ref": "https://sid.local/dashboard/email.schema.json"
+      }
+    },
+    "plan": {
+      "type": "array",
+      "items": {
+        "$ref": "https://sid.local/dashboard/plan.schema.json"
+      }
     }
   }
 }
