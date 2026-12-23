@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { Page } from '../../App.tsx'
-import { useNow, useSource } from '../../data/DataProvider.tsx'
+import { useNow } from '../../data/DataProvider.tsx'
 import { AgendaPanel } from '../Agenda/AgendaPanel.tsx'
 import { CalendarPanel } from '../Calendar/CalendarPanel.tsx'
+import { DataNote } from '../DataNote.tsx'
 import { EmailPanel } from '../Email/EmailPanel.tsx'
 import { Greeting } from '../Greeting.tsx'
 import { AssignmentsPanel } from '../Lists/AssignmentsPanel.tsx'
@@ -23,7 +24,6 @@ const PAGES: { id: Page; name: string }[] = [
 /** Blueprint's layout (design/wireframes/blueprint.html): one ruled frame, text nav on the left, panels as cells of a single grid. */
 export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void }) {
   const now = useNow()
-  const offline = useSource().offline
   const [settings, setSettings] = useState(false)
   return (
     <main className="bp">
@@ -39,7 +39,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
           <button type="button" aria-haspopup="dialog" aria-expanded={settings} onClick={() => setSettings(true)}>Settings</button>
         </nav>
         <div className="bp-foot">
-          {offline && <p className="bp-offline" role="status">Offline: sample data. Your changes are saved here and will be sent later.</p>}
+          <DataNote />
           <Greeting />
           <p className="bp-date">{now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</p>
         </div>

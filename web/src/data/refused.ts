@@ -1,0 +1,34 @@
+import type { Mutation, Snapshot } from './types.ts'
+
+/** What a change was meant to do, in a few words. */
+export function describe(m: Mutation, s: Snapshot): string {
+  const named = (list: { id: string; title?: string; text?: string }[], id: string, kind: string) => {
+    const x = list.find(i => i.id === id)
+    return x ? `“${x.title ?? x.text}”` : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} that is gone`
+  }
+  switch (m.type) {
+    case 'assignment.setStatus': return `Mark ${named(s.assignments, m.targetId, 'assignment')} as ${m.status === 'completed' ? 'done' : 'not done'}`
+    case 'exam.setStatus': return `Mark ${named(s.exams, m.targetId, 'exam')} as ${m.status === 'completed' ? 'done' : 'not done'}`
+    case 'todo.setStatus': return `Mark ${named(s.todos, m.targetId, 'task')} as ${m.status === 'completed' ? 'done' : 'not done'}`
+    case 'assignment.reorder': return 'Change the order of your assignments'
+    case 'todo.reorder': return 'Change the order of your tasks'
+    case 'todo.add': return `Add the task “${m.todo.text}”`
+    case 'event.add': return `Add the event “${m.event.title}”`
+    case 'event.delete': return `Delete ${named(s.events, m.targetId, 'event')}`
+    case 'event.update': {
+      const e = named(s.events, m.targetId, 'event'), p = m.patch
+      if (p.title !== undefined) return `Rename ${e} to “${p.title}”`
+      if (p.startsAt !== undefined || p.endsAt !== undefined || p.allDay !== undefined) return `Change the time of ${e}`
+      return p.calendarId !== undefined ? `Move ${e} to another calendar` : `Change the notes of ${e}`
+    }
+  }
+}
+
+/** The API's validation messages ("0/event/startsAt: ...") as one plain sentence. */
+export function plainWhy(why: string[]): string {
+  const all = why.join(' ')
+  if (/date-time|(At|Date)\b[^']*: /.test(all)) return 'A date or time in it isn’t valid.'
+  if (/required property/.test(all)) return 'A part of it is missing.'
+  if (/unexpected|too long|too short|non-empty/.test(all)) return 'Something in it is too long, empty or not expected.'
+  return 'The server didn’t accept what’s in it.'
+}

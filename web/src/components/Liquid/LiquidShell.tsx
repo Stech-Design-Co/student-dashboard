@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useNow, useUi } from '../../data/DataProvider.tsx'
 import { AgendaPanel } from '../Agenda/AgendaPanel.tsx'
 import { CalendarPanel } from '../Calendar/CalendarPanel.tsx'
+import { DataNote } from '../DataNote.tsx'
 import { EmailPanel } from '../Email/EmailPanel.tsx'
 import { Greeting } from '../Greeting.tsx'
 import { AssignmentsPanel } from '../Lists/AssignmentsPanel.tsx'
@@ -26,6 +27,7 @@ export function LiquidShell<T extends string>({ pages, page, shown, leaving, go,
             <Greeting />
             <span className="lq-date">{now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
           </div>
+          <DataNote />
           <div className="hd-r"><SettingsMenu /></div>
         </header>
         {shown === home ? (

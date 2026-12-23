@@ -1,14 +1,25 @@
-import type { DataSource } from '../source.ts'
+import type { DataSource, Offline, Refused } from '../source.ts'
 import type { Mutation, Snapshot } from '../types.ts'
 import { MockSource } from '../mock/source.ts'
 import { appendLog, readLog, watchLog } from '../log.ts'
-import { writeJson } from '../storage.ts'
+import { applyMutation } from '../reduce.ts'
+import { readJson, writeJson } from '../storage.ts'
 
 const OUTBOX_KEY = 'sd.outbox.v1'
-/** Changes the API answered 422 to: kept for a look, never sent again. */
+/** Changes the API answered 422 to, each with its reasons in `why`. Only sent again when asked. */
 const REFUSED_KEY = 'sd.refused.v1'
+/** The last snapshot the API gave, plus every change it took since. Shown while it can't be reached. */
+const LAST_KEY = 'sd.last.v1'
 const RETRY_MS = 30_000
 const TIMEOUT_MS = 8_000
+
+interface Last { at: string; snapshot: Snapshot }
+
+const isSnapshot = (v: unknown): v is Snapshot => {
+  const s = v as Snapshot | null
+  const lists: unknown[] = [s?.assignments, s?.exams, s?.events, s?.todos, s?.calendars]
+  return lists.every(l => Array.isArray(l) && l.every(x => x && typeof x.id === 'string')) && Array.isArray(s?.usage?.windows)
+}
 
 /**
  * Talks to api/app.py. The server applies mutations itself, so:
@@ -17,33 +28,42 @@ const TIMEOUT_MS = 8_000
  *    over load(), so an acknowledged mutation is never applied twice. Re-applying one that
  *    was delivered but whose ack was lost is harmless: the reducer is idempotent and the
  *    server dedupes by `mid` on retry.
- * Nothing here throws into the UI. If the API is down, load() falls back to the mock snapshot.
+ * Nothing here throws into the UI. If the API is down, load() gives the last snapshot it had, or
+ * sample data if there never was one; `offline` says which.
  */
 export class HttpSource implements DataSource {
   readonly name = 'http'
-  offline = false
+  offline: Offline | null = null
   private base = (import.meta.env?.VITE_API_BASE as string | undefined) || '/api'
   private flushing = false
+  private listeners = new Set<() => void>()
+  /** Every change acknowledged since the page opened: a load that was already under way may miss the newest. */
+  private acked: Mutation[] = []
 
   constructor() {
     setInterval(() => { if (navigator.onLine) void this.flush() }, RETRY_MS)
     addEventListener('online', () => void this.flush())
+    addEventListener('storage', e => { if (e.key === REFUSED_KEY) this.tell() })
     void this.flush()
   }
 
   async load(): Promise<Snapshot> {
+    const seen = this.acked.length
     try {
       const res = await fetch(`${this.base}/snapshot`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const snapshot = (await res.json()) as Snapshot
-      const lists = [snapshot?.assignments, snapshot?.exams, snapshot?.events, snapshot?.todos, snapshot?.calendars, snapshot?.usage?.windows]
-      if (!lists.every(Array.isArray)) throw new Error('not a snapshot')
-      this.offline = false
+      const body: unknown = await res.json()
+      if (!isSnapshot(body)) throw new Error('not a snapshot')
+      const snapshot = this.acked.slice(seen).reduce(applyMutation, body)
+      writeJson(LAST_KEY, { at: new Date().toISOString(), snapshot } satisfies Last)
+      this.setOffline(null)
+      if (this.pending().length) void this.flush()
       return snapshot
     } catch (e) {
-      console.warn(`[http source] GET ${this.base}/snapshot failed (${String(e)}); showing mock data instead`)
-      this.offline = true
-      return new MockSource().load()
+      const last = this.last()
+      console.warn(`[http source] GET ${this.base}/snapshot failed (${String(e)}); showing ${last ? `data from ${last.at}` : 'sample data'} instead`)
+      this.setOffline({ since: last?.at ?? null })
+      return last?.snapshot ?? new MockSource().load()
     }
   }
 
@@ -55,16 +75,42 @@ export class HttpSource implements DataSource {
   pending(): Mutation[] { return readLog(OUTBOX_KEY) }
   clear(): void { writeJson(OUTBOX_KEY, []) }
   watch(onChange: (log: Mutation[]) => void): () => void { return watchLog(OUTBOX_KEY, onChange) }
+  subscribe(onChange: () => void): () => void { this.listeners.add(onChange); return () => { this.listeners.delete(onChange) } }
 
-  /** The acknowledged mids, or null if the API refuses the content (a retry can't help). Throws on anything else. */
-  private async post(list: Mutation[]): Promise<string[] | null> {
+  refused(): Refused[] { return (readLog(REFUSED_KEY) as Refused[]).map(m => ({ ...m, why: Array.isArray(m.why) ? m.why.map(String) : [] })) }
+  async retry(mid: string): Promise<void> {
+    const found = this.refused().find(m => m.mid === mid)
+    if (!found) return
+    const { why: _why, ...m } = found; void _why
+    appendLog(OUTBOX_KEY, m as Mutation) // first in, then out: closing the page in between must not lose it
+    this.discard(mid)
+    await this.flush()
+  }
+  discard(mid: string): void { writeJson(REFUSED_KEY, readLog(REFUSED_KEY).filter(m => m.mid !== mid)); this.tell() }
+
+  private tell(): void { for (const f of this.listeners) f() }
+  private setOffline(o: Offline | null): void {
+    if (this.offline?.since === o?.since && !this.offline === !o) return
+    this.offline = o
+    this.tell()
+  }
+  private last(): Last | null {
+    const v = readJson<Last | null>(LAST_KEY, null)
+    return v && !Number.isNaN(Date.parse(v.at)) && isSnapshot(v.snapshot) ? v : null
+  }
+
+  /** The acknowledged mids, or why the API refuses the content (a retry can't help). Throws on anything else. */
+  private async post(list: Mutation[]): Promise<{ acked: string[] } | { why: string[] }> {
     const res = await fetch(`${this.base}/mutations`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(list), signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    if (res.status === 422) return null
+    if (res.status === 422) {
+      const detail = ((await res.json().catch(() => null)) as { detail?: unknown } | null)?.detail
+      return { why: Array.isArray(detail) ? detail.map(String) : [] }
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    return ((await res.json()) as { acknowledged: string[] }).acknowledged
+    return { acked: ((await res.json()) as { acknowledged: string[] }).acknowledged }
   }
 
   /** Reads the outbox again first: this tab or another may have added to it while the request was out. */
@@ -73,26 +119,38 @@ export class HttpSource implements DataSource {
     writeJson(OUTBOX_KEY, readLog(OUTBOX_KEY).filter(m => !gone.has(m.mid)))
   }
 
+  /** The API has these now: they leave the outbox and join the saved copy. */
+  private accept(sent: Mutation[], mids: string[]): void {
+    const done = sent.filter(m => mids.includes(m.mid)), last = this.last()
+    this.acked.push(...done)
+    if (last) writeJson(LAST_KEY, { ...last, snapshot: done.reduce(applyMutation, last.snapshot) } satisfies Last)
+    this.drop(mids)
+  }
+
   private async flush(): Promise<void> {
     if (this.flushing) return
     this.flushing = true
     try {
       for (let sent = this.pending(); sent.length; sent = this.pending()) {
-        const acked = await this.post(sent)
-        if (acked) {
-          this.drop(acked)
-          if (!acked.length) return // nothing taken: wait for the next retry
+        const all = await this.post(sent)
+        if ('acked' in all) {
+          this.accept(sent, all.acked)
+          if (!all.acked.length) return // nothing taken: wait for the next retry
           continue
         }
         // One bad change must not hold up the rest: send them one by one and set aside the refused.
         for (const m of sent) {
           const one = await this.post([m])
-          if (!one) { appendLog(REFUSED_KEY, m); console.warn(`[http source] the API refused a ${m.type}; kept in ${REFUSED_KEY}`) }
+          if ('acked' in one) { this.accept([m], [m.mid]); continue }
+          appendLog(REFUSED_KEY, { ...m, why: one.why } as Refused)
           this.drop([m.mid])
+          console.warn(`[http source] the API refused a ${m.type}; kept in ${REFUSED_KEY}`)
+          this.tell()
         }
       }
     } catch (e) {
       console.warn(`[http source] POST ${this.base}/mutations failed (${String(e)}); ${this.pending().length} queued, retrying`)
+      this.setOffline({ since: this.last()?.at ?? null })
     } finally { this.flushing = false }
   }
 }

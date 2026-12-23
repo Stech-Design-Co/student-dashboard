@@ -218,13 +218,22 @@ app.add_middleware(
 )
 
 
+def explain(e):
+    """The real reason inside a failed oneOf: the errors of the mutation type that was meant."""
+    branches = {}
+    for c in e.context or []:
+        branches.setdefault(c.schema_path[0], []).append(c)
+    meant = [b for b in branches.values() if not any(list(c.path) == ["type"] for c in b)]
+    return [x for c in meant[0] for x in explain(c)] if len(meant) == 1 else [e]
+
+
 async def body_of(request: Request, v: Draft202012Validator):
     """Parsed JSON body, or a 422 JSONResponse listing schema errors."""
     try:
         body = await request.json()
     except ValueError:
         return None, JSONResponse({"detail": ["body is not valid JSON"]}, status_code=422)
-    errs = sorted(f"{'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}"[:300] for e in v.iter_errors(body))
+    errs = sorted(f"{'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}"[:300] for top in v.iter_errors(body) for e in explain(top))
     if errs:
         return None, JSONResponse({"detail": errs[:10]}, status_code=422)
     return body, None

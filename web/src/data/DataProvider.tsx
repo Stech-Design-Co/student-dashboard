@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DataSource } from './source.ts'
 import type { Mutation, MutationInput, Snapshot } from './types.ts'
 import { applyMutation } from './reduce.ts'
 import { calendarItems, type CalendarItem } from './derive.ts'
 import { readJson, uid, writeJson } from './storage.ts'
 import { BlueprintBoot } from '../components/Blueprint/BlueprintBoot.tsx'
+import { LoadError } from '../components/LoadError.tsx'
 
 export type UsageStyle = 'bars' | 'gauge' | 'rings'
 /** Saved share (15–85) of the panel above each column's drag handle; null = layout default. */
@@ -26,6 +27,8 @@ export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accen
 export interface BlueprintSettings { mode: 'dark' | 'light' }
 export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null; trayTopSplit: number | null }
+/** While the API can't be reached: how often to look whether it's back. */
+const BACK_MS = 15_000
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
@@ -120,8 +123,32 @@ export function DataProvider({ source, children }: { source: DataSource; childre
   const [ui, setUi] = useState<UiPrefs>(loadUi)
 
   const [failed, setFailed] = useState(false)
-  const load = useCallback(() => { setFailed(false); source.load().then(setBase, () => setFailed(true)) }, [source])
-  useEffect(load, [load])
+  const [changed, bump] = useState(0) // the source's offline or refused() changed
+  const logNow = useRef(log); logNow.current = log
+  /** quiet: only look whether the API is back; until it is, what's on screen stays. */
+  const load = useCallback((quiet = false) => {
+    if (!quiet) setFailed(false)
+    // The new base includes every change sent before now. Fold only the ones still waiting, and any made from here on.
+    const waiting = new Set(source.pending().map(m => m.mid)), sent = new Set(logNow.current.map(m => m.mid).filter(id => !waiting.has(id)))
+    source.load().then(s => {
+      if (quiet && source.offline) return
+      setBase(s); setLog(l => l.filter(m => !sent.has(m.mid)))
+    }, () => { if (!quiet) setFailed(true) })
+  }, [source])
+  useEffect(() => load(), [load])
+  useEffect(() => source.subscribe(() => {
+    bump(n => n + 1)
+    // A refused change leaves the screen; one that's tried again comes back.
+    const out = new Set(source.refused().map(m => m.mid)), back = source.pending()
+    setLog(l => { const have = new Set(l.map(m => m.mid)); return [...l.filter(m => !out.has(m.mid)), ...back.filter(m => !have.has(m.mid))] })
+  }), [source])
+  const offline = source.offline
+  useEffect(() => {
+    if (!offline) return
+    const look = () => load(true), t = setInterval(look, BACK_MS)
+    addEventListener('online', look)
+    return () => { clearInterval(t); removeEventListener('online', look) }
+  }, [offline, load])
   // Changes made in another tab: add the ones this tab doesn't have.
   useEffect(() => source.watch(more => setLog(l => {
     const have = new Set(l.map(m => m.mid)), fresh = more.filter(m => !have.has(m.mid))
@@ -159,9 +186,9 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setNowLine: nowLine => setUi(u => ({ ...u, nowLine })),
     setSplit: (k, n) => setUi(u => ({ ...u, [k]: n })),
     setUsageThresholds: (usageWarn, usageCrit) => setUi(u => ({ ...u, usageWarn, usageCrit })),
-  }), [snapshot, source, dispatch, now, ui])
+  }), [snapshot, source, dispatch, now, ui, changed]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!value) return ui.theme === 'blueprint' ? <BlueprintBoot mode={ui.themes.blueprint.mode} failed={failed} onRetry={load} /> : null
+  if (!value) return ui.theme === 'blueprint' ? <BlueprintBoot mode={ui.themes.blueprint.mode} failed={failed} onRetry={() => load()} /> : failed ? <LoadError ui={ui} onRetry={() => load()} /> : null
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>
 }
 

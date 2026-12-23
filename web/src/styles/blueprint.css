@@ -89,7 +89,6 @@ html[data-theme="blueprint"] {
   .bp-foot { margin-top: auto; padding: 1.6rem 0.8rem 0; }
   .bp-foot .greeting { font-size: 1.6rem; font-weight: 500; letter-spacing: -0.01em; }
   .bp-date { margin: 0.4rem 0 0; font-family: var(--mono); font-size: 1.2rem; color: var(--text-2); }
-  .bp-offline { margin: 0 0 1.6rem; padding-left: 1rem; border-left: 2px solid var(--line-3); font-size: 1.2rem; line-height: 1.45; color: var(--text-2); }
 
   /* ---- Type ----------------------------------------------------------------------------- */
   .h, .cp-kind, .dow, .mini-dow, .tl { font-family: var(--mono); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }

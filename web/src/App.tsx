@@ -13,15 +13,14 @@ import { LiquidShell } from './components/Liquid/LiquidShell.tsx'
 import '@fontsource-variable/inter/opsz.css'
 import './styles/liquid.css'
 import { BlueprintShell } from './components/Blueprint/BlueprintShell.tsx'
-import { applyBlueprint } from './components/Blueprint/BlueprintBoot.tsx'
 import './styles/blueprint.css'
-import { accentHex, liquidAccentOf, paneCss, paneOpacity, surfaceOf } from './components/Settings/themes.ts'
+import { applyTheme } from './components/Settings/applyTheme.ts'
+import { DataNote } from './components/DataNote.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { Segmented } from './components/Segmented.tsx'
 import { ChecklistIcon, HomeIcon, MailIcon, PlannerIcon } from './components/icons.tsx'
 
 export type Page = 'home' | 'assignments' | 'emails' | 'planner'
-const EDGES = { compact: '1.2rem', comfortable: '3rem', roomy: '5rem' }
 
 const PAGES = [
   { id: 'home' as const, icon: <HomeIcon />, ariaLabel: 'Home' },
@@ -54,38 +53,14 @@ export function App() {
   const t = ui.themes.atrium
   const lq = ui.themes.liquid
   const paneLevel = t.paneLevel[t.pane]
-  useEffect(() => {
-    const root = document.documentElement
-    if (ui.theme === 'blueprint') { applyBlueprint(ui.themes.blueprint.mode); return }
-    root.dataset.theme = ui.theme
-    delete root.dataset.mode
-    if (ui.theme === 'liquid') {
-      const surface = surfaceOf(lq.surface), accent = liquidAccentOf(lq.accent)
-      delete root.dataset.backdrop
-      for (const p of ['--pane', '--pane-overlay', '--gi']) root.style.removeProperty(p)
-      root.style.setProperty('--accent', accent.hex)
-      root.style.setProperty('--accent-ink', accent.ink)
-      root.style.setProperty('--lq-base', surface.base)
-      root.style.setProperty('--lq-tray', surface.tray)
-      root.style.setProperty('--g', String(lq.glass / 100))
-      root.style.setProperty('--edge', EDGES[lq.edges] ?? EDGES.comfortable)
-      return
-    }
-    for (const p of ['--accent-ink', '--lq-base', '--lq-tray', '--g', '--edge']) root.style.removeProperty(p)
-    document.documentElement.dataset.backdrop = t.backdrop
-    document.documentElement.style.setProperty('--accent', accentHex(ui.accent))
-    document.documentElement.style.setProperty('--pane', paneCss(t.pane, paneLevel))
-    // Overlays sit over the panes' blur, so they darken as opacity rises above the default and stay readable.
-    const veil = Math.max(0, paneOpacity(t.pane, paneLevel) - paneOpacity(t.pane)) / (100 - paneOpacity(t.pane)) * 85
-    document.documentElement.style.setProperty('--pane-overlay', `color-mix(in srgb, rgb(6, 8, 14) ${veil}%, ${paneCss(t.pane)})`)
-    document.documentElement.style.setProperty('--gi', String(t.intensity / 100))
-  }, [ui.theme, t.backdrop, ui.accent, t.pane, paneLevel, t.intensity, lq.surface, lq.accent, lq.glass, lq.edges, ui.themes.blueprint.mode])
+  useEffect(() => applyTheme(ui), [ui.theme, t.backdrop, ui.accent, t.pane, paneLevel, t.intensity, lq.surface, lq.accent, lq.glass, lq.edges, ui.themes.blueprint.mode]) // eslint-disable-line react-hooks/exhaustive-deps
   if (ui.theme === 'liquid') return <LiquidShell pages={LIQUID_PAGES} page={page} shown={shown} leaving={leaving} go={go} home="home" />
   if (ui.theme === 'blueprint') return <BlueprintShell page={page} go={go} />
   return (
     <main className="app">
       <header className="hd">
         <Greeting />
+        <DataNote />
         <div className="hd-r">
           <Segmented ariaLabel="Page" value={page} onChange={go} options={PAGES} />
           <span className="hd-sep" aria-hidden="true" />

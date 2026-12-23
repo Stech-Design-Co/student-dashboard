@@ -103,10 +103,99 @@ test('outbox: kept while the API is down; changes made during a send go out righ
   assert.deepEqual(sent, [['m1', 'm2', 'm3'], ['m4']]); assert.deepEqual(mids(s), [])
 })
 
-test('load: anything that is not a snapshot falls back to sample data and says so', async () => {
+const LAST = 'sd.last.v1'
+const real = async (title = 'Real class') => { const s = await new MockSource().load(); return { ...s, events: [{ ...s.events[0], id: 'real', title }], todos: [] } }
+/** A fake API: holds a snapshot, applies what it's sent, refuses the mids in `no`. */
+const api = (snapshot, no = {}) => {
+  const st = { snapshot, down: false }
+  globalThis.fetch = async (url, o) => {
+    if (st.down) throw new Error('down')
+    if (!o?.body) return reply(200, structuredClone(st.snapshot))
+    const list = JSON.parse(o.body), bad = list.find(m => no[m.mid])
+    if (bad) return reply(422, { detail: no[bad.mid] })
+    st.snapshot = list.reduce(applyMutation, st.snapshot)
+    return reply(200, { acknowledged: list.map(m => m.mid) })
+  }
+  return st
+}
+
+test('load: an answer that is not a snapshot, with nothing saved: sample data, and says so', async () => {
   for (const body of [{}, null, { assignments: [] }]) {
     globalThis.fetch = async () => reply(200, body)
     const s = new HttpSource(); const snap = await s.load()
-    assert.ok(snap.assignments.length && s.offline)
+    assert.ok(snap.assignments.length); assert.deepEqual(s.offline, { since: null })
   }
+})
+
+test('API down at load: the last real data, with its age, including changes sent since', async () => {
+  const server = api(await real())
+  const first = new HttpSource(); await first.load(); assert.equal(first.offline, null)
+  await first.commit(todo(1)); assert.deepEqual(mids(first), [])
+  server.down = true
+  const s = new HttpSource(), snap = await s.load()
+  assert.deepEqual(snap.events.map(e => e.title), ['Real class'])
+  assert.deepEqual(snap.todos.map(t => t.id), ['t1'])
+  assert.ok(Math.abs(Date.now() - Date.parse(s.offline.since)) < 5000)
+})
+
+test('API back: newest data, nothing made in between is lost', async () => {
+  const server = api(await real()); await new HttpSource().load(); server.down = true
+  const s = new HttpSource(); await s.load(); await s.commit(todo(1)); assert.deepEqual(mids(s), ['m1'])
+  server.down = false; server.snapshot = await real('Changed meanwhile')
+  let told = 0; s.subscribe(() => told++)
+  const snap = await s.load(); await settle()
+  assert.equal(snap.events[0].title, 'Changed meanwhile'); assert.equal(s.offline, null); assert.ok(told)
+  assert.deepEqual(server.snapshot.todos.map(t => t.id), ['t1']); assert.deepEqual(mids(s), [])
+})
+
+test('a change the API took while the page was loading is in the saved copy', async () => {
+  const server = api(await real()), fast = globalThis.fetch
+  globalThis.fetch = async (u, o) => { const r = await fast(u, o); if (!o?.body) await new Promise(f => setTimeout(f, 20)); return r }
+  const s = new HttpSource(), loading = s.load(); await s.commit(todo(1)); await loading
+  server.down = true
+  assert.deepEqual((await new HttpSource().load()).todos.map(t => t.id), ['t1'])
+})
+
+test('a damaged saved copy is not shown', async () => {
+  for (const raw of ['{oops', '5', '{"at":"x","snapshot":{}}', JSON.stringify({ at, snapshot: { ...(await real()), events: [null] } })]) {
+    disk.clear(); disk.set(LAST, raw); globalThis.fetch = async () => { throw new Error('down') }
+    const s = new HttpSource(); assert.ok((await s.load()).assignments.length); assert.deepEqual(s.offline, { since: null })
+  }
+})
+
+test('the API stops answering after the page loaded: says so', async () => {
+  const server = api(await real()), s = new HttpSource(); await s.load(); server.down = true
+  await s.commit(todo(1)); assert.ok(s.offline?.since)
+})
+
+test('refused changes: kept with the reason, tried again, discarded', async () => {
+  const no = { m1: ['0/todo/text: too long'], m2: ['x'] }
+  api(await real(), no)
+  const s = new HttpSource(); await s.load(); let told = 0; s.subscribe(() => told++)
+  await s.commit(todo(1)); await s.commit(todo(2)); assert.ok(told)
+  assert.deepEqual(s.refused().map(r => [r.mid, r.why]), [['m1', ['0/todo/text: too long']], ['m2', ['x']]])
+  await s.retry('m1'); assert.deepEqual(s.refused().map(r => r.mid).sort(), ['m1', 'm2']) // still refused, still there
+  delete no.m1
+  await s.retry('m1'); assert.deepEqual(s.refused().map(r => r.mid), ['m2']); assert.deepEqual(mids(s), [])
+  s.discard('m2'); assert.deepEqual(s.refused(), [])
+  disk.set('sd.refused.v1', JSON.stringify([todo(3)])) // from before reasons were kept
+  assert.deepEqual(s.refused().map(r => [r.mid, r.why]), [['m3', []]])
+})
+
+test('trying a refused change again while the API is down keeps it', async () => {
+  const no = { m1: ['x'] }, server = api(await real(), no), s = new HttpSource()
+  await s.commit(todo(1)); server.down = true; await s.retry('m1')
+  assert.deepEqual([...mids(s), ...s.refused().map(r => r.mid)], ['m1'])
+})
+
+test('refused changes in plain words', async () => {
+  const { describe, plainWhy } = await import('../src/data/refused.ts')
+  const snap = await real(), up = patch => ({ mid: 'x', at, type: 'event.update', targetId: 'real', patch })
+  assert.equal(describe(todo(1), snap), 'Add the task “Task 1”')
+  assert.equal(describe(up({ title: 'Gym' }), snap), 'Rename “Real class” to “Gym”')
+  assert.equal(describe(up({ startsAt: at }), snap), 'Change the time of “Real class”')
+  assert.equal(describe({ mid: 'x', at, type: 'event.delete', targetId: 'gone' }, snap), 'Delete an event that is gone')
+  assert.equal(plainWhy(["0/event/startsAt: 'soon' is not a 'date-time'"]), 'A date or time in it isn’t valid.')
+  assert.equal(plainWhy(["0/todo: 'createdAt' is a required property"]), 'A part of it is missing.')
+  assert.equal(plainWhy([]), 'The server didn’t accept what’s in it.')
 })

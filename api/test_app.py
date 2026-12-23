@@ -44,6 +44,12 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.http.post("/mutations", content="{oops").status_code, 422)
         self.assertEqual(self.texts(), before)
 
+    def test_a_refusal_names_the_field(self):
+        bad = todo(1)
+        bad["todo"]["createdAt"] = "soon"
+        self.assertEqual(self.http.post("/mutations", json=[bad]).json()["detail"], ["0/todo/createdAt: 'soon' is not a 'date-time'"])
+        self.assertIn("nope", self.http.post("/mutations", json=[{"mid": "x", "at": AT, "type": "nope"}]).json()["detail"][0])
+
     def test_damaged_state_goes_back_one_save(self):
         self.http.post("/mutations", json=[todo(1)])
         self.http.post("/mutations", json=[todo(2)])

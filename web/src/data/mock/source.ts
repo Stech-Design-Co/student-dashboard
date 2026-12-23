@@ -1,4 +1,4 @@
-import type { DataSource } from '../source.ts'
+import type { DataSource, Refused } from '../source.ts'
 import type { Mutation, Snapshot } from '../types.ts'
 import { makeSnapshot } from './fixtures.ts'
 import { withState } from './states.ts'
@@ -11,6 +11,7 @@ const LOG_KEY = 'sd.mutations.v1'
  *  `?state=empty|busy|loading|error` shows that state. */
 export class MockSource implements DataSource {
   readonly name = 'mock'
+  readonly offline = null
 
   async load(): Promise<Snapshot> {
     const q = new URLSearchParams(location.search)
@@ -29,5 +30,10 @@ export class MockSource implements DataSource {
   async commit(m: Mutation): Promise<void> { appendLog(LOG_KEY, m) }
   pending(): Mutation[] { return readLog(LOG_KEY) }
   clear(): void { writeJson(LOG_KEY, []) }
+  // Nothing to reach, so nothing to refuse.
+  refused(): Refused[] { return [] }
+  async retry(): Promise<void> {}
+  discard(): void {}
+  subscribe(): () => void { return () => {} }
   watch(onChange: (log: Mutation[]) => void): () => void { return watchLog(LOG_KEY, onChange) }
 }
