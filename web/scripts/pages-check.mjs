@@ -91,6 +91,14 @@ const CHECKS = {
     await go('emails'); await p.waitForTimeout(500); ok(await twice(p.getByLabel('Snooze Send Priya the lab data'), 150) === 0 && await p.getByText('Cancel').count() === 1, 'a double-click on Snooze only opens the choices')
     void text; ok(!errors.length, errors.join()); await ctx.close()
   },
+  async agenda(theme, ok) {
+    const { ctx, p, errors, go, text } = await open(theme, 'planner'), home = async () => { await p.locator('nav[aria-label="Pages"] button, [aria-label="Page"] button').first().click(); await p.locator('.agenda-panel').waitFor(); await p.waitForTimeout(500) }
+    const same = async when => { const plan = await text('.pl-zone:not(.later) .t1'); await home(); const agenda = await text('.agenda-panel .ag-title'); ok(plan.length > 0 && String(plan) === String(agenda), `${when}: planner ${plan}, agenda ${agenda}`) }
+    await same('as it opens'); await go('planner')
+    await p.getByLabel('Plan Laundry for today').click(); await p.getByLabel(/^Move Lab report, use/).focus(); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(500); await same('added and moved')
+    const n = await p.locator('.ag').count(); await p.locator('.cb', { hasText: 'Laundry' }).click(); await p.waitForTimeout(900); ok(await p.locator('.ag').count() === n - 1, 'ticked on Home, gone from the agenda')
+    ok(!errors.length, errors.join()); await ctx.close()
+  },
   async nextday(theme, ok) {
     const { ctx, p, go, text } = await open(theme, 'planner')
     await p.getByLabel('Plan Laundry for today').click(); await p.waitForTimeout(300)
