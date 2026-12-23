@@ -99,6 +99,18 @@ const CHECKS = {
     const n = await p.locator('.ag').count(); await p.locator('.cb', { hasText: 'Laundry' }).click(); await p.waitForTimeout(900); ok(await p.locator('.ag').count() === n - 1, 'ticked on Home, gone from the agenda')
     ok(!errors.length, errors.join()); await ctx.close()
   },
+  async type(theme, ok) {
+    const { ctx, p, errors, text, shot } = await open(theme, 'planner'), field = p.getByLabel('Add a to-do for today'), n = (await lists(p)).today.length
+    const titles = () => text('.pl-zone:not(.later) li .t1'), saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('sd.mutations.v1') ?? '[]').length)
+    await field.fill('   '); await field.press('Enter'); ok(await saved() === 0, 'nothing typed, nothing added')
+    await field.fill('  Buy graph paper '); await field.press('Enter'); await p.waitForTimeout(400)
+    ok((await titles()).at(-1) === 'Buy graph paper' && await field.inputValue() === '' && await field.evaluate(e => e === document.activeElement), `added at the end, ready for the next: ${await titles()}`)
+    await field.fill('Call the lab'); await p.getByRole('button', { name: 'Add to-do for today' }).click(); await p.waitForTimeout(400)
+    ok((await lists(p)).today.length === n + 2 && (await titles()).at(-1) === 'Call the lab', 'the button adds too'); await shot(`planner-typed-${theme}`)
+    await p.reload(); await p.locator('.greeting').waitFor(); await p.waitForTimeout(500)
+    ok(await p.locator('.cb', { hasText: 'Buy graph paper' }).count() === 1 && /Buy graph paper/.test(String(await text('.agenda-panel'))), 'kept, and in Home’s to-dos and agenda')
+    ok(!errors.length, errors.join()); await ctx.close()
+  },
   async nextday(theme, ok) {
     const { ctx, p, go, text } = await open(theme, 'planner')
     await p.getByLabel('Plan Laundry for today').click(); await p.waitForTimeout(300)
@@ -142,7 +154,7 @@ const CHECKS = {
 /** Nothing may stick out sideways, whatever is in it. */
 async function look(theme, page, state, size, ok) {
   const { ctx, p, errors, shot } = await open(theme, page, state, size)
-  const wide = await p.evaluate(() => { const out = []; if (document.documentElement.scrollWidth > innerWidth) out.push('the page'); for (const e of document.querySelectorAll('.pg *')) { const b = e.getBoundingClientRect(); if (b.width && !e.closest('.sr-only') && (b.right > innerWidth + 1 || (/auto|hidden/.test(getComputedStyle(e).overflowY) && e.scrollWidth > e.clientWidth + 1 && !e.matches('span,input')))) out.push(`${e.tagName}.${e.className}`) } return [...new Set(out)].slice(0, 4) })
+  const wide = await p.evaluate(() => { const out = []; if (document.documentElement.scrollWidth > innerWidth) out.push('the page'); for (const e of document.querySelectorAll('.pg *')) { const b = e.getBoundingClientRect(); if (b.width && !e.closest('.sr-only') && getComputedStyle(e).clipPath !== 'inset(50%)' && (b.right > innerWidth + 1 || (/auto|hidden/.test(getComputedStyle(e).overflowY) && e.scrollWidth > e.clientWidth + 1 && !e.matches('span,input')))) out.push(`${e.tagName}.${e.className}`) } return [...new Set(out)].slice(0, 4) })
   ok(!wide.length, `sticks out: ${wide}`)
   await shot(`${page}-${state || 'sample'}-${size}-${theme}`)
   ok(!errors.length, errors.join()); await ctx.close()

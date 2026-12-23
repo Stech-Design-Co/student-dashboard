@@ -280,5 +280,6 @@ Shared by all themes; `web/src/components/Pages/pages.css`. First versions, Sid 
 - Rows are the lists' own rows: due tag that is also the tick, title, then details. Without a due date the tag is an empty box; where nothing can be ticked there is no box.
 - The main list is on the left and wider, what feeds it on the right. In Liquid the right one is the floating tray; in Blueprint both are cells.
 - Row buttons (`.act`) are quiet and always visible, so they work by touch and keyboard. "In your plan" is an outline and a check, never a filled button.
+- Under Today is a field for a new to-do: Enter adds it at the end of today, and it is an ordinary to-do on Home too.
 - The planner says where something came from ("from yesterday") in plain grey. Nothing there turns red because a day passed; only a real due date has a colour.
 - From 1101px, Assignments shows class and due time in columns of their own.

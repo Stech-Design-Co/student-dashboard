@@ -1,12 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useMemo, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { dueClass, dueDays, dueTag } from '../../data/derive.ts'
 import { dayKey, fmtMinutes, planView, type Kind, type Planned, type Task } from '../../data/plan.ts'
+import { uid } from '../../data/storage.ts'
 import type { Ref } from '../../data/types.ts'
 import { Close, Grip, Plus } from '../icons.tsx'
 import { Panel } from '../Panel.tsx'
-import { Segmented } from '../Segmented.tsx'
+import { IconButton, Segmented } from '../Segmented.tsx'
 import { DoneSection } from '../Lists/DoneSection.tsx'
 import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
@@ -35,6 +36,7 @@ export function PlannerPage() {
   const [said, setSaid] = useState('')
   const [kind, setKind] = useState<Kind | 'all'>('all')
   const [q, setQ] = useState('')
+  const [draft, setDraft] = useState(''), field = useRef<HTMLInputElement>(null)
   const dep = useReorderKey(view.today.map(t => t.ref)), depLater = useReorderKey(view.later.map(t => t.ref))
 
   const everything = [...view.today, ...view.later, ...view.done, ...view.pick]
@@ -57,6 +59,14 @@ export function PlannerPage() {
     if (list !== 'pick') dispatch({ type: 'plan.put', ref, day: dayKey(now, list === 'today' ? 0 : 1), before })
     else if (!view.pick.some(t => t.ref === ref)) dispatch({ type: 'plan.remove', ref })
     setSaid(`${nameOf(ref)}: ${list === 'pick' ? 'out of the plan' : list === 'today' ? 'planned for today' : 'moved to tomorrow'}`)
+  }
+
+  /** A new to-do, straight into today. It's an ordinary to-do, so Home has it too. */
+  const add = () => {
+    const text = draft.trim(), id = uid(); if (!text) return
+    dispatch({ type: 'todo.add', todo: { id, text, status: 'todo', completedAt: null, sortOrder: 0, createdAt: new Date().toISOString(), source: 'manual' } })
+    dispatch({ type: 'plan.put', ref: `todo:${id}`, day: dayKey(now), before: null })
+    setDraft(''); setSaid(`${text}: planned for today`); field.current?.focus()
   }
 
   // Dragging. The lists listen, not the rows, so the space under a list counts as its end.
@@ -144,6 +154,14 @@ export function PlannerPage() {
           <DoneSection count={view.done.length} open={ui.doneOpen.planner} onToggle={() => setDoneOpen('planner', !ui.doneOpen.planner)}>
             {view.done.map(t => <li key={t.ref} data-row={t.ref} className="row"><span className="gs" aria-hidden="true" />{tick(t, <><span className="t1">{taskName(t)}</span><span className="t2">{taskInfo(t, now)}</span></>)}</li>)}
           </DoneSection>
+        </div>
+        <div className="add">
+          <label htmlFor="plan-task">Add a to-do for today</label>
+          <div className="fields">
+            <input id="plan-task" ref={field} type="text" className="gi" placeholder="New to-do for today" value={draft}
+              onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) add() }} />
+            <IconButton label="Add to-do for today" accent onClick={add}><Plus /></IconButton>
+          </div>
         </div>
       </Panel>
       <Panel title="Pick from" grow className="pg-side">
