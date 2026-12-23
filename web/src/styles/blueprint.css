@@ -64,15 +64,30 @@ html[data-theme="blueprint"] {
   .bp-x.x-tr, .bp-x.x-br { right: var(--gutter); }
 
   /* The gaps are the lines: a 1px gap over the line colour, each cell painted with the ground. */
-  .bp-grid { min-width: 0; min-height: 0; display: grid; gap: 1px; background: var(--line);
-    grid-template: "assignments calendar emails" minmax(0, 1fr) "assignments calendar emails" minmax(0, 1fr) "exams calendar usage" minmax(0, 1fr) "todo calendar agenda" minmax(0, 1fr) / minmax(0, 1.2fr) minmax(0, 2fr) minmax(0, 1.1fr); }
+  .bp-grid { min-width: 0; min-height: 0; display: grid; gap: 1px; background: var(--line); }
+  .bp-panes, .bp-col { display: flex; gap: 1px; min-width: 0; min-height: 0; background: var(--line); }
+  .bp-col { flex-direction: column; }
+  /* Each pane's share is its flex-grow (BlueprintPanes.tsx). The minimum keeps a heading and a row or two in view. */
+  .bp-panes > *, .bp-col > * { flex: 1 1 0; }
+  .bp-panes > .bp-col { min-width: 30rem; }
+  .bp-panes > .calendar { min-width: 46rem; }
+  .bp-col > .bp-c { min-height: 16rem; }
+  /* The handle is the line itself: 9px to grab, over a line that lights up. Its margins cancel its size and one of the two gaps. */
+  .bp-grid .splitter { flex: none; height: 9px; margin: -5px 0; }
+  .bp-grid .splitter.sideways { width: 9px; height: auto; margin: 0 -5px; cursor: col-resize; }
+  .bp-grid .splitter::after { inset: 4px 0; width: auto; height: auto; margin: 0; border-radius: 0; }
+  .bp-grid .splitter.sideways::after { inset: 0 4px; }
+  .bp-grid .splitter:hover::after { opacity: 1; transition-delay: 0.08s; }
+  .bp-grid .splitter:is(.dragging, :focus-visible)::after { opacity: 1; transition-delay: 0s; }
+  .bp-grid .splitter:focus-visible::after { inset: 3px 0; }
+  .bp-grid .splitter.sideways:focus-visible::after { inset: 0 3px; }
   .bp-c { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
-  .bp-c.assignments { grid-area: assignments; } .bp-c.exams { grid-area: exams; } .bp-c.todo { grid-area: todo; }
-  .bp-c.calendar { grid-area: calendar; } .bp-c.emails { grid-area: emails; } .bp-c.usage { grid-area: usage; } .bp-c.agenda { grid-area: agenda; }
   .bp-c > .gl { flex: 1 1 0; background: none; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 1.8rem 2rem 1.4rem; }
 
   .bp-msg { grid-column: 2; align-self: start; padding: 1.8rem 2rem; font-size: 1.4rem; color: var(--text-2); }
   .bp-msg p { margin: 0 0 1.6rem; }
+  .bp-loading { display: flex; min-width: 0; min-height: 0; }
+  .bp-loading > .bp-panes { flex: 1; }
   .bp-loading .bp-c { padding: 5.4rem 2rem; gap: 1.2rem; }
   .bp-loading i { height: 1.2rem; width: 80%; background: var(--glass-2); animation: bp-pulse 1.4s ease-in-out infinite alternate; }
   .bp-loading i:nth-child(odd) { width: 95%; }
@@ -225,8 +240,11 @@ html[data-theme="blueprint"] {
     font-size: 9px;
     .bp { --side: 16rem; height: auto; min-height: 100dvh; }
     .bp-side { position: sticky; top: 0; height: calc(100dvh - 2 * var(--gutter)); }
-    .bp-grid { grid-template: none; align-content: start; }
-    .bp-c { grid-area: auto !important; }
+    .bp-grid { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); }
+    .bp-col { display: contents; }
+    .bp-grid .splitter { display: none; }
+    .bp-panes > .calendar { min-width: 0; }
+    .bp-col > .bp-c { min-height: 0; }
     .bp-c > .gl { flex: none; }
     .bp-c .list-scroll { max-height: 44rem; }
     .bp-c.calendar .wk-view { flex: none; height: 60rem; }

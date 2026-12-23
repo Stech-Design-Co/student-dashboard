@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Page } from '../../App.tsx'
-import { useNow } from '../../data/DataProvider.tsx'
+import { useNow, useUi } from '../../data/DataProvider.tsx'
 import { AgendaPanel } from '../Agenda/AgendaPanel.tsx'
 import { CalendarPanel } from '../Calendar/CalendarPanel.tsx'
 import { DataNote } from '../DataNote.tsx'
@@ -12,6 +12,7 @@ import { TodoPanel } from '../Lists/TodoPanel.tsx'
 import { PageBody } from '../Pages/PageBody.tsx'
 import { UsagePanel } from '../Usage/UsagePanel.tsx'
 import { BlueprintFrame } from './BlueprintBoot.tsx'
+import { BlueprintPanes, type CellId } from './BlueprintPanes.tsx'
 import { BlueprintSettings } from './BlueprintSettings.tsx'
 import { BlueprintTip } from './BlueprintTip.tsx'
 
@@ -22,9 +23,15 @@ const PAGES: { id: Page; name: string }[] = [
   { id: 'planner', name: 'Planner' },
 ]
 
+const CELLS: Record<CellId, ReactNode> = {
+  assignments: <AssignmentsPanel />, exams: <ExamsPanel />, todo: <TodoPanel />, calendar: <CalendarPanel />,
+  emails: <EmailPanel />, usage: <UsagePanel />, agenda: <AgendaPanel />,
+}
+
 /** Blueprint's layout (design/wireframes/blueprint.html): one ruled frame, text nav on the left, panels as cells of a single grid. */
 export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void }) {
   const now = useNow()
+  const { ui, setBlueprint } = useUi()
   const [settings, setSettings] = useState(false)
   return (
     <main className="bp">
@@ -46,15 +53,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         </div>
       </aside>
       {page === 'home' ? (
-        <div className="bp-grid">
-          <div className="bp-c assignments"><AssignmentsPanel /></div>
-          <div className="bp-c exams"><ExamsPanel /></div>
-          <div className="bp-c todo"><TodoPanel /></div>
-          <div className="bp-c calendar"><CalendarPanel /></div>
-          <div className="bp-c emails"><EmailPanel /></div>
-          <div className="bp-c usage"><UsagePanel /></div>
-          <div className="bp-c agenda"><AgendaPanel /></div>
-        </div>
+        <BlueprintPanes panes={ui.themes.blueprint.panes} cell={c => CELLS[c]} onPanes={panes => setBlueprint({ panes })} />
       ) : <PageBody page={page} className="bp-grid" />}
       <BlueprintSettings open={settings} onClose={() => setSettings(false)} />
       <BlueprintTip />

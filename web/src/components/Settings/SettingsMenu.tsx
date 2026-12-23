@@ -138,6 +138,9 @@ function BlueprintAppearance() {
           <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
             options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
         </Row>
+        <Row label="Pane sizes">
+          <button type="button" className="gb cp-btn" disabled={!Object.keys(ui.themes.blueprint.panes).length} onClick={() => setBlueprint({ panes: {} })}>Reset</button>
+        </Row>
       </div>
     </>
   )

@@ -154,9 +154,78 @@ async function behaviour() {
   if (bad.length) { failures.push('behaviour'); console.log(`FAIL behaviour\n     ${bad.join('\n     ')}`) } else console.log('behaviour ok')
   await ctx.close()
 }
-if (!only || only === 'behaviour') await behaviour()
+// The lines between Home's panes: mouse, keyboard, memory, reset, and how far they can go.
+async function panes(only) {
+  const ctx = await browser.newContext({ viewport: { width: 1707, height: 903 } }), p = await ctx.newPage(), bad = [], ok = (v, what) => { if (!v) bad.push(what) }
+  p.on('pageerror', e => bad.push(e.message)); p.setDefaultTimeout(6000)
+  await p.addInitScript(() => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })) })
+  const sizes = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.bp-panes .bp-c')].map(c => { const b = c.getBoundingClientRect(); return [c.className.slice(5), [Math.round(b.width), Math.round(b.height)]] })))
+  const near = (a, b, d = 2) => Object.keys(a).every(k => a[k].every((n, i) => Math.abs(n - b[k][i]) <= d))
+  const drag = async (name, dx, dy) => { const b = await p.getByRole('separator', { name }).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 3; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx / 2, y + dy / 2); await p.mouse.move(x + dx, y + dy); await p.mouse.up(); await p.waitForTimeout(150) }
+  const fits = async what => {
+    const r = await p.evaluate(() => {
+      const out = [], slot = document.querySelector('.calsel').getBoundingClientRect(), pin = document.querySelector('.calsel-layer').getBoundingClientRect()
+      if (Math.abs(slot.top - pin.top) + Math.abs(slot.right - pin.right) > 2) out.push('calendars button is off its slot')
+      if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) out.push('the page scrolls')
+      const frame = document.querySelector('.bp-panes').getBoundingClientRect()
+      for (const c of document.querySelectorAll('.bp-panes .bp-c')) {
+        const b = c.getBoundingClientRect()
+        if (b.right > frame.right + 1 || b.bottom > frame.bottom + 1) out.push(`${c.className} leaves the frame`)
+        if (c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1) out.push(`${c.className} overflows (${c.scrollWidth - c.clientWidth}, ${c.scrollHeight - c.clientHeight})`)
+      }
+      return out
+    })
+    ok(!r.length, `${what}: ${r.join('; ')}`)
+  }
+  const far = async ([w, h]) => {
+    await p.setViewportSize({ width: w, height: h }); await p.goto(`${base}?state=busy`, { waitUntil: 'networkidle' })
+    const names = await p.getByRole('separator').evaluateAll(l => l.map(e => e.ariaLabel))
+    for (const by of [-3000, 3000]) { for (const n of names) { await drag(n, /column/.test(n) ? by : 0, /column/.test(n) ? 0 : by); await fits(`${w}x${h}, ${n} ${by}`) } await p.screenshot({ path: path.join(out, `panes-${w}-${by}.png`) }) }
+    await p.setViewportSize({ width: 1101, height: 560 }); await p.waitForTimeout(300); await fits('then shrunk to 1101x560')
+  }
+  if (only) { try { await far(only) } catch (e) { bad.push(e.message.split('\n')[0]) } await ctx.close(); return bad }
+  // As far as they go, in the smallest windows that still show columns, with crowded lists.
+  const others = [[1366, 650], [1101, 560], [2560, 1277]].map(s => panes(s))
+  try {
+    await p.goto(base, { waitUntil: 'networkidle' })
+    const first = await sizes(), names = await p.getByRole('separator').evaluateAll(l => l.map(e => e.ariaLabel))
+    ok(names.length === 6, `six lines to drag: ${names}`)
+    const pairs = { 'Resize assignments and exams': ['assignments', 'exams', 0, 60], 'Resize exams and to-do': ['exams', 'todo', 0, -40], 'Resize email highlights and Claude usage': ['emails', 'usage', 0, -90], 'Resize Claude usage and agenda': ['usage', 'agenda', 0, 50] }
+    for (const [name, [a, b, dx, dy]] of Object.entries(pairs)) {
+      const was = await sizes(); await drag(name, dx, dy); const now = await sizes(), want = structuredClone(was)
+      want[a][1] += dy; want[b][1] -= dy
+      ok(near(now, want), `${name}: only those two change, by what I dragged: ${JSON.stringify([was, now])}`)
+    }
+    let was = await sizes(); await drag('Resize the left column and the calendar', -80, 0); let now = await sizes()
+    ok(Math.abs(now.exams[0] - was.exams[0] + 80) <= 2 && Math.abs(now.calendar[0] - was.calendar[0] - 80) <= 2 && Math.abs(now.emails[0] - was.emails[0]) <= 2, 'left column narrower, calendar wider')
+    was = now; await drag('Resize the calendar and the right column', -70, 0); now = await sizes()
+    ok(Math.abs(now.emails[0] - was.emails[0] - 70) <= 2 && Math.abs(now.exams[0] - was.exams[0]) <= 2, 'right column wider')
+    await fits('after dragging')
+    await p.screenshot({ path: path.join(out, 'panes-dragged.png') })
+    await p.reload({ waitUntil: 'networkidle' }); ok(near(await sizes(), now), 'remembered after a reload')
+    const line = p.getByRole('separator', { name: 'Resize the left column and the calendar' })
+    await line.focus(); was = await sizes(); const v = Number(await line.getAttribute('aria-valuenow'))
+    for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight')
+    now = await sizes(); ok(now.exams[0] > was.exams[0] + 20 && Number(await line.getAttribute('aria-valuenow')) > v, 'arrow keys move it and say so')
+    await p.screenshot({ path: path.join(out, 'panes-keyboard.png') })
+    const mails = p.getByRole('separator', { name: 'Resize email highlights and Claude usage' }), mb = await mails.boundingBox()
+    await p.mouse.dblclick(mb.x + 20, mb.y + 4); await p.waitForTimeout(150); now = await sizes()
+    ok(['emails', 'usage', 'agenda'].every(c => Math.abs(now[c][1] - first[c][1]) <= 2) && Math.abs(now.exams[1] - first.exams[1]) > 10, 'double-click resets that column only')
+    await p.click('.bp-nav >> text=Settings'); await p.getByRole('button', { name: 'Reset', exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+    ok(near(await sizes(), first), 'Reset in Settings puts everything back')
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300)
+    ok(!await p.locator('.splitter:visible').count() && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no lines to drag on a phone, nothing sideways')
+    // Rubbish in the saved sizes must not break the page.
+    await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint', themes: { blueprint: { panes: { cols: [1, 'x', null], left: 'no', right: [0, 0, 0] } } } })))
+    await p.setViewportSize({ width: 1707, height: 903 }); await p.goto(base, { waitUntil: 'networkidle' }); ok(near(await sizes(), first), 'damaged sizes fall back to the defaults')
+  } catch (e) { bad.push(e.message.split('\n')[0]) }
+  bad.push(...(await Promise.all(others)).flat())
+  if (bad.length) { failures.push('panes'); console.log(`FAIL panes\n     ${bad.join('\n     ')}`) } else console.log('panes ok')
+  await ctx.close()
+}
+await Promise.all([(!only || only === 'behaviour') && behaviour(), (!only || only === 'panes') && panes()])
 await Promise.all(Array.from({ length: 8 }, async () => { for (let j; (j = jobs.shift());) await run(j) }))
 await browser.close()
 await server.close()
-console.log(`${total - failures.filter(f => f !== 'behaviour').length} of ${total} ok, shots in ${out}`)
+console.log(`${total - failures.filter(f => !['behaviour', 'panes'].includes(f)).length} of ${total} ok, shots in ${out}`)
 process.exit(failures.length ? 1 : 0)

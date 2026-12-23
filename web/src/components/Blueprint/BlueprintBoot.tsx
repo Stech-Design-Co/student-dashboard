@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import type { BlueprintSettings } from '../../data/DataProvider.tsx'
+import { BlueprintPanes } from './BlueprintPanes.tsx'
 
 /** Everything Blueprint needs is in blueprint.css, so the other themes' inline values are cleared. */
 export function applyBlueprint(mode: BlueprintSettings['mode']) {
@@ -11,8 +12,8 @@ export function applyBlueprint(mode: BlueprintSettings['mode']) {
 }
 
 /** The empty frame while data loads, or what to do when it can't. */
-export function BlueprintBoot({ mode, failed, onRetry }: { mode: BlueprintSettings['mode']; failed: boolean; onRetry: () => void }) {
-  useLayoutEffect(() => applyBlueprint(mode), [mode])
+export function BlueprintBoot({ bp, failed, onRetry }: { bp: BlueprintSettings; failed: boolean; onRetry: () => void }) {
+  useLayoutEffect(() => applyBlueprint(bp.mode), [bp.mode])
   return (
     <main className="bp">
       <BlueprintFrame />
@@ -24,8 +25,8 @@ export function BlueprintBoot({ mode, failed, onRetry }: { mode: BlueprintSettin
           <button type="button" className="gb accent" onClick={onRetry}>Try again</button>
         </div>
       ) : (
-        <div className="bp-grid bp-loading" role="status" aria-label="Loading">
-          {['assignments', 'exams', 'todo', 'calendar', 'emails', 'usage', 'agenda'].map(c => <div key={c} className={`bp-c ${c}`}><i /><i /><i /></div>)}
+        <div className="bp-loading" role="status" aria-label="Loading">
+          <BlueprintPanes panes={bp.panes} cell={() => <><i /><i /><i /></>} />
         </div>
       )}
     </main>

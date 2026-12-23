@@ -25,7 +25,13 @@ export type RailUsage = 'both' | 'rings' | 'bars' | 'nums'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneLevel: Partial<Record<PaneId, number>> }
 export type LiquidEdges = 'compact' | 'comfortable' | 'roomy'
 export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage; edges: LiquidEdges }
-export interface BlueprintSettings { mode: 'dark' | 'light' }
+/** Blueprint's dividers: the three columns, and the three panes in the left and the right one. */
+export type PaneGroup = 'cols' | 'left' | 'right'
+export interface BlueprintSettings {
+  mode: 'dark' | 'light'
+  /** Each group's share per pane, in order; a group that's missing has its default. */
+  panes: Partial<Record<PaneGroup, number[]>>
+}
 export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean; assignmentsBy: GroupBy
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null; trayTopSplit: number | null }
 /** While the API can't be reached: how often to look whether it's back. */
@@ -34,7 +40,14 @@ const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', edges: 'comfortable' }
-const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark' }
+const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', panes: {} }
+const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
+  mode: v?.mode === 'light' ? 'light' : 'dark',
+  panes: Object.fromEntries((['cols', 'left', 'right'] as const).flatMap(g => {
+    const p: unknown = v?.panes?.[g]
+    return Array.isArray(p) && p.length === 3 && p.every(n => typeof n === 'number' && n > 0 && n <= 100) ? [[g, p]] : []
+  })),
+})
 const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
 const validTheme = (t: unknown): ThemeId => (t === 'liquid' || t === 'blueprint' ? t : 'atrium')
 const BACKDROP_IDS: readonly string[] = ['midnight', 'graphite', 'aurora', 'ember', 'ocean', 'dusk', 'mono', 'pine', 'wine', 'steel']
@@ -63,7 +76,7 @@ function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStart
 function loadUi(): UiPrefs {
   const v2 = readJson<Partial<UiPrefs> | null>(UI_KEY, null)
   if (v2) {
-    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium, paneLevel: v2.themes?.atrium?.paneLevel ?? {} }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid }, blueprint: { mode: v2.themes?.blueprint?.mode === 'light' ? 'light' : 'dark' } },
+    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium, paneLevel: v2.themes?.atrium?.paneLevel ?? {} }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid }, blueprint: validBlueprint(v2.themes?.blueprint) },
       hiddenCalendars: Array.isArray(v2.hiddenCalendars) ? v2.hiddenCalendars.filter((x): x is string => typeof x === 'string') : [],
       hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, assignmentsBy: v2.assignmentsBy === 'class' ? 'class' : 'week', ...validExtras(v2), doneOpen: { ...UI_DEFAULT.doneOpen } }
   }
@@ -192,7 +205,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setUsageThresholds: (usageWarn, usageCrit) => setUi(u => ({ ...u, usageWarn, usageCrit })),
   }), [snapshot, source, dispatch, now, ui, changed]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!value) return ui.theme === 'blueprint' ? <BlueprintBoot mode={ui.themes.blueprint.mode} failed={failed} onRetry={() => load()} /> : failed ? <LoadError ui={ui} onRetry={() => load()} /> : null
+  if (!value) return ui.theme === 'blueprint' ? <BlueprintBoot bp={ui.themes.blueprint} failed={failed} onRetry={() => load()} /> : failed ? <LoadError ui={ui} onRetry={() => load()} /> : null
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>
 }
 
