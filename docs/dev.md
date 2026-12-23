@@ -79,6 +79,7 @@ npm run dev
 
 | Behavior | Detail |
 |---|---|
+| Tab left open | fetches again every 5 minutes while it's on screen, and at once when you come back to it after longer |
 | API stopped | the app shows the last data it got and says how old it is (sample data only if it never got any), and reloads by itself when the API is back; your changes queue in `sd.outbox.v1` and send when the API is back (retry every 30 s) |
 | Full mock data in the API | stop the API, run `npm run api:seed` from `web`, start the API again (otherwise it seeds from the small contract example) |
 | Reset API data | stop the API, delete `api\data\state.json` |

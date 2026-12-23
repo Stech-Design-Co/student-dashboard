@@ -68,6 +68,24 @@ const CHECKS = {
     ok(api.snapshot.todos.some(t => t.text === 'Made offline'), 'and was sent')
     ok(!errors.length, errors.join()); await ctx.close()
   },
+  async fresh(theme, ok) {
+    const { ctx, p, api, errors, add } = await open(theme); let asked = 0; p.on('request', r => { if (r.url().endsWith('/snapshot')) asked++ })
+    const ev = api.snapshot.events.find(e => e.title === 'Design studio' && new Date(e.startsAt).toDateString() === NOW.toDateString()).id, title = () => api.snapshot.events.find(e => e.id === ev).title
+    const rename = t => { api.snapshot = { ...api.snapshot, events: api.snapshot.events.map(e => (e.id === ev ? { ...e, title: t } : e)) } }, seen = t => p.locator('.wev', { hasText: t }).first().waitFor({ timeout: 4000 }).then(() => true, () => false)
+    const hide = v => p.evaluate(v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (v ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')) }, v)
+    await p.goto(base); await p.locator('.cal-title').waitFor(); await add('Typed before'); await p.waitForTimeout(300)
+    const field = p.locator('.add input').first(); await field.fill('half a tho'); const n = asked
+    rename('Moved to room 12'); await p.clock.fastForward('02:00'); await p.waitForTimeout(300); ok(asked === n, 'not every minute')
+    await p.clock.fastForward('04:30'); ok(await seen('Moved to room 12'), 'newer data comes by itself')
+    ok(await field.inputValue() === 'half a tho' && await field.evaluate(e => e === document.activeElement), 'what I was typing stays'); ok(await p.locator('.cb', { hasText: 'Typed before' }).count() === 1, 'my own change is there once')
+    // A pop-up that was open during the refresh must not write its old title back.
+    await p.locator('.wev', { hasText: 'Moved to room 12' }).first().click(); await p.locator('.cp').waitFor(); rename('Cancelled'); await p.clock.fastForward('06:00'); ok(await seen('Cancelled'), 'also behind an open pop-up')
+    await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(title() === 'Cancelled', `closing it writes nothing back: ${title()}`)
+    await hide(true); const h = asked; rename('While away'); await p.clock.fastForward('30:00'); await p.waitForTimeout(300); ok(asked === h, 'a hidden tab does not ask')
+    await hide(false); ok(await seen('While away'), 'back to the tab: newest data at once')
+    api.down = true; await p.clock.fastForward('06:00'); await p.locator('.data-note').waitFor({ timeout: 4000 }); ok(await seen('While away'), 'if the API goes away, it says so and what is on screen stays')
+    ok(!errors.length, errors.join()); await ctx.close()
+  },
   async sample(theme, ok) {
     const { ctx, p, api, shot } = await open(theme)
     api.down = true

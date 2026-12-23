@@ -36,6 +36,8 @@ export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; d
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null; trayTopSplit: number | null }
 /** While the API can't be reached: how often to look whether it's back. */
 const BACK_MS = 15_000
+/** How old the data may get while the tab is on screen. */
+const FRESH_MS = 5 * 60_000
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
@@ -140,9 +142,11 @@ export function DataProvider({ source, children }: { source: DataSource; childre
   const [failed, setFailed] = useState(false)
   const [changed, bump] = useState(0) // the source's offline or refused() changed
   const logNow = useRef(log); logNow.current = log
+  const asked = useRef(0)
   /** quiet: only look whether the API is back; until it is, what's on screen stays. */
   const load = useCallback((quiet = false) => {
     if (!quiet) setFailed(false)
+    asked.current = Date.now()
     // The new base includes every change sent before now. Fold only the ones still waiting, and any made from here on.
     const waiting = new Set(source.pending().map(m => m.mid)), sent = new Set(logNow.current.map(m => m.mid).filter(id => !waiting.has(id)))
     source.load().then(s => {
@@ -164,6 +168,14 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     const look = () => load(true), t = setInterval(look, BACK_MS)
     addEventListener('online', look)
     return () => { clearInterval(t); removeEventListener('online', look) }
+  }, [offline, load])
+  // A tab left open: fetch again every few minutes, and at once when you come back to it. A hidden tab doesn't ask.
+  useEffect(() => {
+    if (offline) return // looked after above
+    const look = () => { if (document.visibilityState === 'visible' && Date.now() - asked.current >= FRESH_MS) load(true) }
+    const t = setInterval(look, 60_000)
+    document.addEventListener('visibilitychange', look)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', look) }
   }, [offline, load])
   // Changes made in another tab: add the ones this tab doesn't have.
   useEffect(() => source.watch(more => setLog(l => {
