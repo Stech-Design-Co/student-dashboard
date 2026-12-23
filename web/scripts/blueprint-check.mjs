@@ -231,16 +231,65 @@ async function panes(only) {
     await p.setViewportSize({ width: 1280, height: 640 }); await p.evaluate(() => document.documentElement.style.setProperty('--zoom', '2')); await p.waitForTimeout(400)
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.bp-panes').getBoundingClientRect().right <= innerWidth), 'fits at 200% zoom')
     // Rubbish in the saved sizes must not break the page.
-    await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint', themes: { blueprint: { panes: { cols: [1, 'x', null], left: 'no', right: [0, 0, 0] } } } })))
+    await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint', themes: { blueprint: { layout: [{ w: 1, cells: [{ id: 'exams', h: 'x' }, null] }, 'no'] } } })))
     await p.setViewportSize({ width: 1707, height: 903 }); await p.goto(base, { waitUntil: 'networkidle' }); ok(near(await sizes(), first), 'damaged sizes fall back to the defaults')
   } catch (e) { bad.push(e.message.split('\n')[0]) }
   bad.push(...(await Promise.all(others)).flat())
   if (bad.length) { failures.push('panes'); console.log(`FAIL panes\n     ${bad.join('\n     ')}`) } else console.log('panes ok')
   await ctx.close()
 }
-await Promise.all([(!only || only === 'behaviour') && behaviour(), (!only || only === 'panes') && panes()])
+// Picking panes up: by mouse, cancelled, by keyboard, remembered, reset, and what it costs per frame.
+async function lift() {
+  const ctx = await browser.newContext({ viewport: { width: 1707, height: 903 }, deviceScaleFactor: 1.5 }), p = await ctx.newPage(), bad = [], ok = (v, what) => { if (!v) bad.push(what) }
+  p.on('pageerror', e => bad.push(e.message)); p.setDefaultTimeout(6000)
+  await p.addInitScript(() => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })) })
+  const where = () => p.evaluate(() => [...document.querySelectorAll('.bp-panes > .bp-col')].map(c => [...c.querySelectorAll('.bp-c')].map(x => x.className.slice(5)).join()).join('|'))
+  const grip = n => p.getByRole('button', { name: `Move ${n}`, exact: true })
+  const mid = async s => { const b = await p.locator(s).boundingBox(); return [b.x + b.width / 2, b.y, b.width, b.height] }
+  const grab = async n => { const b = await grip(n).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(150); await p.mouse.down() }
+  const FIRST = 'assignments,exams,todo|calendar|emails,usage,agenda'
+  try {
+    await p.goto(`${base}?state=busy`, { waitUntil: 'networkidle' }); await p.waitForTimeout(500)
+    const still = await p.evaluate(() => [...document.querySelectorAll('.bp-pane')].every(e => { const c = getComputedStyle(e); return c.boxShadow === 'none' && c.borderRadius === '0px' }) && [...document.querySelectorAll('.bp-grab')].every(e => getComputedStyle(e).opacity === '0'))
+    ok(still, 'at rest: no boxes, no shadows, no grips')
+    // Things that must survive a move: a draft, the week on screen, what is scrolled.
+    await p.locator('.todo input.gi').fill('half a thought'); await p.getByLabel('Next week').click(); await p.waitForTimeout(500)
+    const title = await p.locator('.cal-title').textContent(), hour = () => p.locator('.wk-scroll').evaluate(e => e.scrollTop / e.querySelector('.col').offsetHeight), h0 = await hour()
+    await grab('to-do'); ok(await grip('to-do').evaluate(e => getComputedStyle(e).opacity) === '1', 'the grip shows under the mouse')
+    let [x, y, , h] = await mid('.bp-c.calendar')
+    await p.mouse.move(x, y + h * 0.4, { steps: 12 }); await p.waitForTimeout(250)
+    const card = await p.locator('.bp-pane.held').evaluate(e => { const c = getComputedStyle(e); return parseFloat(c.borderRadius) > 5 && c.boxShadow !== 'none' })
+    ok(card, 'in the hand it is a card')
+    await p.mouse.move(x, y + h * 0.8, { steps: 8 }); await p.waitForTimeout(250)
+    const land = await p.locator('.bp-land').boundingBox(); ok(Math.abs(land.y - (y + h / 2)) < 2 && Math.abs(land.height - h / 2) < 2, 'shows where it would land')
+    await p.screenshot({ path: path.join(out, 'lift-held.png') })
+    await p.keyboard.press('Escape'); await p.waitForTimeout(350); ok(await where() === FIRST && !await p.locator('.held, .landing').count() && !await p.locator('.bp-land:visible').count(), 'Escape cancels'); await p.mouse.up()
+    await grab('to-do'); await p.mouse.move(x, y + h * 0.8, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(400)
+    ok(await where() === 'assignments,exams|calendar,todo|emails,usage,agenda', `lands under the calendar: ${await where()}`)
+    const got = await p.locator('.bp-c.todo').boundingBox(); ok(Math.abs(got.y - land.y) < 4 && Math.abs(got.height - land.height) < 4, 'lands where the mark was')
+    ok(await p.locator('.todo input.gi').inputValue() === 'half a thought' && await p.locator('.cal-title').textContent() === title && Math.abs(await hour() - h0) < 0.02, `draft, week and hour survive: ${h0}, ${await hour()}`)
+    await grab('calendar'); [x, y, , h] = await mid('.bp-c.assignments'); await p.mouse.move(x, y + h * 0.3, { steps: 8 }); await p.waitForTimeout(250); await p.screenshot({ path: path.join(out, 'lift-calendar.png') }); await p.mouse.up(); await p.waitForTimeout(400)
+    ok(await where() === 'calendar,assignments,exams|todo|emails,usage,agenda', `calendar above assignments: ${await where()}`)
+    ok(await p.evaluate(() => { const s = document.querySelector('.calsel').getBoundingClientRect(), l = document.querySelector('.calsel-layer').getBoundingClientRect(); return Math.abs(s.top - l.top) + Math.abs(s.right - l.right) < 2 }), 'the calendars button came along')
+    await p.screenshot({ path: path.join(out, 'lift-moved.png') })
+    await p.reload({ waitUntil: 'networkidle' }); ok((await where()).startsWith('calendar,assignments'), 'remembered')
+    await p.click('.bp-nav >> text=Settings'); await p.getByRole('button', { name: 'Reset pane places' }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await where() === FIRST, 'reset in Settings')
+    // Keyboard: the focus stays on the grip, Escape puts it back.
+    await grip('exams').focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowDown'); ok(await where() === 'assignments,todo|calendar,exams|emails,usage,agenda', `arrows: ${await where()}`)
+    ok(await p.evaluate(() => document.activeElement.ariaLabel) === 'Move exams' && /column 2 of 3, 2 of 2/.test(await p.locator('.bp-said').textContent()), 'focus stays, and it is said'); await p.screenshot({ path: path.join(out, 'lift-keyboard.png') })
+    await p.keyboard.press('Escape'); ok(await where() === FIRST, 'Escape puts it back')
+    // A click is not a drag, and a drag outside the window's panes changes nothing.
+    await grab('agenda'); await p.mouse.up(); await grab('agenda'); await p.mouse.move(40, 500, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(300); ok(await where() === FIRST, 'nothing for a click or a drop on the nav')
+    // Every pane in one column in the smallest window with columns: still inside the frame.
+    await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint', themes: { blueprint: { layout: [{ w: 1, cells: ['calendar', 'assignments', 'exams', 'todo', 'emails', 'usage'].map(id => ({ id, h: 1 })) }, { w: 1, cells: [{ id: 'agenda', h: 1 }] }] } } })))
+    await p.setViewportSize({ width: 1101, height: 560 }); await p.reload({ waitUntil: 'networkidle' }); ok(await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight && [...document.querySelectorAll('.bp-c')].every(c => c.getBoundingClientRect().bottom <= document.querySelector('.bp-panes').getBoundingClientRect().bottom + 1)), 'six in a column fit')
+  } catch (e) { bad.push(e.message.split('\n')[0]) }
+  if (bad.length) { failures.push('lift'); console.log(`FAIL lift\n     ${bad.join('\n     ')}`) } else console.log('lift ok')
+  await ctx.close()
+}
+await Promise.all([(!only || only === 'behaviour') && behaviour(), (!only || only === 'panes') && panes(), (!only || only === 'lift') && lift()])
 await Promise.all(Array.from({ length: 8 }, async () => { for (let j; (j = jobs.shift());) await run(j) }))
 await browser.close()
 await server.close()
-console.log(`${total - failures.filter(f => !['behaviour', 'panes'].includes(f)).length} of ${total} ok, shots in ${out}`)
+console.log(`${total - failures.filter(f => !['behaviour', 'panes', 'lift'].includes(f)).length} of ${total} ok, shots in ${out}`)
 process.exit(failures.length ? 1 : 0)

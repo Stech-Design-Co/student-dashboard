@@ -1,49 +1,90 @@
-import { Fragment, type ReactNode } from 'react'
-import type { BlueprintSettings, PaneGroup } from '../../data/DataProvider.tsx'
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Handle } from '../Splitter.tsx'
-
-export type CellId = 'assignments' | 'exams' | 'todo' | 'calendar' | 'emails' | 'usage' | 'agenda'
-type Panes = BlueprintSettings['panes']
+import { CELL_IDS, DEFAULT_LAYOUT, places, sized, spot, step, type CellId, type Column, type Dir, type Layout } from './layout.ts'
+import { useLift } from './useLift.ts'
 
 const NAME: Record<CellId, string> = { assignments: 'assignments', exams: 'exams', todo: 'to-do', calendar: 'calendar', emails: 'email highlights', usage: 'Claude usage', agenda: 'agenda' }
-const DEFAULT: Record<PaneGroup, number[]> = { cols: [1.2, 2, 1.1], left: [2, 1, 1], right: [2, 1, 1] }
+const ARROWS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
 
-/** Home's cells: three columns, the outer two split in three. With onPanes, every line between them can be dragged. */
-export function BlueprintPanes({ panes, cell, onPanes }: { panes: Panes; cell: (id: CellId) => ReactNode; onPanes?: (p: Panes) => void }) {
-  const share = (g: PaneGroup, i: number) => ({ flexGrow: (panes[g] ?? DEFAULT[g])[i] })
+/** Home's cells, in columns. With onLayout, every line between them can be dragged, and every pane picked up by its top edge.
+ *  A pane's contents live in a box of their own that is handed from cell to cell, so a move never rebuilds them:
+ *  the week on screen and a half-typed to-do survive. */
+export function BlueprintPanes({ layout: saved, cell, onLayout }: { layout: Layout | null; cell: (id: CellId) => ReactNode; onLayout?: (l: Layout) => void }) {
+  const layout = saved ?? DEFAULT_LAYOUT
+  const boxes = useRef<Partial<Record<CellId, HTMLDivElement>>>({})
+  const box = (id: CellId) => (boxes.current[id] ??= Object.assign(document.createElement('div'), { className: 'bp-pane' }))
+  const [said, say] = useState('')
+  const after = useRef<(() => void)[]>([])
 
-  const handle = (g: PaneGroup, i: number, label: string) => {
-    if (!onPanes) return null
-    const sideways = g === 'cols', [a, b] = (panes[g] ?? DEFAULT[g]).slice(i)
+  /** Puts panes elsewhere. Moving a box in the page resets what was scrolled in it, so that is put back. */
+  const arrange = (next: Layout, then?: () => void) => {
+    if (next === layout) { then?.(); return }
+    for (const id of CELL_IDS) for (const el of box(id).querySelectorAll('*')) if (el.scrollTop || el.scrollLeft) {
+      const [top, left] = [el.scrollTop, el.scrollLeft]
+      after.current.push(() => el.scrollTo({ top, left, behavior: 'instant' }))
+    }
+    if (then) after.current.push(then)
+    onLayout!(next)
+  }
+  const where = places(layout)
+  useLayoutEffect(() => {
+    for (const f of after.current.splice(0)) f()
+    dispatchEvent(new Event('resize')) // the calendars button is pinned over its place, and that has moved
+  }, [where])
+
+  const { lift, land } = useLift(layout, box, arrange)
+  const start = useRef(layout), moving = useRef(false) // start: as it was when the grip got the focus, for Escape
+  const onKey = (e: React.KeyboardEvent<HTMLButtonElement>, id: CellId) => {
+    const dir = ARROWS[e.key]
+    if (!dir && e.key !== 'Escape') return
+    e.preventDefault()
+    const el = e.currentTarget, next = dir ? step(layout, id, dir) : start.current, [c, r] = spot(next, id)
+    arrange(next, () => { moving.current = true; el.focus({ preventScroll: true }); moving.current = false })
+    say(`${NAME[id]}: column ${c + 1} of ${next.length}, ${r + 1} of ${next[c].cells.length}`)
+  }
+
+  /** One line. `shares` are the group's, `put` writes new ones into the layout. */
+  const handle = (i: number, shares: number[], put: (l: Layout, s: number[]) => Layout, defaults: (l: Layout) => number[], label: string, sideways: boolean) => {
+    if (!onLayout) return null
     /** The group's shares (%) with this pair divided anew. The other panes get the size they have, so only this line moves.
      *  Shown exactly as saved: React leaves a style alone that it thinks hasn't changed. */
     const show = (el: HTMLElement, pct: number): number[] => {
       const all = [...el.parentElement!.children].filter((c): c is HTMLElement => !c.matches('.splitter'))
       const px = all.map(c => (sideways ? c.getBoundingClientRect().width : c.getBoundingClientRect().height)), both = px[i] + px[i + 1]
       px[i] = both * pct / 100; px[i + 1] = both - px[i]
-      const sum = px.reduce((x, y) => x + y), shares = px.map(n => Math.round(n / sum * 10_000) / 100)
-      all.forEach((c, n) => { c.style.flexGrow = String(shares[n]) })
-      return shares
+      const sum = px.reduce((x, y) => x + y), out = px.map(n => Math.round(n / sum * 10_000) / 100)
+      all.forEach((c, n) => { c.style.flexGrow = String(out[n]) })
+      return out
     }
     return (
-      <Handle label={label} sideways={sideways} value={Math.round(a / (a + b) * 100)} show={show}
-        save={(el, pct) => onPanes({ ...panes, [g]: show(el, pct) })}
-        reset={() => { const { [g]: _gone, ...rest } = panes; void _gone; onPanes(rest) }} />
+      <Handle label={label} sideways={sideways} value={Math.round(shares[i] / (shares[i] + shares[i + 1]) * 100)} show={show}
+        save={(el, pct) => onLayout(put(layout, show(el, pct)))} reset={() => onLayout(put(layout, defaults(sized(layout))))} />
     )
   }
-  const cellOf = (id: CellId, g?: PaneGroup, i = 0) => <div className={`bp-c ${id}`} style={g && share(g, i)}>{cell(id)}</div>
-  const column = (g: 'left' | 'right', at: number, ids: CellId[]) => (
-    <div className="bp-col" style={share('cols', at)}>
-      {ids.map((id, i) => <Fragment key={id}>{i > 0 && handle(g, i - 1, `Resize ${NAME[ids[i - 1]]} and ${NAME[id]}`)}{cellOf(id, g, i)}</Fragment>)}
-    </div>
-  )
+  const column = (i: number) => (layout[i].cells.length === 1 ? `the ${NAME[layout[i].cells[0].id]}` : `the ${i === 0 ? 'left' : i === layout.length - 1 ? 'right' : 'middle'} column`)
+  const cells = ({ cells: list }: Column, c: number) => list.map(({ id, h }, r) => (
+    <Fragment key={id}>
+      {r > 0 && handle(r - 1, list.map(x => x.h), (l, s) => l.map((x, n) => (n === c ? { ...x, cells: x.cells.map((y, m) => ({ ...y, h: s[m] })) } : x)), l => l[c].cells.map(x => x.h), `Resize ${NAME[list[r - 1].id]} and ${NAME[id]}`, false)}
+      <div className={`bp-c ${id}`} style={{ flexGrow: h }} ref={el => { if (el && box(id).parentElement !== el) el.append(box(id)) }} />
+    </Fragment>
+  ))
   return (
     <div className="bp-grid bp-panes">
-      {column('left', 0, ['assignments', 'exams', 'todo'])}
-      {handle('cols', 0, 'Resize the left column and the calendar')}
-      {cellOf('calendar', 'cols', 1)}
-      {handle('cols', 1, 'Resize the calendar and the right column')}
-      {column('right', 2, ['emails', 'usage', 'agenda'])}
+      {layout.map((col, c) => (
+        <Fragment key={c}>
+          {c > 0 && handle(c - 1, layout.map(x => x.w), (l, s) => l.map((x, n) => ({ ...x, w: s[n] })), l => l.map(x => x.w), `Resize ${column(c - 1)} and ${column(c)}`, true)}
+          <div className="bp-col" style={{ flexGrow: col.w, ['--n' as string]: col.cells.length }}>{cells(col, c)}</div>
+        </Fragment>
+      ))}
+      {/* After the cells, so each box is in the page before its contents measure themselves. */}
+      {CELL_IDS.map(id => createPortal(<>
+        {onLayout && <button type="button" className="bp-grab" aria-label={`Move ${NAME[id]}`} aria-description="Arrow keys move this pane, Escape puts it back"
+          onPointerDown={e => lift(e, id)} onFocus={() => { if (!moving.current) start.current = layout }} onKeyDown={e => onKey(e, id)} />}
+        {cell(id)}
+      </>, box(id), id))}
+      {land}
+      {onLayout && <p className="bp-said" role="status">{said}</p>}
     </div>
   )
 }

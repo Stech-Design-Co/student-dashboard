@@ -70,8 +70,8 @@ html[data-theme="blueprint"] {
   /* Each pane's share is its flex-grow (BlueprintPanes.tsx). The minimum keeps a heading and a row or two in view. */
   .bp-panes > *, .bp-col > * { flex: 1 1 0; }
   .bp-panes > .bp-col { min-width: min(30rem, 20vw); } /* vw: zoomed in, the text grows and the window doesn't */
-  .bp-panes > .calendar { min-width: min(46rem, 34vw); }
-  .bp-col > .bp-c { min-height: 16rem; }
+  .bp-panes > .bp-col:has(> .calendar) { min-width: min(46rem, 34vw); }
+  .bp-col > .bp-c { min-height: min(16rem, (100dvh - 2 * var(--gutter) - 1rem) / var(--n)); } /* --n panes in this column */
   /* The handle is the line itself: 9px to grab, over a line that lights up. Its margins cancel its size and one of the two gaps. */
   .bp-grid .splitter { flex: none; height: 9px; margin: -5px 0; }
   .bp-grid .splitter.sideways { width: 9px; height: auto; margin: 0 -5px; cursor: col-resize; }
@@ -81,8 +81,30 @@ html[data-theme="blueprint"] {
   .bp-grid .splitter:is(.dragging, :focus-visible)::after { opacity: 1; transition-delay: 0s; }
   .bp-grid .splitter:focus-visible::after { inset: 3px 0; }
   .bp-grid .splitter.sideways:focus-visible::after { inset: 0 3px; }
-  .bp-c { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
-  .bp-c > .gl { flex: 1 1 0; background: none; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 1.8rem 2rem 1.4rem; }
+  .bp-c, .bp-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .bp-pane { position: relative; flex: 1 1 0; }
+  :is(.bp-c, .bp-pane) > .gl { flex: 1 1 0; background: none; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 1.8rem 2rem 1.4rem; }
+
+  /* ---- Picking a pane up ------------------------------------------------------------------- */
+  /* The grip shows over the middle of a pane's top edge. It starts under the line's own 4px. */
+  .bp-grab { position: absolute; z-index: 3; top: 4px; left: 50%; width: 12rem; height: max(1.8rem - 4px, 12px); margin: 0 0 0 -6rem; padding: 0; border: 0; background: none; opacity: 0; cursor: grab; touch-action: none; transition: opacity 0.12s; }
+  .bp-grab::before { content: ''; position: absolute; left: 50%; top: 2px; width: 4.4rem; height: 5px; margin-left: -2.2rem; border-radius: 3px; background: var(--text-dim); transition: background-color 0.12s; }
+  .bp-grab:is(:hover, :focus-visible) { opacity: 1; }
+  .bp-grab:focus-visible { outline: none; }
+  .bp-grab:focus-visible::before { background: var(--accent); }
+  @media (hover: none) { .bp-grab { opacity: 0.6; } }
+  /* In the hand it is a card, the only one on the page. `translate` follows the pointer, so only the rest is eased. */
+  .bp-pane { transition: scale 0.16s var(--ease-out), border-radius 0.16s, box-shadow 0.16s; }
+  .bp-pane:is(.held, .landing) { z-index: 40; overflow: hidden; pointer-events: none; }
+  .bp-pane.held { background: var(--surface); scale: var(--held); border-radius: 1.6rem; box-shadow: 0 0 0 1px var(--line-3), 0 2.4rem 6rem rgba(0, 0, 0, 0.5), 0 0.6rem 1.6rem rgba(0, 0, 0, 0.3); will-change: translate; }
+  .bp-pane.held > .bp-grab { opacity: 1; }
+  .bp-land { position: fixed; z-index: 30; display: none; pointer-events: none; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); transition: left 0.14s var(--ease-out), top 0.14s var(--ease-out), width 0.14s var(--ease-out), height 0.14s var(--ease-out); }
+  .bp-land.home { border: 1px dashed var(--line-3); background: none; }
+  &[data-lift] { cursor: grabbing; user-select: none; }
+  &[data-lift] .bp-land { display: block; }
+  &[data-lift] .bp { pointer-events: none; }
+  &:is([data-lift="calendar"], :has(.calendar > .landing)) .calsel-layer { visibility: hidden; } /* it floats over the page, and would stay behind */
+  .bp-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
   .bp-msg { grid-column: 2; align-self: start; padding: 1.8rem 2rem; font-size: 1.4rem; color: var(--text-2); }
   .bp-msg p { margin: 0 0 1.6rem; }
@@ -277,10 +299,9 @@ html[data-theme="blueprint"] {
     .bp-side { position: sticky; top: 0; height: calc(100dvh - 2 * var(--gutter)); }
     .bp-grid { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); }
     .bp-col { display: contents; }
-    .bp-grid .splitter { display: none; }
-    .bp-panes > .calendar { min-width: 0; }
+    .bp-grid :is(.splitter, .bp-grab) { display: none; }
     .bp-col > .bp-c { min-height: 0; }
-    .bp-c > .gl { flex: none; }
+    .bp-pane, .bp-pane > .gl { flex: none; }
     .bp-c .list-scroll { max-height: 44rem; }
     .bp-c.calendar .wk-view { flex: none; height: 60rem; }
     .bp-c.calendar .mo-grid { flex: none; height: 64rem; }
@@ -298,7 +319,7 @@ html[data-theme="blueprint"] {
     .bp-nav { flex-flow: row wrap; gap: 0; margin: 0 -0.4rem; }
     .bp-nav button { min-height: 4.4rem; padding: 0 0.6rem; font-size: 1.15rem; letter-spacing: 0; }
     .bp-foot { padding-top: 1rem; }
-    .bp-c > .gl { padding: 1.6rem 1.4rem 1.2rem; }
+    :is(.bp-c, .bp-pane) > .gl { padding: 1.6rem 1.4rem 1.2rem; }
     /* Seven days don't fit a phone: the grid keeps a readable width and scrolls sideways. */
     .cal-body { overflow-x: auto; }
     .cal-body > .wk, .cal-body > .mo-grid { min-width: 74rem; }

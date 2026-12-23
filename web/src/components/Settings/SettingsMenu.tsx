@@ -6,6 +6,7 @@ import { Segmented } from '../Segmented.tsx'
 import { Gear } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
 import { ACCENTS, BACKDROPS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
+import { DEFAULT_LAYOUT, places, sized } from '../Blueprint/layout.ts'
 import './settings.css'
 
 export type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
@@ -130,6 +131,7 @@ function LiquidAppearance() {
 
 function BlueprintAppearance() {
   const { ui, setBlueprint } = useUi()
+  const { layout } = ui.themes.blueprint, moved = layout !== null && places(layout) !== places(DEFAULT_LAYOUT)
   return (
     <>
       <ThemePicker />
@@ -139,7 +141,10 @@ function BlueprintAppearance() {
             options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
         </Row>
         <Row label="Pane sizes">
-          <button type="button" className="gb cp-btn" disabled={!Object.keys(ui.themes.blueprint.panes).length} onClick={() => setBlueprint({ panes: {} })}>Reset</button>
+          <button type="button" className="gb cp-btn" disabled={!layout || JSON.stringify(layout) === JSON.stringify(sized(layout))} onClick={() => setBlueprint({ layout: layout && sized(layout) })}>Reset</button>
+        </Row>
+        <Row label="Pane places">
+          <button type="button" className="gb cp-btn" aria-label="Reset pane places" disabled={!moved} onClick={() => setBlueprint({ layout: null })}>Reset</button>
         </Row>
       </div>
     </>

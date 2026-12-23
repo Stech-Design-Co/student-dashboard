@@ -26,7 +26,7 @@ export function BlueprintBoot({ bp, failed, onRetry }: { bp: BlueprintSettings; 
         </div>
       ) : (
         <div className="bp-loading" role="status" aria-label="Loading">
-          <BlueprintPanes panes={bp.panes} cell={() => <><i /><i /><i /></>} />
+          <BlueprintPanes layout={bp.layout} cell={() => <><i /><i /><i /></>} />
         </div>
       )}
     </main>

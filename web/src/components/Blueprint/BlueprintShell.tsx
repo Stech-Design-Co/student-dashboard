@@ -13,7 +13,8 @@ import { PageBody } from '../Pages/PageBody.tsx'
 import { UsagePanel } from '../Usage/UsagePanel.tsx'
 import { ChecklistIcon, CollapseIcon, Gear, HomeIcon, MailIcon, PlannerIcon } from '../icons.tsx'
 import { BlueprintFrame } from './BlueprintBoot.tsx'
-import { BlueprintPanes, type CellId } from './BlueprintPanes.tsx'
+import { BlueprintPanes } from './BlueprintPanes.tsx'
+import type { CellId } from './layout.ts'
 import { BlueprintSettings } from './BlueprintSettings.tsx'
 import { BlueprintTip } from './BlueprintTip.tsx'
 
@@ -63,7 +64,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         </div>
       </aside>
       {page === 'home' ? (
-        <BlueprintPanes panes={ui.themes.blueprint.panes} cell={c => CELLS[c]} onPanes={panes => setBlueprint({ panes })} />
+        <BlueprintPanes layout={ui.themes.blueprint.layout} cell={c => CELLS[c]} onLayout={layout => setBlueprint({ layout })} />
       ) : <PageBody page={page} className="bp-grid" />}
       <BlueprintSettings open={settings} onClose={() => setSettings(false)} />
       <BlueprintTip />
