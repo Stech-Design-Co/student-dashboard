@@ -3,17 +3,18 @@ import type { BlueprintSettings } from '../../data/DataProvider.tsx'
 import { BlueprintPanes } from './BlueprintPanes.tsx'
 
 /** Everything Blueprint needs is in blueprint.css, so the other themes' inline values are cleared. */
-export function applyBlueprint(mode: BlueprintSettings['mode']) {
+export function applyBlueprint({ mode, accent }: BlueprintSettings) {
   const root = document.documentElement
   root.dataset.theme = 'blueprint'
   root.dataset.mode = mode
+  root.dataset.accent = accent
   delete root.dataset.backdrop
   for (const p of ['--accent', '--accent-ink', '--pane', '--pane-overlay', '--gi', '--lq-base', '--lq-tray', '--g', '--edge']) root.style.removeProperty(p)
 }
 
 /** The empty frame while data loads, or what to do when it can't. */
 export function BlueprintBoot({ bp, failed, onRetry }: { bp: BlueprintSettings; failed: boolean; onRetry: () => void }) {
-  useLayoutEffect(() => applyBlueprint(bp.mode), [bp.mode])
+  useLayoutEffect(() => applyBlueprint(bp), [bp.mode, bp.accent]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <main className={bp.navOpen ? 'bp' : 'bp shut'}>
       <BlueprintFrame />

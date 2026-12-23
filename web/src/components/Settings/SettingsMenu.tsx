@@ -5,7 +5,7 @@ import { hourLabel } from '../Calendar/dates.ts'
 import { Segmented } from '../Segmented.tsx'
 import { Gear } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
-import { ACCENTS, BACKDROPS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
+import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
 import { DEFAULT_LAYOUT, places, sized } from '../Blueprint/layout.ts'
 import './settings.css'
 
@@ -131,7 +131,7 @@ function LiquidAppearance() {
 
 function BlueprintAppearance() {
   const { ui, setBlueprint } = useUi()
-  const { layout } = ui.themes.blueprint, moved = layout !== null && places(layout) !== places(DEFAULT_LAYOUT)
+  const { layout, accent } = ui.themes.blueprint, moved = layout !== null && places(layout) !== places(DEFAULT_LAYOUT)
   return (
     <>
       <ThemePicker />
@@ -140,6 +140,18 @@ function BlueprintAppearance() {
           <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
             options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
         </Row>
+      </div>
+      <div className="pop-section">
+        <h3 className="h">Accent · <span className="h-val">{BLUEPRINT_ACCENTS.find(a => a.id === accent)!.name}</span></h3>
+        <div className="dots" role="group" aria-label="Accent color">
+          {BLUEPRINT_ACCENTS.map(a => (
+            <button key={a.id} type="button" className="dotbtn" aria-pressed={accent === a.id} aria-label={a.name} title={a.name} onClick={() => setBlueprint({ accent: a.id })}>
+              <span className="dot" style={{ background: a.swatch }} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="pop-section">
         <Row label="Pane sizes">
           <button type="button" className="gb cp-btn" disabled={!layout || JSON.stringify(layout) === JSON.stringify(sized(layout))} onClick={() => setBlueprint({ layout: layout && sized(layout) })}>Reset</button>
         </Row>

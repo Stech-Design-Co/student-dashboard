@@ -9,7 +9,7 @@ html[data-theme="blueprint"] {
   --line: #2a2a2a; --line-2: #2a2a2a; --line-3: #404040;
   --glass: rgba(255, 255, 255, 0.04); --glass-2: rgba(255, 255, 255, 0.06); --glass-3: rgba(255, 255, 255, 0.1); --glass-4: rgba(255, 255, 255, 0.12);
   /* The accent marks structure and selection, never a deadline. --accent-text is the same colour where it has to be read. */
-  --accent: #ff5a1f; --accent-ink: #0a0a0a; --accent-text: #ff5a1f;
+  --accent: #fa5d19; --accent-ink: #0a0a0a; --accent-text: #fa5d19;
   /* Due colours lean away from the accent: red toward crimson, yellow toward lemon. */
   --red: #ff5c77; --yellow: #f4dc4e; --green: #4fd483;
   --red-tint: #361a1e; --yellow-tint: #343017; --green-tint: #162e20;
@@ -36,6 +36,14 @@ html[data-theme="blueprint"] {
     --frost: rgba(255, 255, 255, 0.74); --frost-line: rgba(0, 0, 0, 0.12);
     --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.1), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.05);
   }
+
+  /* The other accents. Measured: text and ink 4.5:1 or more, fills 3:1 or more, in both modes (blueprint:check accents). */
+  &[data-accent="blue"] { --accent: #3b82f6; --accent-text: #6ba3ff; }
+  &[data-accent="crimson"] { --accent: #c8193f; --accent-ink: #ffffff; --accent-text: #f4627f; --red: #ff7a45; --red-tint: #38200f; } /* late is orange-red here, so it isn't taken for the accent */
+  &[data-accent="gray"] { --accent: #c8c8c8; --accent-text: #f5f5f5; }
+  &[data-mode="light"][data-accent="blue"] { --accent: #2563eb; --accent-ink: #ffffff; --accent-text: #1d4fd0; }
+  &[data-mode="light"][data-accent="crimson"] { --accent: #a8112f; --accent-ink: #ffffff; --accent-text: #a00f2c; --red: #a33a00; --red-tint: #fbe6d8; }
+  &[data-mode="light"][data-accent="gray"] { --accent: #262626; --accent-ink: #ffffff; --accent-text: #171717; }
 
   body::before { display: none; }
   /* base.css draws a slim scrollbar, but its scrollbar-color wins in Chromium and brings back arrows. */

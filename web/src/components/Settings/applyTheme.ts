@@ -8,9 +8,9 @@ const EDGES = { compact: '1.2rem', comfortable: '3rem', roomy: '5rem' }
 export function applyTheme(ui: UiPrefs) {
   const root = document.documentElement
   const t = ui.themes.atrium, lq = ui.themes.liquid
-  if (ui.theme === 'blueprint') { applyBlueprint(ui.themes.blueprint.mode); return }
+  if (ui.theme === 'blueprint') { applyBlueprint(ui.themes.blueprint); return }
   root.dataset.theme = ui.theme
-  delete root.dataset.mode
+  delete root.dataset.mode; delete root.dataset.accent
   if (ui.theme === 'liquid') {
     const surface = surfaceOf(lq.surface), accent = liquidAccentOf(lq.accent)
     delete root.dataset.backdrop

@@ -26,8 +26,10 @@ export type RailUsage = 'both' | 'rings' | 'bars' | 'nums'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneLevel: Partial<Record<PaneId, number>> }
 export type LiquidEdges = 'compact' | 'comfortable' | 'roomy'
 export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage; edges: LiquidEdges }
+export type BlueprintAccentId = 'orange' | 'blue' | 'crimson' | 'gray'
 export interface BlueprintSettings {
   mode: 'dark' | 'light'
+  accent: BlueprintAccentId
   navOpen: boolean
   /** Where the panes stand and how big they are; null = the default. */
   layout: Layout | null
@@ -42,9 +44,10 @@ const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', edges: 'comfortable' }
-const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', navOpen: true, layout: null }
+const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', navOpen: true, layout: null }
 const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',
+  accent: v?.accent && ['blue', 'crimson', 'gray'].includes(v.accent) ? v.accent : 'orange',
   navOpen: v?.navOpen !== false,
   layout: validLayout(v?.layout),
 })

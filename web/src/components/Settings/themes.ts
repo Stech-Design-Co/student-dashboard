@@ -1,4 +1,4 @@
-import type { AccentId, BackdropId, LiquidAccentId, LiquidSurfaceId, PaneId, ThemeId } from '../../data/DataProvider.tsx'
+import type { AccentId, BackdropId, BlueprintAccentId, LiquidAccentId, LiquidSurfaceId, PaneId, ThemeId } from '../../data/DataProvider.tsx'
 
 export const BACKDROPS: { id: BackdropId; name: string; swatch: string }[] = [
   { id: 'midnight', name: 'Midnight', swatch: 'linear-gradient(135deg, #121a33, #05070e)' },
@@ -56,6 +56,14 @@ export const paneOpacity = (id: PaneId, level = PANE_LEVEL_DEFAULT): number => {
 }
 export const paneCss = (id: PaneId, level?: number): string =>
   `color-mix(in srgb, ${paneOf(id).color} ${paneOpacity(id, level)}%, transparent)`
+
+/** Only for the dots in Settings: the values, one set per mode, are in styles/blueprint.css. */
+export const BLUEPRINT_ACCENTS: { id: BlueprintAccentId; name: string; swatch: string }[] = [
+  { id: 'orange', name: 'Orange', swatch: '#fa5d19' },
+  { id: 'blue', name: 'Blue', swatch: '#3b82f6' },
+  { id: 'crimson', name: 'Deep crimson', swatch: '#c8193f' },
+  { id: 'gray', name: 'Black or gray', swatch: 'linear-gradient(135deg, #c8c8c8 50%, #262626 50%)' },
+]
 
 /** Liquid's solid surfaces: base is the ground and the tray's boxes, tray is the darker floating layer. */
 export const SURFACES: { id: LiquidSurfaceId; name: string; base: string; tray: string }[] = [

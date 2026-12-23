@@ -238,6 +238,30 @@ async function panes(only) {
   if (bad.length) { failures.push('panes'); console.log(`FAIL panes\n     ${bad.join('\n     ')}`) } else console.log('panes ok')
   await ctx.close()
 }
+// Every accent in both modes: contrast from the values in use, picked in Settings, remembered.
+async function accents() {
+  const ctx = await browser.newContext({ viewport: { width: 1707, height: 903 } }), p = await ctx.newPage(), bad = [], ok = (v, what) => { if (!v) bad.push(what) }
+  p.setDefaultTimeout(6000)
+  try {
+    await p.addInitScript(() => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })) })
+    await p.goto(base, { waitUntil: 'networkidle' })
+    for (const mode of ['Dark', 'Light']) for (const name of ['Orange', 'Blue', 'Deep crimson', 'Black or gray']) {
+      await p.click('.bp-nav >> text=Settings'); await p.click(`.bp-dialog .seg >> text=${mode}`); await p.getByRole('button', { name, exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
+      const r = await p.evaluate(() => {
+        const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim(), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
+        const lum = c => c.map(x => x / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0)
+        const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) }
+        const [bg, acc, ink, txt, red, redT] = ['--bg', '--accent', '--accent-ink', '--accent-text', '--red', '--red-tint'].map(n => rgb(v(n))), tint = bg.map((x, i) => x * 0.9 + acc[i] * 0.1)
+        return { 'text on the ground': [ratio(txt, bg), 4.5], 'text on its tint': [ratio(txt, tint), 4.5], 'ink on the fill': [ratio(ink, acc), 4.5], 'fill on the ground': [ratio(acc, bg), 3], 'late tag': [ratio(red, redT), 4.5] }
+      })
+      for (const [what, [got, need]] of Object.entries(r)) ok(got >= need, `${name}, ${mode}: ${what} is ${got.toFixed(2)}, needs ${need}`)
+      await p.screenshot({ path: path.join(out, `accent-${name.split(' ').at(-1).toLowerCase()}-${mode.toLowerCase()}.png`) })
+    }
+    await p.reload({ waitUntil: 'networkidle' }); ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'gray', 'remembered')
+  } catch (e) { bad.push(e.message.split('\n')[0]) }
+  if (bad.length) { failures.push('accents'); console.log(`FAIL accents\n     ${bad.join('\n     ')}`) } else console.log('accents ok')
+  await ctx.close()
+}
 // Picking panes up: by mouse, cancelled, by keyboard, remembered, reset, and what it costs per frame.
 async function lift() {
   const ctx = await browser.newContext({ viewport: { width: 1707, height: 903 }, deviceScaleFactor: 1.5 }), p = await ctx.newPage(), bad = [], ok = (v, what) => { if (!v) bad.push(what) }
@@ -287,9 +311,9 @@ async function lift() {
   if (bad.length) { failures.push('lift'); console.log(`FAIL lift\n     ${bad.join('\n     ')}`) } else console.log('lift ok')
   await ctx.close()
 }
-await Promise.all([(!only || only === 'behaviour') && behaviour(), (!only || only === 'panes') && panes(), (!only || only === 'lift') && lift()])
+await Promise.all([(!only || only === 'behaviour') && behaviour(), (!only || only === 'panes') && panes(), (!only || only === 'lift') && lift(), (!only || only === 'accents') && accents()])
 await Promise.all(Array.from({ length: 8 }, async () => { for (let j; (j = jobs.shift());) await run(j) }))
 await browser.close()
 await server.close()
-console.log(`${total - failures.filter(f => !['behaviour', 'panes', 'lift'].includes(f)).length} of ${total} ok, shots in ${out}`)
+console.log(`${total - failures.filter(f => !['behaviour', 'panes', 'lift', 'accents'].includes(f)).length} of ${total} ok, shots in ${out}`)
 process.exit(failures.length ? 1 : 0)
