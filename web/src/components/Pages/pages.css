@@ -8,6 +8,7 @@
 .tg.none svg { opacity: 0; transition: opacity 0.15s; }
 .tk:hover .tg.none svg { opacity: 1; }
 .pg .ri > .tg { margin-right: 0.8rem; }
+.pg .ri > .tg:empty { visibility: hidden; } /* in "Pick from" nothing can be ticked, so no box */
 .pg .ri > .tx { flex: 1; padding: 0.8rem 0; }
 
 .acts { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
