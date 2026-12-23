@@ -88,5 +88,181 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(json.loads(out.stdout), snap)
 
 
+def ev(n, **over):
+    return {"id": f"e{n}", "title": f"Class {n}", "startsAt": "2026-11-03T10:00:00-05:00", "endsAt": "2026-11-03T11:00:00-05:00", "allDay": False, "calendarId": "c1", "kind": "class", "source": "icloud", **over}
+
+
+def hw(n, **over):
+    return {"id": f"a{n}", "title": f"Homework {n}", "course": "ME 200", "dueAt": "2026-11-05T23:59:00-05:00", "status": "todo", "completedAt": None, "sortOrder": n, "source": "canvas", **over}
+
+
+class ImportTest(unittest.TestCase):
+    """One test per row of the table in docs/imports.md. All feeds here are made up."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        api.STATE, api.BACKUP = (Path(self.dir.name) / "data" / f for f in ("state.json", "state.bak.json"))
+        self.http = TestClient(api.app)
+        self.mid = 0
+        empty = {"generatedAt": AT, "assignments": [], "exams": [], "calendars": [], "events": [], "todos": [], "usage": {"windows": [], "updatedAt": AT, "source": "mock"}}
+        api.save_state({"snapshot": empty, "applied": []})
+        self.send("calendars", [{"id": "c1", "name": "School", "color": "#112233", "source": "icloud"}])
+
+    def send(self, kind, items, status=200, query=""):
+        r = self.http.post(f"/ingest/{kind}{query}", json=items)
+        self.assertEqual(r.status_code, status, r.text)
+        return r.json()
+
+    def do(self, type_, **payload):
+        self.mid += 1
+        r = self.http.post("/mutations", json=[{"mid": f"x{self.mid}", "at": AT, "type": type_, **payload}])
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def edit(self, n, **patch):
+        self.do("event.update", targetId=f"e{n}", patch=patch)
+
+    def get(self, kind="events"):
+        return {x["id"]: x for x in self.http.get("/snapshot").json()[kind]}
+
+    def order(self):
+        return [x["id"] for x in sorted(self.get("assignments").values(), key=lambda x: x["sortOrder"])]
+
+    def test_new_and_changed_items_show(self):
+        self.send("events", [ev(1)])
+        self.send("events", [ev(1, title="Moved"), ev(2)])
+        self.assertEqual({k: v["title"] for k, v in self.get().items()}, {"e1": "Moved", "e2": "Class 2"})
+
+    def test_what_i_made_stays(self):
+        self.send("events", [ev(1)])
+        self.do("event.add", event=ev(9, title="Gym", source="manual"))
+        self.send("events", [ev(2)])
+        self.assertEqual(set(self.get()), {"e2", "e9"})
+
+    def test_my_edit_wins_and_the_rest_follows_the_feed(self):
+        self.send("events", [ev(1)])
+        self.edit(1, title="Thermo", notes="bring calculator")
+        later = {"startsAt": "2026-11-04T10:00:00-05:00", "endsAt": "2026-11-04T11:00:00-05:00"}
+        for _ in range(3):
+            self.send("events", [ev(1, title="Class 1 (new room)", **later)])
+            self.assertEqual(self.get()["e1"], {**ev(1), "title": "Thermo", "notes": "bring calculator", **later})
+
+    def test_my_time_is_kept_whole(self):
+        self.send("events", [ev(1)])
+        self.edit(1, startsAt="2026-11-03T10:30:00-05:00")
+        self.send("events", [ev(1, startsAt="2026-11-03T08:00:00-05:00", endsAt="2026-11-03T09:00:00-05:00")])
+        e = self.get()["e1"]
+        self.assertEqual((e["startsAt"], e["endsAt"]), ("2026-11-03T10:30:00-05:00", "2026-11-03T11:00:00-05:00"))
+
+    def test_changed_back_counts_as_untouched(self):
+        self.send("events", [ev(1)])
+        self.edit(1, title="Thermo", notes="x")
+        self.edit(1, title="Class 1", notes=None)
+        self.send("events", [ev(1, title="Renamed by school")])
+        self.assertEqual(self.get()["e1"]["title"], "Renamed by school")
+
+    def test_deleted_stays_deleted(self):
+        self.send("events", [ev(1), ev(2)])
+        self.do("event.delete", targetId="e1")
+        for feed in ([ev(1), ev(2)], [ev(1, title="New name"), ev(2)], [ev(2)], [ev(1), ev(2)]):
+            self.send("events", feed)
+            self.assertEqual(set(self.get()), {"e2"})
+
+    def test_undone_delete_follows_the_feed_again(self):
+        self.send("events", [ev(1), ev(2)])
+        self.do("event.delete", targetId="e1")
+        self.do("event.add", event=ev(1))
+        self.send("events", [ev(1, title="Later"), ev(2)])
+        self.assertEqual(self.get()["e1"]["title"], "Later")
+
+    def test_dropped_untouched_goes_and_can_return(self):
+        self.send("events", [ev(1), ev(2)])
+        self.send("events", [ev(2)])
+        self.assertEqual(set(self.get()), {"e2"})
+        self.send("events", [ev(1), ev(2)])
+        self.assertEqual(set(self.get()), {"e1", "e2"})
+
+    def test_dropped_but_changed_stays(self):
+        self.send("events", [ev(1), ev(2)])
+        self.edit(1, notes="mine")
+        self.send("assignments", [hw(1), hw(2)])
+        self.do("assignment.setStatus", targetId="a1", status="completed")
+        for _ in range(2):
+            self.send("events", [ev(2)])
+            self.send("assignments", [hw(2)])
+        self.assertEqual(self.get()["e1"]["notes"], "mine")
+        self.assertEqual(self.get("assignments")["a1"]["status"], "completed")
+
+    def test_change_that_arrives_after_the_feed_dropped_it(self):
+        self.send("events", [ev(1), ev(2), ev(3)])
+        self.send("events", [ev(3)])
+        self.edit(1, title="Mine")
+        self.do("event.delete", targetId="e2")
+        self.assertEqual(self.get()["e1"]["title"], "Mine")
+        self.send("events", [ev(2), ev(3)])
+        self.assertEqual(set(self.get()), {"e1", "e3"})
+
+    def test_same_import_twice(self):
+        for kind, items in (("events", [ev(1), ev(2)]), ("assignments", [hw(1), hw(2)])):
+            self.send(kind, items)
+        self.edit(1, title="Mine")
+        self.do("assignment.reorder", ids=["a2", "a1"])
+        before = self.get(), self.get("assignments")
+        for kind, items in (("events", [ev(1), ev(2)]), ("assignments", [hw(1), hw(2)])):
+            self.send(kind, items)
+        self.assertEqual((self.get(), self.get("assignments")), before)
+
+    def test_empty_or_broken_changes_nothing(self):
+        self.send("events", [ev(n) for n in range(10)])
+        before = api.STATE.read_text("utf-8")
+        self.send("events", [], 409)
+        self.send("events", [], 409, "?force=true")
+        self.send("events", [ev(1), {"id": "e2"}], 422)
+        self.send("events", [ev(1), ev(1, title="twice")], 422)
+        self.send("events", {"events": []}, 422)
+        self.assertEqual(self.http.post("/ingest/events", content='[{"id": "e1", "ti').status_code, 422)
+        self.send("events", [ev(1), ev(2)], 409)
+        self.assertEqual(api.STATE.read_text("utf-8"), before)
+        self.send("events", [ev(1), ev(2)], 200, "?force=true")
+        self.assertEqual(set(self.get()), {"e1", "e2"})
+
+    def test_an_empty_first_import_is_fine(self):
+        self.send("events", [])
+
+    def test_my_order(self):
+        self.send("assignments", [hw(1), hw(2), hw(3)])
+        self.send("assignments", [hw(1, sortOrder=3), hw(2), hw(3, sortOrder=1)])
+        self.assertEqual(self.order(), ["a3", "a2", "a1"])  # not reordered by me: the feed's order
+        self.do("assignment.reorder", ids=["a2", "a1", "a3"])
+        self.send("assignments", [hw(0), hw(1), hw(2), hw(3)])
+        self.assertEqual(self.order(), ["a2", "a1", "a3", "a0"])
+        self.send("assignments", [hw(0), hw(2), hw(3)])
+        self.send("assignments", [hw(0), hw(1), hw(2), hw(3)])
+        self.assertEqual(self.order(), ["a2", "a1", "a3", "a0"])  # back in its old place
+
+    def test_done_and_when_go_together(self):
+        self.send("assignments", [hw(1)])
+        self.do("assignment.setStatus", targetId="a1", status="completed")
+        self.send("assignments", [hw(1, status="completed", completedAt="2026-11-01T00:00:00Z")])
+        self.send("assignments", [hw(1, title="New title")])
+        a = self.get("assignments")["a1"]
+        self.assertEqual((a["status"], a["completedAt"], a["title"]), ("completed", AT, "New title"))
+
+    def test_calendar_in_use_stays(self):
+        self.send("events", [ev(1)])
+        self.edit(1, notes="mine")
+        self.send("calendars", [{"id": "c2", "name": "Work", "color": "#445566", "source": "icloud"}])
+        self.assertEqual(set(self.get("calendars")), {"c1", "c2"})
+
+    def test_state_from_before_this_rule(self):
+        self.send("events", [ev(1)])
+        self.edit(1, title="Mine")
+        st = json.loads(api.STATE.read_text("utf-8"))
+        del st["feed"]
+        api.STATE.write_text(json.dumps(st), "utf-8")
+        self.send("events", [ev(2)])
+        self.assertEqual(self.get()["e1"]["title"], "Mine")
+
+
 if __name__ == "__main__":
     unittest.main()
