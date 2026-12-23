@@ -21,7 +21,7 @@ export function DataNote() {
   const { offline } = source, refused = source.refused()
   if (!offline && !refused.length && !open) return null
   return (
-    <div className="dn">
+    <div className="data-note">
       {offline && (
         <p role="status">
           {offline.since
@@ -31,7 +31,7 @@ export function DataNote() {
         </p>
       )}
       {refused.length > 0 && (
-        <p role="status">{plural(refused.length, 'change')} not accepted. <button type="button" className="dn-link" aria-haspopup="dialog" onClick={() => setOpen(true)}>Review</button></p>
+        <p role="status">{plural(refused.length, 'change')} not accepted. <button type="button" className="data-note-link" aria-haspopup="dialog" onClick={() => setOpen(true)}>Review</button></p>
       )}
       {open && <RefusedDialog list={refused} onClose={() => setOpen(false)} />}
     </div>

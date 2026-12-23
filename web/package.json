@@ -12,6 +12,7 @@
     "contracts:check": "node scripts/contracts-check.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "blueprint:check": "node scripts/blueprint-check.mjs",
+    "daily:check": "node scripts/daily-check.mjs",
     "api:seed": "node scripts/api-seed.mjs"
   },
   "dependencies": {
