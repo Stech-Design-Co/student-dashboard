@@ -12,7 +12,8 @@ export type UsageStyle = 'bars' | 'gauge' | 'rings'
 export type SplitKey = 'leftSplit' | 'centerSplit' | 'rightSplit' | 'trayTopSplit'
 export type CalendarView = 'day' | '5day' | 'week' | 'month'
 export type UsageMode = 'used' | 'left'
-export type DoneList = 'assignments' | 'exams' | 'todos'
+export type GroupBy = 'week' | 'class'
+export type DoneList = 'assignments' | 'exams' | 'todos' | 'planner' | 'emails'
 export type BackdropId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' | 'dusk' | 'mono' | 'pine' | 'wine' | 'steel'
 export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate' | 'tint'
 export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' | 'copper' | 'sage' | 'lavender' | 'coral'
@@ -25,7 +26,7 @@ export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity:
 export type LiquidEdges = 'compact' | 'comfortable' | 'roomy'
 export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage; edges: LiquidEdges }
 export interface BlueprintSettings { mode: 'dark' | 'light' }
-export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean
+export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean; assignmentsBy: GroupBy
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null; trayTopSplit: number | null }
 /** While the API can't be reached: how often to look whether it's back. */
 const BACK_MS = 15_000
@@ -34,7 +35,7 @@ const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', edges: 'comfortable' }
 const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark' }
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
+const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
 const validTheme = (t: unknown): ThemeId => (t === 'liquid' || t === 'blueprint' ? t : 'atrium')
 const BACKDROP_IDS: readonly string[] = ['midnight', 'graphite', 'aurora', 'ember', 'ocean', 'dusk', 'mono', 'pine', 'wine', 'steel']
 const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
@@ -64,7 +65,7 @@ function loadUi(): UiPrefs {
   if (v2) {
     return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium, paneLevel: v2.themes?.atrium?.paneLevel ?? {} }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid }, blueprint: { mode: v2.themes?.blueprint?.mode === 'light' ? 'light' : 'dark' } },
       hiddenCalendars: Array.isArray(v2.hiddenCalendars) ? v2.hiddenCalendars.filter((x): x is string => typeof x === 'string') : [],
-      hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, ...validExtras(v2), doneOpen: { ...UI_DEFAULT.doneOpen } }
+      hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, assignmentsBy: v2.assignmentsBy === 'class' ? 'class' : 'week', ...validExtras(v2), doneOpen: { ...UI_DEFAULT.doneOpen } }
   }
   const v1 = readJson<UiV1 | null>(UI_KEY_V1, null)
   if (v1) {
@@ -105,6 +106,7 @@ interface Ctx {
   toggleCalendar: (id: string) => void
   setHideAssignments: (b: boolean) => void
   setHideExams: (b: boolean) => void
+  setAssignmentsBy: (b: GroupBy) => void
   setWeekStart: (w: 0 | 1) => void
   setDayHours: (start: number, end: number) => void
   setNowLine: (b: boolean) => void
@@ -182,6 +184,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     toggleCalendar: id => setUi(u => ({ ...u, hiddenCalendars: u.hiddenCalendars.includes(id) ? u.hiddenCalendars.filter(x => x !== id) : [...u.hiddenCalendars, id] })),
     setHideAssignments: hideAssignments => setUi(u => ({ ...u, hideAssignments })),
     setHideExams: hideExams => setUi(u => ({ ...u, hideExams })),
+    setAssignmentsBy: assignmentsBy => setUi(u => ({ ...u, assignmentsBy })),
     setWeekStart: weekStart => setUi(u => ({ ...u, weekStart })),
     setDayHours: (dayStartHour, dayEndHour) => setUi(u => ({ ...u, dayStartHour, dayEndHour })),
     setNowLine: nowLine => setUi(u => ({ ...u, nowLine })),

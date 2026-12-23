@@ -1,0 +1,98 @@
+/* Assignments, Emails and Planner. One set of rows for every theme, on the lists' own classes (lists.css);
+   the last part places the panels per theme. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.pg .panel-head > .t2 { margin: 0; }
+.pg .t1, .pg .t2 { overflow-wrap: anywhere; }
+.pg .tk { align-self: stretch; }
+.tg.none { background: none; box-shadow: inset 0 0 0 1px var(--line-3); color: var(--text-dim); }
+.tg.none svg { opacity: 0; transition: opacity 0.15s; }
+.tk:hover .tg.none svg { opacity: 1; }
+.pg .ri > .tg { margin-right: 0.8rem; }
+.pg .ri > .tx { flex: 1; padding: 0.8rem 0; }
+
+.acts { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+.act { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.8rem; padding: 0 1rem; border: 1px solid transparent; border-radius: var(--radius-control); background: var(--glass-2);
+  font: inherit; font-size: 1.25rem; font-weight: 500; color: var(--text); white-space: nowrap; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.act:hover { background: var(--glass-4); }
+.act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.act.none { background: none; color: var(--text-2); }
+.act.none:hover { background: var(--glass-2); color: var(--text); }
+.act.on { background: none; border-color: var(--line-3); }
+.act.on svg { color: var(--accent); }
+.pg-chips .act.on { background: var(--glass-4); border-color: var(--text-2); }
+.act[data-act="out"] { padding: 0; width: 2.8rem; background: none; color: var(--text-dim); }
+.act[data-act="out"]:hover { background: var(--glass-2); color: var(--text); }
+select.act { appearance: none; min-width: 6.4rem; text-align: center; text-align-last: center; }
+select.act option { background: #1c1c1e; color: #f5f5f5; }
+
+.pg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin: 0.4rem 0 0.8rem; }
+.pg-tools > .gi { flex: 1 1 16rem; min-height: 3.4rem; }
+.pg-search::-webkit-search-cancel-button { filter: grayscale(1); }
+.pg-chips { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.pg-chips .act { max-width: 26rem; }
+.pg-chips .act > span { overflow: hidden; text-overflow: ellipsis; }
+.pg-chips small { font-size: 1.15rem; font-weight: 400; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.pg-group > .h { margin: 0; padding: 1.6rem 0 0.4rem; }
+.pg-group:first-child > .h { padding-top: 0.6rem; }
+.pg-n { font-weight: 400; opacity: 0.75; }
+.pg-none { margin: 0; padding: 1rem 0; font-size: 1.4rem; color: var(--text-2); }
+.pl-more { margin-top: 0.8rem; }
+
+/* Assignments: course and due time get columns of their own, so a row reads straight across to its button. */
+.as-course + .as-due::before { content: ' · '; }
+@media (min-width: 1101px) {
+  .assignments-pg .row .tk { padding: 0.7rem 0; }
+  .assignments-pg .tx, .assignments-pg .tx .t2 { flex: 1; display: grid; align-items: center; column-gap: 2rem; margin: 0; }
+  .assignments-pg .tx { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .assignments-pg .tx .t2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); font-size: 1.3rem; }
+  .assignments-pg .as-due { grid-column: 2; }
+  .as-course + .as-due::before { content: none; }
+  .assignments-pg .acts { width: 11rem; }
+  .assignments-pg .acts .act { width: 100%; }
+}
+
+/* Planner */
+.pl-zone { padding-bottom: 1.6rem; border-radius: var(--radius-cell); }
+.pl-zone.later { padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.pl-zone.over, .pg-side .list-scroll.over { background: var(--glass); }
+.pg .row.first .t1 { font-size: 2rem; font-weight: 600; letter-spacing: -0.01em; }
+.pg .row.first .tk { padding: 1.4rem 0; }
+.pl-first { color: var(--text-2); margin: 0 0 0.2rem; }
+.pg .row.dr:last-child { border-bottom: 1px solid transparent; }
+
+/* ---- Where the panels go ------------------------------------------------------------- */
+.pg { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); min-width: 0; min-height: 0; }
+.pg.assignments-pg { grid-template-columns: minmax(0, 1fr); }
+.app > .page.pg { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.2rem; }
+.app > .page.assignments-pg { grid-template-columns: minmax(0, 1fr); }
+.page.pg > .gl { animation: page-in .32s cubic-bezier(.2, .8, .2, 1) backwards; }
+
+html[data-theme="liquid"] .lq-main > .pg { grid-template-columns: minmax(0, 1fr) 44rem; gap: 1.2rem; }
+html[data-theme="liquid"] .lq-main > .assignments-pg { grid-template-columns: minmax(0, 1fr); }
+html[data-theme="liquid"] .pg > .pg-main { padding: 0.4rem 0.6rem 0.8rem; border-radius: 0; }
+html[data-theme="liquid"] .pg > .pg-side { border-radius: 2.4rem; background: var(--lq-sheen), var(--lq-fill); box-shadow: var(--lq-shadow); }
+html[data-theme="liquid"] .act { border-radius: 1.4rem; }
+
+html[data-theme="blueprint"] .bp-grid.pg { grid-template: minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr); }
+html[data-theme="blueprint"] .bp-grid.assignments-pg { grid-template-columns: minmax(0, 1fr); }
+html[data-theme="blueprint"] .pg > .gl { background: var(--bg); border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 1.8rem 2rem 1.4rem; }
+html[data-theme="blueprint"] select.act option { background: var(--surface); color: var(--text); }
+
+@media (max-width: 1100px) {
+  .pg, .app > .page.pg, html[data-theme] .lq-main > .pg, html[data-theme="blueprint"] .bp-grid.pg { display: flex; flex-direction: column; }
+  .pg > .panel.grow { flex: none; }
+}
+@media (max-width: 720px) {
+  .planner-pg .pg-main .row .ri, .emails-pg .row { flex-wrap: wrap; }
+  .planner-pg .pg-main .tk, .emails-pg .tk { flex: 1 1 60%; }
+  .planner-pg .pg-main .acts, .emails-pg .acts { flex: 1 0 100%; padding: 0 0 1rem; }
+  .pg .act { min-height: 3.6rem; }
+  .pg-tools .seg { max-width: 100%; }
+  .pg .sg { padding-inline: 1rem; }
+  /* These two themes shrink their text with the window; here it stays readable. */
+  html:is([data-theme="atrium"], [data-theme="liquid"]) .pg { zoom: 1.7; }
+  /* The open sidebar would leave the page half a phone: it goes on top. */
+  .lq:not(.closed):has(.pg) { display: block; }
+  .lq:not(.closed):has(.pg) .lq-side { position: relative; top: 0; height: auto; margin-bottom: 1.2rem; }
+  .lq:not(.closed):has(.pg) .lq-side-in { width: 100%; }
+}

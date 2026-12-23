@@ -2,7 +2,7 @@
 import type { ComponentProps } from 'react'
 import {
   CalendarBlank, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, Check as PhCheck, EnvelopeSimple, Gauge, Gear as PhGear,
-  GraduationCap, House, List, ListChecks, ListNumbers, Minus, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target,
+  GraduationCap, House, List, ListChecks, ListNumbers, Minus, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 
@@ -19,6 +19,7 @@ export const ChevronDown = mk(CaretDown, 14)
 export const Plus = mk(PhPlus, 16)
 export const Grip = mk(List, 14)
 export const Check = mk(PhCheck, 13)
+export const Close = mk(PhX, 13)
 export const BarsIcon = mk(ChartBarHorizontal, 16)
 export const GaugeIcon = mk(Gauge, 16)
 export const RingsIcon = mk(Target, 16)

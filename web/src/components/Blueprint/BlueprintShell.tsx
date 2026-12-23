@@ -9,6 +9,7 @@ import { Greeting } from '../Greeting.tsx'
 import { AssignmentsPanel } from '../Lists/AssignmentsPanel.tsx'
 import { ExamsPanel } from '../Lists/ExamsPanel.tsx'
 import { TodoPanel } from '../Lists/TodoPanel.tsx'
+import { PageBody } from '../Pages/PageBody.tsx'
 import { UsagePanel } from '../Usage/UsagePanel.tsx'
 import { BlueprintFrame } from './BlueprintBoot.tsx'
 import { BlueprintSettings } from './BlueprintSettings.tsx'
@@ -54,12 +55,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
           <div className="bp-c usage"><UsagePanel /></div>
           <div className="bp-c agenda"><AgendaPanel /></div>
         </div>
-      ) : (
-        <div className="bp-msg">
-          <h2 className="h">{PAGES.find(p => p.id === page)?.name}</h2>
-          <p>This page isn’t built yet. Everything is on Home for now.</p>
-        </div>
-      )}
+      ) : <PageBody page={page} className="bp-grid" />}
       <BlueprintSettings open={settings} onClose={() => setSettings(false)} />
       <BlueprintTip />
     </main>

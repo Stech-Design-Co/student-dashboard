@@ -15,6 +15,7 @@ import './styles/liquid.css'
 import { BlueprintShell } from './components/Blueprint/BlueprintShell.tsx'
 import './styles/blueprint.css'
 import { applyTheme } from './components/Settings/applyTheme.ts'
+import { PageBody } from './components/Pages/PageBody.tsx'
 import { DataNote } from './components/DataNote.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { Segmented } from './components/Segmented.tsx'
@@ -73,7 +74,7 @@ export function App() {
           <div {...col('cc', ui.centerSplit)}><CalendarPanel /><Splitter k="centerSplit" label="Resize calendar and email highlights" /><EmailPanel /></div>
           <aside {...col('rc', ui.rightSplit)}><UsagePanel /><AgendaPanel /><Splitter k="rightSplit" label="Resize agenda and to-do" /><TodoPanel /></aside>
         </div>
-      ) : <div className="page blank" aria-label={PAGES.find(x => x.id === shown)?.ariaLabel} />}
+      ) : <PageBody page={shown} className="page" />}
     </main>
   )
 }

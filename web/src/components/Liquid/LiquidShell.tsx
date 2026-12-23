@@ -7,6 +7,7 @@ import { EmailPanel } from '../Email/EmailPanel.tsx'
 import { Greeting } from '../Greeting.tsx'
 import { AssignmentsPanel } from '../Lists/AssignmentsPanel.tsx'
 import { TodoPanel } from '../Lists/TodoPanel.tsx'
+import { PageBody } from '../Pages/PageBody.tsx'
 import { SettingsMenu } from '../Settings/SettingsMenu.tsx'
 import { Splitter, splitCol } from '../Splitter.tsx'
 import { LiquidSidebar } from './LiquidSidebar.tsx'
@@ -39,7 +40,7 @@ export function LiquidShell<T extends string>({ pages, page, shown, leaving, go,
               <div {...splitCol('lq-low', ui.rightSplit)}><AgendaPanel /><Splitter k="rightSplit" label="Resize agenda and to-do" /><TodoPanel /></div>
             </aside>
           </div>
-        ) : <div className="page blank" aria-label={pages.find(x => x.id === shown)?.name} />}
+        ) : <PageBody page={shown} className="page" />}
       </div>
     </main>
   )

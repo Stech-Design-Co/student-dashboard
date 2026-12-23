@@ -1,3 +1,4 @@
+import { useSnapshot } from '../../data/DataProvider.tsx'
 import { Panel } from '../Panel.tsx'
 import './email.css'
 
@@ -13,10 +14,12 @@ const MAIL: Mail[] = [
 ]
 
 export function EmailPanel() {
+  // Done or snoozed on the Emails page: gone from here too.
+  const away = new Set(useSnapshot().emails.filter(e => e.status === 'completed' || (e.snoozedUntil && Date.parse(e.snoozedUntil) > Date.now())).map(e => e.id))
   return (
     <Panel title="Email Highlights" grow className="email-panel">
       <ul className="list-scroll em-list">
-        {MAIL.map(m => (
+        {MAIL.filter(m => !away.has(m.id)).map(m => (
           <li key={m.id}>
             <button type="button" className="em">
               <span className="t1 em-from">{m.from}</span>
