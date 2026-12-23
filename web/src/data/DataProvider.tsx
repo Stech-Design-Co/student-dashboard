@@ -29,6 +29,7 @@ export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accen
 export type PaneGroup = 'cols' | 'left' | 'right'
 export interface BlueprintSettings {
   mode: 'dark' | 'light'
+  navOpen: boolean
   /** Each group's share per pane, in order; a group that's missing has its default. */
   panes: Partial<Record<PaneGroup, number[]>>
 }
@@ -42,9 +43,10 @@ const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', edges: 'comfortable' }
-const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', panes: {} }
+const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', navOpen: true, panes: {} }
 const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',
+  navOpen: v?.navOpen !== false,
   panes: Object.fromEntries((['cols', 'left', 'right'] as const).flatMap(g => {
     const p: unknown = v?.panes?.[g]
     return Array.isArray(p) && p.length === 3 && p.every(n => typeof n === 'number' && n > 0 && n <= 100) ? [[g, p]] : []

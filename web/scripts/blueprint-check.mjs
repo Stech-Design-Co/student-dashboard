@@ -215,6 +215,14 @@ async function panes(only) {
     ok(near(await sizes(), first), 'Reset in Settings puts everything back')
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300)
     ok(!await p.locator('.splitter:visible').count() && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no lines to drag on a phone, nothing sideways')
+    // The nav: folds from the keyboard, the panes take the room, it's remembered, and it says when there is a notice.
+    await p.setViewportSize({ width: 1707, height: 903 }); await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' }))); await p.goto(base, { waitUntil: 'networkidle' })
+    const cal = (await sizes()).calendar[0]; await p.getByRole('button', { name: 'Collapse sidebar' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(300)
+    ok((await sizes()).calendar[0] > cal + 30 && await p.evaluate(() => document.activeElement.ariaLabel) === 'Expand sidebar', 'nav folds, calendar grows, focus stays'); await fits('nav folded'); await p.screenshot({ path: path.join(out, 'nav-folded.png') })
+    await p.reload({ waitUntil: 'networkidle' }); await p.getByRole('button', { name: 'Planner', exact: true }).click(); ok(await p.locator('.planner-pg').count() === 1, 'still folded after a reload, and its icons work'); await p.screenshot({ path: path.join(out, 'nav-folded-planner.png') })
+    await p.setViewportSize({ width: 390, height: 844 }); ok(await p.locator('.bp-nav .bp-name:visible').count() === 5 && !await p.locator('.bp-fold:visible').count(), 'a phone keeps the names')
+    await p.setViewportSize({ width: 900, height: 1100 }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(out, 'nav-folded-tablet.png') }); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'tablet fits')
+    await p.setViewportSize({ width: 1707, height: 903 }); await p.getByRole('button', { name: 'Expand sidebar' }).click(); await p.getByRole('button', { name: 'Home', exact: true }).click(); ok(Math.abs((await sizes()).calendar[0] - cal) <= 2, 'and opens again')
     // Rubbish in the saved sizes must not break the page.
     await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint', themes: { blueprint: { panes: { cols: [1, 'x', null], left: 'no', right: [0, 0, 0] } } } })))
     await p.setViewportSize({ width: 1707, height: 903 }); await p.goto(base, { waitUntil: 'networkidle' }); ok(near(await sizes(), first), 'damaged sizes fall back to the defaults')

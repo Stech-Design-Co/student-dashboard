@@ -271,6 +271,7 @@ The third theme (built 2026-12-22). Everything above is Liquid only. Source of t
 - **Sizes:** the shared `rem` scale, but it stops shrinking at 7.18px (Sid's laptop). Under 1100px: one column, the page scrolls. Under 720px: nav on top, 44px targets, week and month scroll sideways.
 - **Calendar blocks:** the title sits at the top, where the event starts, with the time under it in the second text colour.
 - **Lists:** the row under the mouse gets a faint fill to the cell's edge. A list with more below fades out at the bottom; at its end the fade is gone.
+- **Collapsed nav:** the button beside `[ Alex ]` folds the nav to icons, the current page on a faint accent tile. Remembered. Offline or refused changes show as a "!" that opens it again. Tablet too; on a phone the nav stays a strip of names.
 - **Motion:** quick and flat, no overshoot; reduced motion is respected as in the other themes.
 
 # Pages (Planner, Assignments, Emails)

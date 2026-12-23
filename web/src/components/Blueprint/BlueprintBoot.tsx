@@ -15,7 +15,7 @@ export function applyBlueprint(mode: BlueprintSettings['mode']) {
 export function BlueprintBoot({ bp, failed, onRetry }: { bp: BlueprintSettings; failed: boolean; onRetry: () => void }) {
   useLayoutEffect(() => applyBlueprint(bp.mode), [bp.mode])
   return (
-    <main className="bp">
+    <main className={bp.navOpen ? 'bp' : 'bp shut'}>
       <BlueprintFrame />
       <div className="bp-side" />
       {failed ? (
