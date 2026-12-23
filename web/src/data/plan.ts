@@ -81,3 +81,11 @@ export function byWeek<T extends { dueAt: string; status: Status }>(list: T[], n
   const late = groups.get('late'); groups.delete('late')
   return [...(late ? [late] : []), ...groups.values()]
 }
+
+/** When a snoozed mail can come back. Never after a deadline that's still ahead, so close to one there may be no choice left. */
+export function wakeTimes(e: Pick<Email, 'dueAt'>, now: Date): [string, Date][] {
+  const at = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 8), monday = ((8 - now.getDay()) % 7) || 7
+  const all: [string, Date][] = [['In 3 hours', new Date(now.getTime() + 3 * 3_600_000)], ['Tomorrow', at(1)], ...(monday > 1 ? [['Next week', at(monday)] as [string, Date]] : [])]
+  const due = e.dueAt ? Date.parse(e.dueAt) : 0
+  return due > now.getTime() ? all.filter(([, t]) => t.getTime() < due) : all
+}

@@ -35,7 +35,7 @@ the log via `DataSource.pending()` and applies the same semantics:
 | `event.add` | `event` (client id from `uid()`, `source: manual`, `calendarId` of an existing calendar) | appends; duplicate id ignored |
 | `event.update` | `targetId`, `patch` (`title?`, `startsAt?`, `endsAt?`, `allDay?`, `calendarId?`, `notes?`; at least one key) | merges the patch into the event (any event, mock or manual); `undefined` keys are skipped, `notes: null` clears; unknown `targetId` ignored |
 | `event.delete` | `targetId` | removes the event; unknown `targetId` ignored |
-| `plan.put` | `ref`, `day`, `before` (a ref or null) | plans it, or moves it, right before `before`; at the end when that isn't in the plan. Keeps its length; `doneAt` clears when the day changes |
+| `plan.put` | `ref`, `day`, `before` (a ref or null) | plans it, or moves it, right before `before`; at the end when that isn't in the plan. Keeps its length and clears `doneAt`: planning it again means there's more to do |
 | `plan.remove`, `plan.length`, `plan.setDone` | `ref`, and `minutes` or `done` | takes it out, sets its rough length, marks an exam as studied for |
 | `email.setStatus`, `email.snooze` | `targetId`, and `status` or `until` (null brings it back) | nothing is ever sent to a mailbox |
 

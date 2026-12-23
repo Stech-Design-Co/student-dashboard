@@ -11,7 +11,7 @@ import { DoneSection } from '../Lists/DoneSection.tsx'
 import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
 import { useHold } from '../Lists/useHold.ts'
-import { Act, matches, Search, taskInfo, taskName } from './parts.tsx'
+import { Act, matches, passTick, Search, taskInfo, taskName } from './parts.tsx'
 
 type ListId = 'today' | 'later' | 'pick'
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
@@ -41,6 +41,7 @@ export function PlannerPage() {
   const nameOf = (ref: Ref) => { const t = everything.find(x => x.ref === ref); return t ? taskName(t) : '' }
   const hold = useHold(everything.map(t => ({ id: t.ref, status: t.status })), (ref, status) => {
     const t = everything.find(x => x.ref === ref); if (!t) return
+    passTick(ref)
     // Ticking an exam here means the studying is done, not the exam.
     if (t.kind === 'exam') {
       dispatch({ type: 'plan.setDone', ref: t.ref, done: status === 'completed' })
@@ -51,7 +52,8 @@ export function PlannerPage() {
   })
 
   const place = (ref: Ref, list: ListId, before: Ref | null = null) => {
-    if (before === ref) return
+    const here = list === 'pick' ? [] : view[list], i = here.findIndex(t => t.ref === ref)
+    if (before === ref || (i >= 0 && (here[i + 1]?.ref ?? null) === before)) return // dropped where it was
     if (list !== 'pick') dispatch({ type: 'plan.put', ref, day: dayKey(now, list === 'today' ? 0 : 1), before })
     else if (!view.pick.some(t => t.ref === ref)) dispatch({ type: 'plan.remove', ref })
     setSaid(`${nameOf(ref)}: ${list === 'pick' ? 'out of the plan' : list === 'today' ? 'planned for today' : 'moved to tomorrow'}`)
@@ -59,17 +61,23 @@ export function PlannerPage() {
 
   // Dragging. The lists listen, not the rows, so the space under a list counts as its end.
   const stop = () => { setDrag(null); setOver(null) }
+  /** The row a drop here would land above; null for the end. */
+  const spot = (e: DragEvent<HTMLElement>, items: Task[]): Ref | null => {
+    const li = (e.target as Element).closest<HTMLElement>('li[data-ref]'), i = li ? items.findIndex(t => t.ref === li.dataset.ref) : -1
+    if (!li || i < 0) return null
+    const b = li.getBoundingClientRect()
+    return items[e.clientY < b.top + b.height / 2 ? i : i + 1]?.ref ?? null
+  }
   const zone = (list: ListId, items: Task[]) => ({
     onDragOver: (e: DragEvent<HTMLElement>) => {
       if (!drag) return
       e.preventDefault()
-      const li = (e.target as Element).closest<HTMLElement>('li[data-ref]'), i = li ? items.findIndex(t => t.ref === li.dataset.ref) : -1
-      let before: Ref | null = null
-      if (li && i >= 0) { const b = li.getBoundingClientRect(); before = items[e.clientY < b.top + b.height / 2 ? i : i + 1]?.ref ?? null }
+      const before = spot(e, items)
       if (over?.list !== list || over.before !== before) setOver({ list, before })
     },
-    onDragLeave: (e: DragEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null) },
-    onDrop: (e: DragEvent<HTMLElement>) => { e.preventDefault(); if (drag && over) place(drag, list, over.before); stop() },
+    onDragLeave: (e: DragEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(o => (o?.list === list ? null : o)) },
+    // From the drop itself, not from `over`: a quick drop comes before the last hover is drawn.
+    onDrop: (e: DragEvent<HTMLElement>) => { e.preventDefault(); if (drag) place(drag, list, spot(e, items)); stop() },
   })
   const dragProps = (t: Task) => ({
     draggable: true, onDragEnd: stop,
@@ -91,7 +99,7 @@ export function PlannerPage() {
       setSaid(`${name}: ${to + 1} of ${items.length}`)
     }
     return (
-      <motion.li key={t.ref} data-ref={t.ref} layout layoutDependency={list === 'today' ? dep : depLater} className={`row dr ${mark(list, items, i)}${first ? ' first' : ''}`} {...rowMotion}>
+      <motion.li key={t.ref} data-ref={t.ref} data-row={t.ref} layout layoutDependency={list === 'today' ? dep : depLater} className={`row dr ${mark(list, items, i)}${first ? ' first' : ''}`} {...rowMotion}>
         <div className="ri" {...dragProps(t)}>
           <button type="button" className="grip" aria-label={`Move ${name}, use arrow keys`} onKeyDown={keys}><Grip /></button>
           {tick(t, <>
@@ -134,7 +142,7 @@ export function PlannerPage() {
             {!view.later.length && <p className="pg-none">Nothing yet.</p>}
           </div>
           <DoneSection count={view.done.length} open={ui.doneOpen.planner} onToggle={() => setDoneOpen('planner', !ui.doneOpen.planner)}>
-            {view.done.map(t => <li key={t.ref} className="row"><span className="gs" aria-hidden="true" />{tick(t, <><span className="t1">{taskName(t)}</span><span className="t2">{taskInfo(t, now)}</span></>)}</li>)}
+            {view.done.map(t => <li key={t.ref} data-row={t.ref} className="row"><span className="gs" aria-hidden="true" />{tick(t, <><span className="t1">{taskName(t)}</span><span className="t2">{taskInfo(t, now)}</span></>)}</li>)}
           </DoneSection>
         </div>
       </Panel>

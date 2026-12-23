@@ -150,7 +150,7 @@ def apply_mutation(s: dict, m: dict) -> None:
         old = next((p for p in s["plan"] if p["ref"] == m["ref"]), None)
         rest = [p for p in s["plan"] if p["ref"] != m["ref"]]
         at = next((n for n, p in enumerate(rest) if p["ref"] == m["before"]), len(rest))
-        rest.insert(at, {"ref": m["ref"], "day": m["day"], "minutes": old and old["minutes"], "doneAt": old["doneAt"] if old and old["day"] == m["day"] else None})
+        rest.insert(at, {"ref": m["ref"], "day": m["day"], "minutes": old and old["minutes"], "doneAt": None})
         s["plan"] = rest
     elif t == "plan.remove":
         s["plan"] = [p for p in s["plan"] if p["ref"] != m["ref"]]

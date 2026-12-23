@@ -3,7 +3,7 @@ import { dayDiff, fmtShortDate } from '../../data/derive.ts'
 import type { Task } from '../../data/plan.ts'
 
 /** Small button at the end of a row. Pressed with the keyboard, focus moves on to the same button in the next row, because this row leaves. */
-export function Act({ act, label, pressed, stays, onClick, children }: { act: string; label: string; pressed?: boolean; stays?: boolean; onClick: () => void; children: ReactNode }) {
+export function Act({ act, label, pressed, stays, focus, onClick, children }: { act: string; label: string; pressed?: boolean; stays?: boolean; focus?: boolean; onClick: () => void; children: ReactNode }) {
   const click = (e: MouseEvent<HTMLButtonElement>) => {
     if (e.detail === 0 && !stays) {
       const li = e.currentTarget.closest('li'), same = (n?: Element | null) => n?.querySelector<HTMLElement>(`[data-act="${act}"]`)
@@ -12,7 +12,13 @@ export function Act({ act, label, pressed, stays, onClick, children }: { act: st
     }
     onClick()
   }
-  return <button type="button" className={pressed ? 'act on' : 'act'} data-act={act} aria-label={label} aria-pressed={pressed} onClick={click}>{children}</button>
+  return <button type="button" className={pressed ? 'act on' : 'act'} data-act={act} autoFocus={focus} aria-label={label} aria-pressed={pressed} onClick={click}>{children}</button>
+}
+
+/** Ticked with the keyboard, the row leaves: move on to the next row's box. Call it just before the change is made. */
+export function passTick(id: string) {
+  const li = document.querySelector(`.pg li[data-row="${CSS.escape(id)}"]`), box = (n?: Element | null) => n?.querySelector<HTMLElement>('input[type="checkbox"]')
+  if (li && document.activeElement === box(li)) (box(li.nextElementSibling) ?? box(li.previousElementSibling))?.focus()
 }
 
 export const Search = ({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) =>

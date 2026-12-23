@@ -10,7 +10,7 @@ import { Segmented } from '../Segmented.tsx'
 import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion } from '../Lists/listMotion.ts'
 import { useHold } from '../Lists/useHold.ts'
-import { Act, fmtDay, matches, Search } from './parts.tsx'
+import { Act, fmtDay, matches, passTick, Search } from './parts.tsx'
 
 type Show = 'open' | 'done' | 'all'
 
@@ -21,7 +21,7 @@ export function AssignmentsPage() {
   const [show, setShow] = useState<Show>('open')
   const [course, setCourse] = useState<string | null>(null)
   const [q, setQ] = useState('')
-  const hold = useHold(assignments, (id, status) => dispatch({ type: 'assignment.setStatus', targetId: id, status }))
+  const hold = useHold(assignments, (id, status) => { if (show !== 'all') passTick(id); dispatch({ type: 'assignment.setStatus', targetId: id, status }) })
 
   const courses = useMemo(() => [...new Set(assignments.map(a => a.course))].sort((a, b) => a.localeCompare(b)), [assignments])
   const only = course !== null && courses.includes(course) ? course : null // a class that's gone must not hide everything
@@ -37,7 +37,7 @@ export function AssignmentsPage() {
   const row = (a: Assignment) => {
     const ref: Ref = `assignment:${a.id}`, day = planned.get(ref)
     return (
-      <motion.li key={a.id} className="row" {...rowMotion}>
+      <motion.li key={a.id} data-row={a.id} className="row" {...rowMotion}>
         <DueTag days={dueDays(a.dueAt, now)} done={hold.shown(a.id, a.status) === 'completed'} onToggle={() => hold.toggle(a.id)} name={a.title}>
           <span className="tx"><span className="t1">{a.title}</span><span className="t2">{by === 'week' && <span className="as-course">{a.course}</span>}<span className="as-due">{fmtDay(a.dueAt, now)}, {fmtClock(new Date(a.dueAt))}</span></span></span>
         </DueTag>

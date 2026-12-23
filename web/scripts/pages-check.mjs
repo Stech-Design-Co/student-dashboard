@@ -1,5 +1,5 @@
 // Uses Planner, Assignments and Emails like a person would, in all three themes, and takes pictures of every state.
-// npm run pages:check [outDir] [name filter]   (default outDir: web/.shots, not committed)
+// npm run pages:check [outDir] [name pattern]   (default outDir: web/.shots, not committed; REPEAT=10 to catch what fails now and then)
 import { chromium } from 'playwright-core'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -39,7 +39,10 @@ async function drag(p, from, to, part = 0.5) {
   const a = await p.locator(from).boundingBox(), b = await p.locator(to).boundingBox()
   await p.mouse.move(a.x + a.width * 0.4, a.y + 8); await p.mouse.down()
   await p.mouse.move(b.x + b.width * 0.4, b.y + b.height * part - 3, { steps: 4 }); await p.mouse.move(b.x + b.width * 0.4, b.y + b.height * part)
-  await p.mouse.up(); await p.waitForTimeout(450)
+  await p.mouse.up()
+  // A row that moved to another list fades out of the old one: wait until each is there once, and fail if one stays.
+  await p.waitForFunction(() => { const l = [...document.querySelectorAll('.pg li[data-ref]')].map(e => e.dataset.ref); return !document.querySelector('.pg .dragging') && new Set(l).size === l.length }, null, { timeout: 3000 }).catch(() => { throw new Error(`a row stayed behind after dragging ${from} to ${to}`) })
+  await p.waitForTimeout(300)
 }
 const li = ref => `li[data-ref="${ref}"]`
 
@@ -47,6 +50,7 @@ const CHECKS = {
   async planner(theme, ok) {
     const { ctx, p, errors, text, shot } = await open(theme, 'planner')
     ok(String((await lists(p)).today) === 'todo:td-1,assignment:as-1,exam:ex-1,assignment:as-2', `today: ${(await lists(p)).today}`)
+    await drag(p, li('todo:td-1'), li('todo:td-1'), 0.9)
     ok(/from yesterday/.test((await text(li('todo:td-1')))[0]), 'yesterday’s unfinished is there and says so')
     ok(/4 things, at least 2 h 30/.test((await text('.pg-main .panel-head'))[0]), 'count and rough length')
     await drag(p, li('assignment:as-3'), li('assignment:as-1'), 0.2)
@@ -72,7 +76,7 @@ const CHECKS = {
     ok((await lists(p)).later.at(-1) === 'todo:td-1' && /to tomorrow$/.test(await active()), `tomorrow, focus moves on: ${await active()}`)
     await p.getByLabel('Plan Essay draft for today').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(500)
     ok((await lists(p)).today.slice(-2).join() === 'assignment:as-3,assignment:as-4', `two picked in a row: ${(await lists(p)).today}`)
-    await p.getByLabel('Mark Lab report done').focus(); await p.keyboard.press('Space'); await p.waitForTimeout(700); ok(!(await lists(p)).today.includes('assignment:as-1'), 'ticked')
+    await p.getByLabel('Mark Lab report done').focus(); await p.keyboard.press('Space'); await p.waitForTimeout(700); ok(!(await lists(p)).today.includes('assignment:as-1'), 'ticked'); ok(/^Mark .* done$/.test(await active()), `focus on the next box: ${await active()}`)
     ok(!errors.length, errors.join()); await ctx.close()
   },
   async nextday(theme, ok) {
@@ -103,7 +107,7 @@ const CHECKS = {
     ok((await needs())[0] === 'Send Priya the lab data' && (await needs()).length === 4, `needs: ${await needs()}`)
     await p.getByLabel('Snooze Send Priya the lab data').click(); await p.waitForTimeout(200); await shot(`emails-snooze-${theme}`)
     ok(!(await p.getByText('Next week', { exact: true }).count()), 'no snooze past the deadline')
-    await p.keyboard.press('Escape'); ok(await p.getByLabel('Snooze Send Priya the lab data').count(), 'Esc backs out')
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok(await p.evaluate(() => document.activeElement.getAttribute('aria-label')) === 'Snooze Send Priya the lab data', 'Esc backs out, focus returns')
     await p.getByLabel('Snooze Send Priya the lab data').click(); await p.getByText('Tomorrow', { exact: true }).click(); await p.waitForTimeout(500)
     ok((await needs()).length === 3 && /Back tomorrow, 8 AM/.test((await text('.pg-side'))[0]), 'snoozed until tomorrow at 8')
     await p.getByLabel('Make RSVP for the internship fair a to-do').click(); await p.waitForTimeout(500); ok((await needs()).length === 2, 'became a to-do')
@@ -129,7 +133,7 @@ for (const page of Object.keys(NAMES)) for (const theme of ['blueprint', 'atrium
   for (const [state, size] of [['', 'laptop'], ['', 'full'], ['', 'big'], ['', 'phone'], ['busy', 'laptop'], ['busy', 'phone'], ['empty', 'laptop'], ['heavy', 'laptop']])
     if (theme !== 'light' || (!state && size === 'laptop')) jobs.push([`look-${page}-${state || 'sample'}-${size}-${theme}`, ok => look(theme, page, state, size, ok)])
 
-const todo = jobs.filter(([n]) => n.includes(only)); let failed = 0, passed = 0
+const todo = Array.from({ length: Number(process.env.REPEAT ?? 1) }, () => jobs.filter(([n]) => new RegExp(only).test(n))).flat(); let failed = 0, passed = 0
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let j = todo.shift(); j; j = todo.shift()) {
     const bad = []

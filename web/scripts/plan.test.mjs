@@ -5,7 +5,7 @@ process.env.TZ = 'America/New_York'
 const { makeSnapshot } = await import('../src/data/mock/fixtures.ts')
 const { withState } = await import('../src/data/mock/states.ts')
 const { applyMutation } = await import('../src/data/reduce.ts')
-const { byWeek, dayKey, fmtMinutes, mailView, planView } = await import('../src/data/plan.ts')
+const { byWeek, dayKey, fmtMinutes, mailView, planView, wakeTimes } = await import('../src/data/plan.ts')
 const { isMutation } = await import('../src/data/log.ts')
 const { describe } = await import('../src/data/refused.ts')
 
@@ -82,4 +82,15 @@ test('weeks: past due first, then this week, next week and dates; each assignmen
 
 test('unreadable plan and email changes are not let in', () => {
   for (const m of [put('nope:1'), { ...put('todo:1'), day: 'soon' }, { ...put('todo:1'), before: 3 }, { type: 'plan.length', ref: 'todo:1', minutes: 'x' }, { type: 'plan.setDone', ref: 'todo:1' }, { type: 'email.snooze', targetId: 'm1', until: 'x' }]) assert.ok(!isMutation({ mid: 'a', at, ...m }), JSON.stringify(m))
+})
+
+test('an exam studied ahead of its day can be planned again on that day', () => {
+  const s = run(bare(), put('exam:ex-1', null, 1), { type: 'plan.setDone', ref: 'exam:ex-1', done: true })
+  assert.deepEqual(refs(planView(run(s, put('exam:ex-1', null, 1)), later(1)).today), ['exam:ex-1'])
+})
+
+test('snooze: never past a deadline that is still ahead, and no two choices that are the same', () => {
+  const names = (due, now = NOW) => wakeTimes({ dueAt: due && due.toISOString() }, now).map(x => x[0]), h = n => new Date(NOW.getTime() + n * 3_600_000)
+  assert.deepEqual([names(null), names(h(1)), names(h(5)), names(h(48)), names(h(-1))], [['In 3 hours', 'Tomorrow', 'Next week'], [], ['In 3 hours'], ['In 3 hours', 'Tomorrow'], ['In 3 hours', 'Tomorrow', 'Next week']])
+  assert.deepEqual(names(null, new Date(2026, 10, 8, 12)), ['In 3 hours', 'Tomorrow']) // a Sunday
 })

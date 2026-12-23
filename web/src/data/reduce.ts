@@ -31,7 +31,7 @@ export function applyMutation(s: Snapshot, m: Mutation): Snapshot {
     }
     case 'plan.put': {
       const old = s.plan.find(p => p.ref === m.ref), rest = s.plan.filter(p => p.ref !== m.ref), at = rest.findIndex(p => p.ref === m.before)
-      const item = { ref: m.ref, day: m.day, minutes: old?.minutes ?? null, doneAt: old?.day === m.day ? old.doneAt : null }
+      const item = { ref: m.ref, day: m.day, minutes: old?.minutes ?? null, doneAt: null }
       return { ...s, plan: at < 0 ? [...rest, item] : [...rest.slice(0, at), item, ...rest.slice(at)] }
     }
     case 'plan.remove': return { ...s, plan: s.plan.filter(p => p.ref !== m.ref) }
