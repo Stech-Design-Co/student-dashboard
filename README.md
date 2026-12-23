@@ -21,10 +21,11 @@ Other scripts, all from `web/`:
 |---|---|
 | `npm run build` | typecheck + production build to `web/dist/` |
 | `npm run typecheck` | `tsc` only |
-| `npm test` | saving: two tabs, damaged data, undo, the outbox. The API has its own: `python -m unittest` in `api/` |
+| `npm test` | saving: two tabs, damaged data, undo, the outbox; event times. The API has its own: `python -m unittest` in `api/` |
 | `npm run contracts:check` | validates `contracts/examples/*.json` and the live mock fixtures against the JSON Schemas |
 | `npm run screenshots` | builds, serves, screenshots six states into `design/screenshots/`, fails on layout breaks |
 | `npm run blueprint:check` | Blueprint in every view, state and pop-up at seven sizes, dark and light, into `web/.shots/`; fails on layout breaks, console errors or blur in a panel. Optional arguments: folder, name filter |
+| `npm run daily:check` | offline, refused changes, load errors and event times against a made-up API, in all three themes. Optional arguments: folder, name filter |
 | `npm run api:seed` | fills the local API (`api/data/state.json`) with the full mock snapshot dated from today; run with the API stopped |
 
 Dev aid: `?session=95&weekly=80` on the URL overrides the mock usage percentages to check the color thresholds. `?state=empty`, `busy` (60 assignments, very long names, overlapping events), `loading` or `error` shows that state.
@@ -40,7 +41,7 @@ web/            Vite + React + TypeScript app
   src/styles/   tokens, base, liquid.css and blueprint.css (themes)
 api/            local FastAPI stub: snapshot, mutations, /ingest/* (loopback, no auth)
 design/         wireframe sources, screenshots, reviews/ (interface and motion reviews)
-docs/           running it locally
+docs/           running it locally, what an import may change, the plan for going live
 project-data/   research
 ```
 
@@ -49,6 +50,6 @@ project-data/   research
 `web/src/main.tsx` constructs one `DataSource` (`web/src/data/source.ts`). The mock source serves fixtures
 dated relative to today and keeps every user action as a mutation in `localStorage["sd.mutations.v1"]`.
 `VITE_DATA_SOURCE=http` switches to `HttpSource`, which loads from the local API, queues mutations in
-`localStorage["sd.outbox.v1"]` and posts them, falling back to mock data if the API is down. Any source
-implements `load()`, `commit()`, `pending()` and `clear()`; the UI and the reducer (`web/src/data/reduce.ts`)
+`localStorage["sd.outbox.v1"]` and posts them, showing the last real data if the API is down (sample data only if there never was any). Any source
+implements the `DataSource` interface; the UI and the reducer (`web/src/data/reduce.ts`)
 stay as they are. Run steps: `docs/dev.md`. Field definitions and rules: `contracts/README.md`.

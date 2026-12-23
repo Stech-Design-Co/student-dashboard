@@ -79,7 +79,8 @@ npm run dev
 
 | Behavior | Detail |
 |---|---|
-| API stopped | the app shows mock data and logs a console warning; your changes queue in `sd.outbox.v1` and send when the API is back (retry every 30 s) |
+| API stopped | the app shows the last data it got and says how old it is (sample data only if it never got any), and reloads by itself when the API is back; your changes queue in `sd.outbox.v1` and send when the API is back (retry every 30 s) |
 | Full mock data in the API | stop the API, run `npm run api:seed` from `web`, start the API again (otherwise it seeds from the small contract example) |
 | Reset API data | stop the API, delete `api\data\state.json` |
 | Reset queued changes | delete the `sd.outbox.v1` key in Local Storage |
+| Reset the saved copy, or the refused changes | delete `sd.last.v1`, or `sd.refused.v1` |
