@@ -269,6 +269,8 @@ The third theme (built 2026-12-22). Everything above is Liquid only. Source of t
 - **Due colours:** kept away from the accent by hue and by shape. Red leans crimson (`#ff5c77`, light `#b81035`), yellow leans lemon (`#f4dc4e`, light `#665200`), green `#4fd483` (light `#116337`). A tag is a tinted box with an outline in its own colour and always has its text ("2d"); the accent is only ever a solid fill, a line or plain text. A done tag is neutral, not accent.
 - **Usage colours** stay the ones chosen for the usage panel.
 - **Sizes:** the shared `rem` scale, but it stops shrinking at 7.18px (Sid's laptop). Under 1100px: one column, the page scrolls. Under 720px: nav on top, 44px targets, week and month scroll sideways.
+- **Calendar blocks:** the title sits at the top, where the event starts, with the time under it in the second text colour.
+- **Lists:** the row under the mouse gets a faint fill to the cell's edge. A list with more below fades out at the bottom; at its end the fade is gone.
 - **Motion:** quick and flat, no overshoot; reduced motion is respected as in the other themes.
 
 # Pages (Planner, Assignments, Emails)

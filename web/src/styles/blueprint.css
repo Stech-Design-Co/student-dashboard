@@ -120,6 +120,7 @@ html[data-theme="blueprint"] {
   .gb, .seg, .cal-nav, .tgl { border-color: transparent; background-color: var(--glass-2); }
   .gb { font-weight: 500; }
   .gb:hover, .tgl:hover { background-color: var(--glass-4); }
+  :is(.gb, .cn, .act, .bp-nav button):active { opacity: 0.7; }
   .gb.accent { background: var(--accent); color: var(--accent-ink); }
   .gb.accent:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
   .gb:disabled:hover { background-color: var(--glass-2); }
@@ -135,6 +136,15 @@ html[data-theme="blueprint"] {
   .cn + .cn { border-left-color: var(--line); }
 
   /* ---- Lists ---------------------------------------------------------------------------- */
+  .ag .grip { display: none; } /* the agenda can't be reordered here, so no handle */
+  .ag-n { width: auto; }
+  /* Which row the mouse is on, edge to edge. A shadow, so nothing moves. */
+  .bp-grid :is(.row, .tr, .em) { transition: background-color 0.12s, box-shadow 0.12s; }
+  @media (hover: hover) { .bp-grid :is(.row, .tr, .em):hover { background-color: var(--glass); box-shadow: -0.8rem 0 0 var(--glass), 0.8rem 0 0 var(--glass); } }
+  /* A list that goes on fades out at the bottom instead of cutting a row in half. */
+  @supports (animation-timeline: scroll()) {
+    .bp-grid .list-scroll { mask-image: linear-gradient(to top, transparent, #000 var(--more)); animation: bp-more linear both; animation-timeline: scroll(self); }
+  }
   .grip { color: var(--line-3); }
   .grip:hover, .grip:focus-visible { color: var(--text); }
   .t1 { font-weight: 450; }
@@ -168,6 +178,7 @@ html[data-theme="blueprint"] {
 
   /* ---- Calendar ------------------------------------------------------------------------- */
   .ad-label, .ad-row, .ad-cell, .wk-view, .col { border-color: var(--line); }
+  .ad-label { font-size: 1.05rem; } /* the hour column is 5rem: at the usual size the word sticks out */
   .hl, .mo-more { color: var(--text-2); }
   .col { background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px); }
   .col.today, .ad-cell.today { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
@@ -178,6 +189,11 @@ html[data-theme="blueprint"] {
   .wev, .cal-panel .ev { border-radius: var(--radius-cell); }
   .wt { font-weight: 500; letter-spacing: -0.01em; }
   .ws { opacity: 1; }
+  /* The title leads, at the top of its block where the event starts; the time steps back. */
+  .evt .ws { color: var(--text-2); }
+  @container (min-height: 3.71rem) { .wev { display: flex; flex-direction: column; justify-content: flex-start; padding-top: 0.4rem; } }
+  .wev, .cal-panel .ev { transition: background-color 0.15s; }
+  .wev.evt:hover, .cal-panel .ev.evt:hover { background: var(--raised); }
   .evt { background: var(--surface); border-color: var(--line-3); }
   .cal-panel .evt[data-sel] { background: var(--raised); }
   .wev[data-sel], .cal-panel .ev[data-sel] { box-shadow: 0 0 0 1.5px var(--text); }
@@ -280,6 +296,8 @@ html[data-theme="blueprint"] {
     .srow { height: auto; min-height: 4.8rem; flex-wrap: wrap; padding: 0.6rem 0; }
   }
 }
+@property --more { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes bp-more { 0%, 90% { --more: 2.4rem; } 100% { --more: 0px; } }
 @keyframes bp-pulse { to { opacity: 0.35; } }
 @keyframes bp-fade { from { opacity: 0; } }
 
