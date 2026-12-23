@@ -157,9 +157,10 @@ export function CalendarPanel() {
   useEffect(() => { if (pop && !popItem) setPop(null) }, [pop, popItem])
   useEffect(() => { if (selected && !items.some(i => keyOf(i) === selected)) setSelected(null) }, [items, selected])
 
+  const openDay = (d: Date) => { setAnchor(d); setCalendarView('day') }
   const grid = view === 'month'
-    ? <MonthView anchor={anchor} items={items} now={now} onOpenDay={d => { setAnchor(d); setCalendarView('day') }} />
-    : <WeekView anchor={anchor} items={items} now={now} mode={view} />
+    ? <MonthView anchor={anchor} items={items} now={now} onOpenDay={openDay} />
+    : <WeekView anchor={anchor} items={items} now={now} mode={view} onOpenDay={openDay} />
 
   return (
     <CalCtx.Provider value={ix}>

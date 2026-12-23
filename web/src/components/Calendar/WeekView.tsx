@@ -3,47 +3,12 @@ import type { CalendarItem } from '../../data/derive.ts'
 import { useUi } from '../../data/DataProvider.tsx'
 import { addDays, dayLabel, hourLabel, sameDay, startOfWeek } from './dates.ts'
 import { hitProps, keyOf, useInteract } from './interact.ts'
+import { place } from './lanes.ts'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const HOURS = Array.from({ length: 25 }, (_, i) => i)
 /** All-day rows shown before the rest fold into "+N". */
 const AD_ROWS = 3
-
-interface Placed { item: CalendarItem; top: number; height: number; lane: number; lanes: number }
-
-/** A day's timed items, clipped to [day, day + 24h) (an event crossing midnight shows on both days);
- *  overlapping groups split the width into equal lanes. top/height are % of the 24-hour column. */
-function place(items: CalendarItem[], day: Date): Placed[] {
-  const d0 = day.getTime(), d1 = addDays(day, 1).getTime()
-  const rows = items
-    .filter(i => !i.allDay && i.startsAt.getTime() < d1 && i.endsAt.getTime() > d0)
-    .map(item => {
-      const s = (Math.max(item.startsAt.getTime(), d0) - d0) / 60_000
-      const e = (Math.min(item.endsAt.getTime(), d1) - d0) / 60_000
-      return { item, s, e: Math.min(1440, Math.max(e, s + 30)) }
-    })
-    .sort((a, b) => a.s - b.s || b.e - a.e)
-
-  const out: Placed[] = []
-  let group: { row: typeof rows[number]; lane: number }[] = []
-  let groupEnd = -1
-  const laneEnds: number[] = []
-  const flush = () => {
-    const lanes = group.reduce((m, g) => Math.max(m, g.lane + 1), 1)
-    for (const g of group) out.push({ item: g.row.item, top: g.row.s / 1440 * 100, height: (g.row.e - g.row.s) / 1440 * 100, lane: g.lane, lanes })
-    group = []; laneEnds.length = 0
-  }
-  for (const row of rows) {
-    if (group.length && row.s >= groupEnd) flush()
-    let lane = laneEnds.findIndex(end => end <= row.s)
-    if (lane < 0) lane = laneEnds.length
-    laneEnds[lane] = row.e
-    group.push({ row, lane })
-    groupEnd = Math.max(groupEnd, row.e)
-  }
-  if (group.length) flush()
-  return out
-}
 
 interface Span { key: string; item: CalendarItem; col: number; len: number; row: number }
 
@@ -83,7 +48,7 @@ const COUNT: Record<GridMode, number> = { day: 1, '5day': 5, week: 7 }
 
 /** Hour grid for one, five or seven days. Day and 5-day start at the anchor; week starts on the chosen weekday.
  *  Day headers and the all-day row stay put; the 24 hours scroll beneath them. */
-export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; items: CalendarItem[]; now: Date; mode?: GridMode }) {
+export function WeekView({ anchor, items, now, mode = 'week', onOpenDay }: { anchor: Date; items: CalendarItem[]; now: Date; mode?: GridMode; onOpenDay: (d: Date) => void }) {
   const ix = useInteract()
   const { ui } = useUi()
   const { weekStart, dayStartHour: winStart, dayEndHour: winEnd, nowLine } = ui
@@ -94,6 +59,7 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
   const scroller = useRef<HTMLDivElement>(null)
   const [sbw, setSbw] = useState(0)
   const [adOpen, setAdOpen] = useState(false)
+  const [wide, setWide] = useState(false) // a column has room for two events and the count
   const cols = `5rem repeat(${n}, minmax(0, 1fr))`
 
   // Initial scroll, instant, before paint: the start hour at the top, unless now is before the start
@@ -111,13 +77,14 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
     // The body pads top and bottom so the edge hour labels are never clipped: at scrollTop = start * hh the
     // start line sits one pad below the top and the end line one pad above the bottom.
     el.scrollTop = h >= winStart ? winStart * hh : pad + h * hh - el.clientHeight / 3
-    setSbw(el.offsetWidth - el.clientWidth)
+    const measure = () => { setSbw(el.offsetWidth - el.clientWidth); setWide(col.offsetWidth >= 19 * parseFloat(getComputedStyle(document.documentElement).fontSize)) }
+    measure()
     let last = { pad, hh }
     const ro = new ResizeObserver(() => {
       const g = geo()
       if (g.hh !== last.hh) el.scrollTo({ top: el.scrollTop * g.hh / last.hh, behavior: 'instant' })
       last = g
-      setSbw(el.offsetWidth - el.clientWidth)
+      measure()
     })
     ro.observe(el)
     const raf = requestAnimationFrame(() => el.classList.add('smooth'))
@@ -130,7 +97,7 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
     if (col && body) body.scrollLeft += col.getBoundingClientRect().left - body.getBoundingClientRect().left
   }, [firstMs, n])
 
-  const placedByDay = useMemo(() => days.map(d => place(items, d)), [days, items])
+  const placedByDay = useMemo(() => days.map(d => place(items, d, mode === 'day' ? Infinity : wide ? 2 : 1, i => keyOf(i) === ix.selected)), [days, items, mode, wide, ix.selected])
   const adSpans = useMemo(() => spans(items, days), [days, items])
   const adRows = adSpans.reduce((m, s) => Math.max(m, s.row + 1), 0)
   const folded = adRows > AD_ROWS && !adOpen
@@ -190,7 +157,7 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
             </div>
             {days.map((d, c) => {
               const today = sameDay(d, now)
-              const timed = placedByDay[c]
+              const { placed: timed, rest } = placedByDay[c]
               return (
                 <div key={d.getTime()} className={today ? 'col today' : 'col'} onDoubleClick={e => createAt(e, d)}>
                   {timed.length > 0 && (
@@ -200,9 +167,9 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
                         return (
                           <li key={`${p.item.id}@${d.getTime()}`} className="wev-li" style={{
                             top: `${p.top}%`, height: `${p.height}%`,
-                            left: `calc(${p.lane / p.lanes * 100}% + .3rem)`, width: `calc(${100 / p.lanes}% - .6rem)`,
+                            left: `calc(${p.crowd ? `(100% - 3rem) * ${p.lane / p.lanes}` : `${p.lane / p.lanes * 100}%`} + .3rem)`, width: `calc(${p.crowd ? `(100% - 3rem) / ${p.lanes}` : `${100 / p.lanes}%`} - .6rem)`,
                           }}>
-                            <button type="button" className={`wev ${p.item.cls}${p.item.done ? ' done' : ''}`}
+                            <button type="button" className={`wev ${p.item.cls}${p.item.done ? ' done' : ''}${p.crowd ? ' crowd' : ''}`}
                               title={`${p.item.title} ${p.item.subtitle}`.trim()} {...hp}>
                               <span className="wt">{p.item.title}</span>
                               <span className="ws">{p.item.subtitle}</span>
@@ -210,6 +177,12 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
                           </li>
                         )
                       })}
+                      {rest.map(r => (
+                        <li key={`rest${r.top}`} className="wev-li" style={{ top: `${r.top}%`, height: `${r.height}%`, right: '.3rem', width: '2.7rem' }}>
+                          <button type="button" className="wev rest" title={r.items.map(i => i.title).join(', ')} aria-label={`${r.items.length} more, open ${dayLabel(d)}`}
+                            onClick={() => onOpenDay(d)} onDoubleClick={e => e.stopPropagation()}>+{r.items.length}</button>
+                        </li>
+                      ))}
                     </ul>
                   )}
                   {today && nowLine && <div className="now" style={{ top: `${nowMin / 1440 * 100}%` }} aria-hidden="true" />}
@@ -218,7 +191,7 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
             })}
           </div>
         </div>
-        {mode === 'day' && placedByDay[0].length === 0 && allDayCount === 0 && <p className="t2 wk-empty">Nothing scheduled</p>}
+        {mode === 'day' && placedByDay[0].placed.length === 0 && allDayCount === 0 && <p className="t2 wk-empty">Nothing scheduled</p>}
       </div>
     </div>
   )

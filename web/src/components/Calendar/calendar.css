@@ -88,6 +88,9 @@ html[data-theme="liquid"] .cal-toast-live { left: calc(var(--edge, 1.2rem) + 0.8
 @container (max-height: 1.8rem) { .wev .ws { display: none; } }
 .wt { display: block; font-size: var(--fs-sm, 1.3rem); font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ws { display: block; font-size: var(--fs-xs, 1.2rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wev.crowd .wt { white-space: normal; overflow-wrap: anywhere; } /* the one shown of many: its name may use the height */
+.wev.rest { padding: 0.4rem 0; text-align: center; font-size: var(--fs-xs, 1.2rem); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); background: var(--glass-3); }
+.wev.rest:hover { background: var(--glass-4); }
 .wk-empty { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
 
 /* Current time: an accent line across today's column, a dot on its left edge. */

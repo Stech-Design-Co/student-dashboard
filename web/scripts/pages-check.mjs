@@ -111,6 +111,20 @@ const CHECKS = {
     ok(await p.locator('.cb', { hasText: 'Buy graph paper' }).count() === 1 && /Buy graph paper/.test(String(await text('.agenda-panel'))), 'kept, and in Home’s to-dos and agenda')
     ok(!errors.length, errors.join()); await ctx.close()
   },
+  async crowd(theme, ok) {
+    const { ctx, p, errors, text, shot } = await open(theme, '', 'busy', 'full'), rest = p.locator('.wev.rest'), crowd = p.locator('.wev.crowd')
+    ok(await rest.count() === 1 && await crowd.count() >= 1, `one count: ${await rest.count()}, ${await crowd.count()} shown`)
+    const all = await crowd.count() + Number((await text('.wev.rest'))[0]); const w = (await crowd.first().boundingBox()).width; ok(w > 45, `readable: ${w}px`); await shot(`crowd-${theme}`)
+    // A new event inside the crowd opens its pop-up, so it has to be one that shows.
+    const col = await p.locator('.col.today').boundingBox(), r = await rest.boundingBox(), n = Number((await text('.wev.rest'))[0])
+    await p.mouse.dblclick(col.x + col.width - 2, r.y + r.height / 2); await p.waitForTimeout(700)
+    ok(await p.locator('.cp').count() === 1 && await p.locator('.wev.crowd[data-sel]').count() === 1, 'a new event in the crowd shows and opens')
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.mouse.click(700, 4); await p.waitForTimeout(400)
+    ok(Number((await text('.wev.rest'))[0]) === n + 1, 'and is counted afterwards')
+    await p.locator('.wev.rest').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(700)
+    ok(await p.locator('.mini').count() === 1 && !await rest.count() && await p.locator('.wev[title*="Overlap"]').count() === 3 && await p.locator('.wev').count() >= all + 1, 'the count opens that day, with every event'); await shot(`crowd-day-${theme}`)
+    ok(!errors.length, errors.join()); await ctx.close()
+  },
   async nextday(theme, ok) {
     const { ctx, p, go, text } = await open(theme, 'planner')
     await p.getByLabel('Plan Laundry for today').click(); await p.waitForTimeout(300)
