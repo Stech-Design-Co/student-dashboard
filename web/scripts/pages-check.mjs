@@ -79,6 +79,18 @@ const CHECKS = {
     await p.getByLabel('Mark Lab report done').focus(); await p.keyboard.press('Space'); await p.waitForTimeout(700); ok(!(await lists(p)).today.includes('assignment:as-1'), 'ticked'); ok(/^Mark .* done$/.test(await active()), `focus on the next box: ${await active()}`)
     ok(!errors.length, errors.join()); await ctx.close()
   },
+  async clicks(theme, ok) {
+    const { ctx, p, errors, go, text } = await open(theme, 'planner'), wait = () => p.waitForTimeout(700)
+    const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('sd.mutations.v1') ?? '[]').map(m => m.type)), twice = async (l, delay) => { const n = (await saved()).length; const b = await l.boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { clickCount: 1 }); await p.waitForTimeout(delay); await p.mouse.down({ clickCount: 2 }); await p.mouse.up({ clickCount: 2 }); await wait(); return (await saved()).length - n }
+    ok(await twice(p.locator('.pg-side [data-act="plan"]').first(), 120) === 1, 'a double-click plans one')
+    ok(await twice(p.locator('.pl-zone [data-act="tomorrow"]').first(), 200) === 1, 'moves one')
+    ok(await twice(p.locator('.pl-zone .tk .tg').first(), 250) === 1, 'ticks one')
+    await p.locator('.pl-zone .tk').first().click(); await wait(); const k = (await saved()).length
+    await p.keyboard.press('Space'); await wait(); ok((await saved()).length === k, 'Space after a mouse tick ticks nothing')
+    const n = (await saved()).length; for (let i = 0; i < 2; i++) { await p.locator('.pl-zone [data-act="tomorrow"]').first().click(); await p.waitForTimeout(550) } ok((await saved()).length === n + 2, 'two clicks in a row all count')
+    await go('emails'); await p.waitForTimeout(500); ok(await twice(p.getByLabel('Snooze Send Priya the lab data'), 150) === 0 && await p.getByText('Cancel').count() === 1, 'a double-click on Snooze only opens the choices')
+    void text; ok(!errors.length, errors.join()); await ctx.close()
+  },
   async nextday(theme, ok) {
     const { ctx, p, go, text } = await open(theme, 'planner')
     await p.getByLabel('Plan Laundry for today').click(); await p.waitForTimeout(300)

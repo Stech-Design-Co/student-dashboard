@@ -18,7 +18,7 @@ export function Act({ act, label, pressed, stays, focus, onClick, children }: { 
 /** Ticked with the keyboard, the row leaves: move on to the next row's box. Call it just before the change is made. */
 export function passTick(id: string) {
   const li = document.querySelector(`.pg li[data-row="${CSS.escape(id)}"]`), box = (n?: Element | null) => n?.querySelector<HTMLElement>('input[type="checkbox"]')
-  if (li && document.activeElement === box(li)) (box(li.nextElementSibling) ?? box(li.previousElementSibling))?.focus()
+  if (li && document.activeElement === box(li) && box(li)!.matches(':focus-visible')) (box(li.nextElementSibling) ?? box(li.previousElementSibling))?.focus()
 }
 
 export const Search = ({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) =>
