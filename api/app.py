@@ -160,11 +160,12 @@ def _mine(old: dict, x: dict, group: tuple) -> bool:
 def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozenset()) -> tuple[list, int]:
     """What to show after an import, and how many items it removed. Updates `feed` in place.
 
-    feed: id -> {"item": as the feed last sent it, "gone": the feed dropped it and so did we, "order": its place then}.
+    feed: id -> {"item": as the feed last sent it, "gone": the feed dropped it and so did we, "order": its place then,
+    "ordered": the list was in your own order then}.
     An id in feed that is neither shown nor gone is one you deleted.
     """
     sent = {x["id"]: x for x in new}
-    reordered = any("sortOrder" in x and x["id"] in feed and x["sortOrder"] != feed[x["id"]]["item"]["sortOrder"] for x in shown)
+    reordered = any("sortOrder" in x and x["id"] in feed and x["sortOrder"] != feed[x["id"]]["item"]["sortOrder"] for x in shown) or any(f.get("ordered") for f in feed.values())
     out, removed = [], 0
     for x in shown:
         old, now_ = feed.get(x["id"], {}).get("item"), sent.get(x["id"])
@@ -173,7 +174,7 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
                 out.append(x)
             else:
                 removed += 1
-                feed[x["id"]].update(gone=True, order=x.get("sortOrder"))
+                feed[x["id"]].update(gone=True, order=x.get("sortOrder"), ordered=reordered)
             continue
         merged = dict(now_)
         for g in _groups(old, x, now_):
@@ -193,13 +194,20 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
             if reordered:
                 x["sortOrder"] = old["order"] if old else max((y["sortOrder"] for y in out), default=-1) + 1
             out.append(x)
-    feed.update((i, {"item": x}) for i, x in sent.items())
+    # Of something you deleted, keep the version you deleted: Undo brings that one back, and it must not look like your edit.
+    have = {x["id"] for x in out}
+    feed.update((i, {"item": x}) for i, x in sent.items() if i in have or i not in feed)
     return out, removed
 
 
 def revive(st: dict, m: dict) -> None:
     """A change to an item the feed dropped before the change got here: bring the item back first."""
     key = m["type"].split(".")[0] + "s"
+    if m["type"] == "assignment.reorder":  # only its place changed, so it stays away, but remembers the new one
+        for n, i in enumerate(m["ids"]):
+            if st["feed"][key].get(i, {}).get("gone"):
+                st["feed"][key][i].update(order=n, ordered=True)
+        return
     old = st["feed"].get(key, {}).get(m.get("targetId") or m.get("event", {}).get("id"))
     if old and old.pop("gone", False):
         order = old.pop("order", None)
@@ -260,6 +268,8 @@ async def post_mutations(request: Request):
             apply_mutation(st["snapshot"], m)
             applied.add(m["mid"])
             st["applied"].append(m["mid"])
+        for e in st["snapshot"]["events"]:  # an event that came back needs its calendar
+            revive(st, {"type": "calendar.use", "targetId": e["calendarId"]})
         if body:
             st["snapshot"]["generatedAt"] = now()
             save_state(st)

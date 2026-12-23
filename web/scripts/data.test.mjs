@@ -215,6 +215,21 @@ test('two tabs: a slow load does not push another tab’s change out of the save
   assert.deepEqual((await new HttpSource().load()).todos.map(t => t.id), ['t1'])
 })
 
+test('a change sent while the page loads: the newest data is still saved for offline', async () => {
+  const server = api(await real('Before')); await new HttpSource().load(); server.snapshot = await real('After')
+  const fast = globalThis.fetch
+  globalThis.fetch = async (u, o) => { const r = await fast(u, o); if (!o?.body) await new Promise(f => setTimeout(f, 20)); return r }
+  const s = new HttpSource(), loading = s.load(); await new Promise(f => setTimeout(f, 5)); await s.commit(todo(1)); await loading; server.down = true
+  const snap = await new HttpSource().load()
+  assert.deepEqual([snap.events[0].title, snap.todos.map(t => t.id)], ['After', ['t1']])
+})
+
+test('no room, then discarded: it is gone for good, also from the outbox', async () => {
+  const no = { m1: ['x'] }, server = api(await real(), no), s = new HttpSource()
+  await s.commit(todo(1)); server.down = true; full = true; await s.retry('m1'); s.discard('m1')
+  assert.deepEqual([...mids(s), ...s.refused().map(r => r.mid)], [])
+})
+
 test('refused changes in plain words', async () => {
   const { describe, plainWhy } = await import('../src/data/refused.ts')
   const snap = await real(), up = patch => ({ mid: 'x', at, type: 'event.update', targetId: 'real', patch })

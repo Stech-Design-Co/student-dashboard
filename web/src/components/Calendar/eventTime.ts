@@ -28,6 +28,7 @@ const wall = (date: string, time: string) => Date.parse(`${date}T${time}:00Z`)
 export function editDraft(d: TimeDraft, patch: Partial<TimeDraft>): TimeDraft {
   const next = { ...d, ...patch }
   if (patch.allDay === true && d.endTime === '00:00' && d.endDate > d.startDate) next.endDate = new Date(wall(d.endDate, '00:00') - 86_400_000).toISOString().slice(0, 10)
+  if (patch.allDay === false && d.allDay && d.endTime === '00:00') next.endDate = new Date(wall(d.endDate, '00:00') + 86_400_000).toISOString().slice(0, 10)
   if (patch.startDate !== undefined || patch.startTime !== undefined) {
     const was = wall(d.startDate, d.startTime), before = Number.isNaN(was) ? d.lastStart ?? NaN : was
     const start = wall(next.startDate, next.startTime), end = wall(d.endDate, d.endTime) + start - before

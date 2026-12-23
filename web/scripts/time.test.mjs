@@ -56,3 +56,6 @@ test('clearing the start and typing it again still moves the end along', () => {
   assert.equal(change(lab, { startTime: '' }, { startDate: '' }, { startDate: '2026-12-20' }, { startTime: '20:00' }).patch.endsAt, '2026-12-20T22:00:00-05:00')
   assert.deepEqual(change(lab, { startDate: '' }, { startDate: '2026-11-04' }), { patch: null })
 })
+test('all-day on and off again is no change', () => {
+  assert.deepEqual(change(ev('2026-12-01T10:00:00-05:00', '2026-12-03T00:00:00-05:00'), { allDay: true }, { allDay: false }), { patch: null })
+})

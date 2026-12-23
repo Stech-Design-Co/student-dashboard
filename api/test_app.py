@@ -246,6 +246,38 @@ class ImportTest(unittest.TestCase):
         self.send("assignments", [hw(0), hw(1), hw(2), hw(3)])
         self.assertEqual(self.order(), ["a2", "a1", "a3", "a0"])  # back in its old place
 
+    def test_my_order_when_little_is_left(self):
+        self.send("assignments", [hw(1, sortOrder=0), hw(2, sortOrder=1)])
+        self.do("assignment.reorder", ids=["a2", "a1"])
+        self.send("assignments", [hw(2, sortOrder=0)])
+        self.send("assignments", [hw(1, sortOrder=0), hw(2, sortOrder=1)])
+        self.assertEqual(self.order(), ["a2", "a1"])
+
+    def test_my_order_arrives_while_an_item_is_gone(self):
+        self.send("assignments", [hw(1, sortOrder=0), hw(2, sortOrder=1), hw(3, sortOrder=2)])
+        self.send("assignments", [hw(1, sortOrder=0), hw(2, sortOrder=1)])
+        self.do("assignment.reorder", ids=["a2", "a3", "a1"])
+        self.send("assignments", [hw(1, sortOrder=0), hw(2, sortOrder=1), hw(3, sortOrder=2)])
+        self.assertEqual(self.order(), ["a2", "a3", "a1"])
+
+    def test_undo_that_arrives_after_an_import(self):
+        self.send("events", [ev(1), ev(2)])
+        self.do("event.delete", targetId="e1")
+        self.send("events", [ev(1, title="Newer"), ev(2)])
+        self.do("event.add", event=ev(1))
+        self.send("events", [ev(1, title="Newest"), ev(2)])
+        self.assertEqual(self.get()["e1"]["title"], "Newest")
+
+    def test_late_change_brings_its_calendar_back(self):
+        work = {"id": "c2", "name": "Work", "color": "#445566", "source": "icloud"}
+        self.send("calendars", [*self.get("calendars").values(), work])
+        self.send("events", [ev(1, calendarId="c2"), ev(2)])
+        self.send("events", [ev(2)])
+        self.send("calendars", [c for c in self.get("calendars").values() if c["id"] == "c1"])
+        self.assertEqual(set(self.get("calendars")), {"c1"})
+        self.edit(1, title="Mine")
+        self.assertEqual(set(self.get("calendars")), {"c1", "c2"})
+
     def test_done_and_when_go_together(self):
         self.send("assignments", [hw(1)])
         self.do("assignment.setStatus", targetId="a1", status="completed")

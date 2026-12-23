@@ -41,6 +41,9 @@ export class HttpSource implements DataSource {
   /** Every change acknowledged since the page opened: a load that was already under way may miss the newest. */
   private acked: Mutation[] = []
 
+  /** The `touched` this tab wrote last. */
+  private stamp = 0
+
   constructor() {
     setInterval(() => { if (navigator.onLine) void this.flush() }, RETRY_MS)
     addEventListener('online', () => void this.flush())
@@ -57,7 +60,8 @@ export class HttpSource implements DataSource {
       if (!isSnapshot(body)) throw new Error('not a snapshot')
       const snapshot = this.acked.slice(seen).reduce(applyMutation, body)
       // Another tab may have added a change this answer is too old to know: then its copy stays.
-      if ((this.last()?.touched ?? 0) < began) writeJson(LAST_KEY, { at: new Date().toISOString(), snapshot } satisfies Last)
+      const touched = this.last()?.touched ?? 0
+      if (touched < began || touched === this.stamp) writeJson(LAST_KEY, { at: new Date().toISOString(), snapshot } satisfies Last)
       this.setOffline(null)
       if (this.pending().length) void this.flush()
       return snapshot
@@ -85,10 +89,11 @@ export class HttpSource implements DataSource {
     if (!found) return
     const { why: _why, ...m } = found; void _why
     // First in, then out, and only out once it's really stored: closing the page in between must not lose it.
-    if (appendLog(OUTBOX_KEY, m as Mutation)) this.discard(mid)
+    if (appendLog(OUTBOX_KEY, m as Mutation)) this.unrefuse([mid])
+    else this.tell()
     await this.flush()
   }
-  discard(mid: string): void { this.unrefuse([mid]) }
+  discard(mid: string): void { this.drop([mid]); this.unrefuse([mid]) }
 
   private unrefuse(mids: string[]): void { writeJson(REFUSED_KEY, readLog(REFUSED_KEY).filter(m => !mids.includes(m.mid))); this.tell() }
 
@@ -127,7 +132,8 @@ export class HttpSource implements DataSource {
   private accept(sent: Mutation[], mids: string[]): void {
     const done = sent.filter(m => mids.includes(m.mid)), last = this.last()
     this.acked.push(...done)
-    if (last) writeJson(LAST_KEY, { ...last, touched: Date.now(), snapshot: done.reduce(applyMutation, last.snapshot) } satisfies Last)
+    if (last) this.stamp = Date.now()
+    if (last) writeJson(LAST_KEY, { ...last, touched: this.stamp, snapshot: done.reduce(applyMutation, last.snapshot) } satisfies Last)
     this.drop(mids)
     if (this.refused().some(m => mids.includes(m.mid))) this.unrefuse(mids) // see retry()
   }

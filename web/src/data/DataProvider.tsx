@@ -139,8 +139,9 @@ export function DataProvider({ source, children }: { source: DataSource; childre
   useEffect(() => source.subscribe(() => {
     bump(n => n + 1)
     // A refused change leaves the screen; one that's tried again comes back.
-    const out = new Set(source.refused().map(m => m.mid)), back = source.pending()
-    setLog(l => { const have = new Set(l.map(m => m.mid)); return [...l.filter(m => !out.has(m.mid)), ...back.filter(m => !have.has(m.mid) && !out.has(m.mid))] })
+    const back = source.pending(), out = new Set(source.refused().map(m => m.mid))
+    for (const m of back) out.delete(m.mid) // being tried again
+    setLog(l => { const have = new Set(l.map(m => m.mid)); return [...l.filter(m => !out.has(m.mid)), ...back.filter(m => !have.has(m.mid))] })
   }), [source])
   const offline = source.offline
   useEffect(() => {
