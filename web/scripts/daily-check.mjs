@@ -1,5 +1,5 @@
 // What the app does when things go wrong, against a made-up API inside the browser, in all three themes.
-// npm run daily:check [outDir] [name filter]   (default outDir: web/.shots, not committed)
+// npm run daily:check [outDir] [name filter]   (default outDir: web/.shots, not committed; SIZE=1920x1080 for another window)
 import { chromium } from 'playwright-core'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,7 +22,8 @@ const NOW = new Date('2026-11-04T10:30:00')
 const failures = []
 
 /** One page with its own API: `api.down`, `api.refuse(m)` and `api.snapshot` steer it. */
-async function open(theme, size = { width: 1440, height: 810 }) {
+const [W, H] = (process.env.SIZE ?? '1440x810').split('x').map(Number)
+async function open(theme, size = { width: W, height: H }) {
   const ctx = await browser.newContext({ viewport: size })
   const p = await ctx.newPage(), api = { down: false, refuse: () => false, snapshot: makeSnapshot(NOW) }, errors = []
   p.on('pageerror', e => errors.push(`pageerror: ${e.message}`))
