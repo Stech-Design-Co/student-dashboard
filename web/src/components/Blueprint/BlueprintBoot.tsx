@@ -34,5 +34,5 @@ export function BlueprintBoot({ bp, failed, onRetry }: { bp: BlueprintSettings; 
   )
 }
 
-/** The accent crosses where the frame's lines meet. The lines themselves are the frame's background. */
+/** The stars where the frame's lines meet. The lines themselves are the frame's background. */
 export const BlueprintFrame = () => <>{['tl', 'tm', 'tr', 'bl', 'bm', 'br'].map(p => <span key={p} className={`bp-x x-${p}`} aria-hidden="true" />)}</>

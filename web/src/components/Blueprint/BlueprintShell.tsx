@@ -48,7 +48,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         <nav className="bp-nav" aria-label="Pages">
           {PAGES.map(p => (
             <button key={p.id} type="button" className={p.id === page ? 'on' : ''} aria-current={p.id === page ? 'page' : undefined} aria-label={p.name} title={open ? undefined : p.name} onClick={() => go(p.id)}>
-              <span className="bp-ic">{p.icon}</span><span className="bp-name">{p.id === page && <span aria-hidden="true">&gt; </span>}{p.name}</span>
+              <span className="bp-ic">{p.icon}</span><span className="bp-name">{p.name}</span>
             </button>
           ))}
           <button type="button" aria-haspopup="dialog" aria-expanded={settings} aria-label="Settings" title={open ? undefined : 'Settings'} onClick={() => setSettings(true)}><span className="bp-ic"><Gear size={18} /></span><span className="bp-name">Settings</span></button>

@@ -65,3 +65,11 @@ See `DESIGN.md`, "Blueprint", for the values. The reasons:
   from orange (red toward crimson, yellow toward lemon), always sit in a tinted box, and always carry "2d".
 - **Smallest text:** the shared scale shrinks with the window. Blueprint keeps it at Sid's screens but stops
   shrinking at the laptop's size, and uses larger steps on tablets and phones.
+
+## Second pass, 2026-12-23
+
+Sid asked for Blueprint to sit closer to the console. No browser was signed in, so this used the notes above plus a new look
+at the public playground and pricing pages (dark). Changed from the wireframe's choices to Firecrawl's: grey stars instead of
+accent crosses, at every crossing; sentence-case Inter headings without the accent square; icons and sentence case in the nav,
+the current page on a 9% accent tile; Inter for hours and times; accent `#fa5d19`; a primary button lit from inside; 16px corners
+on pop-ups. Kept: the wireframe's columns and `[ Alex ]`, monospace due tags, frosted pop-ups (Sid's ask; theirs are opaque).

@@ -6,7 +6,7 @@ html[data-theme="blueprint"] {
   color-scheme: dark;
   --bg: #0a0a0a; --surface: #171717; --raised: #2b2b2b;
   --text: #f5f5f5; --text-2: #a8a8a8; --text-dim: #8a8a8a;
-  --line: #2a2a2a; --line-2: #2a2a2a; --line-3: #404040;
+  --line: #2a2a2a; --line-2: #2a2a2a; --line-3: #404040; --tick: #5a5a5a;
   --glass: rgba(255, 255, 255, 0.04); --glass-2: rgba(255, 255, 255, 0.06); --glass-3: rgba(255, 255, 255, 0.1); --glass-4: rgba(255, 255, 255, 0.12);
   /* The accent marks structure and selection, never a deadline. --accent-text is the same colour where it has to be read. */
   --accent: #fa5d19; --accent-ink: #0a0a0a; --accent-text: #fa5d19;
@@ -16,7 +16,7 @@ html[data-theme="blueprint"] {
   --usage-track: rgba(255, 255, 255, 0.14);
   --frost: rgba(28, 28, 28, 0.72); --frost-line: rgba(255, 255, 255, 0.14);
   --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.36), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.2);
-  --radius-panel: 0; --radius-control: 0.8rem; --radius-cell: 0.4rem; --radius-pop: 1.4rem;
+  --radius-panel: 0; --radius-control: 0.8rem; --radius-cell: 0.4rem; --radius-pop: 1.6rem;
   --font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
   --gutter: 3.2rem; --side: 20rem;
@@ -27,7 +27,7 @@ html[data-theme="blueprint"] {
     color-scheme: light;
     --bg: #f9f9f9; --surface: #ffffff; --raised: #ffffff;
     --text: #262626; --text-2: #5c5c5c; --text-dim: #6e6e6e;
-    --line: #dedede; --line-2: #dedede; --line-3: #c4c4c4;
+    --line: #dedede; --line-2: #dedede; --line-3: #c4c4c4; --tick: #a8a8a8;
     --glass: rgba(0, 0, 0, 0.03); --glass-2: rgba(0, 0, 0, 0.05); --glass-3: rgba(0, 0, 0, 0.08); --glass-4: rgba(0, 0, 0, 0.1);
     --accent: #f0500f; --accent-text: #b83604;
     --red: #b81035; --yellow: #665200; --green: #116337;
@@ -61,10 +61,12 @@ html[data-theme="blueprint"] {
     background: var(--l) 0 var(--gutter) / 100% 1px, var(--l) 0 calc(100% - var(--gutter)) / 100% 1px,
       var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(var(--gutter) + 1px + var(--side)) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%;
   }
-  /* Each cross is anchored to the one pixel where its lines meet, so it can't sit beside them. */
+  /* Small grey stars wherever lines meet. Each is anchored to the one pixel where they cross, so it can't sit beside them. */
   .bp-x { position: absolute; z-index: 1; width: 1px; height: 1px; pointer-events: none; }
-  .bp-x::before, .bp-x::after { content: ''; position: absolute; inset: 0 -0.55rem; background: var(--accent); }
-  .bp-x::after { inset: -0.55rem 0; }
+  .bp-x::before { content: ''; position: absolute; inset: -4px; background: var(--tick); clip-path: polygon(4.5px calc(4.5px - 4.5px), calc(4.5px + 1px) calc(4.5px - 1px), calc(4.5px + 4.5px) 4.5px, calc(4.5px + 1px) calc(4.5px + 1px), 4.5px calc(4.5px + 4.5px), calc(4.5px - 1px) calc(4.5px + 1px), calc(4.5px - 4.5px) 4.5px, calc(4.5px - 1px) calc(4.5px - 1px), 4.5px calc(4.5px - 4.5px)); }
+  /* The lines between panes move, so their two stars ride on the handle. */
+  .bp-grid .splitter::before { content: ''; position: absolute; inset: 0 -5px; background: var(--tick); clip-path: polygon(4.5px calc(4.5px - 4.5px), calc(4.5px + 1px) calc(4.5px - 1px), calc(4.5px + 4.5px) 4.5px, calc(4.5px + 1px) calc(4.5px + 1px), 4.5px calc(4.5px + 4.5px), calc(4.5px - 1px) calc(4.5px + 1px), calc(4.5px - 4.5px) 4.5px, calc(4.5px - 1px) calc(4.5px - 1px), 4.5px calc(4.5px - 4.5px), calc(100% - 4.5px) calc(4.5px - 4.5px), calc(calc(100% - 4.5px) + 1px) calc(4.5px - 1px), calc(calc(100% - 4.5px) + 4.5px) 4.5px, calc(calc(100% - 4.5px) + 1px) calc(4.5px + 1px), calc(100% - 4.5px) calc(4.5px + 4.5px), calc(calc(100% - 4.5px) - 1px) calc(4.5px + 1px), calc(calc(100% - 4.5px) - 4.5px) 4.5px, calc(calc(100% - 4.5px) - 1px) calc(4.5px - 1px), calc(100% - 4.5px) calc(4.5px - 4.5px), 4.5px calc(4.5px - 4.5px)); }
+  .bp-grid .splitter.sideways::before { inset: -5px 0; clip-path: polygon(4.5px calc(4.5px - 4.5px), calc(4.5px + 1px) calc(4.5px - 1px), calc(4.5px + 4.5px) 4.5px, calc(4.5px + 1px) calc(4.5px + 1px), 4.5px calc(4.5px + 4.5px), calc(4.5px - 1px) calc(4.5px + 1px), calc(4.5px - 4.5px) 4.5px, calc(4.5px - 1px) calc(4.5px - 1px), 4.5px calc(4.5px - 4.5px), 4.5px calc(calc(100% - 4.5px) - 4.5px), calc(4.5px + 1px) calc(calc(100% - 4.5px) - 1px), calc(4.5px + 4.5px) calc(100% - 4.5px), calc(4.5px + 1px) calc(calc(100% - 4.5px) + 1px), 4.5px calc(calc(100% - 4.5px) + 4.5px), calc(4.5px - 1px) calc(calc(100% - 4.5px) + 1px), calc(4.5px - 4.5px) calc(100% - 4.5px), calc(4.5px - 1px) calc(calc(100% - 4.5px) - 1px), 4.5px calc(calc(100% - 4.5px) - 4.5px), 4.5px calc(4.5px - 4.5px)); }
   .bp-x.x-tl, .bp-x.x-tm, .bp-x.x-tr { top: var(--gutter); }
   .bp-x.x-bl, .bp-x.x-bm, .bp-x.x-br { bottom: var(--gutter); }
   .bp-x.x-tl, .bp-x.x-bl { left: var(--gutter); }
@@ -124,43 +126,46 @@ html[data-theme="blueprint"] {
 
   /* ---- Nav ------------------------------------------------------------------------------ */
   .bp-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 1.8rem 1.2rem; overflow-y: auto; }
-  .bp-brand, .bp-nav button { font-family: var(--mono); font-size: 1.3rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  .bp-brand { font-family: var(--mono); font-size: 1.3rem; letter-spacing: 0.04em; text-transform: uppercase; }
   .bp-top { display: flex; align-items: center; justify-content: space-between; margin: -0.6rem 0 0.8rem; }
   .bp-fold, .bp-alert { flex: none; width: 2.8rem; height: 2.8rem; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; transition: color 0.15s, background 0.15s; }
   .bp-fold:hover { color: var(--text); background: var(--glass-2); }
   :is(.bp-fold, .bp-alert):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .bp-alert { margin: auto auto 0; font-family: var(--mono); font-size: 1.4rem; font-weight: 600; color: var(--text); box-shadow: inset 0 0 0 1px var(--text-dim); }
-  .bp-ic { display: none; }
+  .bp-ic { display: flex; }
   .bp-brand { margin: 0; padding: 0 0.8rem; font-weight: 600; color: var(--accent-text); }
   .bp-nav { display: flex; flex-direction: column; gap: 0.2rem; }
-  .bp-nav button { min-height: 3.4rem; padding: 0 0.8rem; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-2); text-align: left; white-space: pre; cursor: pointer; transition: color 0.15s, background 0.15s; }
+  .bp-nav button { display: flex; align-items: center; gap: 1rem; min-height: 3.6rem; padding: 0 0.9rem; border: 0; border-radius: 1rem; background: transparent; color: var(--text-2); font-size: 1.4rem; font-weight: 450; text-align: left; white-space: nowrap; cursor: pointer; transition: color 0.15s, background 0.15s; }
   .bp-nav button:hover { color: var(--text); background: var(--glass-2); }
-  .bp-nav button.on { color: var(--accent-text); font-weight: 600; }
+  .bp-nav button.on { color: var(--accent-text); font-weight: 500; background: color-mix(in srgb, var(--accent) 9%, transparent); }
   .bp-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .bp-foot { margin-top: auto; padding: 1.6rem 0.8rem 0; }
   .bp-foot .greeting { font-size: 1.6rem; font-weight: 500; letter-spacing: -0.01em; }
-  .bp-date { margin: 0.4rem 0 0; font-family: var(--mono); font-size: 1.2rem; color: var(--text-2); }
+  .bp-date { margin: 0.4rem 0 0; font-size: 1.25rem; color: var(--text-2); }
 
   /* ---- Type ----------------------------------------------------------------------------- */
-  .h, .cp-kind, .dow, .mini-dow, .tl { font-family: var(--mono); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
-  .h { font-size: 1.25rem; }
+  .h, .cp-kind, .dow, .mini-dow, .tl { font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); }
+  .h { font-size: 1.15rem; }
+  /* A pane's name leads quietly: sentence case, size and white instead of capitals and a marker. */
+  .panel-head .h, .bp-dialog-head .h, .bp-msg .h { font-size: 1.6rem; letter-spacing: -0.01em; text-transform: none; color: var(--text); }
   .h-val { font-family: var(--font); }
   .panel-head { min-height: 3rem; margin-bottom: 0.6rem; }
-  .panel-head .h::before, .cal-title::before, .bp-dialog-head .h::before, .bp-msg .h::before { content: ''; display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 1rem; background: var(--accent); }
-  .cal-title { font-size: 1.8rem; font-weight: 500; letter-spacing: -0.01em; }
-  .cal-title::before { vertical-align: 0.15em; }
-  .t2, .em-when, .hl, .ad-label, .wd, .mini-n, .ag-n { font-variant-numeric: tabular-nums; }
-  .hl, .ad-label, .tg, .em-when, .ag-n, .ws { font-family: var(--mono); letter-spacing: -0.02em; }
+  .cal-title { font-size: 2rem; font-weight: 500; letter-spacing: -0.015em; }
+  .t2, .em-when, .hl, .ad-label, .wd, .mini-n, .ag-n, .ws { font-variant-numeric: tabular-nums; }
+  .tg { font-family: var(--mono); letter-spacing: -0.02em; }
 
   /* ---- Controls ------------------------------------------------------------------------- */
   .gb, .seg, .cal-nav, .tgl { border-color: transparent; background-color: var(--glass-2); }
   .gb { font-weight: 500; }
   .gb:hover, .tgl:hover { background-color: var(--glass-4); }
   :is(.gb, .cn, .act, .bp-nav button):active { opacity: 0.7; }
-  .gb.accent { background: var(--accent); color: var(--accent-ink); }
-  .gb.accent:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
+  /* Lit from inside, the one button that glows. */
+  .gb.accent { background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -0.6rem 1.2rem rgba(255, 255, 255, 0.14), 0 0.1rem 0.3rem rgba(0, 0, 0, 0.25); }
+  .gb.accent:hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
+  .gb:not(.accent, .gear, .cm-btn), .seg, .cal-nav { box-shadow: inset 0 0 0 1px var(--glass); }
   .gb:disabled:hover { background-color: var(--glass-2); }
-  .gi { background: var(--glass); border-color: var(--line-3); }
+  .gi { background: var(--surface); border-color: var(--line-2); border-radius: 1rem; }
+  .gi:hover { border-color: var(--line-3); }
   .gi:focus { outline-width: 2px; }
   select.gi option { background: var(--surface); color: var(--text); }
   .sg, .tgl { color: var(--text-2); }
@@ -205,7 +210,7 @@ html[data-theme="blueprint"] {
   /* Email: sender and time, then the subject, then why it was picked. */
   .em { grid-template: "from when" auto "subj subj" auto "chip chip" auto / minmax(0, 1fr) auto; row-gap: 0.3rem; padding: 1.1rem 0.4rem; }
   .em-from { grid-area: from; font-weight: 500; } .em-when { grid-area: when; } .em-subj { grid-area: subj; font-size: 1.3rem; }
-  .em-chip, .em-chip.acc { grid-area: chip; padding: 0; border: 0; background: none; font-family: var(--mono); font-size: 1.15rem; font-weight: 400; color: var(--text-dim); }
+  .em-chip, .em-chip.acc { grid-area: chip; padding: 0; border: 0; background: none; font-size: 1.2rem; font-weight: 400; color: var(--text-dim); }
   .em-chip.acc { color: var(--text); }
 
   .uz { flex: 1; height: auto; min-height: 0; justify-content: flex-start; padding-top: 1rem; overflow-y: auto; } /* gauges are taller than a short window's cell */
@@ -293,9 +298,7 @@ html[data-theme="blueprint"] {
     .shut .bp-side { padding-inline: 0.8rem; }
     .shut :is(.bp-brand, .bp-name, .bp-foot) { display: none; }
     .shut .bp-top { justify-content: center; }
-    .shut .bp-nav button { padding: 0; display: grid; place-items: center; }
-    .shut .bp-nav button.on { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-    .shut .bp-ic { display: flex; }
+    .shut .bp-nav button { padding: 0; justify-content: center; }
   }
 
   /* ---- Tablet and phone: one column, page scrolls ------------------------------------------ */
@@ -325,7 +328,8 @@ html[data-theme="blueprint"] {
     .bp-top { margin: 0 0 0.6rem; }
     .bp-fold, .bp-alert { display: none; }
     .bp-nav { flex-flow: row wrap; gap: 0; margin: 0 -0.4rem; }
-    .bp-nav button { min-height: 4.4rem; padding: 0 0.6rem; font-size: 1.15rem; letter-spacing: 0; }
+    .bp-nav button { min-height: 4.4rem; padding: 0 0.8rem; font-size: 1.3rem; }
+    .bp-ic { display: none; }
     .bp-foot { padding-top: 1rem; }
     :is(.bp-c, .bp-pane) > .gl { padding: 1.6rem 1.4rem 1.2rem; }
     /* Seven days don't fit a phone: the grid keeps a readable width and scrolls sideways. */
