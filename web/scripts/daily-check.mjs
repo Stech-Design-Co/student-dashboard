@@ -26,6 +26,7 @@ async function open(theme, size = { width: 1440, height: 810 }) {
   const ctx = await browser.newContext({ viewport: size })
   const p = await ctx.newPage(), api = { down: false, refuse: () => false, snapshot: makeSnapshot(NOW) }, errors = []
   p.on('pageerror', e => errors.push(`pageerror: ${e.message}`))
+  p.setDefaultTimeout(6000)
   await p.clock.install({ time: NOW })
   await p.addInitScript(t => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: t })) }, theme)
   await p.route('**/api/**', async r => {
@@ -37,7 +38,7 @@ async function open(theme, size = { width: 1440, height: 810 }) {
     return r.fulfill({ json: { acknowledged: body.map(m => m.mid) } })
   })
   const add = async text => { const f = p.locator('.add input').first(); await f.fill(text); await f.press('Enter') }
-  const shot = name => p.screenshot({ path: path.join(out, `daily-${name}-${theme}.png`) })
+  const shot = async name => { await p.waitForTimeout(450); await p.screenshot({ path: path.join(out, `daily-${name}-${theme}.png`) }) }
   return { ctx, p, api, errors, add, shot }
 }
 
@@ -100,6 +101,43 @@ const CHECKS = {
     ok(!await p.locator('.data-note').count(), 'the note goes')
     ok(await p.locator('.cb', { hasText: 'bad one' }).count(), 'the accepted change is back on screen')
     ok(!errors.length, errors.join()); await ctx.close()
+  },
+  async time(theme, ok) {
+    const { ctx, p, api, errors, shot } = await open(theme)
+    const lab = () => api.snapshot.events.find(e => e.title === 'Design studio' && new Date(e.startsAt).toDateString() === NOW.toDateString())
+    const hours = e => [e.startsAt, e.endsAt].map(x => new Date(x).toTimeString().slice(0, 5)).join('-')
+    const block = p.locator('.wev', { hasText: 'Design studio' }).first(), field = n => p.getByLabel(n, { exact: true }), pop = p.locator('.cp')
+    const edit = async () => { await block.click(); await pop.waitFor(); await p.getByLabel('Change time').click() }
+    await p.goto(base); await block.waitFor(); await p.waitForTimeout(500)
+    ok(hours(lab()) === '14:00-16:00', 'starts at 14 to 16')
+    await edit(); await field('Start time').fill('15:30')
+    ok(await field('End time').inputValue() === '17:30', 'the end moves along'); await shot('time')
+    await p.getByText('Save time').click(); await p.waitForTimeout(400)
+    ok(hours(lab()) === '15:30-17:30', `saved: ${hours(lab())}`)
+    ok(/3:30–5:30 PM/.test(await pop.innerText()), 'the pop-up shows the new time'); await shot('time-saved')
+    await p.locator('.cal-toast button').click(); await p.waitForTimeout(400); ok(hours(lab()) === '14:00-16:00', 'Undo')
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+    await edit(); await field('End time').fill('13:00'); await p.getByText('Save time').click()
+    ok(/must be after the start/.test(await pop.innerText()), 'an end before the start is explained'); await shot('time-error')
+    await p.keyboard.press('Escape'); ok(await pop.count() === 1 && !await field('End time').count(), 'Esc leaves the form, not the pop-up')
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400); ok(hours(lab()) === '14:00-16:00' && !await p.locator('.cal-toast').count(), 'nothing saved')
+    await edit(); await p.getByLabel('All day').check(); await shot('time-allday'); await p.mouse.click(700, 4); await p.waitForTimeout(600)
+    ok(lab().allDay && hours(lab()) === '00:00-00:00', 'a click outside saves, like the title')
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(500); ok(!lab().allDay && hours(lab()) === '14:00-16:00', 'Ctrl+Z')
+    await edit(); await field('Start time').fill('18:00'); await pop.getByText('Delete').click(); await p.waitForTimeout(600)
+    ok(!lab() && /Deleted/.test(await p.locator('.cal-toast').innerText()), 'Delete with an open form deletes, and Undo is for the delete')
+    await p.locator('.cal-toast button').click(); await p.waitForTimeout(400); ok(lab() && hours(lab()) === '14:00-16:00', 'and brings it back')
+    ok(!errors.length, errors.join()); await ctx.close()
+  },
+  async today(theme, ok) {
+    if (theme === 'liquid') return // on a phone its panels cover the calendar, so there is nothing to open at today yet
+    const { ctx, p, shot } = await open(theme, { width: 390, height: 844 })
+    await p.goto(base); await p.locator('.cal-title').waitFor()
+    await p.locator('.cal-panel').evaluate(e => e.scrollIntoView())
+    const seen = () => p.evaluate(() => { const b = document.querySelector('.wh.today').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth })
+    ok(await seen(), 'the week opens with today on screen'); await shot('phone-today')
+    await p.getByLabel('Next week').click(); await p.getByLabel('Previous week').click(); ok(await seen(), 'and again when coming back to this week')
+    await ctx.close()
   },
   async phone(theme, ok) {
     const { ctx, p, api, shot } = await open(theme, { width: 390, height: 844 })

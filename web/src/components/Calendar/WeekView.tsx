@@ -124,6 +124,12 @@ export function WeekView({ anchor, items, now, mode = 'week' }: { anchor: Date; 
     return () => { ro.disconnect(); cancelAnimationFrame(raf) }
   }, [winStart, winEnd])
 
+  // Where the week is wider than the screen (Blueprint on a phone) it opens with today at the left, not at Sunday.
+  useLayoutEffect(() => {
+    const el = scroller.current, col = el?.querySelector<HTMLElement>('.col.today'), body = el?.closest<HTMLElement>('.cal-body')
+    if (col && body) body.scrollLeft += col.getBoundingClientRect().left - body.getBoundingClientRect().left
+  }, [firstMs, n])
+
   const placedByDay = useMemo(() => days.map(d => place(items, d)), [days, items])
   const adSpans = useMemo(() => spans(items, days), [days, items])
   const adRows = adSpans.reduce((m, s) => Math.max(m, s.row + 1), 0)

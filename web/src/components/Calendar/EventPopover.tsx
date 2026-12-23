@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import type { CalendarItem } from '../../data/derive.ts'
 import { fmtClock, fmtTimeRange } from '../../data/derive.ts'
-import type { Snapshot } from '../../data/types.ts'
+import type { CalendarEvent, EventPatch, Snapshot } from '../../data/types.ts'
 import { useDispatch } from '../../data/DataProvider.tsx'
 import { useMotion } from '../../motion.ts'
 import { ChevronDown, Check } from '../icons.tsx'
 import { addDays, longDay, sameDay, shortDay } from './dates.ts'
+import { editDraft, readDraft, toDraft, type TimeDraft } from './eventTime.ts'
 
 const GAP = 8, EDGE = 12
 
@@ -70,10 +71,44 @@ function whenText(item: CalendarItem, s: Snapshot): string[] {
 export interface PopoverProps {
   item: CalendarItem; snapshot: Snapshot; anchor: HTMLElement; fresh: boolean
   onDuplicate: () => void; onDelete: () => void
+  onTime: (id: string, patch: EventPatch) => void
 }
 
-/** Details for one item. Events are editable (title, calendar, notes); assignments and exams are read-only. */
-export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDelete }: PopoverProps) {
+/** Start, end and all-day. Like the title, a change that's valid is saved when the pop-up closes; Cancel and Esc drop it. */
+function TimeForm({ ev, onSave, onClose }: { ev: CalendarEvent; onSave: (patch: EventPatch) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState(() => toDraft(ev))
+  const [tried, setTried] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
+  const result = readDraft(draft, ev), error = 'error' in result ? result.error : ''
+  const set = (patch: Partial<TimeDraft>) => setDraft(d => editDraft(d, patch))
+  const live = useRef({ result, onSave, done: false }); live.current.result = result; live.current.onSave = onSave
+  useEffect(() => {
+    const now = live.current; now.done = false
+    form.current?.querySelector<HTMLElement>('input:not([type=checkbox])')?.focus({ preventScroll: true })
+    return () => { if (!now.done && 'patch' in now.result && now.result.patch) now.onSave(now.result.patch) }
+  }, [])
+  const close = () => { live.current.done = true; onClose() }
+  const field = (k: Exclude<keyof TimeDraft, 'allDay'>, type: 'date' | 'time', label: string) => (
+    <input className="gi" type={type} aria-label={label} aria-describedby="cp-time-err" value={draft[k]} onChange={e => set({ [k]: e.target.value })} />
+  )
+  return (
+    <form ref={form} className="cp-time" aria-label="Change time" noValidate
+      onSubmit={e => { e.preventDefault(); setTried(true); if ('error' in result) return; if (result.patch) onSave(result.patch); close() }}
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); close() } }}>
+      <label className="cp-allday"><input type="checkbox" checked={draft.allDay} onChange={e => set({ allDay: e.target.checked })} /> All day</label>
+      <div className="cp-trow"><span aria-hidden="true">{draft.allDay ? 'First day' : 'Starts'}</span>{field('startDate', 'date', 'Start date')}{!draft.allDay && field('startTime', 'time', 'Start time')}</div>
+      <div className="cp-trow"><span aria-hidden="true">{draft.allDay ? 'Last day' : 'Ends'}</span>{field('endDate', 'date', 'End date')}{!draft.allDay && field('endTime', 'time', 'End time')}</div>
+      <p id="cp-time-err" className="cp-terr" role={tried ? 'alert' : undefined}>{error}</p>
+      <div className="cp-actions">
+        <button type="button" className="gb cp-btn" onClick={close}>Cancel</button>
+        <button type="submit" className="gb cp-btn">Save time</button>
+      </div>
+    </form>
+  )
+}
+
+/** Details for one item. Events are editable (title, time, calendar, notes); assignments and exams are read-only. */
+export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDelete, onTime }: PopoverProps) {
   const dispatch = useDispatch()
   const boxRef = useRef<HTMLDivElement>(null)
   useFloating(boxRef, anchor)
@@ -82,6 +117,8 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
   const [title, setTitle] = useState(item.title)
   const [notes, setNotes] = useState(item.notes ?? '')
   const [picking, setPicking] = useState(false)
+  const [timing, setTiming] = useState(false)
+  const event = snapshot.events.find(e => e.id === id)
   const titleRef = useRef<HTMLInputElement>(null)
   // Latest drafts, so closing the popover (Esc, click outside) commits what was typed.
   const live = useRef({ title, notes, item })
@@ -134,7 +171,14 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
       <input ref={titleRef} className="cp-title" aria-label="Title" value={title} spellCheck={false}
         onChange={e => setTitle(e.target.value)} onBlur={commitTitle}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitTitle(); boxRef.current?.focus({ preventScroll: true }) } }} />
-      <p className="cp-when">{when[0]}<br />{when[1]}</p>
+      {timing && event
+        ? <TimeForm ev={event} onSave={patch => onTime(event.id, patch)} onClose={() => { setTiming(false); boxRef.current?.focus({ preventScroll: true }) }} />
+        : (
+          <div className="cp-whenrow">
+            <p className="cp-when">{when[0]}<br />{when[1]}</p>
+            <button type="button" className="gb cp-btn" aria-label="Change time" onClick={() => setTiming(true)}>Change</button>
+          </div>
+        )}
       <div className="cp-cal">
         <button type="button" className="cp-calbtn" aria-expanded={picking} aria-label={`Calendar: ${cal?.name ?? 'none'}`} onClick={() => setPicking(p => !p)}>
           <span className="cdot" style={{ background: cal?.color }} />
