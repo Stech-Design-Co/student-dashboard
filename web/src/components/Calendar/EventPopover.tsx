@@ -76,10 +76,11 @@ export interface PopoverProps {
 
 /** Start, end and all-day. Like the title, a change that's valid is saved when the pop-up closes; Cancel and Esc drop it. */
 function TimeForm({ ev, onSave, onClose }: { ev: CalendarEvent; onSave: (patch: EventPatch) => void; onClose: () => void }) {
-  const [draft, setDraft] = useState(() => toDraft(ev))
+  const [opened] = useState(ev) // the event may change underneath; only what's typed here counts as a change
+  const [draft, setDraft] = useState(() => toDraft(opened))
   const [tried, setTried] = useState(false)
   const form = useRef<HTMLFormElement>(null)
-  const result = readDraft(draft, ev), error = 'error' in result ? result.error : ''
+  const result = readDraft(draft, opened), error = 'error' in result ? result.error : ''
   const set = (patch: Partial<TimeDraft>) => setDraft(d => editDraft(d, patch))
   const live = useRef({ result, onSave, done: false }); live.current.result = result; live.current.onSave = onSave
   useEffect(() => {
@@ -174,7 +175,7 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
 
   return (
     <Floating boxRef={boxRef} className="cp" label="Event details"
-      onKeyDown={e => { if (e.key === 'Escape' && picking) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setPicking(false) } }}>
+      onKeyDown={e => { if (e.key === 'Escape' && (picking || timing)) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); if (picking) setPicking(false); else setTiming(false) } }}>
       <input ref={titleRef} className="cp-title" aria-label="Title" value={title} spellCheck={false}
         onChange={e => setTitle(e.target.value)} onBlur={commitTitle}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitTitle(); boxRef.current?.focus({ preventScroll: true }) } }} />

@@ -25,9 +25,10 @@ export function heldBack(key: string): string | null {
   try { return localStorage.getItem(key) } catch { return null }
 }
 
-export function writeJson(key: string, value: unknown): void {
+/** False when the browser refused: the value then only lasts until the page closes. */
+export function writeJson(key: string, value: unknown): boolean {
   const raw = JSON.stringify(value)
-  try { localStorage.setItem(key, raw); mem.delete(key) } catch { mem.set(key, raw) }
+  try { localStorage.setItem(key, raw); mem.delete(key); return true } catch { mem.set(key, raw); return false }
 }
 
 /** randomUUID is undefined on plain-http LAN origins; fall back to getRandomValues. */

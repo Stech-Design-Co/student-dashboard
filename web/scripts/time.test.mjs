@@ -47,3 +47,12 @@ test('empty or nonsense fields are refused, not saved', () => {
   assert.match(change(lab, { startDate: '' }).error, /every date/); assert.match(change(lab, { endTime: '' }).error, /every date/)
   assert.match(change(lab, { startDate: '0202-11-04' }).error, /year/)
 })
+test('a form nobody touched saves nothing, whatever the event looks like', () => {
+  for (const e of [ev('2026-12-01T00:00:00-08:00', '2026-12-02T00:00:00-08:00', true), ev('2026-12-01T00:00:00-05:00', '2026-12-01T23:59:00-05:00', true), ev('2026-12-01T10:00:20-05:00', '2026-12-01T11:00:00-05:00')]) assert.deepEqual(change(e), { patch: null })
+})
+test('clearing the start and typing it again still moves the end along', () => {
+  const day = ev('2026-12-10T00:00:00-05:00', '2026-12-11T00:00:00-05:00', true)
+  assert.equal(change(day, { startDate: '' }, { startDate: '2026-12-05' }).patch.endsAt, '2026-12-06T00:00:00-05:00')
+  assert.equal(change(lab, { startTime: '' }, { startDate: '' }, { startDate: '2026-12-20' }, { startTime: '20:00' }).patch.endsAt, '2026-12-20T22:00:00-05:00')
+  assert.deepEqual(change(lab, { startDate: '' }, { startDate: '2026-11-04' }), { patch: null })
+})

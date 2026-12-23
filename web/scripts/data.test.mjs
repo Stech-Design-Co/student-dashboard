@@ -3,10 +3,10 @@ import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
 const disk = new Map(), listeners = new Set()
-let full = false
+let full = false, room = Infinity // room: the most characters all keys together may hold
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem: k => disk.get(k) ?? null,
-  setItem(k, v) { if (full) throw new Error('QuotaExceededError'); disk.set(k, String(v)); for (const f of listeners) f({ key: k, newValue: String(v) }) },
+  setItem(k, v) { if (full || [...disk].reduce((n, [key, x]) => n + (key === k ? 0 : x.length), String(v).length) > room) throw new Error('QuotaExceededError'); disk.set(k, String(v)); for (const f of listeners) f({ key: k, newValue: String(v) }) },
 } })
 globalThis.addEventListener = (type, f) => { if (type === 'storage') listeners.add(f) }
 globalThis.removeEventListener = (_t, f) => listeners.delete(f)
@@ -24,7 +24,7 @@ const at = '2026-12-22T10:00:00Z'
 const todo = n => ({ mid: `m${n}`, at, type: 'todo.add', todo: { id: `t${n}`, text: `Task ${n}`, status: 'todo', completedAt: null, sortOrder: 0, createdAt: at, source: 'manual' } })
 const mids = s => s.pending().map(m => m.mid)
 const settle = () => new Promise(r => setTimeout(r, 10))
-beforeEach(() => { disk.clear(); listeners.clear(); full = false })
+beforeEach(() => { disk.clear(); listeners.clear(); full = false; room = Infinity })
 
 test('two tabs: neither loses the other’s changes, and each hears about them', async () => {
   const a = new MockSource(), b = new MockSource(), heard = []
@@ -186,6 +186,33 @@ test('trying a refused change again while the API is down keeps it', async () =>
   const no = { m1: ['x'] }, server = api(await real(), no), s = new HttpSource()
   await s.commit(todo(1)); server.down = true; await s.retry('m1')
   assert.deepEqual([...mids(s), ...s.refused().map(r => r.mid)], ['m1'])
+})
+
+test('no room to keep a refused change: it stays in the outbox, and is not lost when the page closes', async () => {
+  const no = { m1: ['x'.repeat(400)] }; api(await real(), no)
+  const s = new HttpSource(); disk.set(OUT, JSON.stringify([todo(1)])); room = [...disk.values()].join('').length + 50
+  await s.commit(todo(2)); await settle()
+  assert.ok(`${disk.get(OUT)}${disk.get('sd.refused.v1')}`.includes('"m1"'))
+  room = Infinity; delete no.m1
+  const next = new HttpSource(); await settle(); assert.deepEqual([...mids(next), ...next.refused().map(r => r.mid)], [])
+})
+
+test('no room to try a refused change again: it stays in the refused list until the API has it', async () => {
+  const no = { m1: ['x'] }, server = api(await real(), no), s = new HttpSource()
+  await s.commit(todo(1)); server.down = true; full = true; await s.retry('m1')
+  assert.ok(disk.get('sd.refused.v1').includes('"m1"'))
+  full = false; server.down = false; delete no.m1; await s.retry('m1')
+  assert.deepEqual([...mids(s), ...s.refused().map(r => r.mid)], []); assert.equal(server.snapshot.todos.length, 1)
+})
+
+test('two tabs: a slow load does not push another tab’s change out of the saved copy', async () => {
+  const server = api(await real()), fast = globalThis.fetch
+  await new HttpSource().load()
+  globalThis.fetch = async (u, o) => { const r = await fast(u, o); if (!o?.body) await new Promise(f => setTimeout(f, 30)); return r }
+  const a = new HttpSource(), b = new HttpSource(), loading = a.load()
+  await new Promise(f => setTimeout(f, 5)); await b.commit(todo(1)); await loading
+  server.down = true
+  assert.deepEqual((await new HttpSource().load()).todos.map(t => t.id), ['t1'])
 })
 
 test('refused changes in plain words', async () => {

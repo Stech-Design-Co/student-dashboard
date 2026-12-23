@@ -13,7 +13,8 @@ const LAST_KEY = 'sd.last.v1'
 const RETRY_MS = 30_000
 const TIMEOUT_MS = 8_000
 
-interface Last { at: string; snapshot: Snapshot }
+/** touched: when a change was last added to it, by any tab. */
+interface Last { at: string; snapshot: Snapshot; touched?: number }
 
 const isSnapshot = (v: unknown): v is Snapshot => {
   const s = v as Snapshot | null
@@ -48,14 +49,15 @@ export class HttpSource implements DataSource {
   }
 
   async load(): Promise<Snapshot> {
-    const seen = this.acked.length
+    const seen = this.acked.length, began = Date.now()
     try {
       const res = await fetch(`${this.base}/snapshot`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const body: unknown = await res.json()
       if (!isSnapshot(body)) throw new Error('not a snapshot')
       const snapshot = this.acked.slice(seen).reduce(applyMutation, body)
-      writeJson(LAST_KEY, { at: new Date().toISOString(), snapshot } satisfies Last)
+      // Another tab may have added a change this answer is too old to know: then its copy stays.
+      if ((this.last()?.touched ?? 0) < began) writeJson(LAST_KEY, { at: new Date().toISOString(), snapshot } satisfies Last)
       this.setOffline(null)
       if (this.pending().length) void this.flush()
       return snapshot
@@ -82,11 +84,13 @@ export class HttpSource implements DataSource {
     const found = this.refused().find(m => m.mid === mid)
     if (!found) return
     const { why: _why, ...m } = found; void _why
-    appendLog(OUTBOX_KEY, m as Mutation) // first in, then out: closing the page in between must not lose it
-    this.discard(mid)
+    // First in, then out, and only out once it's really stored: closing the page in between must not lose it.
+    if (appendLog(OUTBOX_KEY, m as Mutation)) this.discard(mid)
     await this.flush()
   }
-  discard(mid: string): void { writeJson(REFUSED_KEY, readLog(REFUSED_KEY).filter(m => m.mid !== mid)); this.tell() }
+  discard(mid: string): void { this.unrefuse([mid]) }
+
+  private unrefuse(mids: string[]): void { writeJson(REFUSED_KEY, readLog(REFUSED_KEY).filter(m => !mids.includes(m.mid))); this.tell() }
 
   private tell(): void { for (const f of this.listeners) f() }
   private setOffline(o: Offline | null): void {
@@ -123,8 +127,9 @@ export class HttpSource implements DataSource {
   private accept(sent: Mutation[], mids: string[]): void {
     const done = sent.filter(m => mids.includes(m.mid)), last = this.last()
     this.acked.push(...done)
-    if (last) writeJson(LAST_KEY, { ...last, snapshot: done.reduce(applyMutation, last.snapshot) } satisfies Last)
+    if (last) writeJson(LAST_KEY, { ...last, touched: Date.now(), snapshot: done.reduce(applyMutation, last.snapshot) } satisfies Last)
     this.drop(mids)
+    if (this.refused().some(m => mids.includes(m.mid))) this.unrefuse(mids) // see retry()
   }
 
   private async flush(): Promise<void> {
@@ -139,14 +144,17 @@ export class HttpSource implements DataSource {
           continue
         }
         // One bad change must not hold up the rest: send them one by one and set aside the refused.
+        let stuck = false
         for (const m of sent) {
           const one = await this.post([m])
           if ('acked' in one) { this.accept([m], [m.mid]); continue }
-          appendLog(REFUSED_KEY, { ...m, why: one.why } as Refused)
-          this.drop([m.mid])
+          // No room to set it aside: it stays in the outbox too, or closing the page would lose it.
+          if (appendLog(REFUSED_KEY, { ...m, why: one.why } as Refused)) this.drop([m.mid])
+          else stuck = true
           console.warn(`[http source] the API refused a ${m.type}; kept in ${REFUSED_KEY}`)
           this.tell()
         }
+        if (stuck) return // wait for the next retry
       }
     } catch (e) {
       console.warn(`[http source] POST ${this.base}/mutations failed (${String(e)}); ${this.pending().length} queued, retrying`)

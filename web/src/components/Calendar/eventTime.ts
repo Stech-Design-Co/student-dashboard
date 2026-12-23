@@ -2,7 +2,9 @@ import type { CalendarEvent, EventPatch } from '../../data/types.ts'
 import { addDays, isoLocal } from './dates.ts'
 
 /** The time form's fields, as the native date ("2026-11-04") and time ("14:30") inputs give them. All-day: endDate is the last day. */
-export interface TimeDraft { allDay: boolean; startDate: string; startTime: string; endDate: string; endTime: string }
+export interface TimeDraft { allDay: boolean; startDate: string; startTime: string; endDate: string; endTime: string
+  /** The last complete start, while the start is half typed. */
+  lastStart?: number }
 
 const p2 = (n: number) => String(n).padStart(2, '0')
 const dateStr = (d: Date) => `${String(d.getFullYear()).padStart(4, '0')}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
@@ -27,15 +29,18 @@ export function editDraft(d: TimeDraft, patch: Partial<TimeDraft>): TimeDraft {
   const next = { ...d, ...patch }
   if (patch.allDay === true && d.endTime === '00:00' && d.endDate > d.startDate) next.endDate = new Date(wall(d.endDate, '00:00') - 86_400_000).toISOString().slice(0, 10)
   if (patch.startDate !== undefined || patch.startTime !== undefined) {
-    const end = wall(d.endDate, d.endTime) + wall(next.startDate, next.startTime) - wall(d.startDate, d.startTime)
+    const was = wall(d.startDate, d.startTime), before = Number.isNaN(was) ? d.lastStart ?? NaN : was
+    const start = wall(next.startDate, next.startTime), end = wall(d.endDate, d.endTime) + start - before
+    if (Number.isNaN(start)) next.lastStart = before
     if (!Number.isNaN(end)) { const iso = new Date(end).toISOString(); next.endDate = iso.slice(0, 10); next.endTime = iso.slice(11, 16) }
   }
   return next
 }
 
-/** The change to save, null when nothing changed, or what's wrong with the draft in plain words. */
+/** The change to save, null when nothing changed, or what's wrong with the draft in plain words. ev: the event as it was when the form opened. */
 export function readDraft(d: TimeDraft, ev: CalendarEvent): { patch: EventPatch | null } | { error: string } {
   const was = toDraft(ev)
+  if ((Object.keys(was) as (keyof TimeDraft)[]).every(k => d[k] === was[k])) return { patch: null }
   if (!d.startDate || !d.endDate || (!d.allDay && (!d.startTime || !d.endTime))) return { error: 'Fill in every date and time.' }
   if ([d.startDate, d.endDate].some(x => x < '1970' || x >= '2100')) return { error: 'Check the year.' }
   let startsAt: string, endsAt: string

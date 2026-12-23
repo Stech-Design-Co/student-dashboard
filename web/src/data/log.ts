@@ -31,9 +31,10 @@ export function readLog(key: string): Mutation[] {
 }
 
 // ponytail: read-then-write isn't locked across tabs; navigator.locks if two tabs ever save in the same millisecond.
-export function appendLog(key: string, m: Mutation): void {
+/** False when it isn't on disk yet (see writeJson). */
+export function appendLog(key: string, m: Mutation): boolean {
   const log = readLog(key), have = new Set(log.map(x => x.mid)), disk = heldBack(key)
-  writeJson(key, [...log, ...(disk ? parse(disk).filter(x => !have.has(x.mid)) : []), m])
+  return writeJson(key, [...log.filter(x => x.mid !== m.mid), ...(disk ? parse(disk).filter(x => !have.has(x.mid)) : []), m])
 }
 
 const parse = (raw: string): Mutation[] => {

@@ -122,6 +122,8 @@ const CHECKS = {
     ok(/must be after the start/.test(await pop.innerText()), 'an end before the start is explained'); await shot('time-error')
     await p.keyboard.press('Escape'); ok(await pop.count() === 1 && !await field('End time').count(), 'Esc leaves the form, not the pop-up')
     await p.keyboard.press('Escape'); await p.waitForTimeout(400); ok(hours(lab()) === '14:00-16:00' && !await p.locator('.cal-toast').count(), 'nothing saved')
+    await edit(); await field('Start time').fill('19:00'); await field('Title').click(); await p.keyboard.press('Escape')
+    ok(await pop.count() === 1 && !await field('End time').count(), 'Esc from the title also only leaves the form'); await p.keyboard.press('Escape'); await p.waitForTimeout(400); ok(hours(lab()) === '14:00-16:00', 'and drops the draft')
     await edit(); await p.getByLabel('All day').check(); await shot('time-allday'); await p.mouse.click(700, 4); await p.waitForTimeout(600)
     ok(lab().allDay && hours(lab()) === '00:00-00:00', 'a click outside saves, like the title')
     await p.keyboard.press('Control+z'); await p.waitForTimeout(500); ok(!lab().allDay && hours(lab()) === '14:00-16:00', 'Ctrl+Z')
