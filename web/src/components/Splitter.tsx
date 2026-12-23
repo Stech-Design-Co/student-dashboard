@@ -10,8 +10,6 @@ interface HandleProps {
   /** The handle stands between two panels side by side, not one above the other. */
   sideways?: boolean
   value?: number
-  /** The share arrow keys count from, when it isn't the one on screen. */
-  from?: number
   /** Show a share while dragging, without saving it. */
   show: (el: HTMLElement, pct: number) => void
   save: (el: HTMLElement, pct: number) => void
@@ -20,15 +18,15 @@ interface HandleProps {
 
 /** The drag handle between two panels. Works in the first one's share of the pair (15 to 85%), and respects their CSS minimum size.
  *  Arrow keys move it, double-click resets. */
-export function Handle({ label, sideways, value, from: known, show, save, reset }: HandleProps) {
+export function Handle({ label, sideways, value, show, save, reset }: HandleProps) {
   const live = useRef<number | null>(null)
-  /** Where the pair starts, its size, the first one's share, and that share kept in bounds. */
+  /** Where the pair starts (as if the gap between them were nothing), its size, the first one's share, and that share kept in bounds. */
   const pair = (el: HTMLElement) => {
     const [a, b] = [el.previousElementSibling!, el.nextElementSibling!], [ra, rb] = [a.getBoundingClientRect(), b.getBoundingClientRect()]
     const least = (x: Element) => parseFloat(getComputedStyle(x)[sideways ? 'minWidth' : 'minHeight']) || 0
     const [from, to, sa, sb] = sideways ? [ra.left, rb.right, ra.width, rb.width] : [ra.top, rb.bottom, ra.height, rb.height]
     const keep = (n: number) => Math.min(Math.max(15, Math.min(85, 100 - least(b) / (sa + sb) * 100)), Math.max(15, least(a) / (sa + sb) * 100, n))
-    return { from, size: to - from, share: sa / (sa + sb) * 100, keep }
+    return { from: from + (to - from - sa - sb) / 2, size: sa + sb, share: sa / (sa + sb) * 100, keep }
   }
   const [less, more] = sideways ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown']
   return (
@@ -56,20 +54,27 @@ export function Handle({ label, sideways, value, from: known, show, save, reset 
         if (!d) return
         e.preventDefault()
         const { share, keep } = pair(e.currentTarget)
-        save(e.currentTarget, keep((known ?? share) + d))
+        save(e.currentTarget, keep(share + d))
       }}
     />
   )
 }
 
-/** Between two panels in a column, in Atrium and Liquid. --split is the upper panel's share of the pair (CSS turns it into flex ratios);
- *  live drags write it on the column, the pref saves on release. */
+/** What a panel takes before flex shares out the rest. */
+const rim = (el: Element) => { const c = getComputedStyle(el); return parseFloat(c.paddingTop) + parseFloat(c.paddingBottom) + parseFloat(c.borderTopWidth) + parseFloat(c.borderBottomWidth) }
+
+/** Between two panels in a column, in Atrium and Liquid. --split is the upper panel's share of what the pair's rims leave (CSS turns it
+ *  into flex ratios); live drags write it on the column, the pref saves on release. */
 export function Splitter({ k, label }: { k: SplitKey; label: string }) {
   const { ui, setSplit } = useUi()
+  const show = (el: HTMLElement, pct: number): number => {
+    const [a, b] = [el.previousElementSibling!, el.nextElementSibling!], both = a.getBoundingClientRect().height + b.getBoundingClientRect().height
+    const split = Math.min(85, Math.max(15, Math.round((both * pct / 100 - rim(a)) / (both - rim(a) - rim(b)) * 10_000) / 100))
+    const c = el.parentElement!; c.style.setProperty('--split', String(split)); c.classList.add('split-set')
+    return split
+  }
   return (
-    <Handle label={label} value={ui[k] ?? undefined} from={ui[k] ?? undefined}
-      show={(el, pct) => { const c = el.parentElement!; c.style.setProperty('--split', String(Math.round(pct))); c.classList.add('split-set') }}
-      save={(_, pct) => setSplit(k, Math.round(pct))}
+    <Handle label={label} value={ui[k] === null ? undefined : Math.round(ui[k])} show={show} save={(el, pct) => setSplit(k, show(el, pct))}
       reset={el => { el.parentElement!.classList.remove('split-set'); setSplit(k, null) }} />
   )
 }

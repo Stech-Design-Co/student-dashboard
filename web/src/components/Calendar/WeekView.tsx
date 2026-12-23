@@ -83,19 +83,18 @@ export function WeekView({ anchor, items, now, mode = 'week', onOpenDay }: { anc
     measure()
     let last = { pad, hh }, top = el.scrollTop
     // From before a resize: the browser cuts scrollTop to the new height first, and that must not count as scrolling.
-    // Atrium and Liquid drift the same way (Liquid opens a few px off 7 AM); left as they were, so this is Blueprint only for now.
     const scrolled = () => { if (geo().hh === last.hh) top = el.scrollTop }
     el.addEventListener('scroll', scrolled, { passive: true })
     const ro = new ResizeObserver(() => {
       const g = geo()
-      if (g.hh !== last.hh) { el.scrollTo({ top: (ui.theme === 'blueprint' ? top : el.scrollTop) * g.hh / last.hh, behavior: 'instant' }); top = el.scrollTop }
+      if (g.hh !== last.hh) { el.scrollTo({ top: top * g.hh / last.hh, behavior: 'instant' }); top = el.scrollTop }
       last = g
       measure()
     })
     ro.observe(el)
     const raf = requestAnimationFrame(() => el.classList.add('smooth'))
     return () => { ro.disconnect(); el.removeEventListener('scroll', scrolled); cancelAnimationFrame(raf) }
-  }, [winStart, winEnd, ui.theme])
+  }, [winStart, winEnd])
 
   // Where the week is wider than the screen (Blueprint on a phone) it opens with today at the left, not at Sunday.
   useLayoutEffect(() => {

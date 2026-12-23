@@ -1,0 +1,37 @@
+// Atrium and Liquid: the line between calendar and emails follows the mouse and the arrow keys, and the calendar opens at 7 AM.
+// npm run home:check [built folder] [folder for pictures]   (default: builds the app first)
+import { chromium } from 'playwright-core'
+import { mkdirSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build, preview } from 'vite'
+
+const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), [dist, shots] = process.argv.slice(2)
+if (!dist) await build({ root: web, logLevel: 'error' })
+const server = await preview({ root: web, build: { outDir: path.resolve(web, dist ?? 'dist') }, preview: { port: 0, host: '127.0.0.1' } })
+const browser = await chromium.launch({ channel: 'msedge' })
+if (shots) mkdirSync(shots, { recursive: true })
+let failed = 0
+await Promise.all(['atrium', 'liquid'].flatMap(theme => [[2560, 1277], [1707, 903]].map(async ([width, height]) => {
+  const ctx = await browser.newContext({ viewport: { width, height } }), p = await ctx.newPage()
+  await p.clock.install({ time: new Date('2026-11-04T10:30:00') })
+  await p.addInitScript(t => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: t })) }, theme)
+  await p.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(900)
+  const line = p.getByRole('separator', { name: 'Resize calendar and email highlights' })
+  const at = async () => { const b = await line.boundingBox(); return b.y + b.height / 2 }
+  // How far the 7 AM line is from where it belongs: one pad below the top of the scroller.
+  const off = () => p.evaluate(() => { const s = document.querySelector('.wk-scroll'), c = s.querySelector('.col'); return c.getBoundingClientRect().top + c.offsetHeight * 7 / 24 - s.getBoundingClientRect().top - c.offsetTop })
+  const seven = await off(), b = await line.boundingBox(), x = b.x + b.width / 2, y = await at(), miss = []
+  await p.mouse.move(x, y); await p.mouse.down()
+  for (const d of [-60, -140, 70]) { await p.mouse.move(x, y + d, { steps: 4 }); miss.push(Math.round(await at() - (y + d))) }
+  if (shots) await p.screenshot({ path: path.join(shots, `${theme}-${width}.png`) })
+  await p.mouse.move(x, y - 60); await p.mouse.up(); await p.waitForTimeout(300)
+  const y0 = await at(); await line.focus(); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(200)
+  const step = y0 - await at(), room = await p.evaluate(() => document.querySelector('.cc').clientHeight), kept = await off()
+  const ok = miss.every(m => Math.abs(m) <= 2) && step > 0 && Math.abs(step - room * 0.02) < room * 0.012 && Math.abs(seven) <= 1 && Math.abs(kept) <= 1.5
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${theme} ${width}: line minus mouse ${miss.join(', ')} px; arrow key moves ${step.toFixed(1)} px (2% is ${(room * 0.02).toFixed(1)}); 7 AM off by ${seven.toFixed(1)} px, after a resize ${kept.toFixed(1)}`)
+  await ctx.close()
+})))
+await browser.close(); await server.close()
+process.exit(failed ? 1 : 0)

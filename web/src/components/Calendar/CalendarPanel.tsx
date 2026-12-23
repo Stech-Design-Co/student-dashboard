@@ -168,6 +168,8 @@ export function CalendarPanel() {
 
   return (
     <CalCtx.Provider value={ix}>
+      {/* Before the panel: after it, this box would stand between the calendar and its drag handle. */}
+      <UndoToast what={undoable} onUndo={undo} onDone={() => setUndoable(null)} />
       <Panel grow className="cal-panel">
         <div ref={panel} className="cal-wrap">
           <div className="cal-head">
@@ -204,7 +206,6 @@ export function CalendarPanel() {
             onDuplicate={() => duplicate(menu.key, false)} onDelete={() => remove(menu.key)} />
         )}
       </AnimatePresence>
-      <UndoToast what={undoable} onUndo={undo} onDone={() => setUndoable(null)} />
     </CalCtx.Provider>
   )
 }

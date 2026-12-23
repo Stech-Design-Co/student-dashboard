@@ -60,6 +60,7 @@ const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
 interface UiV1 { usageStyle?: UsageStyle; calendarView?: CalendarView; accent?: AccentId; usageMode?: UsageMode; theme?: string; pane?: string; backdropIntensity?: number }
 
 const isInt = (n: unknown, lo: number, hi: number): n is number => typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi
+const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 15 && n <= 85
 /** Out-of-range or wrong-type values fall back to defaults; the pairs are validated together (end - start >= 6, warn < crit). */
 function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStartHour' | 'dayEndHour' | 'nowLine' | 'usageWarn' | 'usageCrit' | SplitKey> {
   const d = UI_DEFAULT
@@ -69,10 +70,10 @@ function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStart
     weekStart: v.weekStart === 1 ? 1 : 0, nowLine: typeof v.nowLine === 'boolean' ? v.nowLine : d.nowLine,
     dayStartHour: hoursOk ? v.dayStartHour! : d.dayStartHour, dayEndHour: hoursOk ? v.dayEndHour! : d.dayEndHour,
     usageWarn: thrOk ? v.usageWarn! : d.usageWarn, usageCrit: thrOk ? v.usageCrit! : d.usageCrit,
-    leftSplit: isInt(v.leftSplit, 15, 85) ? v.leftSplit : null,
-    centerSplit: isInt(v.centerSplit, 15, 85) ? v.centerSplit : null,
-    rightSplit: isInt(v.rightSplit, 15, 85) ? v.rightSplit : null,
-    trayTopSplit: isInt(v.trayTopSplit, 15, 85) ? v.trayTopSplit : null,
+    leftSplit: isShare(v.leftSplit) ? v.leftSplit : null,
+    centerSplit: isShare(v.centerSplit) ? v.centerSplit : null,
+    rightSplit: isShare(v.rightSplit) ? v.rightSplit : null,
+    trayTopSplit: isShare(v.trayTopSplit) ? v.trayTopSplit : null,
   }
 }
 

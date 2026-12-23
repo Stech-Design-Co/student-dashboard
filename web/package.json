@@ -11,6 +11,7 @@
     "test": "node --test scripts/data.test.mjs scripts/time.test.mjs scripts/plan.test.mjs scripts/lanes.test.mjs",
     "contracts:check": "node scripts/contracts-check.mjs",
     "screenshots": "node scripts/screenshots.mjs",
+    "home:check": "node scripts/home-check.mjs",
     "blueprint:check": "node scripts/blueprint-check.mjs",
     "daily:check": "node scripts/daily-check.mjs",
     "pages:check": "node scripts/pages-check.mjs",
