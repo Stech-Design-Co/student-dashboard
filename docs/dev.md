@@ -47,7 +47,7 @@ Then refresh the browser. Run `npm install` again only if `package.json` changed
 | See an empty, crowded, loading or failed dashboard | add `?state=empty`, `busy`, `heavy` (a full semester), `loading` or `error` to the URL |
 | Reset saved checks, order, tasks and settings | browser dev tools → Application → Local Storage → delete the `sd.*` keys |
 | Production build in a folder | `npm run build` → `web/dist/` |
-| The screenshot and layout checks | `npm run screenshots`; for Blueprint `npm run blueprint:check`; for the three pages `npm run pages:check`; for speed `npm run speed:check` |
+| The screenshot and layout checks | `npm run screenshots`; for Blueprint `npm run blueprint:check`; for the three pages `npm run pages:check`; for speed `npm run speed:check`; for Atrium's and Liquid's Home `npm run home:check`; for Liquid's glass `npm run glass:check`; frame times while dragging, on the real graphics card, `node scripts/smooth-check.mjs` (needs a preview running; default address port 5181) |
 
 ## If it fails
 
