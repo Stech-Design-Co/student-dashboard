@@ -67,29 +67,35 @@ export function WeekView({ anchor, items, now, mode = 'week', onOpenDay }: { anc
   // may be smooth; wheel and trackpad stay native. On resize the hour height changes (it is
   // CSS: 100cqh / visible hours), so the hour at the top is kept by rescaling scrollTop.
   useLayoutEffect(() => {
-    const el = scroller.current, col = el?.querySelector<HTMLElement>('.col')
-    if (!el || !col) return
+    const el = scroller.current
+    if (!el) return
     el.classList.remove('smooth')
-    const geo = () => ({ pad: col.offsetTop, hh: col.offsetHeight / 24 })
+    // Looked up each time: Previous and Next replace the columns.
+    const first = () => el.querySelector<HTMLElement>('.col')!
+    const geo = () => { const col = first(); return { pad: col.offsetTop, hh: col.offsetHeight / 24 } }
     const { pad, hh } = geo()
     const t = new Date()
     const h = t.getHours() + t.getMinutes() / 60
     // The body pads top and bottom so the edge hour labels are never clipped: at scrollTop = start * hh the
     // start line sits one pad below the top and the end line one pad above the bottom.
     el.scrollTop = h >= winStart ? winStart * hh : pad + h * hh - el.clientHeight / 3
-    const measure = () => { setSbw(el.offsetWidth - el.clientWidth); setWide(col.offsetWidth >= 19 * parseFloat(getComputedStyle(document.documentElement).fontSize)) }
+    const measure = () => { setSbw(el.offsetWidth - el.clientWidth); setWide(first().offsetWidth >= 19 * parseFloat(getComputedStyle(document.documentElement).fontSize)) }
     measure()
-    let last = { pad, hh }
+    let last = { pad, hh }, top = el.scrollTop
+    // From before a resize: the browser cuts scrollTop to the new height first, and that must not count as scrolling.
+    // Atrium and Liquid drift the same way (Liquid opens a few px off 7 AM); left as they were, so this is Blueprint only for now.
+    const scrolled = () => { if (geo().hh === last.hh) top = el.scrollTop }
+    el.addEventListener('scroll', scrolled, { passive: true })
     const ro = new ResizeObserver(() => {
       const g = geo()
-      if (g.hh !== last.hh) el.scrollTo({ top: el.scrollTop * g.hh / last.hh, behavior: 'instant' })
+      if (g.hh !== last.hh) { el.scrollTo({ top: (ui.theme === 'blueprint' ? top : el.scrollTop) * g.hh / last.hh, behavior: 'instant' }); top = el.scrollTop }
       last = g
       measure()
     })
     ro.observe(el)
     const raf = requestAnimationFrame(() => el.classList.add('smooth'))
-    return () => { ro.disconnect(); cancelAnimationFrame(raf) }
-  }, [winStart, winEnd])
+    return () => { ro.disconnect(); el.removeEventListener('scroll', scrolled); cancelAnimationFrame(raf) }
+  }, [winStart, winEnd, ui.theme])
 
   // Where the week is wider than the screen (Blueprint on a phone) it opens with today at the left, not at Sunday.
   useLayoutEffect(() => {

@@ -142,7 +142,7 @@ async function behaviour() {
     // Delete with Settings open must not reach the event selected behind it.
     const ev = p.locator('.wev.evt:visible').first(), count = () => p.locator('.wev.evt').count(), had = await count()
     await ev.focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Escape')
-    await p.locator('.bp-nav >> text=Settings').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
+    await p.locator('.bp-nav button[aria-label="Settings"]').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
     ok(await count() === had, 'Delete in Settings leaves events alone')
     await pick('Liquid')
     ok(JSON.stringify(await root()) === JSON.stringify(liquid), 'Liquid differs after a visit to Blueprint')
@@ -223,6 +223,13 @@ async function panes(only) {
     await p.setViewportSize({ width: 390, height: 844 }); ok(await p.locator('.bp-nav .bp-name:visible').count() === 5 && !await p.locator('.bp-fold:visible').count(), 'a phone keeps the names')
     await p.setViewportSize({ width: 900, height: 1100 }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(out, 'nav-folded-tablet.png') }); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'tablet fits')
     await p.setViewportSize({ width: 1707, height: 903 }); await p.getByRole('button', { name: 'Expand sidebar' }).click(); await p.getByRole('button', { name: 'Home', exact: true }).click(); ok(Math.abs((await sizes()).calendar[0] - cal) <= 2, 'and opens again')
+    // After Next and Previous the calendar must measure the columns that are there now.
+    const top = () => p.locator('.wk-scroll').evaluate(e => e.scrollTop / e.querySelector('.col').offsetHeight)
+    await p.getByLabel('Next week').click(); await p.getByLabel('Previous week').click(); await p.waitForTimeout(300); const t0 = await top()
+    await p.setViewportSize({ width: 1707, height: 760 }); await p.waitForTimeout(500); ok(t0 > 0.2 && Math.abs(await top() - t0) < 0.02, `the calendar keeps its hour after Next, Previous and a resize: ${t0}, ${await top()}`)
+    // 200% browser zoom on a 2560 screen, where the text is at its largest for the width.
+    await p.setViewportSize({ width: 1280, height: 640 }); await p.evaluate(() => document.documentElement.style.setProperty('--zoom', '2')); await p.waitForTimeout(400)
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.bp-panes').getBoundingClientRect().right <= innerWidth), 'fits at 200% zoom')
     // Rubbish in the saved sizes must not break the page.
     await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint', themes: { blueprint: { panes: { cols: [1, 'x', null], left: 'no', right: [0, 0, 0] } } } })))
     await p.setViewportSize({ width: 1707, height: 903 }); await p.goto(base, { waitUntil: 'networkidle' }); ok(near(await sizes(), first), 'damaged sizes fall back to the defaults')

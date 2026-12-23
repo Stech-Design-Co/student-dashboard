@@ -122,7 +122,7 @@ const CHECKS = {
     await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.mouse.click(700, 4); await p.waitForTimeout(400)
     ok(Number((await text('.wev.rest'))[0]) === n + 1, 'and is counted afterwards')
     await p.locator('.wev.rest').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(700)
-    ok(await p.locator('.mini').count() === 1 && !await rest.count() && await p.locator('.wev[title*="Overlap"]').count() === 3 && await p.locator('.wev').count() >= all + 1, 'the count opens that day, with every event'); await shot(`crowd-day-${theme}`)
+    ok(await p.locator('.mini').count() === 1 && !await rest.count() && await p.locator('.wev[title*="Overlap"]').count() === 3 && await p.locator('.wev').count() >= all + 1, 'the count opens that day, with every event'); ok(await p.evaluate(() => document.activeElement.ariaLabel) === 'Day', 'keyboard focus goes to the Day button'); await shot(`crowd-day-${theme}`)
     ok(!errors.length, errors.join()); await ctx.close()
   },
   async nextday(theme, ok) {

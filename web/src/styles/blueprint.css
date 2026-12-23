@@ -69,8 +69,8 @@ html[data-theme="blueprint"] {
   .bp-col { flex-direction: column; }
   /* Each pane's share is its flex-grow (BlueprintPanes.tsx). The minimum keeps a heading and a row or two in view. */
   .bp-panes > *, .bp-col > * { flex: 1 1 0; }
-  .bp-panes > .bp-col { min-width: 30rem; }
-  .bp-panes > .calendar { min-width: 46rem; }
+  .bp-panes > .bp-col { min-width: min(30rem, 20vw); } /* vw: zoomed in, the text grows and the window doesn't */
+  .bp-panes > .calendar { min-width: min(46rem, 34vw); }
   .bp-col > .bp-c { min-height: 16rem; }
   /* The handle is the line itself: 9px to grab, over a line that lights up. Its margins cancel its size and one of the two gaps. */
   .bp-grid .splitter { flex: none; height: 9px; margin: -5px 0; }

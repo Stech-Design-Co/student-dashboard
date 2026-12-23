@@ -157,7 +157,11 @@ export function CalendarPanel() {
   useEffect(() => { if (pop && !popItem) setPop(null) }, [pop, popItem])
   useEffect(() => { if (selected && !items.some(i => keyOf(i) === selected)) setSelected(null) }, [items, selected])
 
-  const openDay = (d: Date) => { setAnchor(d); setCalendarView('day') }
+  const openDay = (d: Date) => {
+    // The button pressed goes away with its view: from the keyboard, carry on at the Day button.
+    if (document.activeElement?.matches('.cal-body :focus-visible')) panel.current?.querySelector<HTMLElement>('.cal-ctl [aria-label="Day"]')?.focus()
+    setAnchor(d); setCalendarView('day')
+  }
   const grid = view === 'month'
     ? <MonthView anchor={anchor} items={items} now={now} onOpenDay={openDay} />
     : <WeekView anchor={anchor} items={items} now={now} mode={view} onOpenDay={openDay} />
