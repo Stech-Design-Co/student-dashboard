@@ -14,6 +14,7 @@
     "blueprint:check": "node scripts/blueprint-check.mjs",
     "daily:check": "node scripts/daily-check.mjs",
     "pages:check": "node scripts/pages-check.mjs",
+    "speed:check": "node scripts/speed-check.mjs",
     "api:seed": "node scripts/api-seed.mjs"
   },
   "dependencies": {

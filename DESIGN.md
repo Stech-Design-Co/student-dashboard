@@ -269,3 +269,13 @@ The third theme (built 2026-12-22). Everything above is Liquid only. Source of t
 - **Usage colours** stay the ones chosen for the usage panel.
 - **Sizes:** the shared `rem` scale, but it stops shrinking at 7.18px (Sid's laptop). Under 1100px: one column, the page scrolls. Under 720px: nav on top, 44px targets, week and month scroll sideways.
 - **Motion:** quick and flat, no overshoot; reduced motion is respected as in the other themes.
+
+# Pages (Planner, Assignments, Emails)
+
+Shared by all themes; `web/src/components/Pages/pages.css`. First versions, Sid hasn't judged them.
+
+- Rows are the lists' own rows: due tag that is also the tick, title, then details. Without a due date the tag is an empty box; where nothing can be ticked there is no box.
+- The main list is on the left and wider, what feeds it on the right. In Liquid the right one is the floating tray; in Blueprint both are cells.
+- Row buttons (`.act`) are quiet and always visible, so they work by touch and keyboard. "In your plan" is an outline and a check, never a filled button.
+- The planner says where something came from ("from yesterday") in plain grey. Nothing there turns red because a day passed; only a real due date has a colour.
+- From 1101px, Assignments shows class and due time in columns of their own.

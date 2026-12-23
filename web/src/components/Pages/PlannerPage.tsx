@@ -42,7 +42,11 @@ export function PlannerPage() {
   const hold = useHold(everything.map(t => ({ id: t.ref, status: t.status })), (ref, status) => {
     const t = everything.find(x => x.ref === ref); if (!t) return
     // Ticking an exam here means the studying is done, not the exam.
-    if (t.kind === 'exam') dispatch({ type: 'plan.setDone', ref: t.ref, done: status === 'completed' })
+    if (t.kind === 'exam') {
+      dispatch({ type: 'plan.setDone', ref: t.ref, done: status === 'completed' })
+      // Done here because the exam itself was marked done on Home: reopen that too, or the tick can't come off.
+      if (status === 'todo' && snapshot.exams.some(e => e.id === t.id && e.status === 'completed')) dispatch({ type: 'exam.setStatus', targetId: t.id, status })
+    }
     else dispatch({ type: `${t.kind}.setStatus`, targetId: t.id, status })
   })
 
@@ -149,7 +153,7 @@ export function PlannerPage() {
                   {list.map(t => (
                     <li key={t.ref} data-ref={t.ref} className={t.ref === drag ? 'row dr dragging' : 'row dr'}>
                       <div className="ri" {...dragProps(t)}>
-                        {t.date ? <span className={`tg ${dueClass(dueDays(t.date, now))}`}>{dueTag(dueDays(t.date, now))}</span> : <span className="tg none" />}
+                        {t.date ? <span className={`tg ${dueClass(dueDays(t.date, now))}`}>{dueTag(dueDays(t.date, now))}</span> : <span className="tg" />}
                         <span className="tx"><span className="t1">{t.title}</span>{t.kind !== 'todo' && <span className="t2">{taskInfo(t, now)}</span>}</span>
                         <span className="acts"><Act act="plan" label={`Plan ${taskName(t)} for today`} onClick={() => place(t.ref, 'today')}><Plus size={12} />Today</Act></span>
                       </div>
