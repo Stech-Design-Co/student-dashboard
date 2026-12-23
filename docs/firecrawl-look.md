@@ -73,3 +73,24 @@ at the public playground and pricing pages (dark). Changed from the wireframe's 
 accent crosses, at every crossing; sentence-case Inter headings without the accent square; icons and sentence case in the nav,
 the current page on a 9% accent tile; Inter for hours and times; accent `#fa5d19`; a primary button lit from inside; 16px corners
 on pop-ups. Kept: the wireframe's columns and `[ Alex ]`, monospace due tags, frosted pop-ups (Sid's ask; theirs are opaque).
+
+## Third pass, 2026-12-23: the signed-in console again
+
+Overview, monitoring, activity logs and playground, dark, look only. API keys, settings and billing were not opened.
+Sid's point: Blueprint still used Atrium's icons and small parts. What the console does with each:
+
+| Part | Console | Blueprint |
+|---|---|---|
+| Icons | one thin line set on a 24 grid, about 1.5px at 18px, never filled, grey until the row is current | Lucide (ISC licence), 1.5px, square ends like a drafting pen. Not theirs |
+| Buttons | 36px, white at 4%, no border, 10px corners, icon + label 14/450; pressed 0.98 | same |
+| Main button | accent, dark glow inside along the bottom (`inset 0 -6px 12px`), three hairline shadows under it | same, in the chosen accent |
+| Fields | `#141414`, hairline, 8px corners, icon inside at the left | same |
+| Segments | one 4% groove, the current one a lighter pill, counts beside the label, hairline between groups | same |
+| Group and column labels | 11-12px capitals, spaced, very faint | same, but readable (4.5:1) |
+| States and codes | monospace capitals in the state's colour, **no box** | due tags lose their box: `2D`, `LATE 3D` |
+| Rows | hairline between, code left, value, state, then one quiet square button | same |
+| Cells | lines meet in a small star, and each cell's corner is notched round | stars kept, notches added |
+| Numbers | mono label, big 24/500 figure, faint note under it | Claude usage |
+| Empty | one centred line in the text colour, the frame stays | same |
+| Behind charts | a field of faint typed characters | our own dot field behind empty space |
+| Foot of a list | "0 monitors" left | count of what is shown |
