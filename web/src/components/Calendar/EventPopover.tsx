@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { motion } from 'motion/react'
+import { motion, useIsPresent } from 'motion/react'
 import type { CalendarItem } from '../../data/derive.ts'
 import { fmtClock, fmtTimeRange } from '../../data/derive.ts'
 import type { CalendarEvent, EventPatch, Snapshot } from '../../data/types.ts'
@@ -83,10 +83,15 @@ function TimeForm({ ev, onSave, onClose }: { ev: CalendarEvent; onSave: (patch: 
   const set = (patch: Partial<TimeDraft>) => setDraft(d => editDraft(d, patch))
   const live = useRef({ result, onSave, done: false }); live.current.result = result; live.current.onSave = onSave
   useEffect(() => {
-    const now = live.current; now.done = false
     form.current?.querySelector<HTMLElement>('input:not([type=checkbox])')?.focus({ preventScroll: true })
-    return () => { if (!now.done && 'patch' in now.result && now.result.patch) now.onSave(now.result.patch) }
   }, [])
+  const here = useIsPresent()
+  useEffect(() => { // the pop-up starts closing: save now, not when its fade ends
+    const now = live.current
+    if (here || now.done) return
+    now.done = true
+    if ('patch' in now.result && now.result.patch) now.onSave(now.result.patch)
+  }, [here])
   const close = () => { live.current.done = true; onClose() }
   const field = (k: Exclude<keyof TimeDraft, 'allDay'>, type: 'date' | 'time', label: string) => (
     <input className="gi" type={type} aria-label={label} aria-describedby="cp-time-err" value={draft[k]} onChange={e => set({ [k]: e.target.value })} />
@@ -140,6 +145,8 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
     if (v !== sent.current.notes) { sent.current.notes = v; dispatch({ type: 'event.update', targetId: it.eventId, patch: { notes: v } }) }
   }
   const commits = useRef({ commitTitle, commitNotes }); commits.current = { commitTitle, commitNotes }
+  const here = useIsPresent()
+  useEffect(() => { if (!here) { commits.current.commitTitle(); commits.current.commitNotes() } }, [here]) // as it starts closing
   useEffect(() => () => { commits.current.commitTitle(); commits.current.commitNotes() }, [])
 
   useEffect(() => {
