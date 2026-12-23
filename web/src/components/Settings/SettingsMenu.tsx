@@ -5,6 +5,7 @@ import { hourLabel } from '../Calendar/dates.ts'
 import { Segmented } from '../Segmented.tsx'
 import { Gear } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
+import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
 import { DEFAULT_LAYOUT, places, sized } from '../Blueprint/layout.ts'
 import './settings.css'
@@ -98,7 +99,7 @@ function LiquidAppearance() {
         <div className="swatches" role="group" aria-label="Surface">
           {SURFACES.map(s => (
             <button key={s.id} type="button" className="sw" aria-pressed={lq.surface === s.id} onClick={() => setLiquid({ surface: s.id })}>
-              <span className="chip" style={{ background: s.base }} />{s.name}
+              <span className="chip" style={{ background: `linear-gradient(150deg, ${[3, 1, 0].map(i => `rgb(${PAINT[s.id][i]})`)})` }} />{s.name}
             </button>
           ))}
         </div>

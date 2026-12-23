@@ -1,14 +1,14 @@
 ---
 version: alpha
 name: Liquid
-description: The student dashboard's Liquid theme - a dark, solid, Apple-Liquid-Glass-inspired layout where only floating controls and navigation get glass. Values are the defaults (Graphite surface, Blue accent, Glass 50). Source of truth is web/src/styles/liquid.css and web/src/components/Settings/themes.ts; when they change, update this file.
+description: The student dashboard's Liquid theme - a dark, Apple-Liquid-Glass-inspired layout over a painted backdrop, where only floating controls and navigation get glass, and that glass really bends what is behind it. Values are the defaults (Graphite surface, Blue accent, Glass 50). Source of truth is web/src/styles/liquid.css and web/src/components/Settings/themes.ts; when they change, update this file.
 colors:
   primary: "#0091ff"
   on-primary: "#ffffff"
-  neutral: "#1f1f22"
-  surface: "#1f1f22"
-  surface-tray: "#131315"
-  surface-raised: "#2d2d2f"
+  neutral: "#11151d"
+  surface: "#11151d"
+  surface-tray: "#1a212d"
+  surface-raised: "#333944"
   on-surface: "#f2f2f5"
   on-surface-variant: "#a6a6ad"
   on-surface-dim: "#8b8b93"
@@ -166,16 +166,17 @@ components:
 
 ## Overview
 
-A calm, dark dashboard for one student: week calendar in the middle, email under it, a floating tray of assignments, agenda and to-dos on the right, and a floating sidebar that collapses to a capsule rail. It borrows the discipline of Apple's Liquid Glass (Human Interface Guidelines and WWDC 2025 and 2026 talks), not its spectacle: **glass is a material for things that float above content (navigation and controls), never for the content itself.** Content sits on solid surfaces. The feel should be quiet, precise and native, closer to iOS than to a web template. Hierarchy comes from layout, grouping and type weight, not decoration.
+A calm, dark dashboard for one student: week calendar in the middle, email under it, a floating tray of assignments, agenda and to-dos on the right, and a floating sidebar that collapses to a capsule rail. It borrows the discipline of Apple's Liquid Glass (Human Interface Guidelines and WWDC 2025 and 2026 talks), not its spectacle: **glass is a material for things that float above content (navigation and controls), never for the content itself.** Content stands on the calm, dark middle of the backdrop. The feel should be quiet, precise and native, closer to iOS than to a web template. Hierarchy comes from layout, grouping and type weight, not decoration.
 
 ## Colors
 
-Two solid dark surfaces carry everything; color is rare and means something.
+One dark painted backdrop carries everything; color in the interface is rare and means something.
 
-- **Surface (#1f1f22, Graphite):** the ground. The calendar and email sit directly on it, and the tray's panels use it too.
-- **Surface tray (#131315):** the darker floating layer behind the tray and sidebar.
-- **Surface raised (#2d2d2f):** 11% white over the tray color, for dropdown pills and opaque popover fallbacks.
-- **On-surface (#f2f2f5), variant (#a6a6ad), dim (#8b8b93):** text in three steps. Never put dim text on glass.
+- **Backdrop:** folds of cloth painted in code (`components/Liquid/backdrop.ts`), one palette per Surface: Graphite steel blue, Charcoal grey, Slate teal, Stone copper. At the sides, under the glass, each fold ends in a crisp edge, because glass only shows where there is an edge to bend. The middle is soft and dark.
+- **Surface (#11151d, Graphite):** the solid ground when there is no glass, and the soft shadow under the calendar, the emails and the greeting.
+- **Surface tray (#1a212d):** pop-ups, and the sidebar and tray when there is no glass.
+- **Surface raised (#333944):** 11% white over the tray color, for dropdown pills and opaque popover fallbacks. On glass: 10% white.
+- **On-surface (#f2f2f5), variant (#a6a6ad), dim (#8b8b93):** text in three steps. With glass on, the lower two are lighter (#c6c6d0, #b3b3bf).
 - **Glass fills (white at 6, 9, 13 and 16%):** translucent fills for controls and hover states. They are the "plain translucent fill" used on top of glass, so glass never stacks on glass.
 - **Primary (#0091ff, system blue):** the accent, user-selectable from Apple's system colors (blue, green, indigo, teal, orange, pink, purple, red, yellow, silver), each with a matching ink color for text on it. Reserve it for primary actions, focus rings, the active grab handle and selection. It is not decoration.
 - **Status (red #ff453a, yellow #ffd60a, green #30d158):** Apple's dark-mode system colors, with dark ink on yellow and green so text stays readable. Use them only for status and due-date urgency, always with a text label too.
@@ -206,10 +207,14 @@ Test at the real viewports: 2560x1277 at 1x (external monitors) and 1707x903 at 
 
 Two levels, never more:
 
-1. **Ground:** solid surfaces, no shadow, no blur. Calendar, email and the panels inside the tray.
-2. **Floating:** sidebar, tray, popovers, the settings gear and controls. These get the Liquid material: a fill of the tray color made partly transparent, a backdrop blur with extra saturation, a soft top sheen, a large soft shadow (`0 1.2rem 4rem rgba(0,0,0,0.45)`), and a 1px directional rim, bright where the light lands (top left) and faint opposite.
+1. **Ground:** the backdrop, with the calendar and email straight on it over a soft shadow of the surface color. No blur, no box.
+2. **Floating:** two kinds.
+   - **Real glass: sidebar or rail, tray (on Home and the pages), the gear.** Drawn with WebGL on one canvas behind the page (`glassPage.ts`), exactly under each element; the HTML on top stays sharp text. The renderer and its material numbers (`glass.ts`) are Sid's "Liquid glass, close match", unchanged. It bends the backdrop at the rim over 44px with a little colour split, is lightly frosted, lights up under a press and swings a little when the sidebar folds. The canvas can only bend its own backdrop, never the page's HTML.
+   - **Pop-ups** (Settings, event details, rail popovers, undo toast) float over HTML, so they keep the browser's blur: the tray color at 90% by default, a soft top sheen, a large soft shadow and a 1px directional rim.
 
-The material's strength comes from one user setting, **Glass** (`--g`, 0 to 1, default 0.5): more glass means more transparency, more blur (6px to 32px), a brighter rim and sheen. Larger floating surfaces should read thicker and more opaque than small controls. Popovers over real content are where blur actually has something to show.
+It draws only while something moves, and nothing at rest. Without WebGL, or when the system asks for less transparency or more contrast, the sidebar, tray and gear are solid. `npm run glass:check` measures the text against the real pixels behind it (at least 4.5:1) on every Surface, and checks the rest and the solid versions.
+
+The material's strength comes from one user setting, **Glass** (`--g`, 0 to 1, default 0.5): more means clearer. For the real glass it runs from dark and frosted (0) to nearly clear (1); for pop-ups it sets transparency, blur and rim.
 
 ## Shapes
 
@@ -236,7 +241,7 @@ Deliberately iOS-leaning:
 
 ## Do's and Don'ts
 
-- Do keep glass on floating navigation and controls only; content stays on solid surfaces.
+- Do keep glass on floating navigation and controls only; content stands on the backdrop's calm middle, never on glass of its own.
 - Don't put glass on glass. Anything on a glass surface uses a plain translucent fill.
 - Do use the accent only for primary actions, selection, focus and active handles; don't use it to decorate.
 - Do show hierarchy with layout, grouping and weight; don't add borders, dividers or badges to fake it.
@@ -251,9 +256,7 @@ Deliberately iOS-leaning:
 
 These are not settled; don't decide them while doing other work, ask Sid. Status is tracked in `.claude/project/state.md`.
 
-- Glass: Sid has his own idea for it; until then the tray stays glass.
 - Hover sidebar: open over the page floating or edge to edge, and whether the hover trigger is the expand button only or the whole rail.
-- Reduced transparency and increased contrast are rules above but not yet implemented.
 - Small white text on blue (3.23:1) and red (3.41:1) misses WCAG AA: where it occurs (due chips, accent buttons with text), either darken the fill, use dark ink, or accept it as Apple's own pairing.
 
 # Blueprint

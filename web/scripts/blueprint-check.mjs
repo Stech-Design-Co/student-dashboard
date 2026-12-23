@@ -97,7 +97,7 @@ async function run({ name, size, state, mode }) {
 async function behaviour() {
   const ctx = await browser.newContext({ viewport: { width: 1707, height: 903 } })
   const p = await ctx.newPage(), bad = [], ok = (v, what) => { if (!v) bad.push(what) }
-  const root = () => p.evaluate(() => ({ data: { ...document.documentElement.dataset }, style: document.documentElement.style.cssText }))
+  const root = () => p.evaluate(() => ({ data: Object.fromEntries(Object.entries(document.documentElement.dataset).sort()), style: document.documentElement.style.cssText }))
   const pick = async name => { await p.click(`.sw >> text=${name}`); await p.waitForTimeout(400) }
   const settingsOpen = () => p.locator('.bp-dialog[open]').count()
   try {
@@ -145,7 +145,7 @@ async function behaviour() {
     await p.locator('.bp-nav button[aria-label="Settings"]').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
     ok(await count() === had, 'Delete in Settings leaves events alone')
     await pick('Liquid')
-    ok(JSON.stringify(await root()) === JSON.stringify(liquid), 'Liquid differs after a visit to Blueprint')
+    const back = await root(); ok(JSON.stringify(back) === JSON.stringify(liquid), `Liquid differs after a visit to Blueprint: ${JSON.stringify([liquid, back])}`)
     await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })))
     await p.goto(`${base}?state=error`, { waitUntil: 'networkidle' })
     await p.evaluate(() => history.replaceState(null, '', '/')); await p.click('text=Try again')

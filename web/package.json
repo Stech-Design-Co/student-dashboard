@@ -12,6 +12,7 @@
     "contracts:check": "node scripts/contracts-check.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "home:check": "node scripts/home-check.mjs",
+    "glass:check": "node scripts/glass-check.mjs",
     "blueprint:check": "node scripts/blueprint-check.mjs",
     "daily:check": "node scripts/daily-check.mjs",
     "pages:check": "node scripts/pages-check.mjs",

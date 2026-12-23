@@ -1,4 +1,5 @@
-/* Liquid: solid surfaces, with mild glass only on what floats (sidebar, tray, popovers, controls).
+/* Liquid: real glass on what floats (sidebar, tray, gear), drawn on a canvas behind the page with its backdrop; see "Real glass"
+   below and components/Liquid/glassPage.ts. The rest of this file is the layout, the pop-ups' own glass, and solid panels for when there is no canvas.
    Layout lives in components/Liquid/. Every rule is scoped to html[data-theme="liquid"] or a .lq-* class,
    except the picker thumbnail at the end, which also shows under Atrium.
    --lq-base, --lq-tray, --accent and --g (glass amount, 0-1) are set on <html> by App. */
@@ -14,15 +15,16 @@ html[data-theme="liquid"] {
   /* Apple devices get their own system font; everywhere else gets Inter, bundled under the SIL Open Font License. SF Pro's licence bars shipping it. */
   --font: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Helvetica Neue', Arial, sans-serif;
   --lq-raised: color-mix(in srgb, white 11%, var(--lq-tray));
-  --pane-overlay: color-mix(in srgb, color-mix(in srgb, white 13%, var(--lq-tray)) calc(96% - 26% * var(--g)), transparent);
+  --pane-overlay: color-mix(in srgb, color-mix(in srgb, white 5%, var(--lq-tray)) calc(97% - 14% * var(--g)), transparent);
   /* The material: how see-through, how frosted, how bright the rim, all from the Glass setting */
-  --lq-fill: color-mix(in srgb, var(--lq-tray) calc(100% - 28% * var(--g)), transparent);
+  --lq-fill: color-mix(in srgb, var(--lq-tray) calc(100% - 20% * var(--g)), transparent);
   --lq-blur: blur(calc(6px + 26px * var(--g))) saturate(calc(1 + 0.7 * var(--g)));
   --lq-sheen: linear-gradient(180deg, rgba(255, 255, 255, calc(0.13 * var(--g))), rgba(255, 255, 255, 0) 3rem);
   --lq-shadow: 0 1.2rem 4rem rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, calc(0.16 * var(--g)));
   --lq-rim: linear-gradient(140deg, rgba(255, 255, 255, calc(0.1 + 0.42 * var(--g))), rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0.02) 62%, rgba(255, 255, 255, calc(0.03 + 0.2 * var(--g))));
 }
 html[data-theme="liquid"] body::before { display: none; }
+html[data-theme="liquid"] :is(.wh.today .wd, .wh.today .dow, .day.today .dn, .day.today .tl) { color: color-mix(in srgb, var(--accent) 72%, white); } /* the plain accent is just too dark to read */
 html[data-theme="liquid"] body { font-feature-settings: 'tnum' 0; letter-spacing: -0.006em; }
 
 /* A 1px directional rim on anything floating: bright where the light lands, faint opposite. */
@@ -156,7 +158,7 @@ html[data-theme="liquid"] .seg.sm { border-radius: 1.6rem; }
 html[data-theme="liquid"] .sg, html[data-theme="liquid"] .sg-pill { border-radius: 1.6rem; }
 html[data-theme="liquid"] .sg { color: var(--text-2); }
 html[data-theme="liquid"] .sg:hover, html[data-theme="liquid"] .sg.on { color: var(--text); }
-html[data-theme="liquid"] .sg-pill { background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.13)); box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.26); }
+html[data-theme="liquid"] .sg-pill { background: linear-gradient(180deg, rgba(255, 255, 255, 0.21), rgba(255, 255, 255, 0.12)); box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.26); }
 html[data-theme="liquid"] .gi { border-color: var(--line-3); background: var(--glass-2); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25); padding-inline: 1.6rem; }
 html[data-theme="liquid"] .nav-pill { background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.09)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16); }
 html[data-theme="liquid"] .sw, html[data-theme="liquid"] .dotbtn { border-radius: 1.2rem; }
@@ -176,6 +178,24 @@ html[data-theme="liquid"] .gl.pop.open { background: var(--lq-sheen), var(--pane
 html[data-theme="liquid"] .gl.cal-float { --pane: var(--pane-overlay); }
 html[data-theme="liquid"] .gl.cal-toast { background: var(--lq-sheen), var(--pane-overlay); box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
 html[data-theme="liquid"] .settings { --pop-h: 50.4rem; }
+
+/* ---- Real glass (components/Liquid/glassPage.ts) --------------------------------------- */
+/* With data-glass the canvas behind the page draws the backdrop and every floating surface; here those surfaces only go clear.
+   What sits on glass gets a plain translucent fill, never glass again. Without it, everything above still applies. */
+.lq-gl { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: -1; pointer-events: none; }
+html[data-theme="liquid"][data-glass] {
+  --text-2: #c6c6d0; --text-dim: #b3b3bf; --lq-raised: rgba(255, 255, 255, 0.1);
+  .lq-side::before, .lq-side::after, .lq-page > .rc::before, .hd-r::before, .hd-r::after { content: none; }
+  .lq-page > .rc, .pg > .pg-side { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .lq-page > .rc .gl { background: rgba(255, 255, 255, 0.05); }
+  .lq-dd-in { background: rgba(0, 0, 0, 0.2); }
+  .hl, .dow { color: var(--text-2); }
+  /* What stands on the picture itself has a soft shadow under it, so it reads wherever the folds fall. Behind everything, like the
+     canvas: a layer of its own here would put the undo toast under the sidebar. */
+  .lq-page > .cc, .pg > .pg-main, .lq-hello { position: relative; }
+  .lq-page > .cc::before, .pg > .pg-main::before, .lq-hello::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 2.4rem; background: var(--lq-base); opacity: 0.72; filter: blur(1.4rem); pointer-events: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { html[data-theme="liquid"] { --g: 0 !important; } }
 
 @media (max-width: 1100px) {
   .lq { height: auto; min-height: 100dvh; align-items: start; }

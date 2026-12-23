@@ -65,12 +65,12 @@ export const BLUEPRINT_ACCENTS: { id: BlueprintAccentId; name: string; swatch: s
   { id: 'gray', name: 'Black or gray', swatch: 'linear-gradient(135deg, #c8c8c8 50%, #262626 50%)' },
 ]
 
-/** Liquid's solid surfaces: base is the ground and the tray's boxes, tray is the darker floating layer. */
+/** Liquid's surfaces. The picture behind the glass is painted in backdrop.ts; these are its solid colours: base is the ground, tray is pop-ups and what floats when there is no glass. */
 export const SURFACES: { id: LiquidSurfaceId; name: string; base: string; tray: string }[] = [
-  { id: 'graphite', name: 'Graphite', base: '#1f1f22', tray: '#131315' },
-  { id: 'charcoal', name: 'Charcoal', base: '#151517', tray: '#0a0a0c' },
-  { id: 'slate', name: 'Slate', base: '#1c2128', tray: '#11151a' },
-  { id: 'stone', name: 'Stone', base: '#24221e', tray: '#161512' },
+  { id: 'graphite', name: 'Graphite', base: '#11151d', tray: '#1a212d' },
+  { id: 'charcoal', name: 'Charcoal', base: '#111113', tray: '#1e1e22' },
+  { id: 'slate', name: 'Slate', base: '#0a151b', tray: '#13242d' },
+  { id: 'stone', name: 'Stone', base: '#17110d', tray: '#2a1f18' },
 ]
 export const surfaceOf = (id: LiquidSurfaceId) => SURFACES.find(x => x.id === id) ?? SURFACES[0]
 

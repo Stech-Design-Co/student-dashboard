@@ -10,6 +10,7 @@ import { TodoPanel } from '../Lists/TodoPanel.tsx'
 import { PageBody } from '../Pages/PageBody.tsx'
 import { SettingsMenu } from '../Settings/SettingsMenu.tsx'
 import { Splitter, splitCol } from '../Splitter.tsx'
+import { LiquidGlass } from './LiquidGlass.tsx'
 import { LiquidSidebar } from './LiquidSidebar.tsx'
 
 export interface LiquidPage<T extends string> { id: T; name: string; icon: ReactNode; iconOn: ReactNode }
@@ -21,6 +22,7 @@ export function LiquidShell<T extends string>({ pages, page, shown, leaving, go,
   const open = ui.themes.liquid.sidebarOpen
   return (
     <main className={open ? 'lq' : 'lq closed'}>
+      <LiquidGlass surface={ui.themes.liquid.surface} glass={ui.themes.liquid.glass} />
       <LiquidSidebar pages={pages} page={page} go={go} />
       <div className="lq-main">
         <header className="hd">
