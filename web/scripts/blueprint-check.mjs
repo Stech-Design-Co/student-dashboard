@@ -32,7 +32,7 @@ const STATES = {
   empty: null, 'empty-day': view('Day'), busy: null, 'busy-day': view('Day'), 'busy-month': view('Month'), loading: null, error: null,
 }
 // What each state must show, so a pop-up that never opened can't pass.
-const SHOWS = { event: '.cal-float .cp-title', 'event-calendars': '.cp-callist', 'event-menu': '.cmenu', assignment: '.cal-float', calendars: '.cm-pop.open', toast: '.cal-toast', tip: '.bp-tip', loading: '.bp-loading', error: '.bp-msg button', page: '.bp-msg', day: '.mini', month: '.mo-grid', done: '.tg.done' }
+const SHOWS = { event: '.cal-float .cp-title', 'event-calendars': '.cp-callist', 'event-menu': '.cmenu', assignment: '.cal-float', calendars: '.cm-pop.open', toast: '.cal-toast', tip: '.bp-tip', loading: '.bp-loading', error: '.bp-msg button', page: '.planner-pg', day: '.mini', month: '.mo-grid', done: '.tg.done' }
 const FROSTED = '.cal-float, .cm-pop.open, .cal-toast, .bp-tip, .bp-dialog[open]'
 const jobs = []
 for (const size of Object.keys(SIZES)) for (const state of Object.keys(STATES)) for (const mode of ['dark', 'light']) {
