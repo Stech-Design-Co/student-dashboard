@@ -1,4 +1,5 @@
 // Atrium and Liquid: the line between calendar and emails follows the mouse and the arrow keys, and the calendar opens at 7 AM.
+// Atrium also: nested corners are concentric, so the gap between two edges is as wide around the corner as along the sides.
 // npm run home:check [built folder] [folder for pictures]   (default: builds the app first)
 import { chromium } from 'playwright-core'
 import { mkdirSync } from 'node:fs'
@@ -17,6 +18,21 @@ await Promise.all(['atrium', 'liquid'].flatMap(theme => [[2560, 1277], [1707, 90
   await p.clock.install({ time: new Date('2026-11-04T10:30:00') })
   await p.addInitScript(t => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: t })) }, theme)
   await p.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(900)
+  if (theme === 'atrium') {
+    const bad = await p.evaluate(() => {
+      // How far a squircle (exponent 4) stays off its box's corner, along the diagonal. A radius over half the box counts as half.
+      const cut = (e, b) => Math.min(parseFloat(getComputedStyle(e).borderTopRightRadius), b.width / 2, b.height / 2) * (1 - 2 ** -0.25) * Math.SQRT2
+      const pairs = [['.cal-panel', '.cal-nav'], ['.cal-nav', '.cn:last-child'], ['.usage', '.seg.sm'], ['.usage .seg.sm', '.sg:last-child'], ['.cal-panel .seg', '.sg:last-child'], ['.hd-r', '.sg', 'left']]
+      return pairs.flatMap(([o, i, left]) => {
+        const O = document.querySelector(`.gl${o}, ${o}`), I = O?.querySelector(i); if (!I) return [`${o} > ${i}: not found`]
+        const a = O.getBoundingClientRect(), b = I.getBoundingClientRect(), x = left ? b.left - a.left : a.right - b.right, y = b.top - a.top, round = Math.hypot(x, y) + cut(I, b) - cut(O, a)
+        return Math.abs(x - y) < 1.5 && Math.abs(round - (x + y) / 2) > 0.8 ? [`${o} > ${i}: ${((x + y) / 2).toFixed(1)} px along the side, ${round.toFixed(1)} around the corner`] : []
+      })
+    })
+    if (await p.evaluate(() => getComputedStyle(document.querySelector('.hd-r'), '::before').cornerShape !== getComputedStyle(document.querySelector('.hd-r')).cornerShape)) bad.push('the bar at the top right: its edge has another shape than its corners')
+    if (bad.length) failed++
+    console.log(`${bad.length ? 'FAIL' : 'ok  '} ${theme} ${width}: corners concentric${bad.map(b => `\n     ${b}`).join('')}`)
+  }
   const line = p.getByRole('separator', { name: 'Resize calendar and email highlights' })
   const at = async () => { const b = await line.boundingBox(); return b.y + b.height / 2 }
   // How far the 7 AM line is from where it belongs: one pad below the top of the scroller.

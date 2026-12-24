@@ -1,16 +1,16 @@
 /* Atrium: what is only its own. Its base is base.css and tokens.css, which it shares with the other themes.
    Corners: superellipses (corner-shape), whose curve starts from nothing instead of jumping in like an arc's. Radii are concentric: an inner corner is
-   the outer one minus the gap between them. Buttons: one quiet fill, no outline, no bevel; what is on is a lighter fill inside it. */
-:where(html[data-theme="atrium"]) :where(*, *::before, *::after) { corner-shape: squircle; }
+   the outer one minus the gap between them, and that gap is scaled by --rk like the radii are. Buttons: one quiet fill, no outline, no bevel; what is on is a lighter fill inside it. */
+:where(html[data-theme="atrium"] *), :where(html[data-theme="atrium"] *)::before, :where(html[data-theme="atrium"] *)::after { corner-shape: squircle; } /* ::before does nothing inside :where() */
 
 html[data-theme="atrium"] {
   @supports (corner-shape: squircle) { --rk: 1.8; }
-  --radius-control: calc(0.75rem * var(--rk));
-  --radius-panel: calc(var(--radius-control) + 1.6rem); /* 1.6rem: what a panel leaves around its contents */
+  --radius-control: calc(0.94rem * var(--rk)); /* 1.7rem: half of --ctl-sm, so a small square button is one whole squircle */
+  --radius-panel: calc(var(--radius-control) + 1.6rem * var(--rk)); /* 1.6rem: what a panel leaves around its contents */
   --radius-cell: calc(0.5rem * var(--rk));
   /* A strip and what is in it. Whole pixels, so the gap is the same on all four sides on every screen (2px is 3 on a laptop at 150%). */
   --ctl: round(3.8rem, 2px); --ctl-sm: round(3.4rem, 2px); --bar: round(4.2rem, 2px); --gap: max(2px, round(0.35rem, 1px));
-  --radius-in: calc(var(--radius-control) - var(--gap));
+  --radius-in: calc(var(--radius-control) - var(--gap) * var(--rk));
   --fill: rgba(255, 255, 255, 0.075); --fill-hover: rgba(255, 255, 255, 0.12); --fill-on: rgba(255, 255, 255, 0.17);
   --surface: color-mix(in srgb, var(--bg) 86%, white);
   --held-radius: var(--radius-panel);
@@ -42,7 +42,7 @@ html[data-theme="atrium"] {
   .tgl.on { color: var(--text); background: var(--fill-on); }
 
   /* The page bar is a panel in small, so it keeps the panels' surface and edge. The gear is one more button of the same size. */
-  .hd-r { height: calc(var(--bar) + 2px); margin-block: -0.3rem; padding: var(--gap); --in: calc(var(--bar) - 2 * var(--gap)); }
+  .hd-r { height: calc(var(--bar) + 2px); margin-block: -0.3rem; padding: var(--gap); border-radius: calc(var(--radius-in) + (var(--gap) + 1px) * var(--rk)); --in: calc(var(--bar) - 2 * var(--gap)); }
   .hd-r .seg { height: 100%; padding: 0; border-radius: 0; gap: 2px; background: none; }
   .hd-r .sg.ico { width: var(--in); }
   .hd-r .settings { --pop-s: calc(var(--bar) + 2px); min-width: var(--in); min-height: var(--in); }
@@ -53,23 +53,23 @@ html[data-theme="atrium"] {
   .settings { --pop-h: 69rem; }
 
   /* ---- Around a corner: concentric ---- */
-  .pop.open .gear { width: var(--ctl); height: var(--ctl); top: 1.2rem; right: 1.2rem; border-radius: calc(var(--radius-panel) - 1.2rem); background: var(--fill); }
-  .cm-pop.open .cm-btn { border-radius: calc(var(--radius-panel) - 1rem); background: var(--fill); }
+  .pop.open .gear { width: var(--ctl); height: var(--ctl); top: 1.2rem; right: 1.2rem; border-radius: calc(var(--radius-panel) - 1.2rem * var(--rk)); background: var(--fill); }
+  .cm-pop.open .cm-btn { border-radius: calc(var(--radius-panel) - 1rem * var(--rk)); background: var(--fill); }
   .calsel, .calsel-layer { --cm-s: var(--ctl); }
   .cm-pop.shut .cm-btn { background: none; }
   .gl.cm-pop.shut { border-color: transparent; background: var(--fill); }
   .gl.cm-pop.shut:hover { background: var(--fill-hover); }
-  .cal-float.cp { border-radius: calc(var(--radius-control) + 1.4rem); }
-  .cmenu { --in: calc(0.55rem * var(--rk)); padding: 0.5rem; border-radius: calc(var(--in) + 0.5rem + 1px); }
+  .cal-float.cp { border-radius: calc(var(--radius-control) + 1.4rem * var(--rk)); }
+  .cmenu { --in: calc(0.55rem * var(--rk)); padding: 0.5rem; border-radius: calc(var(--in) + (0.5rem + 1px) * var(--rk)); }
   .cm-item { border-radius: var(--in); }
   .cp-callist { padding: 0.3rem; border-radius: var(--radius-control); }
-  .cp-calopt { border-radius: calc(var(--radius-control) - 0.3rem - 1px); }
+  .cp-calopt { border-radius: calc(var(--radius-control) - (0.3rem + 1px) * var(--rk)); }
   .cp-notes { border-radius: var(--radius-control); }
-  .cal-toast { border-radius: calc(var(--radius-control) + 0.8rem); }
+  .cal-toast { border-radius: calc(var(--radius-control) + 0.8rem * var(--rk)); }
   .cal-toast button { border-radius: var(--radius-control); font-weight: 500; background: var(--fill); }
   .sw, .dotbtn, .nav, .nav-pill { border-radius: var(--radius-control); }
-  .sw .chip { border-radius: calc(var(--radius-control) - 0.6rem); }
-  .sw .theme-chip { border-radius: calc(var(--radius-control) - 0.4rem); }
+  .sw .chip { border-radius: calc(var(--radius-control) - 0.6rem * var(--rk)); }
+  .sw .theme-chip { border-radius: calc(var(--radius-control) - 0.4rem * var(--rk)); }
 
   /* ---- Panes that move (components/Panes) ---- */
   .pn-panes { grid-column: 1 / -1; }

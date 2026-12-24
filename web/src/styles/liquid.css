@@ -8,7 +8,7 @@
 
 /* Corners: superellipses, never plain arcs. A squircle (exponent 4) for whatever has straight sides, a softer one (2.6) for capsules, so their
    ends still read as round. The glass on the canvas uses the same two exponents (glass.ts). Only dots, ticks and rings are circles. */
-:where(html[data-theme="liquid"]) :where(*, *::before, *::after) { corner-shape: squircle; }
+:where(html[data-theme="liquid"] *), :where(html[data-theme="liquid"] *)::before, :where(html[data-theme="liquid"] *)::after { corner-shape: squircle; } /* ::before does nothing inside :where() */
 :where(html[data-theme="liquid"]) :where(.gb, .act, .cn, .seg, .sg, .sg-pill, .gi, .tg, .em-chip, .cp-status, .cp-calbtn, .cal-toast, .cal-toast button, .cm-item, .bar, .fill, .data-note, .hd-r, .pop.shut, .lq-side:not(.open), .lq-collapse, .lq-nav button, .lq-nav-pill, .lq-ri-btn, .lq-ri-btn > small, .um-track, .um-track i, .splitter::after) { corner-shape: superellipse(1.4); }
 
 html[data-theme="liquid"] {

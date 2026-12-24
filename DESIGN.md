@@ -250,7 +250,7 @@ The third theme (built 2026-12-22). Everything above is Liquid only. Source of t
 
 The first theme. Source of truth: `web/src/styles/atrium.css` over the shared `base.css` and `tokens.css`; ten backdrops and five pane surfaces in `themes.ts`.
 
-- **Corners:** the same squircles as Liquid (`corner-shape: squircle`, `--rk` 1.8). Radii are concentric: a panel's is a control's plus the 1.6rem between them, and what sits in a strip has the strip's radius minus the gap.
+- **Corners:** the same squircles as Liquid (`corner-shape: squircle`, `--rk` 1.8). Radii are concentric: a panel's is a control's plus the 1.6rem between them, and what sits in a strip has the strip's radius minus the gap. **The gap is multiplied by `--rk` too**, or the curves don't run parallel. A control's is half a small button's height, so a small square button is one whole squircle.
 - **Buttons:** one quiet fill, no outline, no bevel. What is on is a lighter fill inside its strip, with the same gap on all four sides. Strips and gaps are whole pixels (`round()`), so icons stand in the middle on every screen.
 - **The bar at the top right** is a panel in small: pages, then the gear as one more button of the same size.
 - **Panes** move and resize; default sizes are the old layout's.
