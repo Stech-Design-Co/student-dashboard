@@ -93,3 +93,12 @@ Sid's point: Blueprint still used Atrium's icons and small parts. What the conso
 | Numbers | mono label, big 24/500 figure, faint note under it | Claude usage |
 | Empty | one centred line in the text colour, the frame stays | same |
 | Behind charts | a field of faint typed characters | our own dot field behind empty space |
+
+## Fourth pass, 2026-12-23: from Sid's two screen recordings
+
+The console was signed out, so nothing was read live; everything here is measured from the recordings.
+
+- **Moving characters:** small dim grey monospace on near-black, mostly dots and short upright ticks, busier marks along the
+  edges of drifting shapes; ten steps a second, a 2 s loop. Ours is drawn from its own waves and has no code or artwork of theirs.
+- **Hover:** one highlight slides between items in about 200 ms, eased out, and fades in 100 to 130 ms.
+- **Pop-ups:** a strong soft blur, almost no tint, a thin light edge, about 20px corners. This replaces the opaque pop-ups noted above.

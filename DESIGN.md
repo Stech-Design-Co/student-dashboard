@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Liquid
-description: The student dashboard's Liquid theme - a dark, Apple-Liquid-Glass-inspired layout over a painted backdrop, where only floating controls and navigation get glass, that glass really bends what is behind it, and what you read lies on dark plates. Values are the defaults (Graphite surface, Blue accent, Glass 50). Source of truth is web/src/styles/liquid.css and web/src/components/Settings/themes.ts; when they change, update this file.
+description: The student dashboard's Liquid theme - a dark, Apple-Liquid-Glass-inspired layout over a painted backdrop. Navigation and controls are glass that really bends what is behind it; the calendar, email and the pages are frosted sheets. Every corner is a squircle. Values are the defaults (Graphite surface, Blue accent, Glass 50). Source of truth is web/src/styles/liquid.css and web/src/components/Settings/themes.ts; when they change, update this file.
 colors:
   primary: "#0091ff"
   primary-fill: "#0071c7"
@@ -112,7 +112,7 @@ components:
     backgroundColor: "{colors.glass-3}"
     textColor: "{colors.on-surface}"
     typography: "{typography.body-md-strong}"
-  plate:
+  sheet:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.on-surface}"
     rounded: "{rounded.pane}"
@@ -132,27 +132,27 @@ components:
 
 # Liquid
 
-Designed afresh on 2026-12-23 around the glass, which stayed. Source of truth: `web/src/styles/liquid.css` (all of it), `components/Liquid/`, `themes.ts`.
+Designed afresh on 2026-12-23 around the glass, which stayed; reworked the same day after Sid's review (squircles, sheets, glass controls, own icons, movable panes). Source of truth: `web/src/styles/liquid.css` (all of it), `components/Liquid/`, `themes.ts`.
 
 ## Overview
 
-A calm, dark dashboard for one student: week calendar in the middle, email under it, a tray with assignments, agenda and to-dos on the right, and a sidebar that folds to a capsule. It borrows the discipline of Apple's Liquid Glass (Human Interface Guidelines and WWDC 2025 and 2026 talks), not its spectacle. **Two materials and one fill:**
+A calm, dark dashboard for one student: week calendar in the middle, email under it, a tray with assignments, agenda and to-dos on the right, and a sidebar that folds to a rail. It borrows the discipline of Apple's Liquid Glass (Human Interface Guidelines and WWDC 2025 and 2026 talks), not its spectacle. **Two materials and one fill:**
 
-- **Glass** is for what floats: sidebar, tray, a page's side list, the gear. Never for content.
-- **Plates** are for what you read: calendar, email and the pages lie on the picture as dark, plain sheets (76% of the surface colour, a hairline edge, no blur, no shadow).
-- **A neutral fill** is for what you press, on either of them. Never glass on glass, never a box in a box: groups in one pane are separated by a hairline.
+- **Clear glass** is for what floats: sidebar, side panes, a page's side list, Settings, and the calendar's controls.
+- **Sheets** are for what you read most: calendar, email and the pages' main list are the same glass, frosted and tinted 35%, so the picture is only a glow behind them. Apple's own rule is no clear glass under content.
+- **A gloss** is for small buttons on a pane: a neutral fill, lit along the top with a thin rim, drawn in CSS. It lights up and gives way when pressed. The calendar's controls are the one place where real glass lies on a sheet; nothing else is glass on glass.
 
 Hierarchy comes from size, weight and grouping, not from boxes.
 
 ## Colors
 
 - **Backdrop:** folds of cloth painted in code (`components/Liquid/backdrop.ts`), one palette per Surface: Graphite steel blue, Charcoal grey, Slate teal, Stone copper. At the sides, under the glass, each fold ends in a crisp edge, because glass only shows where there is an edge to bend. The middle is soft and dark.
-- **Surface (#11151d) and tray (#1a212d):** plates and the solid ground; pop-ups, and the glass parts when there is no glass.
-- **Text:** #f5f5f7, #c3c4cf, #a9aab8. One set for glass and plates.
+- **Surface (#11151d) and tray (#1a212d):** the solid ground; pop-ups, and every pane when there is no glass.
+- **Text:** #f5f5f7, #c3c4cf, #a9aab8. One set for glass and sheets.
 - **Fills:** a cool grey (150, 156, 180) at 12, 20, 27 and 34%. 12% groups, 20% controls, 27% selection, 34% hover.
 - **Accent (#0091ff):** ten of Apple's system colours to choose from. For the add button, today, the time line, ticks, selection and focus. Where white text stands on it, it is darkened to 78% (`--accent-fill`, blue becomes #0071c7), so the text reaches 4.5:1. As text or an icon it is mixed with white.
 - **Red, yellow, green mean how soon something is due.** Always a 24% tint of the colour with light text of the same colour, never white text on a bright block, and always with words ("2d").
-- **Calendar colours** work the same way: a 24% tint, light text, and a small rounded bar in the full colour. A deadline or exam has an edge all round instead of a bar, so it stands out from events.
+- **Calendar colours** fill the event: a 44 to 27% tint from top to bottom with a thin edge and light text. A deadline or exam starts with a small ring, so it is told apart without its colour.
 
 Write code against the CSS variables, never hard-coded hex values. `npm run glass:check` measures every text against the real pixels behind it: at least 4.5:1 on every Surface and at every Glass setting. `design.md lint` composites translucent fills over white; its warnings about them are false.
 
@@ -168,31 +168,35 @@ Write code against the CSS variables, never hard-coded hex values. `npm run glas
 
 ## Layout
 
-- Desktop: no page scroll. Sidebar (30rem, folded 6.8rem), then the greeting row over the page: calendar and email (fluid) and the tray (35rem). 1.2rem between panes and at the window's edge; there is no setting for it.
+- Desktop: no page scroll. Sidebar (30rem, folded 6.8rem), then the greeting row over the panes: calendar over email, and beside them assignments, agenda and to-do. 1.2rem between panes and at the window's edge; there is no setting for it.
 - **Sidebar, top to bottom:** fold button, pages, exams, calendars, and Claude usage at the foot. The icons stand on one axis, open or folded, so folding only takes the words away. Folded, exams, calendars and usage open beside it.
-- **Tray:** one pane, three groups. The line between two groups is also the handle that resizes them.
+- **Panes** move and resize as in the other themes (see Panes, below). Exams and usage stay in the sidebar. In the hand a pane is drawn by the browser, because it floats over text; landed, it is real glass again.
 - **Under 1100px:** one column (calendar, email, assignments, agenda, to-do), the page scrolls, and the sidebar is a capsule at the bottom with the same icons; its pop-ups open upwards. Under 720px a month shows a coloured line per item, a week wraps the names, and Settings fills the width.
 - Test at 2560x1277 at 1x and 1707x903 at 1.5x, in Edge; then 1280x800, 900x1100 and 390x844.
 
 ## Elevation & Depth
 
-- **Real glass** is drawn with WebGL on one canvas behind the page (`glassPage.ts`), exactly under each element; the HTML on top stays sharp. The renderer and its material (`glass.ts`) are Sid's "Liquid glass, close match", unchanged. It bends the backdrop at the rim over 44px with a little colour split, is lightly frosted, lights up under a press and swings a little when the sidebar folds. It can only bend its own backdrop, never the page's HTML.
-- **Pop-ups** (Settings, event details, menus, beside the rail, the undo toast) and the bar on small screens float over text, so they use the browser's blur. All share one recipe: tray colour at 90%, a 1px light edge, a soft shadow, 2.2rem corners.
-- The canvas draws only while something moves, and nothing at rest. Without WebGL, or when the system asks for less transparency or more contrast, glass and plates are solid.
+- **Real glass** is drawn with WebGL on one canvas behind the page (`glassPage.ts`), exactly under each element, in two layers: panes first, then the controls on them; the HTML on top stays sharp. The renderer and its material (`glass.ts`) are Sid's "Liquid glass, close match"; only its corner now follows the same curve as the CSS. It bends the backdrop at the rim over 44px with a little colour split, is lightly frosted, lights up under a press and swings a little when the sidebar folds. It can only bend its own backdrop, never the page's HTML.
+- **Pop-ups** (Settings, event details, menus, beside the rail, the undo toast) and the bar on small screens float over text, so they use the browser's blur. All share one recipe: tray colour at 90%, a 1px light edge, a soft shadow, 2.2rem corners (times the squircle factor).
+- The canvas draws only while something moves, and nothing at rest. Without WebGL, or when the system asks for less transparency or more contrast, every pane is solid.
 - **Glass** in Settings (`--g`, 0 to 1, default 0.5): more is clearer.
 
 ## Shapes
 
-Circles for icon buttons and ticks, capsules for everything else you press, 2.4rem corners for panes and plates, 1.6rem for a group inside one, 0.7rem for events. A row's highlight reaches into the margin and is rounded.
+**Squircles everywhere** (`corner-shape: squircle`; radii are multiplied by `--rk`, 1.8, because a squircle of the same radius looks smaller). Capsules are `superellipse(1.4)`. The glass uses the same two exponents, so a pane and its glass share one edge. Only ticks, dots and rings are circles. Where a browser has no `corner-shape`, plain round corners of the old size come back.
+
+An inner corner is the outer one minus the gap. A row's highlight reaches into the margin and is rounded the same way.
 
 ## Components
 
-- **Icons:** Phosphor (MIT), regular weight, filled when selected; small arrows and ticks bold. A house, a tick in a circle, an envelope, a sunrise (planner). White on coloured tiles in Settings. No Apple artwork.
+- **Icons:** the pages, Settings and the sidebar button have their own, drawn for this theme (`components/Liquid/icons.tsx`): 1.7 line, squircle corners, filled when selected. The rest is Phosphor (MIT). No Apple artwork.
 - **Due tag:** a tinted capsule that is also the tick; on hover a ring shows it can be pressed. To-dos and calendars have a round tick, calendars in their own colour.
 - **Rows:** hairlines start where the text starts. The handle to drag a row hangs in the margin and shows on hover or focus, always on touch screens.
-- **Today** is a filled circle around the number, as in a paper calendar, and a faintly lighter column.
+- **Today** is a filled squircle around the number and one lane of light from its name down to the last hour. The time stands in a small pill at the hours, with a thin line across the week that is strong only today.
 - **Events:** name on the left, time on the right; where both don't fit, the time goes under the name.
-- **Calendar navigation:** two round arrows and a "Today" capsule.
+- **Email:** cards in one, two or three columns by the pane's width: the sender's initials in a squircle, sender, subject, reason.
+- **Calendar controls:** three pieces of glass: the views, then an arrow, "Today", an arrow. At most three groups in a bar.
+- **Settings button:** a glass pill with a gear and its name, centred to within a hundredth of a pixel.
 - **Settings:** sections with coloured tiles on the left, one inset sheet per group on the right, a white capsule on the slider.
 - **Undo toast:** bottom centre, with a line that runs out over its 20 s; under the mouse or focus it waits.
 - **Empty lists** say so in a few words ("Nothing due.").
@@ -204,8 +208,8 @@ Short and in answer to something: 0.14 to 0.32s, `cubic-bezier(0.2, 0.8, 0.2, 1)
 
 ## Do's and Don'ts
 
-- Do keep glass on floating navigation and controls; put what is read on a plate.
-- Don't put glass on glass, or a box in a box. Anything on glass or a plate uses the neutral fill.
+- Do keep clear glass on navigation and controls; put what is read on a sheet.
+- Don't put glass on glass, except the calendar's controls. Don't put a box in a box.
 - Do use the accent only for selection, today, ticks, focus and the one main button.
 - Don't put white text on a bright colour. Tint it, or darken it.
 - Don't bundle SF Pro or any font or asset without a licence that allows sharing the dashboard.
@@ -218,33 +222,57 @@ Ask Sid; status is tracked in `.claude/project/state.md`.
 
 # Blueprint
 
-The third theme (built 2026-12-22). Everything above is Liquid only. Source of truth: `web/src/styles/blueprint.css` and `web/src/components/Blueprint/`. Where the look came from, and what was left out: `docs/firecrawl-look.md`.
+The third theme (built 2026-12-22). Everything above is Liquid only. Source of truth: `web/src/styles/blueprint.css` and `web/src/components/Blueprint/`. Where the look came from, and what was left out: `docs/firecrawl-look.md`. Sid's favourite: refine it, don't rework it.
 
 - **Idea:** one ruled frame. Panels are cells of a single grid, divided by 1px lines that run past the frame to the window's edges, with small grey stars wherever lines meet (they move with a dragged line) and a small notch in each cell's corner. No cards, no shadows.
-- **Brackets:** what can be ticked stands in monospace brackets, like `[ Alex ]`: `[2D]` in the due colour, `[ ]` for a to-do, `[✓]` when done. No boxes. On hover the brackets brighten.
+- **Brackets:** what can be ticked or chosen stands in monospace brackets, like `[ Alex ]`: `[2D]` in the due colour, `[ ]` for a to-do, `[✓]` when done. In a row of choices (`D 5D [W] M`) the brackets are orange and slide to the one you pick.
 - **Its own icons:** Lucide (ISC licence), 1.6 line on a 24 grid with square ends, like a drafting pen; never filled. Atrium and Liquid use Phosphor. `icons.tsx` picks by theme.
-- **Drafting marks:** meters are rows of ticks, like a ruler; deadlines and exams in the calendar are hatched; room left over in the nav, under Claude usage and on the pages is faintly dotted paper (`--dots`).
-- **Frosted glass on pop-ups only:** event details, right-click menu, calendars list, Settings, tooltips and the undo toast. 72% tint, `blur(20px) saturate(1.5)`, a 1px edge, a soft shadow. Solid under reduced transparency or increased contrast. A panel never blurs; `npm run blueprint:check` fails if one does.
+- **Drafting marks:** meters are rows of ticks, like a ruler; deadlines and exams in the calendar are hatched.
+- **Moving characters:** room left over in the nav, under Claude usage and on the pages holds a quiet texture (`Drift.tsx`): soft shapes of dots and short ticks, with busier marks along their edges, `--drift` on the ground. One loop of 2 s in 20 steps; each step is drawn once and then only repeated. It rests when out of sight or in a hidden tab, and stands still with reduced motion. An original drawing, not Firecrawl's.
+- **Clear glass on pop-ups only:** event details, right-click menu, calendars list, Settings, tooltips and the undo toast. 34% tint (light 46%), `blur(24px) saturate(1.7)`, a thin light edge, 2rem corners, so bright things behind glow through. The quieter texts step up on it; measured over real pages, all stay above 5:1. Solid under reduced transparency or increased contrast. A panel never blurs; `npm run blueprint:check` fails if one does.
 - **Resizable panes:** every line between Home's panes can be dragged, or moved with the arrow keys. Only the two panes beside it change. The line itself lights up in the accent; there is no grip. Double-click resets that column, Settings > Appearance > Pane sizes resets all and leaves the places. Each pane keeps a minimum size; under 1100px there is nothing to drag. Uses Atrium's handle (`Handle` in `Splitter.tsx`).
 - **Movable panes:** hover the middle of a pane's top edge and a small grip shows. Picked up, the pane is the page's only card: 1.6rem corners, a shadow, `--surface`, and it follows the pointer 1:1 (a big one shrinks so it doesn't hide the places it can go). An accent mark shows the half of a pane it would take; near a column's side edge it becomes a column of its own, three at most. Esc or letting go elsewhere changes nothing. Keyboard: Tab to the grip, arrow keys move, Esc puts it back. Reset in Settings > Appearance > Pane places. Under 1101px there is no grip; the panes stack in the chosen order. Rules in `layout.ts`, dragging in `useLift.ts`.
 - **Modes:** dark (default, `#0a0a0a`) and light (`#f9f9f9`), in Settings > Appearance. The other settings of the look are fixed.
 - **Type:** Inter everywhere, weights 450 to 500; monospace for `[ Alex ]`, the brackets and the small labels. Pane headings are sentence case, 1.6rem, white, no marker. Small monospace capitals are for sections, weekdays and meter names only.
-- **Nav:** icon and name; the current page is accent text on a 9% accent tile. The add button is the one control that glows: darker inside along the bottom, hairline shadows under it. Other buttons are a 6% fill without an outline, 1rem corners, and shrink 2% when pressed.
+- **Nav, top to bottom:** greeting and date with the fold button beside them, the pages, the texture, Settings, `[ Alex ]`. The current page is accent text on a 9% accent tile.
+- **Hover in a menu:** one highlight slides from item to item, also across a gap or divider (`BlueprintHover.tsx`): 0.2 s, eased out, no bounce; it fades in and out in 0.11 to 0.13 s. It is only a little lighter than the ground, and the text never moves. The nav, Settings, the calendars list and the right-click menu share it.
+- **Buttons:** a thin outline with 0.6rem corners that fills under the mouse and shrinks 2% when pressed. The add button is the one that glows: darker inside along the bottom, hairline shadows under it.
 - **Accent:** orange by default, `#fa5d19` (light `#f0500f`, and `#b83604` where it is text); blue, deep crimson and black or gray in Settings > Appearance, each with its own values per mode in `blueprint.css`. Text and ink reach 4.5:1, fills 3:1 (`blueprint:check accents`). With crimson, late tags turn orange-red so they aren't taken for the accent. It marks selection: the current page, `[ Alex ]`, today, the time line, checked boxes, the add button. **It never marks a deadline.** Ink on it is near-black; white misses AA.
 - **Due colours:** kept away from the accent by hue and by shape. Red leans crimson (`#ff5c77`, light `#b81035`), yellow leans lemon (`#f4dc4e`, light `#665200`), green `#4fd483` (light `#116337`). A due tag is always in brackets and always has its text (`[2D]`); the accent never is, except in `[ Alex ]`. A done tag is neutral, not accent.
 - **Usage colours** stay the ones chosen for the usage panel.
 - **Sizes:** the shared `rem` scale, but it stops shrinking at 7.18px (Sid's laptop). Under 1100px: one column, the page scrolls. Under 720px: nav on top, 44px targets, week and month scroll sideways, with the hours staying in view.
-- **Calendar blocks:** the title sits at the top, where the event starts, with the time under it in the second text colour.
+- **Calendar:** drawn into the frame, out to the pane's edges. The head is a row of ruled cells and its buttons are cells too. The hours are a ruler with a mark every quarter. Now is an accent flag at the ruler, and a line across today that starts in one of the frame's stars. Today has an accent rule on top and a 4% tint. An event is an outline with two marked corners, title first, time under it in monospace (Inter in narrow columns); selected, its marks turn accent.
 - **Lists:** the row under the mouse gets a faint fill to the cell's edge. A list with more below fades out at the bottom; at its end the fade is gone.
-- **Collapsed nav:** the button beside `[ Alex ]` folds the nav to icons, the current page on a faint accent tile. Remembered. Offline or refused changes show as a "!" that opens it again. Tablet too; on a phone the nav stays a strip of names.
+- **Collapsed nav:** the button beside the greeting folds the nav to icons, the current page on a faint accent tile. Remembered. Offline or refused changes show as a "!" that opens it again. Tablet too; on a phone the nav stays a strip of names.
 - **Motion:** quick and flat, no overshoot; reduced motion is respected as in the other themes.
+
+# Atrium
+
+The first theme. Source of truth: `web/src/styles/atrium.css` over the shared `base.css` and `tokens.css`; ten backdrops and five pane surfaces in `themes.ts`.
+
+- **Corners:** the same squircles as Liquid (`corner-shape: squircle`, `--rk` 1.8). Radii are concentric: a panel's is a control's plus the 1.6rem between them, and what sits in a strip has the strip's radius minus the gap.
+- **Buttons:** one quiet fill, no outline, no bevel. What is on is a lighter fill inside its strip, with the same gap on all four sides. Strips and gaps are whole pixels (`round()`), so icons stand in the middle on every screen.
+- **The bar at the top right** is a panel in small: pages, then the gear as one more button of the same size.
+- **Panes** move and resize; default sizes are the old layout's.
+
+# Panes (all three themes)
+
+`web/src/components/Panes/`. Home is columns of panes with a handle between any two; hover the middle of a pane's top edge for the grip that moves it. Rules in `layout.ts`, dragging in `useLift.ts`; each theme's stylesheet sets the gap and the look of a pane in the hand. Each theme remembers its own places and sizes, and resets them in Settings > Appearance. `npm run panes:check` tries it in all three.
+
+# Lists: whose order it is
+
+Rows with six dots can be dragged, or moved with the arrow keys on the handle.
+
+- **Assignments, to-dos:** your order, saved with the data.
+- **Agenda:** the plan's order. Moving a row here moves it in the Planner.
+- **Exams** (by date) and, in Blueprint, **email highlights** (newest first) sort themselves until you move one. Your order then holds on this device, and new ones go where they belong by date. Put them back in the list's own order and it sorts itself again.
 
 # Pages (Planner, Assignments, Emails)
 
 Shared by all themes; `web/src/components/Pages/pages.css`. First versions, Sid hasn't judged them.
 
 - Rows are the lists' own rows: due tag that is also the tick, title, then details. Without a due date the tag is an empty box; where nothing can be ticked there is no box.
-- The main list is on the left and wider, what feeds it on the right. In Liquid the left one is a plate and the right one floating glass; in Blueprint both are cells.
+- The main list is on the left and wider, what feeds it on the right. In Liquid the left one is a sheet and the right one clear glass; in Blueprint both are cells.
 - Row buttons (`.act`) are quiet and always visible, so they work by touch and keyboard. "In your plan" is an outline and a check, never a filled button.
 - Under Today is a field for a new to-do: Enter adds it at the end of today, and it is an ordinary to-do on Home too.
 - The planner says where something came from ("from yesterday") in plain grey. Nothing there turns red because a day passed; only a real due date has a colour.
