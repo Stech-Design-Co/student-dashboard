@@ -32,7 +32,7 @@ export interface MotionProfile {
 /** Atrium: the values above, unchanged. */
 const ATRIUM: MotionProfile = { glide, expand, swap, fill, row, press: {} }
 
-/** Liquid: a hint of settle on springs, a softer row rise, pill stretch and press compress. */
+/** Liquid: a hint of settle on springs, a softer row rise and pill stretch. */
 const liquidExpand: Transition = { type: 'spring', stiffness: 300, damping: 28, mass: 1 }
 const LIQUID: MotionProfile = {
   glide: { type: 'spring', stiffness: 380, damping: 30, mass: 0.9 },
@@ -41,7 +41,7 @@ const LIQUID: MotionProfile = {
   fill,
   row: { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1], layout: liquidExpand } },
   stretch: { peak: 1.06, transition: { duration: 0.42, times: [0, 0.35, 1], ease: [0.22, 1, 0.36, 1] } },
-  press: { whileTap: { scale: 0.97 }, transition: { type: 'spring', stiffness: 500, damping: 30 } },
+  press: {}, // liquid.css: buttons grow and light up
 }
 
 /** Blueprint: quick and flat, no settle; only a small press. */
