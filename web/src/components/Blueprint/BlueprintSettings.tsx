@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePillMotion } from '../../motion.ts'
+import { Close } from '../icons.tsx'
 import { SettingsPages, type SectionId } from '../Settings/SettingsMenu.tsx'
 
 const FADE_MS = 160 // .bp-dialog's fade in blueprint.css: the contents stay until it ends
@@ -25,7 +26,7 @@ export function BlueprintSettings({ open, onClose }: { open: boolean; onClose: (
       onMouseDown={e => { if (e.target === e.currentTarget && !e.currentTarget.querySelector(':popover-open')) onClose() /* that click only closes the colour picker */ }}>
       {shown && (
         <div className="bp-dialog-in">
-          <div className="bp-dialog-head"><h2 className="h">Settings</h2><button type="button" className="gb cp-btn" onClick={onClose}>Close</button></div>
+          <div className="bp-dialog-head"><h2 className="h">Settings</h2><button type="button" className="gb bp-close" aria-label="Close" title="Close" onClick={onClose}><Close size={15} /></button></div>
           <SettingsPages section={section} setSection={setSection} pill={pill} />
         </div>
       )}

@@ -424,6 +424,9 @@ html[data-theme="blueprint"] {
   .bp-dialog-in { height: 100%; display: flex; flex-direction: column; padding: 2.4rem 2.8rem 2.8rem; }
   .bp-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.6rem; }
   .bp-dialog-head .h { margin: 0; }
+  /* The round button's centre is the centre of the dialog's corner: as far from the top as from the side. */
+  .bp-dialog-in { padding-top: calc(var(--radius-pop) - 1.6rem - 1px); }
+  .bp-dialog .bp-close { width: 3.2rem; height: 3.2rem; min-width: 0; min-height: 0; padding: 0; margin-right: calc(var(--radius-pop) - 1.6rem - 1px - 2.8rem); display: grid; place-items: center; border-radius: 50%; corner-shape: round; }
   .bp-dialog .pop-cols { flex: 1; min-height: 0; grid-template-columns: 19rem minmax(0, 1fr); gap: 2.8rem; } .bp-dialog .pop-section + .pop-section { margin-top: 2.4rem; }
   .bp-dialog .pop-nav, .bp-dialog hr, .bp-dialog .srow { border-color: var(--frost-line); }
   .bp-dialog .pop-body { overflow-y: auto; padding: 0.3rem; margin: -0.3rem; }
@@ -487,7 +490,7 @@ html[data-theme="blueprint"] {
     .cal-head { position: relative; }
     .calsel { position: absolute; top: 0; right: 0; }
     .cal-ctl > .seg { border-left: 0; }
-    .bp-dialog { height: fit-content; } .bp-dialog-in { padding: 1.8rem 2rem 2rem; }
+    .bp-dialog { height: fit-content; } .bp-dialog-in { padding-inline: 2rem; padding-bottom: 2rem; } .bp-dialog .bp-close { margin-right: calc(var(--radius-pop) - 1.6rem - 1px - 2rem); }
     .bp-dialog .pop-cols { display: flex; flex-direction: column; gap: 1.2rem; }
     .bp-dialog .pop-nav { flex-flow: row wrap; padding: 0 0 1rem; border-right: 0; border-bottom: 1px solid var(--frost-line); }
     .bp-dialog .pop-body { min-height: 30rem; }
