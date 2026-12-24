@@ -1,3 +1,4 @@
+import { version } from '../../../package.json'
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { ALL_THEMES, useSource, useUi } from '../../data/DataProvider.tsx'
@@ -398,7 +399,7 @@ function About() {
   return (
     <div className="pop-section">
       <h3 className="h">About</h3>
-      <Row label="Version"><span className="t2">0.1.0</span></Row>
+      <Row label="Version"><span className="t2">{version}</span></Row>
       <Row label="Branch"><span className="t2">dashboard</span></Row>
       <Row label="Build"><span className="t2">{source.name} data</span></Row>
     </div>
