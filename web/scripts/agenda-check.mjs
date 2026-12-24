@@ -80,6 +80,33 @@ const CHECKS = {
     await p.reload({ waitUntil: 'networkidle' }); const s = await p.evaluate(() => JSON.parse(localStorage.getItem('sd.ui.v2')).themes.blueprint); ok(s.art === 'clouds' && s.speed === 300 && s.texture === 150, `remembered: ${JSON.stringify(s)}`)
     await p.emulateMedia({ reducedMotion: 'reduce' }); await p.waitForTimeout(300); const c = await pic(); await p.waitForTimeout(400); ok(await pic() === c, 'less motion asked for: stands still')
   },
+  async sidebar(p, ok) {
+    const edge = p.getByRole('separator', { name: 'Resize sidebar' }), wide = async () => (await p.locator('.bp-side').boundingBox()).width / rem
+    const rem = await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)), saved = () => p.evaluate(() => { const { navOpen, navWidth } = JSON.parse(localStorage.getItem('sd.ui.v2')).themes.blueprint; return `${navOpen} ${navWidth}` })
+    const at = () => p.evaluate(() => ({ icons: [...document.querySelectorAll('.bp-side .bp-ic svg')].map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2) }), nav: document.querySelector('.bp-nav').getBoundingClientRect().top, seen: +getComputedStyle(document.querySelector('.bp-name')).opacity }))
+    const near = (a, b) => Math.abs(a - b) < 0.15, sized = async w => { await p.waitForTimeout(350); const got = await wide(); ok(near(got, w), `is ${got.toFixed(2)}rem, should be ${w}`) }
+    const hold = async () => { const b = await edge.boundingBox(); await p.mouse.move(b.x + b.width / 2, 400); await p.mouse.down(); return b.x + b.width / 2 }
+    await sized(20); const first = await at()
+    // All the way in, step by step: icons stay, and neither the pages nor the names jump.
+    let x = await hold(), last = first
+    for (let w = 20; w >= 6; w -= 0.25) {
+      await p.mouse.move(x + (w - 20) * rem, 400); const now = await at()
+      ok(now.icons.every((v, i) => Math.abs(v - first.icons[i]) <= 1), `icons moved at ${w}rem: ${now.icons}`); ok(Math.abs(now.nav - last.nav) < 0.8 * rem, `pages jump ${now.nav - last.nav}px at ${w}rem`); ok(Math.abs(now.seen - last.seen) < 0.12, `names jump at ${w}rem`)
+      last = now
+    }
+    ok(last.seen === 0, 'no names left'); await p.mouse.up(); await sized(6.2); ok(await saved() === 'false 20', `folds, and keeps its width: ${await saved()}`)
+    await p.getByRole('button', { name: 'Planner', exact: true }).hover(); await p.waitForTimeout(600); ok(await p.locator('.bp-tip').textContent() === 'Planner', 'name on hover')
+    x = await hold(); await p.mouse.move(x + 9 * rem, 400, { steps: 6 }); ok((await at()).seen === 1 && await p.locator('.bp-name').first().isVisible(), 'names come back while pulling it out'); await p.mouse.up(); await sized(15.2)
+    x = await hold(); await p.mouse.move(x - 3 * rem, 400, { steps: 4 }); await p.mouse.up(); await sized(14)
+    const fit = await p.evaluate(() => [...document.querySelectorAll('.bp-name')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)); ok(fit.every(n => n === 'Assignments'), `cut at the slimmest: ${fit}`)
+    await p.reload({ waitUntil: 'networkidle' }); await sized(14); ok(await saved() === 'true 14', 'remembered')
+    await p.getByRole('button', { name: 'Collapse sidebar' }).click(); await sized(6.2); await p.getByRole('button', { name: 'Expand sidebar' }).click(); await sized(14)
+    await edge.focus(); await p.keyboard.press('ArrowRight'); await sized(15); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await sized(6.2); ok(await edge.getAttribute('aria-valuetext') === 'Icons only', 'says icons only')
+    await p.keyboard.press('ArrowRight'); await sized(14); const b = await edge.boundingBox(); await p.mouse.dblclick(b.x + 4, 400); await sized(20)
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sideways')
+    await p.setViewportSize({ width: 900, height: 1100 }); ok(!await edge.isVisible(), 'no edge on a tablet'); await p.setViewportSize({ width: 390, height: 844 }); ok(!await edge.isVisible() && await p.locator('.bp-name:visible').count() === 5, 'nor on a phone')
+    for (const bad of ['"x"', '3', '900', 'null']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{"navWidth":${v}}}}`), bad); await p.setViewportSize({ width: 1707, height: 903 }); await p.reload({ waitUntil: 'networkidle' }); await sized(20) }
+  },
   async hover(p, ok) {
     for (const s of ['.todo .tr', '.ag', '.assignments .row', '.exams .row', '.em']) {
       await p.locator(s).nth(1).hover(); await p.waitForTimeout(350)

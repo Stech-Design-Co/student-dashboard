@@ -201,7 +201,7 @@ async function panes(only) {
   try {
     await p.goto(base, { waitUntil: 'networkidle' })
     const first = await sizes(), names = await p.getByRole('separator').evaluateAll(l => l.map(e => e.ariaLabel))
-    ok(names.length === 6, `six lines to drag: ${names}`)
+    ok(names.length === 7, `seven lines to drag: ${names}`)
     const pairs = { 'Resize assignments and exams': ['assignments', 'exams', 0, 60], 'Resize exams and to-do': ['exams', 'todo', 0, -40], 'Resize email highlights and Claude usage': ['emails', 'usage', 0, -90], 'Resize Claude usage and agenda': ['usage', 'agenda', 0, 50] }
     for (const [name, [a, b, dx, dy]] of Object.entries(pairs)) {
       const was = await sizes(); await drag(name, dx, dy); const now = await sizes(), want = structuredClone(was)

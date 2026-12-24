@@ -23,7 +23,7 @@ html[data-theme="blueprint"] {
   --fs-xs: max(1.2rem, 9.5px); --radius-panel: 0; --radius-control: calc(0.94rem * var(--rk)); --radius-cell: calc(0.4rem * var(--rk)); --radius-pop: calc(2rem * var(--rk));
   --font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
-  --gutter: 3.2rem; --side: 20rem;
+  --gutter: 3.2rem;
   --glide: cubic-bezier(0.22, 0.8, 0.3, 1);
   --star: polygon(4.5px 0, 5.5px 3.5px, 9px 4.5px, 5.5px 5.5px, 4.5px 9px, 3.5px 5.5px, 0 4.5px, 3.5px 3.5px);
   /* The shared scale, but it stops shrinking at the size Sid's laptop gets, so smaller windows stay readable. */
@@ -63,10 +63,14 @@ html[data-theme="blueprint"] {
   /* Five hairlines that run past the frame to the window's edges, as in the wireframe. */
   .bp {
     --l: linear-gradient(var(--line), var(--line)) no-repeat;
+    /* The sidebar's width as a bare number of rem, set by BlueprintNavEdge.tsx. --show: how much of the names is there; --wrap: how much room a greeting on two lines needs. */
+    --w: var(--nav); --side: calc(var(--w) * 1rem); --show: clamp(0, (var(--w) - 8) / 5, 1); --wrap: clamp(0, (20 - var(--w)) / 1.4, 1); transition: --nav 0.18s var(--glide);
     position: relative; height: 100dvh; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); gap: 1px; padding: calc(var(--gutter) + 1px);
     background: var(--l) 0 var(--gutter) / 100% 1px, var(--l) 0 calc(100% - var(--gutter)) / 100% 1px,
       var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(var(--gutter) + 1px + var(--side)) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%;
   }
+  .bp.sizing { transition: none; cursor: col-resize; user-select: none; }
+  @media (prefers-reduced-motion: reduce) { .bp { transition: none; } }
   /* Small grey stars wherever lines meet. Each is anchored to the one pixel where they cross, so it can't sit beside them. */
   .bp-x { position: absolute; z-index: 1; width: 1px; height: 1px; pointer-events: none; }
   .bp-x::before { content: ''; position: absolute; inset: -4px; background: var(--tick); clip-path: var(--star); }
@@ -88,14 +92,19 @@ html[data-theme="blueprint"] {
   /* The gaps are the lines: a 1px gap over the line colour, each cell painted with the ground. */
   .bp-grid { min-width: 0; min-height: 0; display: grid; gap: 1px; background: var(--line); }
   .bp-grid.pn-panes { display: flex; }
+  .bp-grid { --w: 0; --side: 0; --show: 0; --wrap: 0; } /* the sidebar's numbers stop here, or every pane would be styled anew while it is dragged */
   .pn-panes, .pn-col { gap: 1px; background: var(--line); }
   /* The handle is the line itself: 9px to grab, over a line that lights up. Its margins cancel its size and one of the two gaps. */
   .bp-grid .splitter { height: 9px; margin: -5px 0; }
   .bp-grid .splitter.sideways { width: 9px; height: auto; margin: 0 -5px; }
   .bp-grid .splitter::after { inset: 4px 0; width: auto; height: auto; margin: 0; border-radius: 0; }
   .bp-grid .splitter.sideways::after { inset: 0 4px; }
-  .bp-grid .splitter:hover::after { opacity: 1; transition-delay: 0.08s; }
-  .bp-grid .splitter:is(.dragging, :focus-visible)::after { opacity: 1; transition-delay: 0s; }
+  /* The line beside the sidebar is one too. It lies over the frame's own line and under its stars. */
+  .bp-edge { position: absolute; z-index: 1; top: var(--gutter); bottom: var(--gutter); left: calc(var(--gutter) + var(--side) - 3px); width: 9px; height: auto; margin: 0; cursor: col-resize; }
+  .bp-edge::after { inset: 0 4px; width: auto; height: auto; margin: 0; border-radius: 0; }
+  .bp-edge:focus-visible::after { inset: 0 3px; }
+  :is(.bp-grid .splitter, .bp-edge):hover::after { opacity: 1; transition-delay: 0.08s; }
+  :is(.bp-grid .splitter, .bp-edge):is(.dragging, :focus-visible)::after { opacity: 1; transition-delay: 0s; }
   .bp-grid .splitter:focus-visible::after { inset: 3px 0; }
   .bp-grid .splitter.sideways:focus-visible::after { inset: 0 3px; }
   .pn-c, .pn-pane { background: var(--bg); }
@@ -113,12 +122,18 @@ html[data-theme="blueprint"] {
 
   /* ---- Nav ------------------------------------------------------------------------------ */
   .bp-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 1.8rem 1.2rem; overflow: hidden auto; }
-  .bp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.4rem; margin: 0 0 1.8rem; padding-left: 0.8rem; }
+  /* Nothing jumps while the width changes: the room for the greeting's second line grows before it is needed, and icons keep their place. */
+  .bp-top { display: flex; align-items: flex-start; gap: calc(var(--show) * 0.4rem); height: calc(2.8rem + var(--show) * (1.01rem + var(--wrap) * 2.1rem)); margin: 0 0 calc(0.8rem + var(--show) * 1rem); padding-left: calc(var(--show) * 0.8rem); }
+  .bp-hello { flex: 1 1 0; min-width: 0; height: 100%; overflow: hidden; }
+  .bp-hello, .bp-name, .bp-me svg, .bp-foot > .data-note { opacity: var(--show); }
+  .bp-name { flex: 1 1 0; min-width: 0; overflow: hidden; }
+  .bp-hello, .bp-name { mask: linear-gradient(90deg, #000 calc(100% - clamp(0.3rem, (16.5 - var(--w)) * 0.6rem, 1.2rem)), transparent); }
+  .bp-fold { margin-right: calc((1 - var(--show)) * 0.4rem); }
   .bp-fold, .bp-alert { flex: none; width: 2.8rem; height: 2.8rem; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; transition: color 0.15s, background 0.15s; }
   .bp-fold:hover { color: var(--text); background: var(--glass-2); }
   :is(.bp-fold, .bp-alert):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .bp-alert { margin: auto auto 0; font-family: var(--mono); font-size: 1.4rem; font-weight: 600; color: var(--text); box-shadow: inset 0 0 0 1px var(--text-dim); }
-  .bp-ic { display: flex; }
+  .bp-ic { flex: none; width: 2rem; display: flex; justify-content: center; }
   .bp-brand { font: 600 1.3rem/1.4 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-text); }
   .bp-nav { display: flex; flex-direction: column; gap: 0.2rem; }
   .bp-item { width: 100%; display: flex; align-items: center; gap: 1rem; min-height: 3.6rem; padding: 0 0.9rem; border: 0; border-radius: calc(1rem * var(--rk)); background: transparent; color: var(--text-2); font-size: 1.4rem; font-weight: 450; text-align: left; white-space: nowrap; cursor: pointer; transition: color 0.15s, background 0.15s; }
@@ -134,7 +149,7 @@ html[data-theme="blueprint"] {
   .bp-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .bp-foot { flex: none; margin-top: auto; padding: 1.2rem 0 0; }
   .bp-hello .greeting { line-height: 1.3; font-size: 1.6rem; font-weight: 500; letter-spacing: -0.01em; }
-  .bp-date { margin: 0.2rem 0 0; font-size: 1.25rem; color: var(--text-2); }
+  .bp-date { margin: 0.2rem 0 0; font-size: 1.25rem; white-space: nowrap; color: var(--text-2); }
 
   /* ---- Type ----------------------------------------------------------------------------- */
   .h, .cp-kind, .dow, .mini-dow, .tl, .uz-l { font-family: var(--mono); font-size: max(1.15rem, 9px); font-weight: 400; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-dim); }
@@ -368,7 +383,7 @@ html[data-theme="blueprint"] {
   .calsel .cm-btn:hover, .calsel:has(:popover-open) .cm-btn { background: var(--glass-2); }
 
   /* The profile at the foot of the sidebar. */
-  .bp-me { justify-content: space-between; .bp-brand { display: flex; min-width: 0; margin: 0; padding: 0; gap: 0.7ch; > span { overflow: hidden; text-overflow: ellipsis; } i { font-style: normal; } } svg { flex: none; color: var(--text-dim); transition: rotate 0.2s var(--glide); } }
+  .bp-me { justify-content: space-between; .bp-brand { display: flex; min-width: 0; margin: 0; padding: 0; gap: 0.7ch; > span { min-width: 1ch; overflow: hidden; text-overflow: ellipsis; } i { font-style: normal; } } svg { flex: none; color: var(--text-dim); transition: rotate 0.2s var(--glide); } }
   .bp-foot:has(.bp-profile:popover-open) .bp-me { background: var(--glass-2); svg { rotate: 180deg; } }
   .bp-profile { position-area: top span-right; width: 28rem; transform: translateY(0.5rem); .h { padding: 0; } }
   @starting-style { .bp-profile:popover-open { transform: translateY(0.5rem); } }
@@ -399,18 +414,16 @@ html[data-theme="blueprint"] {
 
   /* ---- Collapsed nav: icons only. Not on a phone, where the nav is a strip on top. --------- */
   @media (min-width: 721px) {
-    .bp.shut { --side: 5.6rem; }
-    .shut .bp-side { padding-inline: 0.8rem; }
-    .shut :is(.bp-me svg, .bp-name, .bp-hello, .bp-foot > :not(.bp-item, .bp-menu)) { display: none; }
-    .shut .bp-top { justify-content: center; margin-bottom: 0.8rem; padding: 0; }
-    .shut .bp-item { padding: 0; justify-content: center; }
+    .shut :is(.bp-me svg, .bp-foot > :not(.bp-item, .bp-menu)) { display: none; }
+    .shut:not(.sizing) :is(.bp-name, .bp-hello) { visibility: hidden; }
+    .shut .bp-me { justify-content: flex-start; padding: 0 0 0 0.15rem; }
   }
 
   /* ---- Tablet and phone: one column, page scrolls ------------------------------------------ */
   @media (max-width: 1100px) {
     font-size: 9px;
-    .bp { --side: 16rem; }
-    .bp.shut { --side: 5.6rem; }
+    .bp { --w: min(var(--nav), 16); }
+    .bp-edge { display: none; }
     .bp { height: auto; min-height: 100dvh; }
     .bp-side { position: sticky; top: 0; height: calc(100dvh - 2 * var(--gutter)); }
     .bp-grid, .bp-grid.pn-panes { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); }
@@ -424,10 +437,11 @@ html[data-theme="blueprint"] {
     font-size: 10px;
     --gutter: 1.2rem;
     /* The nav becomes a strip on top, so the inner vertical line and its crosses go. */
-    .bp { display: block; background: var(--l) 0 var(--gutter) / 100% 1px, var(--l) 0 calc(100% - var(--gutter)) / 100% 1px, var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%; }
+    .bp { --show: 1; display: block; background: var(--l) 0 var(--gutter) / 100% 1px, var(--l) 0 calc(100% - var(--gutter)) / 100% 1px, var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%; }
     .bp-x.x-tm, .bp-x.x-bm { display: none; }
     .bp-side { position: relative; height: auto; padding: 1.4rem 1rem 1rem; border-bottom: 1px solid var(--line); }
-    .bp-top { margin: 0 0 0.6rem; }
+    .bp-top { height: auto; margin: 0 0 0.6rem; }
+    .bp-hello, .bp-name { mask: none; }
     .bp-hello { display: flex; align-items: baseline; gap: 1rem; }
     .bp-fold, .bp-alert { display: none; }
     .bp-side > .drift { display: none; }
@@ -455,6 +469,7 @@ html[data-theme="blueprint"] {
     .srow { height: auto; min-height: 4.8rem; flex-wrap: wrap; padding: 0.6rem 0; }
   }
 }
+@property --nav { syntax: '<number>'; inherits: false; initial-value: 20; }
 @property --more { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes bp-more { from { --more: 2rem; } to { --more: 0px; } }
 @keyframes bp-pulse { to { opacity: 0.35; } }

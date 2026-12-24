@@ -5,6 +5,7 @@ import type { Mutation, MutationInput, Snapshot } from './types.ts'
 import { applyMutation } from './reduce.ts'
 import { calendarItems, type CalendarItem } from './derive.ts'
 import { readJson, uid, writeJson } from './storage.ts'
+import { NAV_MAX, validNavWidth } from '../components/Blueprint/nav.ts'
 import { ATRIUM_LAYOUT, LIQUID_LAYOUT, validLayout, withSplits, type Layout } from '../components/Panes/layout.ts'
 import { BlueprintBoot } from '../components/Blueprint/BlueprintBoot.tsx'
 import { LoadError } from '../components/LoadError.tsx'
@@ -31,6 +32,8 @@ export interface BlueprintSettings {
   mode: 'dark' | 'light'
   accent: BlueprintAccentId
   navOpen: boolean
+  /** In rem, while it is open (Blueprint/nav.ts). */
+  navWidth: number
   /** The moving characters: which, how strong (0 to 200%) and how fast (0 to 300%, 0 stands still). */
   art: Art; texture: number; speed: number
   /** How frosted the pop-ups are, 0 to 100. */
@@ -50,11 +53,11 @@ const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {}, layout: null }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', layout: null }
-const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', navOpen: true, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null }
+const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', navOpen: true, navWidth: NAV_MAX, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null }
 const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',
   accent: v?.accent && ['blue', 'crimson', 'gray'].includes(v.accent) ? v.accent : 'orange',
-  navOpen: v?.navOpen !== false,
+  navOpen: v?.navOpen !== false, navWidth: validNavWidth(v?.navWidth),
   art: v?.art === 'clouds' ? 'clouds' : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
   layout: validLayout(v?.layout),
 })

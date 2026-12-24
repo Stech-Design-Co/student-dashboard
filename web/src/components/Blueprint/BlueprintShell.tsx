@@ -12,6 +12,7 @@ import { Panes } from '../Panes/Panes.tsx'
 import { CELLS } from '../Panes/cells.tsx'
 import { DEFAULT_LAYOUT } from '../Panes/layout.ts'
 import { BlueprintSettings } from './BlueprintSettings.tsx'
+import { BlueprintNavEdge, navStyle } from './BlueprintNavEdge.tsx'
 import { BlueprintProfile } from './BlueprintProfile.tsx'
 import { BlueprintHover } from './BlueprintHover.tsx'
 import { Drift } from './Drift.tsx'
@@ -29,11 +30,11 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
   const now = useNow()
   const { ui, setBlueprint } = useUi()
   const source = useSource()
-  const open = ui.themes.blueprint.navOpen, fold = `${open ? 'Collapse' : 'Expand'} sidebar`
+  const open = ui.themes.blueprint.navOpen, slim = !open || ui.themes.blueprint.navWidth < 16 /* names may not fit */, fold = `${open ? 'Collapse' : 'Expand'} sidebar`
   const [settings, setSettings] = useState(false)
   const tile = usePillMotion('glide', 'y')
   return (
-    <main className={open ? 'bp' : 'bp shut'}>
+    <main className={open ? 'bp' : 'bp shut'} style={navStyle(ui.themes.blueprint)}>
       <BlueprintFrame />
       <aside className="bp-side" aria-label="Sidebar">
         <div className="bp-top">
@@ -45,7 +46,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         </div>
         <nav className="bp-nav" aria-label="Pages">
           {PAGES.map(p => (
-            <button key={p.id} type="button" className={p.id === page ? 'bp-item on' : 'bp-item'} aria-current={p.id === page ? 'page' : undefined} aria-label={p.name} title={open ? undefined : p.name} onClick={() => go(p.id)}>
+            <button key={p.id} type="button" className={p.id === page ? 'bp-item on' : 'bp-item'} aria-current={p.id === page ? 'page' : undefined} aria-label={p.name} title={slim ? p.name : undefined} onClick={() => go(p.id)}>
               {p.id === page && <motion.span className="bp-cur" layoutId="bp-cur" {...tile} aria-hidden="true" />}
               <span className="bp-ic">{p.icon}</span><span className="bp-name">{p.name}</span>
             </button>
@@ -58,10 +59,11 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         )}
         <div className="bp-foot">
           <DataNote />
-          <button type="button" className="bp-item" aria-haspopup="dialog" aria-expanded={settings} aria-label="Settings" title={open ? undefined : 'Settings'} onClick={() => setSettings(true)}><span className="bp-ic"><Gear size={18} /></span><span className="bp-name">Settings</span></button>
+          <button type="button" className="bp-item" aria-haspopup="dialog" aria-expanded={settings} aria-label="Settings" title={slim ? 'Settings' : undefined} onClick={() => setSettings(true)}><span className="bp-ic"><Gear size={18} /></span><span className="bp-name">Settings</span></button>
           <BlueprintProfile open={open} onSettings={() => setSettings(true)} />
         </div>
       </aside>
+      <BlueprintNavEdge />
       {page === 'home' ? (
         <Panes className="bp-grid" layout={ui.themes.blueprint.layout ?? DEFAULT_LAYOUT} cell={c => CELLS[c]} onLayout={layout => setBlueprint({ layout })} />
       ) : <PageBody page={page} className="bp-grid" />}

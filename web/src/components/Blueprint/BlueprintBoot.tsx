@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import type { BlueprintSettings } from '../../data/DataProvider.tsx'
+import { navStyle } from './BlueprintNavEdge.tsx'
 import { Panes } from '../Panes/Panes.tsx'
 import { DEFAULT_LAYOUT } from '../Panes/layout.ts'
 
@@ -19,7 +20,7 @@ export function applyBlueprint({ mode, accent, texture, glass }: BlueprintSettin
 export function BlueprintBoot({ bp, failed, onRetry }: { bp: BlueprintSettings; failed: boolean; onRetry: () => void }) {
   useLayoutEffect(() => applyBlueprint(bp), [bp.mode, bp.accent, bp.texture, bp.glass]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <main className={bp.navOpen ? 'bp' : 'bp shut'}>
+    <main className={bp.navOpen ? 'bp' : 'bp shut'} style={navStyle(bp)}>
       <BlueprintFrame />
       <div className="bp-side" />
       {failed ? (
