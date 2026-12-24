@@ -22,7 +22,7 @@ export function BlueprintSettings({ open, onClose }: { open: boolean; onClose: (
       // Esc: a field with a draft reverts and stops the event; otherwise it closes. The native cancel would do both.
       onKeyDownCapture={e => { if (e.key === 'Escape') e.preventDefault() }}
       onKeyDown={e => { if (e.key === 'Escape') onClose() }}
-      onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      onMouseDown={e => { if (e.target === e.currentTarget && !e.currentTarget.querySelector(':popover-open')) onClose() /* that click only closes the colour picker */ }}>
       {shown && (
         <div className="bp-dialog-in">
           <div className="bp-dialog-head"><h2 className="h">Settings</h2><button type="button" className="gb cp-btn" onClick={onClose}>Close</button></div>

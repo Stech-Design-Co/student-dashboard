@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { useUi } from '../../data/DataProvider.tsx'
-import { NAV_ICONS, NAV_MAX, nudge, settle, shownWidth, type Nav } from './nav.ts'
+import { NAV_DEFAULT, NAV_ICONS, NAV_MAX, nudge, settle, shownWidth, type Nav } from './nav.ts'
 
 /** For .bp: everything in the sidebar follows this one number (blueprint.css). */
 export const navStyle = (nav: Nav) => ({ '--nav': shownWidth(nav) }) as CSSProperties
@@ -32,7 +32,7 @@ export function BlueprintNavEdge() {
         el.classList.add('dragging')
         addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end)
       }}
-      onDoubleClick={e => rest(e.currentTarget, { navOpen: true, navWidth: NAV_MAX })}
+      onDoubleClick={e => rest(e.currentTarget, { navOpen: true, navWidth: NAV_DEFAULT })}
       onKeyDown={e => {
         const dir = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
         if (dir) { e.preventDefault(); rest(e.currentTarget, nudge(dir, nav)) }

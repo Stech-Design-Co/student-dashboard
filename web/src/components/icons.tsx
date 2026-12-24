@@ -2,7 +2,7 @@
 import type { ComponentProps } from 'react'
 import {
   CalendarBlank, CalendarDots, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
-  GraduationCap, House, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, X as PhX,
+  GraduationCap, House, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, User, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 import {
@@ -59,4 +59,4 @@ export const MailIcon = mk(EnvelopeSimple, Mail, 16, LqMail)
 export const PlannerIcon = mk(ListNumbers, ListOrdered, 16, LqDay)
 
 /** Liquid's settings sections: white shapes on coloured tiles (liquid.css). */
-export const TILES: Record<string, Icon> = { appearance: PaintBrush, calendar: CalendarDots, usage: ChartDonut, data: Database, about: Info }
+export const TILES: Record<string, Icon> = { appearance: PaintBrush, profile: User, calendar: CalendarDots, usage: ChartDonut, data: Database, about: Info }

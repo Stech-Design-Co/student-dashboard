@@ -6,7 +6,7 @@ import { useNow, useSource, useUi } from '../../data/DataProvider.tsx'
 import { DataNote } from '../DataNote.tsx'
 import { Greeting } from '../Greeting.tsx'
 import { PageBody } from '../Pages/PageBody.tsx'
-import { ChecklistIcon, CollapseIcon, Gear, HomeIcon, MailIcon, PlannerIcon } from '../icons.tsx'
+import { ChecklistIcon, CollapseIcon, HomeIcon, MailIcon, PlannerIcon } from '../icons.tsx'
 import { BlueprintFrame } from './BlueprintBoot.tsx'
 import { Panes } from '../Panes/Panes.tsx'
 import { CELLS } from '../Panes/cells.tsx'
@@ -59,7 +59,6 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         )}
         <div className="bp-foot">
           <DataNote />
-          <button type="button" className="bp-item" aria-haspopup="dialog" aria-expanded={settings} aria-label="Settings" title={slim ? 'Settings' : undefined} onClick={() => setSettings(true)}><span className="bp-ic"><Gear size={18} /></span><span className="bp-name">Settings</span></button>
           <BlueprintProfile open={open} onSettings={() => setSettings(true)} />
         </div>
       </aside>

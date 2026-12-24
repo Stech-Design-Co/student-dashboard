@@ -1,24 +1,26 @@
 import { version } from '../../../package.json'
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { ALL_THEMES, useSource, useUi } from '../../data/DataProvider.tsx'
+import { ALL_THEMES, useSnapshot, useSource, useUi } from '../../data/DataProvider.tsx'
+import type { Source } from '../../data/types.ts'
 import { hourLabel } from '../Calendar/dates.ts'
 import { Segmented } from '../Segmented.tsx'
 import { Gear, TILES } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
-import { AccentPicker } from '../Blueprint/AccentPicker.tsx'
+import { PickerPop } from '../Blueprint/AccentPicker.tsx'
 import { isHex, remember } from '../Blueprint/accent.ts'
 import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
 import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
 import './settings.css'
 
-export type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
+export type SectionId = 'appearance' | 'profile' | 'calendar' | 'usage' | 'data' | 'about'
 const SECTIONS: { id: SectionId; name: string }[] = [
   { id: 'appearance', name: 'Appearance' },
+  { id: 'profile', name: 'Profile' },
   { id: 'calendar', name: 'Calendar' },
   { id: 'usage', name: 'Claude usage' },
-  { id: 'data', name: 'Data sources' },
+  { id: 'data', name: 'Connected services' },
   { id: 'about', name: 'About' },
 ]
 
@@ -143,7 +145,12 @@ function PaneRows({ layout, base, sizes, set }: { layout: Layout; base: Layout; 
   )
 }
 
-/** Light or dark, and the accent: in Settings and in the profile menu. */
+/** Your name and light or dark: in Settings and in the menu under your name. */
+export function NameInput() {
+  const { ui, setName } = useUi()
+  return <input className="gi" aria-label="Name" key={ui.name} defaultValue={ui.name} maxLength={24} spellCheck={false} autoComplete="off" onBlur={e => { setName(e.target.value); if (!e.target.value.trim()) e.target.value = ui.name }}
+    onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />
+}
 export function BlueprintMode() {
   const { ui, setBlueprint } = useUi()
   return (
@@ -153,33 +160,25 @@ export function BlueprintMode() {
     </Row>
   )
 }
-export function BlueprintAccents() {
+function BlueprintAccents() {
   const { ui, setBlueprint } = useUi(), { accent, recentAccents } = ui.themes.blueprint
   /** The accent from before the picker opened; null while it is closed. */
   const [from, setFrom] = useState<typeof accent | null>(null)
-  const root = useRef<HTMLDivElement>(null), dot = useRef<HTMLButtonElement>(null)
-  // The colour is remembered once you are done with it, also when Settings or the profile closes first.
-  const keep = (c: string = accent) => { if (from !== null && c !== from && isHex(c)) setBlueprint({ recentAccents: remember(c, recentAccents) }) }
+  // The colour is remembered once you are done with it, also when Settings closes first.
+  const keep = () => { if (from !== null && accent !== from && isHex(accent)) setBlueprint({ recentAccents: remember(accent, recentAccents) }) }
   const last = useRef(keep)
   useEffect(() => { last.current = keep })
   useEffect(() => () => last.current(), [])
-  const open = from !== null
-  useEffect(() => {
-    const menu = open && root.current!.closest('[popover]'); if (!menu) return
-    const shut = (e: Event) => { if ((e as ToggleEvent).newState === 'closed') { last.current(); setFrom(null) } }
-    menu.addEventListener('toggle', shut); return () => menu.removeEventListener('toggle', shut)
-  }, [open])
-  const done = (c?: string) => { keep(c); setFrom(null); dot.current!.focus() }
   const choose = (a: typeof accent) => { setFrom(null); setBlueprint({ accent: a }) }
   return (
-    <div ref={root} onKeyDown={e => { if (e.key === 'Escape' && from !== null) { e.preventDefault(); e.stopPropagation(); setBlueprint({ accent: from }); setFrom(null); dot.current!.focus() } }}>
+    <>
       <div className="dots" role="group" aria-label="Accent color">
         {BLUEPRINT_ACCENTS.map(a => (
           <button key={a.id} type="button" className="dotbtn" aria-pressed={accent === a.id} aria-label={a.name} title={a.name} onClick={() => choose(a.id)}>
             <span className="dot" style={{ background: a.swatch }} />
           </button>
         ))}
-        <button ref={dot} type="button" className="dotbtn dotpick" aria-expanded={open} aria-label="Your own color" title="Your own color" onClick={() => (open ? done() : setFrom(accent))}><span className="dot" /></button>
+        <button type="button" className="dotbtn dotpick" popoverTarget="bp-pick" aria-label="Your own color" title="Your own color"><span className="dot" /></button>
       </div>
       {recentAccents.length > 0 && (
         <div className="dots bp-recent" role="group" aria-label="Recent colors">
@@ -190,8 +189,9 @@ export function BlueprintAccents() {
           ))}
         </div>
       )}
-      {open && <AccentPicker accent={accent} onPick={c => setBlueprint({ accent: c })} onDone={done} />}
-    </div>
+      <PickerPop id="bp-pick" label="Your own color" accent={accent} onPick={c => setBlueprint({ accent: c })}
+        onOpen={() => setFrom(accent)} onClose={() => { keep(); setFrom(null) }} onCancel={() => choose(from ?? accent)} />
+    </>
   )
 }
 
@@ -389,8 +389,21 @@ function download(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+function ProfileSection() {
+  return (
+    <div className="pop-section">
+      <h3 className="h">You</h3>
+      <Row label="Name"><NameInput /></Row>
+    </div>
+  )
+}
+
+/** Where the data on screen came from. */
+const FROM: Record<Source, string> = { mock: 'Sample data', manual: 'Added here', canvas: 'Canvas', icloud: 'iCloud', hermes: 'Hermes', ribbon: 'Ribbon' }
+const cameFrom = (list: { source: Source }[]): string => [...new Set(list.map(x => FROM[x.source]))].join(', ') || 'Nothing yet'
+
 function DataSection() {
-  const source = useSource()
+  const source = useSource(), { assignments, exams, calendars, emails, usage } = useSnapshot()
   const [, tick] = useState(0)
   const [armed, setArmed] = useState(false)
   // The outbox drains asynchronously (acks), so re-read now and then while this section is open.
@@ -406,6 +419,12 @@ function DataSection() {
   }
   return (
     <>
+      <div className="pop-section">
+        <h3 className="h">Services</h3>
+        {([['Assignments and exams', [...assignments, ...exams]], ['Calendars', calendars], ['Email', emails], ['Claude usage', [usage]]] as const).map(([name, list]) => (
+          <Row key={name} label={name}><span className="t2">{cameFrom([...list])}</span></Row>
+        ))}
+      </div>
       <div className="pop-section">
         <h3 className="h">Connection</h3>
         <Row label="Source"><span className="t2">{source.name}</span></Row>
@@ -439,6 +458,7 @@ function About() {
 
 const BODY: Record<SectionId, () => React.JSX.Element> = {
   appearance: Appearance,
+  profile: ProfileSection,
   calendar: CalendarSection,
   usage: UsageSection,
   data: DataSection,

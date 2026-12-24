@@ -16,7 +16,8 @@ const base = server.resolvedUrls.local[0]
 
 const SIZES = { monitor: [2560, 1277, 1], laptop: [1707, 903, 1.5], '2560x1440': [2560, 1440, 1], '1920x1080': [1920, 1080, 1], '1440x810': [1440, 810, 1], short: [1366, 650, 1], tablet: [900, 1100, 1], phone: [390, 844, 2] }
 const view = name => p => p.click(`.cal-ctl button[aria-label="${name}"]`)
-const settings = section => async p => { await p.click('.bp-side >> text=Settings'); await p.click(`.pop-nav >> text=${section}`) }
+const openSettings = async p => { await p.click('.bp-me'); await p.waitForTimeout(250) /* it moves while it fades in */; await p.click('.bp-profile >> text=All settings') }
+const settings = section => async p => { await openSettings(p); await p.click(`.pop-nav >> text=${section}`) }
 const event = (p, opts) => p.locator('.wev.evt:visible').first().click({ force: true, ...opts })
 const STATES = {
   home: null, '5day': view('5 days'), day: view('Day'), month: view('Month'),
@@ -28,11 +29,11 @@ const STATES = {
   tip: async p => { await p.locator('.em-subj').first().hover(); await p.waitForTimeout(600) },
   gauges: p => p.click('button[aria-label="Gauges"]'), rings: p => p.click('button[aria-label="Rings"]'),
   done: async p => { await p.locator('.assignments .tk').first().click(); await p.waitForTimeout(500); for (const h of await p.locator('.fold.open > .fold-in > .done-head').all()) await h.click() },
-  'settings-appearance': settings('Appearance'), 'settings-calendar': settings('Calendar'), 'settings-usage': settings('Claude usage'), 'settings-data': settings('Data sources'), 'settings-about': settings('About'),
+  'settings-appearance': settings('Appearance'), 'settings-calendar': settings('Calendar'), 'settings-usage': settings('Claude usage'), 'settings-data': settings('Connected services'), 'settings-profile': settings('Profile'), 'settings-colour': async p => { await settings('Appearance')(p); await p.waitForTimeout(300); await p.click('.dotpick') }, 'settings-about': settings('About'),
   empty: null, 'empty-day': view('Day'), busy: null, 'busy-day': view('Day'), 'busy-month': view('Month'), loading: null, error: null,
 }
 // What each state must show, so a pop-up that never opened can't pass.
-const SHOWS = { event: '.cal-float .cp-title', 'event-calendars': '.cp-callist', 'event-menu': '.cmenu', assignment: '.cal-float', calendars: '#bp-calendars:popover-open', profile: '.bp-profile:popover-open', toast: '.cal-toast', tip: '.bp-tip', loading: '.bp-loading', error: '.bp-msg button', page: '.planner-pg', day: '.mini', month: '.mo-grid', done: '.tg.done' }
+const SHOWS = { event: '.cal-float .cp-title', 'event-calendars': '.cp-callist', 'event-menu': '.cmenu', assignment: '.cal-float', calendars: '#bp-calendars:popover-open', profile: '.bp-profile:popover-open', 'settings-colour': '.bp-pick:popover-open .ap-sq', toast: '.cal-toast', tip: '.bp-tip', loading: '.bp-loading', error: '.bp-msg button', page: '.planner-pg', day: '.mini', month: '.mo-grid', done: '.tg.done' }
 const FROSTED = '.cal-float, .bp-menu:popover-open, .cal-toast, .bp-tip, .bp-dialog[open]'
 const jobs = []
 for (const size of Object.keys(SIZES)) for (const state of Object.keys(STATES)) for (const mode of ['dark', 'light']) {
@@ -106,7 +107,7 @@ async function behaviour() {
     const bp = await root()
     ok(bp.data.theme === 'blueprint' && bp.data.mode === 'dark' && !/--(accent|pane|gi|lq|g|edge)\b(?!-level)/.test(bp.style), `Blueprint keeps another theme's values: ${JSON.stringify(bp)}`)
     ok(await p.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(10, 10, 10)', 'dark ground')
-    await p.click('.bp-side >> text=Settings')
+    await openSettings(p)
     await p.click('.bp-dialog .seg >> text=Light')
     ok((await root()).data.mode === 'light', 'light mode')
     await p.click('.pop-nav >> text=Claude usage'); await p.waitForTimeout(400) // Appearance's own fields are still fading out
@@ -115,7 +116,7 @@ async function behaviour() {
     ok(await settingsOpen() && await pct.inputValue() === was, 'Esc in a field drops the draft and keeps Settings open')
     await p.keyboard.press('Escape'); await p.waitForTimeout(400)
     ok(!await settingsOpen() && !await p.locator('.bp-dialog-in').count(), 'Esc closes Settings')
-    ok(await p.evaluate(() => document.activeElement?.textContent) === 'Settings', 'focus returns to the Settings button')
+    ok(await p.evaluate(() => document.activeElement?.className) === 'bp-item bp-me', 'focus returns to your name')
     await p.keyboard.press('Shift+Tab')
     ok(await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'keyboard focus is outlined')
     const mail = p.locator('.em[title], .em [title]').first(), title = await mail.getAttribute('title'), el = await mail.elementHandle()
@@ -125,7 +126,7 @@ async function behaviour() {
     ok(await el.getAttribute('title') === title && !await p.locator('.bp-tip').count(), 'tooltip goes and the title comes back')
     await p.reload({ waitUntil: 'networkidle' })
     ok((await root()).data.mode === 'light', 'mode is remembered')
-    await p.click('.bp-side >> text=Settings'); await pick('Atrium')
+    await openSettings(p); await pick('Atrium')
     const after = await root()
     ok(JSON.stringify(after) === JSON.stringify(before), `Atrium differs after a visit to Blueprint: ${JSON.stringify([before, after])}`)
     await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })))
@@ -139,10 +140,10 @@ async function behaviour() {
       await p.emulateMedia({ contrast: null })
     }
     // The sidebar: greeting first, the name last. One highlight slides between its items and stands exactly on the one under the mouse.
-    ok(await p.evaluate(() => { const y = s => document.querySelector(`.bp-side ${s}`).getBoundingClientRect().top; return y('.greeting') < y('.bp-nav') && y('.bp-nav') < y('[aria-label="Settings"]') && y('[aria-label="Settings"]') < y('.bp-brand') }), 'greeting, pages, Settings, name')
+    ok(await p.evaluate(() => { const y = s => document.querySelector(`.bp-side ${s}`).getBoundingClientRect().top; return y('.greeting') < y('.bp-nav') && y('.bp-nav') < y('.bp-brand') }), 'greeting, pages, name')
     const at = s => p.locator(s).evaluate(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] }), off = async s => { const [a, b] = [await at('.bp-side > .bp-hl.in'), await at(s)]; return Math.max(...a.map((n, i) => Math.abs(n - b[i]))) }
     await p.hover('.bp-side [aria-label="Emails"]'); await p.waitForTimeout(300); ok(await off('.bp-side [aria-label="Emails"]') < 1, 'the highlight is on the item')
-    await p.hover('.bp-side [aria-label="Settings"]'); await p.waitForTimeout(300); ok(await off('.bp-side [aria-label="Settings"]') < 1 && await p.locator('.bp-side > .bp-hl').count() === 1, 'and slides to the next')
+    await p.hover('.bp-side .bp-me'); await p.waitForTimeout(300); ok(await off('.bp-side .bp-me') < 1 && await p.locator('.bp-side > .bp-hl').count() === 1, 'and slides to the next')
     await p.hover('.cal-title'); await p.waitForTimeout(250); ok(await p.locator('.bp-side > .bp-hl').evaluate(e => getComputedStyle(e).opacity) === '0', 'and goes when the mouse leaves')
     // Handles: the agenda's order is the plan's; exams and mail keep yours.
     for (const [row, text] of [['.agenda-panel li.dr', '.tx'], ['.exams li.dr', '.t1'], ['.em-list li.dr', '.em-from']]) {
@@ -154,7 +155,7 @@ async function behaviour() {
     // Delete with Settings open must not reach the event selected behind it.
     const ev = p.locator('.wev.evt:visible').first(), count = () => p.locator('.wev.evt').count(), had = await count()
     await ev.focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Escape')
-    await p.locator('.bp-side button[aria-label="Settings"]').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
+    await p.locator('.bp-me').focus(); await p.keyboard.press('Enter'); await p.locator('.bp-profile .cm-item').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
     ok(await count() === had, 'Delete in Settings leaves events alone')
     await pick('Liquid')
     const back = await root(); ok(JSON.stringify(back) === JSON.stringify(liquid), `Liquid differs after a visit to Blueprint: ${JSON.stringify([liquid, back])}`)
@@ -223,7 +224,7 @@ async function panes(only) {
     const mails = p.getByRole('separator', { name: 'Resize email highlights and Claude usage' }), mb = await mails.boundingBox()
     await p.mouse.dblclick(mb.x + 20, mb.y + 4); await p.waitForTimeout(150); now = await sizes()
     ok(['emails', 'usage', 'agenda'].every(c => Math.abs(now[c][1] - first[c][1]) <= 2) && Math.abs(now.exams[1] - first.exams[1]) > 10, 'double-click resets that column only')
-    await p.click('.bp-side >> text=Settings'); await p.getByRole('button', { name: 'Reset', exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+    await openSettings(p); await p.getByRole('button', { name: 'Reset', exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300)
     ok(near(await sizes(), first), 'Reset in Settings puts everything back')
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300)
     ok(!await p.locator('.splitter:visible').count() && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no lines to drag on a phone, nothing sideways')
@@ -232,7 +233,7 @@ async function panes(only) {
     const cal = (await sizes()).calendar[0]; await p.getByRole('button', { name: 'Collapse sidebar' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(300)
     ok((await sizes()).calendar[0] > cal + 30 && await p.evaluate(() => document.activeElement.ariaLabel) === 'Expand sidebar', 'nav folds, calendar grows, focus stays'); await fits('nav folded'); await p.screenshot({ path: path.join(out, 'nav-folded.png') })
     await p.reload({ waitUntil: 'networkidle' }); await p.getByRole('button', { name: 'Planner', exact: true }).click(); ok(await p.locator('.planner-pg').count() === 1, 'still folded after a reload, and its icons work'); await p.screenshot({ path: path.join(out, 'nav-folded-planner.png') })
-    await p.setViewportSize({ width: 390, height: 844 }); ok(await p.locator('.bp-side .bp-name:visible').count() === 5 && !await p.locator('.bp-fold:visible').count(), 'a phone keeps the names')
+    await p.setViewportSize({ width: 390, height: 844 }); ok(await p.locator('.bp-side .bp-name:visible').count() === 4 && !await p.locator('.bp-fold:visible').count(), 'a phone keeps the names')
     await p.setViewportSize({ width: 900, height: 1100 }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(out, 'nav-folded-tablet.png') }); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'tablet fits')
     await p.setViewportSize({ width: 1707, height: 903 }); await p.getByRole('button', { name: 'Expand sidebar' }).click(); await p.getByRole('button', { name: 'Home', exact: true }).click(); ok(Math.abs((await sizes()).calendar[0] - cal) <= 2, 'and opens again')
     // After Next and Previous the calendar must measure the columns that are there now.
@@ -258,7 +259,7 @@ async function accents() {
     await p.addInitScript(() => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })) })
     await p.goto(base, { waitUntil: 'networkidle' })
     for (const mode of ['Dark', 'Light']) for (const name of ['Orange', 'Blue', 'Deep crimson', 'Black or gray']) {
-      await p.click('.bp-side >> text=Settings'); await p.click(`.bp-dialog .seg >> text=${mode}`); await p.getByRole('button', { name, exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
+      await openSettings(p); await p.click(`.bp-dialog .seg >> text=${mode}`); await p.getByRole('button', { name, exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
       const r = await p.evaluate(() => {
         const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim(), g = new OffscreenCanvas(1, 1).getContext('2d', { colorSpace: 'display-p3' }), rgb = c => { g.fillStyle = '#000'; g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3) } // colours are display-P3
         const lum = c => c.map(x => x / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((a, x, i) => a + x * [0.229, 0.6917, 0.0793][i], 0)
@@ -309,7 +310,7 @@ async function lift() {
     await p.waitForFunction(() => !document.querySelector('.landing'), null, { timeout: 2500 }).catch(() => {}) // under load the landing takes longer
     await p.screenshot({ path: path.join(out, 'lift-moved.png') })
     await p.reload({ waitUntil: 'networkidle' }); ok((await where()).startsWith('calendar,assignments'), 'remembered')
-    await p.click('.bp-side >> text=Settings'); await p.getByRole('button', { name: 'Reset pane places' }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await where() === FIRST, 'reset in Settings')
+    await openSettings(p); await p.getByRole('button', { name: 'Reset pane places' }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await where() === FIRST, 'reset in Settings')
     // Keyboard: the focus stays on the grip, Escape puts it back.
     await grip('exams').focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowDown'); ok(await where() === 'assignments,todo|calendar,exams|emails,usage,agenda', `arrows: ${await where()}`)
     ok(await p.evaluate(() => document.activeElement.ariaLabel) === 'Move exams' && /column 2 of 3, 2 of 2/.test(await p.locator('.pn-said').textContent()), 'focus stays, and it is said'); await p.screenshot({ path: path.join(out, 'lift-keyboard.png') })

@@ -10,7 +10,7 @@ mkdirSync(out, { recursive: true })
 const SIZES = { 1440: [1440, 810], 1920: [1920, 1080], 2560: [2560, 1440], phone: [390, 844] }
 const THEMES = { atrium: { theme: 'atrium' }, liquid: { theme: 'liquid' }, 'blueprint-dark': { theme: 'blueprint' }, 'blueprint-light': { theme: 'blueprint', themes: { blueprint: { mode: 'light' } } } }
 const view = n => p => p.locator(`.cal-ctl button[aria-label="${n}"]`).click({ force: true })
-const STATES = { home: null, month: view('Month'), day: view('Day'), settings: p => p.locator('button:text-is("Settings"), button[aria-label="Settings"]').first().click({ force: true }), event: p => p.locator('.wev.evt').first().evaluate(e => e.click()), busy: null }
+const STATES = { home: null, month: view('Month'), day: view('Day'), settings: async p => { const me = p.locator('.bp-me'); if (await me.count()) { await me.click(); await p.waitForTimeout(250); await p.click('.bp-profile >> text=All settings') } else await p.locator('button:text-is("Settings"), button[aria-label="Settings"]').first().click({ force: true }) }, event: p => p.locator('.wev.evt').first().evaluate(e => e.click()), busy: null }
 const jobs = []
 const servers = await Promise.all(builds.map(async b => {
   const [name, dir] = b.split('='), s = await preview({ root: path.dirname(dir), build: { outDir: path.resolve(dir) }, preview: { port: 0, host: '127.0.0.1' } })

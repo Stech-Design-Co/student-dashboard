@@ -1,11 +1,11 @@
 // Blueprint's agenda, renaming, the calendars list and the profile, with a real mouse and keyboard.
-// npm run agenda:check [built folder]   (default: builds the app first)
+// npm run agenda:check [built folder] [one part]   (default: builds the app first, and runs them all)
 import { chromium } from 'playwright-core'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, preview } from 'vite'
 
-const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dist = process.argv[2]
+const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dist = process.argv[2], only = process.argv[3]
 if (!dist) await build({ root: web, logLevel: 'error' })
 const server = await preview({ root: web, build: { outDir: path.resolve(web, dist ?? 'dist') }, preview: { port: 0, host: '127.0.0.1' } })
 const browser = await chromium.launch({ channel: 'msedge' })
@@ -63,19 +63,21 @@ const CHECKS = {
     const evts = () => p.locator('.wev.evt').count(), n = await evts(); await p.locator('#bp-calendars .cm-row').first().click(); await p.waitForTimeout(400); ok(await evts() < n, 'hides a calendar')
     await p.keyboard.press('Escape'); await p.locator('#bp-calendars').waitFor({ state: 'hidden', timeout: 2000 }).catch(() => ok(false, 'Esc closes it'))
     await p.click('.bp-me'); await p.waitForTimeout(400); await p.fill('.bp-profile .gi', 'Alex'); await p.keyboard.press('Enter'); ok((await p.locator('.bp-me').textContent()).includes('Alex'), 'name changed')
-    await p.click('.bp-profile >> text=Light'); ok(await p.evaluate(() => document.documentElement.dataset.mode === 'light'), 'light')
+    ok(await p.locator('.bp-side >> text=Settings').count() === 1 && await p.locator('.bp-profile .dotbtn').count() === 0, 'one way into Settings, no colours here'); await p.click('.bp-profile >> text=Light'); ok(await p.evaluate(() => document.documentElement.dataset.mode === 'light'), 'light')
     await p.click('.bp-profile >> text=All settings'); await p.waitForTimeout(400); ok(await p.locator('.bp-dialog').isVisible() && !await p.locator('.bp-profile').isVisible(), 'opens settings, closes itself')
+    await p.click('.pop-nav >> text=Profile'); await p.waitForTimeout(400); await p.locator('.bp-dialog').getByLabel('Name').fill('Sam'); await p.keyboard.press('Enter'); ok((await p.locator('.bp-me').textContent()).includes('Sam'), 'name changed in Settings'); await p.locator('.bp-dialog').getByLabel('Name').fill('Alex'); await p.keyboard.press('Enter')
+    await p.click('.pop-nav >> text=Connected services'); await p.locator('.pop-body >> text=Pending changes').waitFor(); ok((await p.locator('.pop-body').innerText()).match(/Sample data/g)?.length === 4, `services: ${await p.locator('.pop-body').innerText()}`)
     ok(await p.locator('.bp-dialog .theme-chip').count() === 0, 'no themes to choose')
     await p.reload({ waitUntil: 'networkidle' }); ok((await p.locator('.bp-me').textContent()).includes('Alex'), 'name kept')
     await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'atrium' }))); await p.reload({ waitUntil: 'networkidle' }); ok(await p.locator('.bp').count() === 1, 'whoever was on Atrium gets Blueprint')
   },
   async backdrop(p, ok) {
     await p.click('.bp-nav >> text=Emails'); await p.waitForTimeout(700)
-    const pic = () => p.locator('.drift').evaluateAll(l => l.map(c => c.toDataURL()).join()), set = async (label, v) => { await p.click('.bp-side >> text=Settings'); await p.getByLabel(`${label} of the moving characters percent`).fill(v); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await p.waitForTimeout(500) }
+    const pic = () => p.locator('.drift').evaluateAll(l => l.map(c => c.toDataURL()).join()), set = async (label, v) => { await settings(p); await p.getByLabel(`${label} of the moving characters percent`).fill(v); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await p.waitForTimeout(500) }
     ok(await p.locator('.drift').count() === 3 && await p.locator('.drift').evaluateAll(l => l.every(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean))), 'three windows with something in them')
     const a = await pic(); await p.waitForTimeout(400); ok(await pic() !== a, 'moves')
     await set('Speed', '0'); const b = await pic(); await p.waitForTimeout(400); ok(await pic() === b, 'speed 0 stands still')
-    await p.click('.bp-side >> text=Settings'); await p.click('.bp-dialog >> text=Clouds'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(await pic() !== b, 'clouds are drawn, also while it stands still')
+    await settings(p); await p.click('.bp-dialog >> text=Clouds'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(await pic() !== b, 'clouds are drawn, also while it stands still')
     await set('Speed', '300'); await set('Strength', '150')
     await p.reload({ waitUntil: 'networkidle' }); const s = await p.evaluate(() => JSON.parse(localStorage.getItem('sd.ui.v2')).themes.blueprint); ok(s.art === 'clouds' && s.speed === 300 && s.texture === 150, `remembered: ${JSON.stringify(s)}`)
     await p.emulateMedia({ reducedMotion: 'reduce' }); await p.waitForTimeout(300); const c = await pic(); await p.waitForTimeout(400); ok(await pic() === c, 'less motion asked for: stands still')
@@ -86,15 +88,15 @@ const CHECKS = {
     const at = () => p.evaluate(() => ({ icons: [...document.querySelectorAll('.bp-side .bp-ic svg')].map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2) }), nav: document.querySelector('.bp-nav').getBoundingClientRect().top, seen: +getComputedStyle(document.querySelector('.bp-name')).opacity }))
     const near = (a, b) => Math.abs(a - b) < 0.15, sized = async w => { await p.waitForTimeout(350); const got = await wide(); ok(near(got, w), `is ${got.toFixed(2)}rem, should be ${w}`) }
     const hold = async () => { const b = await edge.boundingBox(); await p.mouse.move(b.x + b.width / 2, 400); await p.mouse.down(); return b.x + b.width / 2 }
-    await sized(20); const first = await at()
+    await sized(17); await edge.focus(); for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight'); await sized(19.5); const first = await at()
     // All the way in, step by step: icons stay, and neither the pages nor the names jump.
     let x = await hold(), last = first
-    for (let w = 20; w >= 6; w -= 0.25) {
-      await p.mouse.move(x + (w - 20) * rem, 400); const now = await at()
+    for (let w = 19.5; w >= 6; w -= 0.25) {
+      await p.mouse.move(x + (w - 19.5) * rem, 400); const now = await at()
       ok(now.icons.every((v, i) => Math.abs(v - first.icons[i]) <= 1), `icons moved at ${w}rem: ${now.icons}`); ok(Math.abs(now.nav - last.nav) < 0.8 * rem, `pages jump ${now.nav - last.nav}px at ${w}rem`); ok(Math.abs(now.seen - last.seen) < 0.12, `names jump at ${w}rem`)
       last = now
     }
-    ok(last.seen === 0, 'no names left'); await p.mouse.up(); await sized(6.2); ok(await saved() === 'false 20', `folds, and keeps its width: ${await saved()}`)
+    ok(last.seen === 0, 'no names left'); await p.mouse.up(); await sized(6.2); ok(await saved() === 'false 19.5', `folds, and keeps its width: ${await saved()}`)
     await p.getByRole('button', { name: 'Planner', exact: true }).hover(); await p.waitForTimeout(600); ok(await p.locator('.bp-tip').textContent() === 'Planner', 'name on hover')
     x = await hold(); await p.mouse.move(x + 9 * rem, 400, { steps: 6 }); ok((await at()).seen === 1 && await p.locator('.bp-name').first().isVisible(), 'names come back while pulling it out'); await p.mouse.up(); await sized(15.2)
     x = await hold(); await p.mouse.move(x - 3 * rem, 400, { steps: 4 }); await p.mouse.up(); await sized(14)
@@ -102,39 +104,41 @@ const CHECKS = {
     await p.reload({ waitUntil: 'networkidle' }); await sized(14); ok(await saved() === 'true 14', 'remembered')
     const late = await p.evaluate(() => { document.querySelector('.bp-fold').click(); return new Promise(r => requestAnimationFrame(() => { const s = getComputedStyle(document.querySelector('.shut .bp-name')); r(`${s.transitionProperty} ${s.transitionDelay}`) })) }); ok(late === 'visibility 0.18s', `names are hidden only once they have faded: ${late}`); await sized(6.2); ok(!await p.locator('.bp-name').first().isVisible(), 'and are gone after'); await p.getByRole('button', { name: 'Expand sidebar' }).click(); await sized(14)
     await edge.focus(); await p.keyboard.press('ArrowRight'); await sized(15); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await sized(6.2); ok(await edge.getAttribute('aria-valuetext') === 'Icons only', 'says icons only')
-    await p.keyboard.press('ArrowRight'); await sized(14); const b = await edge.boundingBox(); await p.mouse.dblclick(b.x + 4, 400); await sized(20)
+    await p.keyboard.press('ArrowRight'); await sized(14); const b = await edge.boundingBox(); await p.mouse.dblclick(b.x + 4, 400); await sized(17)
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sideways')
-    await p.setViewportSize({ width: 900, height: 1100 }); ok(!await edge.isVisible(), 'no edge on a tablet'); await p.setViewportSize({ width: 390, height: 844 }); ok(!await edge.isVisible() && await p.locator('.bp-name:visible').count() === 5, 'nor on a phone')
-    for (const bad of ['"x"', '3', '900', 'null']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{"navWidth":${v}}}}`), bad); await p.setViewportSize({ width: 1707, height: 903 }); await p.reload({ waitUntil: 'networkidle' }); await sized(20) }
+    await p.setViewportSize({ width: 900, height: 1100 }); ok(!await edge.isVisible(), 'no edge on a tablet'); await p.setViewportSize({ width: 390, height: 844 }); ok(!await edge.isVisible() && await p.locator('.bp-name:visible').count() === 4, 'nor on a phone')
+    for (const bad of ['"x"', '3', '900', '20', 'null']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{"navWidth":${v}}}}`), bad); await p.setViewportSize({ width: 1707, height: 903 }); await p.reload({ waitUntil: 'networkidle' }); await sized(17) }
   },
   async accent(p, ok) {
     const root = () => p.evaluate(() => { const r = document.documentElement, s = getComputedStyle(r); return { accent: s.getPropertyValue('--accent').trim(), id: r.dataset.accent } }), saved = () => p.evaluate(() => { const b = JSON.parse(localStorage.getItem('sd.ui.v2') ?? '{}').themes?.blueprint; return `${b?.accent} ${b?.recentAccents}` })
     const box = p.locator('.bp-dialog'), dot = box.getByRole('button', { name: 'Your own color' }), ap = box.locator('.ap'), hex = ap.getByLabel('Hex color'), sq = ap.locator('.ap-sq'), recent = box.locator('.bp-recent button')
-    const shown = () => ap.isVisible(), focus = () => p.evaluate(() => document.activeElement.ariaLabel), type = async c => { await hex.fill(c); await p.waitForTimeout(40) }, own = async c => { await dot.click(); await type(c); await hex.press('Enter'); await p.waitForTimeout(60) }
-    await p.click('.bp-side >> text=Settings'); await p.waitForTimeout(300)
-    await dot.click(); ok(await shown() && await focus() === 'Saturation and brightness' && (await root()).id === 'orange' && /^#f/.test(await hex.inputValue()), `opens on the accent there is, and changes nothing: ${await hex.inputValue()} ${await focus()}`)
+    const pick = async () => { await dot.click(); await p.locator('.bp-pick:popover-open .ap').waitFor(); await p.waitForTimeout(60) }, shown = () => p.locator('.bp-pick:popover-open').isVisible(), focus = () => p.evaluate(() => document.activeElement.ariaLabel), type = async c => { await hex.fill(c); await p.waitForTimeout(40) }, own = async c => { await pick(); await type(c); await hex.press('Enter'); await p.waitForTimeout(60) }
+    await settings(p); await p.waitForTimeout(300)
+    await pick(); ok(await shown() && await focus() === 'Saturation and brightness' && (await root()).id === 'orange' && /^#f/.test(await hex.inputValue()), `opens on the accent there is, and changes nothing: ${await hex.inputValue()} ${await focus()}`)
     // By mouse: the page follows, and letting go outside is fine.
     let b = await sq.boundingBox(); await p.mouse.move(b.x + 10, b.y + 10); await p.mouse.down(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 }); const mid = await root(); await p.mouse.move(b.x + b.width + 200, b.y - 200, { steps: 5 }); await p.mouse.up()
     ok(mid.id === 'custom' && await ap.locator('.ap-thumb').getAttribute('aria-valuetext') === 'Saturation 100%, brightness 100%' && (await saved()).endsWith(' ') && await shown(), `square: ${JSON.stringify(mid)} ${await saved()}`)
     b = await ap.getByLabel('Hue').boundingBox(); await p.mouse.click(b.x + b.width / 3, b.y + b.height / 2); const [r, g] = (await hex.inputValue()).match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)); ok(g === 255 && r < 40, `hue: ${await hex.inputValue()}`)
     await p.keyboard.press('Escape'); await p.waitForTimeout(80); ok((await root()).id === 'orange' && !await shown() && await box.isVisible() && await focus() === 'Your own color' && await saved() === 'orange ', `Esc: the old accent, nothing remembered, Settings still open: ${await saved()}`)
+    // Esc is the picker's wherever the focus is: after a click on its edge, and on the dot itself.
+    for (const away of [async () => { const e = await p.locator('#bp-pick').boundingBox(); await p.mouse.click(e.x + 3, e.y + e.height / 2) }, () => dot.focus()]) { await pick(); await type('#0f766e'); await away(); await p.keyboard.press('Escape'); await p.waitForTimeout(80); ok(await box.isVisible() && !await shown() && await saved() === 'orange ', `Esc from outside its controls: ${await saved()}`) }
+    await dot.focus()
     // By keyboard alone.
-    await p.keyboard.press('Enter'); const was = await hex.inputValue(); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Shift+ArrowDown'); const now = await hex.inputValue(); ok(now !== was && (await root()).id === 'custom', 'arrow keys on the square')
+    await p.keyboard.press('Enter'); await p.waitForTimeout(250); const was = await hex.inputValue(); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Shift+ArrowDown'); const now = await hex.inputValue(); ok(now !== was && (await root()).id === 'custom', 'arrow keys on the square')
     await p.keyboard.press('Tab'); await p.keyboard.press('ArrowRight'); ok(await focus() === 'Hue' && await hex.inputValue() !== now, 'arrow keys on the hue')
     await p.keyboard.press('Tab'); await p.keyboard.type('22C55E'); await p.waitForTimeout(40); ok((await root()).accent === '#22c55e' && await saved() === '#22c55e ', `typed: ${await saved()}`)
     await p.keyboard.press('Enter'); await p.waitForTimeout(80); ok(!await shown() && await saved() === '#22c55e #22c55e' && await focus() === 'Your own color', `Enter keeps it: ${await saved()}`)
-    await dot.click(); await type('nope'); await hex.press('Enter'); ok(await shown() && (await root()).accent === '#22c55e', 'nonsense changes nothing'); await ap.getByRole('button', { name: 'Done' }).click(); ok(!await shown() && await saved() === '#22c55e #22c55e', 'Done without a change')
+    await pick(); await type('nope'); await hex.press('Enter'); ok(await shown() && (await root()).accent === '#22c55e', 'nonsense changes nothing'); await ap.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(80); ok(!await shown() && await saved() === '#22c55e #22c55e', 'Done without a change')
     for (const c of ['#7dd3fc', '#e11d48', '#22c55e', '#fde047', '#a5f', '#334155']) await own(c)
     ok(await saved() === '#334155 #334155,#aa55ff,#fde047,#22c55e,#e11d48', `newest first, five, no repeats: ${await saved()}`)
     await recent.nth(2).click(); ok(await saved() === '#fde047 #334155,#aa55ff,#fde047,#22c55e,#e11d48' && await recent.nth(2).getAttribute('aria-pressed') === 'true', 'one click brings one back, and the row stays as it is')
-    await dot.click(); await type('#010203'); await box.getByRole('button', { name: 'Blue', exact: true }).click(); ok((await root()).id === 'blue' && (await root()).accent.includes('display-p3') && !await shown() && !(await saved()).includes('#010203'), 'one of the four: picker shut, the try forgotten')
-    // Settings or the profile closed first: remembered too.
-    await dot.click(); await type('#0f766e'); await box.getByRole('button', { name: 'Close' }).click(); await p.waitForTimeout(500); ok((await saved()).startsWith('#0f766e #0f766e,'), 'Settings closed first')
-    await p.click('.bp-me'); await p.waitForTimeout(400); const me = p.locator('.bp-profile'); await me.getByRole('button', { name: 'Your own color' }).click(); await me.getByLabel('Hex color').fill('#123456'); await p.waitForTimeout(300)
-    ok(await me.evaluate(m => { const b = m.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && [...m.querySelectorAll('.dotbtn, .ap-sq, .ap-hue, .ap-hex, .ap .gb')].every(e => { const r = e.getBoundingClientRect(); return r.left >= b.left + 6 && r.right <= b.right - 6 }) }), 'fits the profile')
-    await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok(await me.isVisible() && (await saved()).startsWith('#0f766e '), 'Esc there: only the picker goes'); await me.getByRole('button', { name: 'Your own color' }).click(); await me.getByLabel('Hex color').fill('#123456'); await p.mouse.click(900, 20); await p.waitForTimeout(400)
-    ok(!await me.isVisible() && (await saved()).startsWith('#123456 #123456,#0f766e,'), `profile closed first: ${await saved()}`)
-    await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'custom' && await me.locator('.bp-recent button').count() === 5, 'there after a reload')
+    await pick(); await type('#010203'); await box.getByRole('button', { name: 'Blue', exact: true }).click(); ok((await root()).id === 'blue' && (await root()).accent.includes('display-p3') && !await shown() && !(await saved()).includes('#010203'), 'one of the four: picker shut, the try forgotten')
+    // It pops out beside the dot, over Settings, whole on the screen; a click elsewhere keeps the colour and leaves Settings open.
+    await pick(); await type('#0f766e'); await p.waitForTimeout(300); const at = await p.evaluate(() => { const r = e => { const b = document.querySelector(e).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom } }; return { pop: r('.bp-pick'), dot: r('.dotpick'), scroll: document.querySelector('.pop-body').scrollTop, w: innerWidth, h: innerHeight } })
+    ok(at.pop.l >= 0 && at.pop.t >= 0 && at.pop.r <= at.w && at.pop.b <= at.h && at.pop.t - at.dot.b >= 0 && at.pop.t - at.dot.b < 12 && at.scroll === 0, `pops out under the dot: ${JSON.stringify(at)}`)
+    await p.mouse.click(20, 500); await p.waitForTimeout(400); ok(!await shown() && await box.isVisible() && (await saved()).startsWith('#0f766e #0f766e,'), `a click outside: ${await saved()}`)
+    await pick(); await dot.click(); await p.waitForTimeout(200); ok(!await shown(), 'the dot closes it again'); await pick(); await type('#123456'); await box.getByRole('button', { name: 'Close' }).click(); await p.waitForTimeout(500); ok(!await box.isVisible() && (await saved()).startsWith('#123456 #123456,#0f766e,'), `Settings closed first: ${await saved()}`)
+    await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'custom' && (await saved()).split(',').length === 5, 'there after a reload')
     for (const bad of ['"accent":"#12"', '"accent":7,"recentAccents":"x"', '"accent":"url(x)","recentAccents":[1,null,"#zzzzzz"]']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{${v}}}}`), bad); await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'orange' && await p.locator('.bp-recent').count() === 0, `damaged: ${bad}`) }
   },
   /** What a reload paints before the app has run: the saved theme's plain ground, never Atrium's backdrop. */
@@ -155,13 +159,14 @@ const CHECKS = {
     const r = await p.locator('.todo .tr').first().boundingBox(), h = await p.locator('.bp-hl.in').boundingBox(); ok(Math.abs(h.y - r.y) < 2, `after a tick: ${JSON.stringify([r, h])}`)
   },
 }
+const settings = async p => { await p.click('.bp-me'); await p.waitForTimeout(250) /* it moves while it fades in */; await p.click('.bp-profile >> text=All settings') }
 const names = p => p.locator('.ag .tx').allTextContents()
 let failed = 0
-await Promise.all(Object.entries(CHECKS).map(async ([name, run]) => {
+await Promise.all(Object.entries(CHECKS).filter(([name]) => !only || name === only).map(async ([name, run]) => {
   const p = await (await browser.newContext({ viewport: { width: 1707, height: 903 } })).newPage(), wrong = []; p.setDefaultTimeout(8000)
   p.on('pageerror', e => wrong.push(e.message)); await p.clock.install({ time: new Date('2026-11-04T10:30:00') })
   await p.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' }); await p.waitForTimeout(600)
-  try { await run(p, (is, what) => { if (!is) wrong.push(what) }) } catch (e) { wrong.push(e.message.split('\n').slice(0, 3).join(' ')) }
+  try { await run(p, (is, what) => { if (!is) wrong.push(what) }) } catch (e) { wrong.push(`${e.message.split('\n').slice(0, 3).join(' ')} at line ${e.stack.match(/agenda-check\.mjs:(\d+)/g)?.map(x => x.split(':')[1])}`) }
   console.log(wrong.length ? `FAIL ${name}: ${wrong.join(' | ')}` : `ok   ${name}`); if (wrong.length) failed++
 }))
 await browser.close(); await server.close()

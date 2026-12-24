@@ -1,10 +1,10 @@
 /** The sidebar's width in rem. Icons only is one width; with names it goes from NAV_MIN to NAV_MAX. */
-export const NAV_ICONS = 6.2, NAV_MIN = 14, NAV_MAX = 20
+export const NAV_ICONS = 6.2, NAV_MIN = 14, NAV_MAX = 19.5 /* under 20, the first default: saved everywhere, it now counts as no choice */, NAV_DEFAULT = 17
 /** Let go narrower than this and it settles on icons only. */
 const FOLD = 10
 
 export interface Nav { navOpen: boolean; navWidth: number }
-export const validNavWidth = (v: unknown): number => (typeof v === 'number' && v >= NAV_MIN && v <= NAV_MAX ? v : NAV_MAX)
+export const validNavWidth = (v: unknown): number => (typeof v === 'number' && v >= NAV_MIN && v <= NAV_MAX ? v : NAV_DEFAULT)
 export const shownWidth = ({ navOpen, navWidth }: Nav): number => (navOpen ? navWidth : NAV_ICONS)
 /** Where it comes to rest when let go at w. Folding keeps the width it had, for when it opens again. */
 export const settle = (w: number, was: Nav): Nav =>

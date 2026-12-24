@@ -67,7 +67,7 @@ html[data-theme="blueprint"] {
   .bp {
     --l: linear-gradient(var(--line), var(--line)) no-repeat;
     /* The sidebar's width as a bare number of rem, set by BlueprintNavEdge.tsx. --show: how much of the names is there; --wrap: how much room a greeting on two lines needs. */
-    --w: var(--nav); --side: calc(var(--w) * 1rem); --show: clamp(0, (var(--w) - 8) / 5, 1); --wrap: clamp(0, (20 - var(--w)) / 1.4, 1); transition: --nav 0.18s var(--glide);
+    --w: var(--nav); --side: calc(var(--w) * 1rem); --show: clamp(0, (var(--w) - 8) / 5, 1); --wrap: clamp(0, (19.5 - var(--w)) / 0.9, 1); transition: --nav 0.18s var(--glide);
     position: relative; height: 100dvh; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); gap: 1px; padding: calc(var(--gutter) + 1px);
     background: var(--l) 0 var(--gutter) / 100% 1px, var(--l) 0 calc(100% - var(--gutter)) / 100% 1px,
       var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(var(--gutter) + 1px + var(--side)) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%;
@@ -245,7 +245,7 @@ html[data-theme="blueprint"] {
   .assignments .list-scroll > ul:empty::before { content: 'No open assignments'; }
   .exams .list-scroll > ul:empty::before { content: 'No upcoming exams'; }
   .todo .list-scroll > ul:empty::before { content: 'Nothing to do'; }
-  .add { padding-top: 0.8rem; .fields { gap: 0.6rem; } .gi, .gb.ic { min-height: 0; height: round(3.8rem, 1px); } .gb.ic { flex: none; min-width: 0; width: round(3.8rem, 1px); } }
+  .add { padding-top: 0.8rem; .fields { gap: 1.2rem; } .gi, .gb.ic { min-height: 0; height: round(3.8rem, 1px); } .gb.ic { flex: none; min-width: 0; width: round(3.8rem, 1px); } }
   .add label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
   /* Email: sender and time, then the subject, then why it was picked. */
@@ -380,8 +380,8 @@ html[data-theme="blueprint"] {
   @starting-style { .bp-menu:popover-open { opacity: 0; transform: translateY(-0.5rem); } }
   .bp-menu .h { margin: 0; padding: 0.6rem 1rem; }
   .bp-menu .cm-sep { margin: 0.6rem -0.8rem; }
-  .bp-menu .cm-row { height: 3.6rem; padding: 0 1rem; border-radius: var(--radius-control); }
-  .bp-menu .cm-item { display: flex; align-items: center; gap: 1rem; height: 3.6rem; padding: 0 1rem; border-radius: var(--radius-control); }
+  .bp-menu .cm-row { height: 3.6rem; padding: 0 1rem; border-radius: calc((1.74rem - 0.8rem) * var(--rk)); } /* the menu's corner less its padding: the two curves run side by side */
+  .bp-menu .cm-item { display: flex; align-items: center; gap: 1rem; height: 3.6rem; padding: 0 1rem; border-radius: calc((1.74rem - 0.8rem) * var(--rk)); }
   #bp-calendars { position-area: bottom span-left; width: 22rem; }
   .calsel .cm-btn { width: 100%; height: 100%; border: 0; border-radius: 0; }
   .calsel .cm-btn:hover, .calsel:has(:popover-open) .cm-btn { background: var(--glass-2); }
@@ -389,16 +389,17 @@ html[data-theme="blueprint"] {
   /* The profile at the foot of the sidebar. */
   .bp-me { justify-content: space-between; .bp-brand { display: flex; min-width: 0; margin: 0; padding: 0; gap: 0.7ch; > span { min-width: 1ch; overflow: hidden; text-overflow: ellipsis; } i { font-style: normal; } } svg { flex: none; color: var(--text-dim); transition: rotate 0.2s var(--glide); } }
   .bp-foot:has(.bp-profile:popover-open) .bp-me { background: var(--glass-2); svg { rotate: 180deg; } }
-  .bp-profile { position-area: top span-right; width: 28rem; transform: translateY(0.5rem); .h { padding: 0; } }
+  .bp-profile { position-area: top span-right; position-try-fallbacks: flip-block; /* on a phone there is no room above */ width: 28rem; transform: translateY(0.5rem); .h { padding: 0; } }
   @starting-style { .bp-profile:popover-open { transform: translateY(0.5rem); } }
   .bp-name-in { display: grid; gap: 0.6rem; padding: 0.8rem 1rem 1.2rem; .gi { width: 100%; box-sizing: border-box; min-height: 3.6rem; } }
   .bp-look { padding: 0.4rem 1rem 1rem; margin: 0 -0.8rem 0.8rem; border-top: 1px solid var(--line); padding-inline: 1.8rem; border-bottom: 1px solid var(--line); .srow { border: 0; } }
 
-  /* A colour of your own (AccentPicker.tsx): a ruled square, a hue strip and the hex in brackets, under the dots. */
+  /* A colour of your own (AccentPicker.tsx): a square, a hue strip and the hex in brackets, popping out beside the rainbow dot. */
   .dotpick .dot { background: conic-gradient(from 90deg, #f43f5e, #eab308, #22c55e, #06b6d4, #6366f1, #d946ef, #f43f5e); }
-  .dotbtn.dotpick[aria-expanded="true"] { border-color: var(--frost-line); background: var(--glass-2); }
-  .ap { display: grid; gap: 1.2rem; margin-top: 1rem; padding: 1.2rem 0 0.4rem; border-top: 1px solid var(--frost-line); scroll-margin: 1rem; }
-  .ap-sq { position: relative; height: 13rem; border-radius: calc(0.8rem * var(--rk)); background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--hue); box-shadow: inset 0 0 0 1px var(--frost-line); cursor: crosshair; touch-action: none; }
+  .dots:has(~ .bp-pick:popover-open) .dotpick { border-color: var(--frost-line); background: var(--glass-2); }
+  .bp-pick { position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; width: 28rem; padding: 1rem; }
+  .ap { display: grid; gap: 1.2rem; }
+  .ap-sq { position: relative; height: 15rem; border-radius: calc((1.74rem - 1rem) * var(--rk)); background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--hue); box-shadow: inset 0 0 0 1px var(--frost-line); cursor: crosshair; touch-action: none; }
   .ap-thumb { position: absolute; width: 1.8rem; height: 1.8rem; margin: -0.9rem 0 0 -0.9rem; border-radius: 50%; corner-shape: round; background: var(--now); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
   .ap-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .ap-hue { appearance: none; width: 100%; height: 1.8rem; margin: 0; background: none; cursor: pointer; }
@@ -413,18 +414,17 @@ html[data-theme="blueprint"] {
   .ap-hex:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 0.4rem; }
   .ap .gb { flex: none; min-height: 0; height: 3.2rem; } .ap .gb.ic { width: 3.2rem; } .ap-done { padding: 0 1.2rem; }
   .bp-recent { margin-top: 0.4rem; }
-  .bp-look .dots { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; .dotbtn { width: auto; } }
 
-  .bp-dialog { width: 62rem; max-width: calc(100vw - 3.2rem); height: 50rem; max-height: calc(100dvh - 3.2rem); padding: 0; border-radius: var(--radius-pop); overflow: hidden;
+  .bp-dialog { width: 84rem; max-width: calc(100vw - 3.2rem); height: 64rem; max-height: calc(100dvh - 3.2rem); padding: 0; border-radius: var(--radius-pop); overflow: hidden;
     opacity: 0; transform: translateY(0.4rem); transition: opacity 0.16s ease-out, transform 0.16s ease-out, display 0.16s allow-discrete, overlay 0.16s allow-discrete; }
   .bp-dialog[open] { opacity: 1; transform: none; }
   @starting-style { .bp-dialog[open] { opacity: 0; transform: translateY(0.4rem); } }
   .bp-dialog::backdrop { background: rgba(0, 0, 0, 0.2); }
   &[data-mode="light"] .bp-dialog::backdrop { background: rgba(0, 0, 0, 0.15); }
-  .bp-dialog-in { height: 100%; display: flex; flex-direction: column; padding: 1.8rem 2rem 2rem; }
+  .bp-dialog-in { height: 100%; display: flex; flex-direction: column; padding: 2.4rem 2.8rem 2.8rem; }
   .bp-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.6rem; }
   .bp-dialog-head .h { margin: 0; }
-  .bp-dialog .pop-cols { flex: 1; min-height: 0; grid-template-columns: 15rem minmax(0, 1fr); gap: 2rem; }
+  .bp-dialog .pop-cols { flex: 1; min-height: 0; grid-template-columns: 19rem minmax(0, 1fr); gap: 2.8rem; } .bp-dialog .pop-section + .pop-section { margin-top: 2.4rem; }
   .bp-dialog .pop-nav, .bp-dialog hr, .bp-dialog .srow { border-color: var(--frost-line); }
   .bp-dialog .pop-body { overflow-y: auto; padding: 0.3rem; margin: -0.3rem; }
   .bp-dialog .gb { border-radius: var(--radius-control); }
@@ -487,14 +487,14 @@ html[data-theme="blueprint"] {
     .cal-head { position: relative; }
     .calsel { position: absolute; top: 0; right: 0; }
     .cal-ctl > .seg { border-left: 0; }
-    .bp-dialog { height: fit-content; }
+    .bp-dialog { height: fit-content; } .bp-dialog-in { padding: 1.8rem 2rem 2rem; }
     .bp-dialog .pop-cols { display: flex; flex-direction: column; gap: 1.2rem; }
     .bp-dialog .pop-nav { flex-flow: row wrap; padding: 0 0 1rem; border-right: 0; border-bottom: 1px solid var(--frost-line); }
     .bp-dialog .pop-body { min-height: 30rem; }
     .srow { height: auto; min-height: 4.8rem; flex-wrap: wrap; padding: 0.6rem 0; }
   }
 }
-@property --nav { syntax: '<number>'; inherits: false; initial-value: 20; }
+@property --nav { syntax: '<number>'; inherits: false; initial-value: 17; }
 @property --more { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes bp-more { from { --more: 2rem; } to { --more: 0px; } }
 @keyframes bp-pulse { to { opacity: 0.35; } }
