@@ -76,7 +76,7 @@ export function EmailsPage() {
           {list(needs)}
           {!needs.length && <p className="pg-none">{emails.length ? 'Nobody is waiting for you.' : 'No emails yet.'}</p>}
           <DoneSection count={done.length} open={ui.doneOpen.emails} onToggle={() => setDoneOpen('emails', !ui.doneOpen.emails)}>{done.map(row)}</DoneSection>
-          <Drift />
+          <Drift art="rings" />
         </div>
       </Panel>
       <Panel title="Just so you know" grow className="pg-side">
@@ -84,7 +84,7 @@ export function EmailsPage() {
           {list(news)}
           {!news.length && <p className="pg-none">No news.</p>}
           {snoozed.length > 0 && <section className="pg-group"><h3 className="h">Snoozed <span className="pg-n">{snoozed.length}</span></h3>{list(snoozed)}</section>}
-          <Drift />
+          <Drift art="dunes" />
         </div>
       </Panel>
       <p className="sr-only" role="status">{said}</p>

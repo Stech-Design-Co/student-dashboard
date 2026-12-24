@@ -1,3 +1,11 @@
-.ag { padding: 0.9rem 0; }
-.ag-n { flex: none; width: 2.4rem; font-size: var(--fs-xs); color: var(--text-dim); font-variant-numeric: tabular-nums; text-align: right; margin-right: 0.6rem; }
-.ag-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-zone { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ag-none { margin: 0; padding: 0.8rem 0; font-size: 1.4rem; color: var(--text-2); }
+.ag .ri { align-items: center; }
+.ag .grip { margin-top: 0; }
+.ag-from { flex: none; font-size: var(--fs-xs); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+/* There when the mouse or the keyboard is on the row. */
+.ag-out { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; padding: 0; border: 0; border-radius: var(--radius-cell); background: none; color: var(--text-dim); cursor: pointer; opacity: 0; transition: opacity 0.12s, color 0.12s; }
+.ag:hover .ag-out, .ag-out:focus-visible { opacity: 1; }
+@media (hover: none) { .ag-out { opacity: 1; } }
+.ag-out:hover { color: var(--text); }
+.ag-out:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

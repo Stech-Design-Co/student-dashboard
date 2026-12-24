@@ -1,0 +1,92 @@
+// Blueprint's agenda, renaming, the calendars list and the profile, with a real mouse and keyboard.
+// npm run agenda:check [built folder]   (default: builds the app first)
+import { chromium } from 'playwright-core'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build, preview } from 'vite'
+
+const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dist = process.argv[2]
+if (!dist) await build({ root: web, logLevel: 'error' })
+const server = await preview({ root: web, build: { outDir: path.resolve(web, dist ?? 'dist') }, preview: { port: 0, host: '127.0.0.1' } })
+const browser = await chromium.launch({ channel: 'msedge' })
+
+const CHECKS = {
+  async drag(p, ok) {
+    const before = await names(p), exams = await p.locator('.exams .t1').allTextContents()
+    await p.locator('.exams .ri').nth(1).dragTo(p.locator('.agenda-panel .ag').nth(1), { targetPosition: { x: 80, y: 4 } }); await p.waitForTimeout(500)
+    ok((await names(p)).join() === [before[0], `Study for ${exams[1]}`, ...before.slice(1)].join(), `exam in second place: ${await names(p)}`)
+    ok((await p.locator('.exams .t1').allTextContents()).join() === exams.join(), 'the exam stays in its own list')
+    await p.locator('.assignments .ri').nth(3).dragTo(p.locator('.ag-zone'), { targetPosition: { x: 80, y: (await p.locator('.ag-zone').boundingBox()).height - 3 } }); await p.waitForTimeout(500)
+    ok((await names(p)).length === before.length + 2, 'assignment added')
+    await p.locator('.todo .ri').nth(2).dragTo(p.locator('.agenda-panel .ag').first(), { targetPosition: { x: 80, y: 3 } }); await p.waitForTimeout(500)
+    ok((await names(p))[0] === await p.locator('.todo .tx').nth(2).textContent(), `to-do first: ${await names(p)}`)
+    const was = await names(p); await p.locator('.ag .ri').first().dragTo(p.locator('.ag').nth(2), { targetPosition: { x: 80, y: 25 } }); await p.waitForTimeout(500)
+    ok((await names(p)).join() === [was[1], was[2], was[0], ...was.slice(3)].join(), `moved inside: ${await names(p)}`)
+    ok(await p.evaluate(() => document.documentElement.dataset.plan === undefined), 'the drop hint is gone')
+    const now = await names(p); await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(500); ok((await names(p)).join() === now.join(), 'same after a reload')
+  },
+  async tick(p, ok) {
+    const row = p.locator('.ag', { hasText: 'Lab report' }), n = (await names(p)).length
+    await row.locator('.tx').click(); await p.waitForTimeout(1200)
+    ok((await names(p)).length === n - 1, 'one click on the name ticks it off')
+    ok(await p.locator('.assignments .row', { hasText: 'Lab report' }).count() === 1, 'the assignment stays open')
+    await p.locator('.agenda-panel .donebtn, .agenda-panel [aria-expanded]').first().click(); await p.waitForTimeout(400)
+    await p.locator('.agenda-panel li:not(.ag)', { hasText: 'Lab report' }).locator('.cb-box').click(); await p.waitForTimeout(1200)
+    ok((await names(p)).includes('Lab report'), 'unticking brings it back')
+  },
+  async rename(p, ok) {
+    const todo = p.locator('.todo .tx').nth(1), was = await todo.textContent(), edit = p.locator('.tx-edit')
+    await todo.dblclick(); await edit.fill('Renamed'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    ok(await p.locator('.todo .tx').nth(1).textContent() === 'Renamed', 'to-do renamed, not ticked')
+    await todo.dblclick(); await edit.fill('Nope'); await p.keyboard.press('Escape'); await p.waitForTimeout(900)
+    ok(await p.locator('.todo .tx').nth(1).textContent() === 'Renamed', 'Esc keeps the name'); ok(was !== 'Renamed', 'had another name')
+    const ag = p.locator('.ag', { hasText: 'Lab report' }); await ag.locator('.tx').dblclick(); await edit.fill('Plots'); await p.locator('.cal-title').first().click(); await p.waitForTimeout(500)
+    ok((await names(p)).includes('Plots') && await p.locator('.assignments .t1', { hasText: 'Lab report' }).count() === 1, 'the agenda has its own name')
+    await p.locator('.ag', { hasText: 'Plots' }).locator('input').focus(); await p.keyboard.press('F2'); await edit.fill('Lab report'); await p.keyboard.press('Enter'); await p.waitForTimeout(300)
+    ok((await names(p)).includes('Lab report'), 'F2 renames too')
+    // A slow double-click: the first click has ticked it, the second takes that back.
+    await p.evaluate(() => { const e = [...document.querySelectorAll('.todo .tx')].find(x => x.textContent === 'Renamed'); e.click(); setTimeout(() => e.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), 320) }); await p.waitForTimeout(400); ok(await edit.count() === 1, 'and starts renaming'); await p.waitForTimeout(200); await p.keyboard.press('Escape'); await p.waitForTimeout(1200)
+    ok(await p.locator('.todo .tx', { hasText: 'Renamed' }).count() === 1 && await p.locator('.todo .cb.is-done', { hasText: 'Renamed' }).count() === 0, 'a slow double-click leaves it open')
+  },
+  async add(p, ok) {
+    await p.fill('#add-agenda', 'Water plants'); await p.keyboard.press('Enter'); await p.waitForTimeout(500)
+    ok((await names(p)).at(-1) === 'Water plants' && (await p.locator('.todo .tx').allTextContents()).includes('Water plants'), 'in the agenda and the to-dos')
+    ok(await p.evaluate(() => document.activeElement.id === 'add-agenda'), 'ready for the next')
+    for (const id of ['add-agenda', 'add-task']) { const [f, b] = await Promise.all([p.locator('#' + id).boundingBox(), p.locator(`.add:has(#${id}) .gb`).boundingBox()]); ok(Math.abs(b.width - b.height) < 0.6 && Math.abs(b.height - f.height) < 0.6, `square button ${b.width}x${b.height}, field ${f.height}`) }
+    await p.locator('.ag', { hasText: 'Water plants' }).hover(); await p.locator('.ag', { hasText: 'Water plants' }).locator('.ag-out').click(); await p.waitForTimeout(500)
+    ok(!(await names(p)).includes('Water plants') && (await p.locator('.todo .tx').allTextContents()).includes('Water plants'), 'taken out, still a to-do')
+  },
+  async menus(p, ok) {
+    const b = p.locator('.cm-btn'), at = await b.boundingBox(); await b.click(); await p.waitForTimeout(400)
+    const m = await p.locator('#bp-calendars').boundingBox(), now = await b.boundingBox()
+    ok(now.x === at.x && now.width === at.width && m.y >= at.y + at.height && m.x >= 0 && Math.abs(m.x + m.width - at.x - at.width) < 2, `drops down under the button: ${JSON.stringify([at, m])}`)
+    const evts = () => p.locator('.wev.evt').count(), n = await evts(); await p.locator('#bp-calendars .cm-row').first().click(); await p.waitForTimeout(400); ok(await evts() < n, 'hides a calendar')
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(!await p.locator('#bp-calendars').isVisible(), 'Esc closes it')
+    await p.click('.bp-me'); await p.waitForTimeout(400); await p.fill('.bp-profile .gi', 'Alex'); await p.keyboard.press('Enter'); ok((await p.locator('.bp-me').textContent()).includes('Alex'), 'name changed')
+    await p.click('.bp-profile >> text=Light'); ok(await p.evaluate(() => document.documentElement.dataset.mode === 'light'), 'light')
+    await p.click('.bp-profile >> text=All settings'); await p.waitForTimeout(400); ok(await p.locator('.bp-dialog').isVisible() && !await p.locator('.bp-profile').isVisible(), 'opens settings, closes itself')
+    ok(await p.locator('.bp-dialog .theme-chip').count() === 0, 'no themes to choose')
+    await p.reload({ waitUntil: 'networkidle' }); ok((await p.locator('.bp-me').textContent()).includes('Alex'), 'name kept')
+    await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'atrium' }))); await p.reload({ waitUntil: 'networkidle' }); ok(await p.locator('.bp').count() === 1, 'whoever was on Atrium gets Blueprint')
+  },
+  async hover(p, ok) {
+    for (const s of ['.todo .tr', '.ag', '.assignments .row', '.exams .row', '.em']) {
+      await p.locator(s).nth(1).hover(); await p.waitForTimeout(350)
+      const r = await p.locator(s).nth(1).boundingBox(), h = await p.locator('.bp-hl.in').boundingBox(); ok(await p.locator('.bp-hl.in').count() === 1 && Math.abs(h.y - r.y) < 2 && Math.abs(h.height - r.height) < 3, `${s}: ${JSON.stringify([r, h])}`)
+    }
+    // The list changes under a mouse that lies still.
+    const at = await p.locator('.todo .tr').first().boundingBox(); await p.mouse.move(at.x + 60, at.y + 12); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(1500)
+    const r = await p.locator('.todo .tr').first().boundingBox(), h = await p.locator('.bp-hl.in').boundingBox(); ok(Math.abs(h.y - r.y) < 2, `after a tick: ${JSON.stringify([r, h])}`)
+  },
+}
+const names = p => p.locator('.ag .tx').allTextContents()
+let failed = 0
+await Promise.all(Object.entries(CHECKS).map(async ([name, run]) => {
+  const p = await (await browser.newContext({ viewport: { width: 1707, height: 903 } })).newPage(), wrong = []; p.setDefaultTimeout(8000)
+  p.on('pageerror', e => wrong.push(e.message)); await p.clock.install({ time: new Date('2026-11-04T10:30:00') })
+  await p.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' }); await p.waitForTimeout(600)
+  try { await run(p, (is, what) => { if (!is) wrong.push(what) }) } catch (e) { wrong.push(e.message.split('\n').slice(0, 3).join(' ')) }
+  console.log(wrong.length ? `FAIL ${name}: ${wrong.join(' | ')}` : `ok   ${name}`); if (wrong.length) failed++
+}))
+await browser.close(); await server.close()
+process.exit(failed ? 1 : 0)

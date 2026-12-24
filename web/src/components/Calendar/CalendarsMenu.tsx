@@ -121,3 +121,13 @@ export function CalendarsMenu() {
     </div>
   )
 }
+
+/** Blueprint's: the button stays a cell of the head, and the list drops down under it. A native popover, so the browser puts it on top, closes it on Esc or a click elsewhere and hands the focus back. */
+export function CalendarsDrop() {
+  return (
+    <div className="calsel">
+      <button type="button" className="gb ic cm-btn" popoverTarget="bp-calendars" aria-label="Calendars" title="Calendars"><StackIcon /></button>
+      <div id="bp-calendars" popover="auto" className="bp-menu cm-inner" role="dialog" aria-label="Calendars"><p className="h">Calendars</p><CalendarToggles /></div>
+    </div>
+  )
+}

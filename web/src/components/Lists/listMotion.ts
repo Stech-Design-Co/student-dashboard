@@ -39,9 +39,7 @@ function build(r: ReturnType<typeof useMotion>['row'], expand: Transition) {
     exit: { ...exit, height: 0, overflow: 'hidden', pointerEvents: 'none' },
     transition: { ...tween, height: reflow, layout: layout ?? expand },
   }
-  /** Done count: a quick scale + accent flash when a row lands in Done. */
-  const pulse: Transition = { duration: 0.3, times: [0, 0.35, 1], ease: (tween as { ease?: Transition['ease'] }).ease ?? 'easeOut' }
-  return { row, reflow, pulse }
+  return { row, reflow }
 }
 
 /**

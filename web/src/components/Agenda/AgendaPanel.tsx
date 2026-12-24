@@ -1,38 +1,92 @@
-import { motion } from 'motion/react'
-import { useDispatch, useNow, useSnapshot } from '../../data/DataProvider.tsx'
-import { dayKey, planView } from '../../data/plan.ts'
+import { AnimatePresence, motion } from 'motion/react'
+import { useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
+import { dueDays, dueTag } from '../../data/derive.ts'
+import { dayKey, planView, type Planned } from '../../data/plan.ts'
+import { uid } from '../../data/storage.ts'
 import type { Ref } from '../../data/types.ts'
-import { Grip } from '../icons.tsx'
+import { Close, Grip } from '../icons.tsx'
+import { AddTask } from '../Lists/AddTask.tsx'
+import { DoneSection } from '../Lists/DoneSection.tsx'
 import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
-import { useReorder } from '../Lists/useReorder.ts'
-import { taskName } from '../Pages/parts.tsx'
+import { TaskCheck } from '../Lists/TaskCheck.tsx'
+import { dropSpot, REF_TYPE } from '../Lists/useReorder.ts'
+import { taskName, usePlanTick } from '../Pages/parts.tsx'
 import { Panel } from '../Panel.tsx'
 import '../Lists/lists.css'
 import './agenda.css'
 
-/** Today's plan from the Planner page. The order is the plan's: moving a row here moves it there. What's done today leaves. */
+/** Today's plan, the same one as on the Planner page: what to do, in your order. Drag an assignment, exam or to-do in from its own list;
+ *  it stays there too. An assignment or exam in here is a reference: its name and its tick belong to the plan. A to-do is the to-do itself. */
 export function AgendaPanel() {
-  const { row } = useListMotion(), now = useNow(), dispatch = useDispatch()
+  const { row } = useListMotion(), now = useNow(), dispatch = useDispatch(), { ui, setDoneOpen } = useUi()
   const { today, done } = planView(useSnapshot(), now)
-  const ids = today.map(t => t.ref), dep = useReorderKey(ids)
-  const { rowClass, rowProps, gripProps } = useReorder(ids, (to, ref) =>
-    dispatch({ type: 'plan.put', ref: ref as Ref, day: dayKey(now), before: (to[to.indexOf(ref) + 1] ?? null) as Ref | null }))
+  const refs = today.map(t => t.ref), dep = useReorderKey(refs), hold = usePlanTick([...today, ...done])
+  const [drag, setDrag] = useState<Ref | null>(null)
+  const [over, setOver] = useState<{ before: string | null } | null>(null)
+
+  const put = (ref: Ref, before: string | null) => {
+    const i = refs.indexOf(ref)
+    if (before === ref || (i >= 0 && (refs[i + 1] ?? null) === before)) return // dropped where it was
+    dispatch({ type: 'plan.put', ref, day: dayKey(now), before: before as Ref | null })
+  }
+  const add = (text: string) => {
+    const id = uid()
+    dispatch({ type: 'todo.add', todo: { id, text, status: 'todo', completedAt: null, sortOrder: 0, createdAt: new Date().toISOString(), source: 'manual' } })
+    put(`todo:${id}`, null)
+  }
+  const rename = (t: Planned, text: string) =>
+    dispatch(t.kind === 'todo' ? { type: 'todo.rename', targetId: t.id, text } : { type: 'plan.rename', ref: t.ref, title: text === taskName({ ...t, name: null }) ? null : text })
+
+  const stop = () => { setDrag(null); setOver(null); delete document.documentElement.dataset.plan }
+  // The whole pane listens, so the space under the list counts as its end. What is dragged is only readable once it's dropped.
+  const zone = {
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (!e.dataTransfer.types.includes(REF_TYPE)) return
+      e.preventDefault(); e.dataTransfer.dropEffect = drag ? 'move' : 'copy'
+      const before = dropSpot(e, refs); if (!over || over.before !== before) setOver({ before })
+    },
+    onDragLeave: (e: DragEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null) },
+    onDrop: (e: DragEvent<HTMLElement>) => { const ref = e.dataTransfer.getData(REF_TYPE); if (!ref) return; e.preventDefault(); put(ref as Ref, dropSpot(e, refs)); stop() },
+  }
+  const mark = (ref: Ref, i: number) => ref === drag ? 'dragging' : !over ? '' : over.before === ref ? 'over-up' : over.before === null && i === today.length - 1 ? 'over-down' : ''
+  const keys = (e: KeyboardEvent, ref: Ref, i: number) => {
+    const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1
+    if (to < 0 || to >= refs.length) return
+    e.preventDefault(); put(ref, (to < i ? refs[to] : refs[to + 1]) ?? null)
+  }
+
+  const task = (t: Planned, n?: string) => <TaskCheck text={taskName(t)} mark={n} done={hold.shown(t.ref, t.status) === 'completed'} onToggle={() => hold.toggle(t.ref)} onRename={text => rename(t, text)} />
+  /** Where it comes from, and by when. */
+  const from = (t: Planned) => t.kind !== 'todo' && t.date && <span className="ag-from">{t.kind === 'exam' ? 'Exam' : 'Due'} {dueTag(dueDays(t.date, now))}</span>
+
   return (
     <Panel title="Agenda" grow className="agenda-panel">
-      <div className="list-scroll">
-        <ul>
-          {today.map((t, i) => (
-            <motion.li key={t.ref} layout layoutDependency={dep} transition={row.transition} className={`row ag dr ${rowClass(t.ref)}`}>
-              <div className="ri" {...rowProps(t.ref, i)}>
-                <button type="button" className="grip" title="Drag to change your plan’s order" {...gripProps(t.ref, i, taskName(t))}><Grip /></button>
-                <span className="ag-n">{i + 1}.</span>
-                <span className="t1 ag-title" title={taskName(t)}>{taskName(t)}</span>
-              </div>
-            </motion.li>
-          ))}
-        </ul>
-        {!today.length && <p className="t2">{done.length ? 'That’s everything for today.' : 'Nothing planned for today.'}</p>}
+      <div className={over && !drag ? 'ag-zone over' : 'ag-zone'} {...zone}>
+        <div className="list-scroll">
+          <ul>
+            <AnimatePresence initial={false}>
+              {today.map((t, i) => (
+                <motion.li key={t.ref} data-ref={t.ref} layout layoutDependency={dep} className={`tr ag dr ${mark(t.ref, i)}`} {...row}>
+                  <div className="ri" draggable onDragEnd={stop} onDragStart={e => { e.dataTransfer.setData(REF_TYPE, t.ref); e.dataTransfer.setData('text/plain', taskName(t)); e.dataTransfer.effectAllowed = 'copyMove'; setDrag(t.ref) }}>
+                    <button type="button" className="grip" title="Drag to change the order" aria-label={`Reorder ${taskName(t)}, use arrow keys`} onKeyDown={e => keys(e, t.ref, i)}><Grip /></button>
+                    {task(t, String(i + 1))}
+                    {from(t)}
+                    <button type="button" className="ag-out" aria-label={`Take ${taskName(t)} out of the agenda`} title="Take it out" onClick={() => dispatch({ type: 'plan.remove', ref: t.ref })}><Close size={12} /></button>
+                  </div>
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+          {!today.length && <p className="ag-none">{done.length ? 'That’s everything for today.' : 'Drag something here, or type it below.'}</p>}
+          <DoneSection count={done.length} open={ui.doneOpen.agenda} onToggle={() => setDoneOpen('agenda', !ui.doneOpen.agenda)}>
+            <AnimatePresence initial={false}>
+              {done.map(t => <motion.li key={t.ref} className="tr" {...row}><span className="gs" aria-hidden="true" />{task(t)}</motion.li>)}
+            </AnimatePresence>
+          </DoneSection>
+        </div>
       </div>
+      <AddTask id="add-agenda" label="Add to today’s agenda" placeholder="New task" onAdd={add} />
     </Panel>
   )
 }

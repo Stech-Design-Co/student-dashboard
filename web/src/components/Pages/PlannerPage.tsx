@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { dueClass, dueDays, dueTag } from '../../data/derive.ts'
 import { dayKey, fmtMinutes, planView, type Kind, type Planned, type Task } from '../../data/plan.ts'
@@ -8,12 +8,13 @@ import type { Ref } from '../../data/types.ts'
 import { Close, Grip, Plus } from '../icons.tsx'
 import { Drift } from '../Blueprint/Drift.tsx'
 import { Panel } from '../Panel.tsx'
-import { IconButton, Segmented } from '../Segmented.tsx'
+import { Segmented } from '../Segmented.tsx'
 import { DoneSection } from '../Lists/DoneSection.tsx'
 import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
-import { useHold } from '../Lists/useHold.ts'
-import { Act, matches, passTick, Search, taskInfo, taskName } from './parts.tsx'
+import { AddTask } from '../Lists/AddTask.tsx'
+import { dropSpot } from '../Lists/useReorder.ts'
+import { Act, matches, passTick, Search, taskInfo, taskName, usePlanTick } from './parts.tsx'
 
 type ListId = 'today' | 'later' | 'pick'
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
@@ -37,22 +38,11 @@ export function PlannerPage() {
   const [said, setSaid] = useState('')
   const [kind, setKind] = useState<Kind | 'all'>('all')
   const [q, setQ] = useState('')
-  const [draft, setDraft] = useState(''), field = useRef<HTMLInputElement>(null)
   const dep = useReorderKey(view.today.map(t => t.ref)), depLater = useReorderKey(view.later.map(t => t.ref))
 
   const everything = [...view.today, ...view.later, ...view.done, ...view.pick]
   const nameOf = (ref: Ref) => { const t = everything.find(x => x.ref === ref); return t ? taskName(t) : '' }
-  const hold = useHold(everything.map(t => ({ id: t.ref, status: t.status })), (ref, status) => {
-    const t = everything.find(x => x.ref === ref); if (!t) return
-    passTick(ref)
-    // Ticking an exam here means the studying is done, not the exam.
-    if (t.kind === 'exam') {
-      dispatch({ type: 'plan.setDone', ref: t.ref, done: status === 'completed' })
-      // Done here because the exam itself was marked done on Home: reopen that too, or the tick can't come off.
-      if (status === 'todo' && snapshot.exams.some(e => e.id === t.id && e.status === 'completed')) dispatch({ type: 'exam.setStatus', targetId: t.id, status })
-    }
-    else dispatch({ type: `${t.kind}.setStatus`, targetId: t.id, status })
-  })
+  const hold = usePlanTick([...view.today, ...view.later, ...view.done], passTick)
 
   const place = (ref: Ref, list: ListId, before: Ref | null = null) => {
     const here = list === 'pick' ? [] : view[list], i = here.findIndex(t => t.ref === ref)
@@ -63,32 +53,25 @@ export function PlannerPage() {
   }
 
   /** A new to-do, straight into today. It's an ordinary to-do, so Home has it too. */
-  const add = () => {
-    const text = draft.trim(), id = uid(); if (!text) return
+  const add = (text: string) => {
+    const id = uid()
     dispatch({ type: 'todo.add', todo: { id, text, status: 'todo', completedAt: null, sortOrder: 0, createdAt: new Date().toISOString(), source: 'manual' } })
     dispatch({ type: 'plan.put', ref: `todo:${id}`, day: dayKey(now), before: null })
-    setDraft(''); setSaid(`${text}: planned for today`); field.current?.focus()
+    setSaid(`${text}: planned for today`)
   }
 
   // Dragging. The lists listen, not the rows, so the space under a list counts as its end.
   const stop = () => { setDrag(null); setOver(null) }
-  /** The row a drop here would land above; null for the end. */
-  const spot = (e: DragEvent<HTMLElement>, items: Task[]): Ref | null => {
-    const li = (e.target as Element).closest<HTMLElement>('li[data-ref]'), i = li ? items.findIndex(t => t.ref === li.dataset.ref) : -1
-    if (!li || i < 0) return null
-    const b = li.getBoundingClientRect()
-    return items[e.clientY < b.top + b.height / 2 ? i : i + 1]?.ref ?? null
-  }
   const zone = (list: ListId, items: Task[]) => ({
     onDragOver: (e: DragEvent<HTMLElement>) => {
       if (!drag) return
       e.preventDefault()
-      const before = spot(e, items)
+      const before = dropSpot(e, items.map(t => t.ref))
       if (over?.list !== list || over.before !== before) setOver({ list, before })
     },
     onDragLeave: (e: DragEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(o => (o?.list === list ? null : o)) },
     // From the drop itself, not from `over`: a quick drop comes before the last hover is drawn.
-    onDrop: (e: DragEvent<HTMLElement>) => { e.preventDefault(); if (drag) place(drag, list, spot(e, items)); stop() },
+    onDrop: (e: DragEvent<HTMLElement>) => { e.preventDefault(); if (drag) place(drag, list, dropSpot(e, items.map(t => t.ref))); stop() },
   })
   const dragProps = (t: Task) => ({
     draggable: true, onDragEnd: stop,
@@ -155,16 +138,9 @@ export function PlannerPage() {
           <DoneSection count={view.done.length} open={ui.doneOpen.planner} onToggle={() => setDoneOpen('planner', !ui.doneOpen.planner)}>
             {view.done.map(t => <li key={t.ref} data-row={t.ref} className="row"><span className="gs" aria-hidden="true" />{tick(t, <><span className="t1">{taskName(t)}</span><span className="t2">{taskInfo(t, now)}</span></>)}</li>)}
           </DoneSection>
-          <Drift />
+          <Drift art="contour" />
         </div>
-        <div className="add">
-          <label htmlFor="plan-task">Add a to-do for today</label>
-          <div className="fields">
-            <input id="plan-task" ref={field} type="text" className="gi" placeholder="New to-do for today" value={draft}
-              onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) add() }} />
-            <IconButton label="Add to-do for today" accent onClick={add}><Plus /></IconButton>
-          </div>
-        </div>
+        <AddTask id="plan-task" label="Add a to-do for today" placeholder="New to-do for today" onAdd={add} />
       </Panel>
       <Panel title="Pick from" grow className="pg-side">
         <div className="pg-tools">
@@ -193,7 +169,7 @@ export function PlannerPage() {
             )
           })}
           {!found.length && <p className="pg-none">{q ? `Nothing matches “${q}”.` : view.today.length + view.later.length ? 'Everything is in your plan.' : 'Nothing to plan.'}</p>}
-          <Drift />
+          <Drift art="waves" />
         </div>
       </Panel>
       <p className="sr-only" role="status">{said}</p>

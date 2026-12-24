@@ -20,7 +20,7 @@ export function ExamsList() {
   const byDate = exams.filter(e => e.status === 'todo').sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   const done = exams.filter(e => e.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
   const open = arrange(byDate, ui.order.exams), ids = open.map(e => e.id), dep = useReorderKey(ids)
-  const { rowClass, rowProps, gripProps } = useReorder(ids, to => setOrder('exams', keepOrder(byDate, to)))
+  const { rowClass, rowProps, gripProps } = useReorder(ids, to => setOrder('exams', keepOrder(byDate, to)), 'exam')
   const hold = useHold(exams, (id, status) => dispatch({ type: 'exam.setStatus', targetId: id, status }))
   const toggle = (e: Exam) => hold.toggle(e.id)
 

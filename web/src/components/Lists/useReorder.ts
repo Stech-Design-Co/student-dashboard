@@ -5,11 +5,22 @@ const moveTo = (ids: string[], id: string, to: number): string[] => {
   const [x] = arr.splice(from, 1); arr.splice(to, 0, x); return arr
 }
 
-/** Drag-to-reorder (HTML5 DnD) plus arrow keys on the grip, as in the wireframe. */
-export function useReorder(ids: string[], onReorder: (ids: string[], moved: string) => void) {
+/** What a dragged row carries when the agenda can take it: a Ref, such as `exam:ex-1`. */
+export const REF_TYPE = 'text/x-sd-ref'
+
+/** The row (li[data-ref]) a drop here would land above; null for the end. */
+export function dropSpot<T extends string>(e: DragEvent<HTMLElement>, refs: T[]): T | null {
+  const li = (e.target as Element).closest<HTMLElement>('li[data-ref]'), i = li ? refs.indexOf(li.dataset.ref as T) : -1
+  if (!li || i < 0) return null
+  const b = li.getBoundingClientRect()
+  return refs[e.clientY < b.top + b.height / 2 ? i : i + 1] ?? null
+}
+
+/** Drag-to-reorder (HTML5 DnD) plus arrow keys on the grip, as in the wireframe. With a kind, a row can also be dropped on the agenda. */
+export function useReorder(ids: string[], onReorder: (ids: string[], moved: string) => void, kind?: 'assignment' | 'exam' | 'todo') {
   const [dragId, setDragId] = useState<string | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
-  const clear = () => { setDragId(null); setOverId(null) }
+  const clear = () => { setDragId(null); setOverId(null); delete document.documentElement.dataset.plan }
   const from = dragId ? ids.indexOf(dragId) : -1
 
   const rowClass = (id: string): string =>
@@ -17,7 +28,7 @@ export function useReorder(ids: string[], onReorder: (ids: string[], moved: stri
 
   const rowProps = (id: string, index: number) => ({
     draggable: true,
-    onDragStart: (e: DragEvent) => { try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move' } catch { /* older engines */ } setDragId(id); setOverId(null) },
+    onDragStart: (e: DragEvent) => { try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = kind ? 'copyMove' : 'move'; if (kind) { e.dataTransfer.setData(REF_TYPE, `${kind}:${id}`); document.documentElement.dataset.plan = '' } } catch { /* older engines */ } setDragId(id); setOverId(null) },
     onDragOver: (e: DragEvent) => { if (!dragId) return; e.preventDefault(); if (overId !== id) setOverId(id) },
     onDrop: (e: DragEvent) => { e.preventDefault(); if (dragId && dragId !== id) onReorder(moveTo(ids, dragId, index), dragId); clear() },
     onDragEnd: clear,

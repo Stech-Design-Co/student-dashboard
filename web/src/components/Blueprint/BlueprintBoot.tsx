@@ -4,18 +4,20 @@ import { Panes } from '../Panes/Panes.tsx'
 import { DEFAULT_LAYOUT } from '../Panes/layout.ts'
 
 /** Everything Blueprint needs is in blueprint.css, so the other themes' inline values are cleared. */
-export function applyBlueprint({ mode, accent }: BlueprintSettings) {
+export function applyBlueprint({ mode, accent, texture, glass }: BlueprintSettings) {
   const root = document.documentElement
   root.dataset.theme = 'blueprint'
   root.dataset.mode = mode
   root.dataset.accent = accent
   delete root.dataset.backdrop
+  root.style.setProperty('--texture', String(texture / 100))
+  root.style.setProperty('--glass-level', String(glass / 100))
   for (const p of ['--accent', '--accent-ink', '--accent-fill', '--pane', '--pane-overlay', '--gi', '--lq-base', '--lq-tray', '--g']) root.style.removeProperty(p)
 }
 
 /** The empty frame while data loads, or what to do when it can't. */
 export function BlueprintBoot({ bp, failed, onRetry }: { bp: BlueprintSettings; failed: boolean; onRetry: () => void }) {
-  useLayoutEffect(() => applyBlueprint(bp), [bp.mode, bp.accent]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => applyBlueprint(bp), [bp.mode, bp.accent, bp.texture, bp.glass]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <main className={bp.navOpen ? 'bp' : 'bp shut'}>
       <BlueprintFrame />

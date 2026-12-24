@@ -1,4 +1,3 @@
-import { useAnimate } from 'motion/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useUi } from '../../data/DataProvider.tsx'
 import { ChevronDown } from '../icons.tsx'
@@ -16,8 +15,8 @@ interface Props { count: number; open: boolean; onToggle: () => void; children: 
  * The count pulses when a row lands in it, so a completion shows where it went.
  */
 export function DoneSection({ count, open, onToggle, children }: Props) {
-  const { reflow, pulse } = useListMotion()
-  const [scope, animate] = useAnimate<HTMLSpanElement>()
+  const { reflow } = useListMotion()
+  const scope = useRef<HTMLSpanElement>(null)
   const prev = useRef(count)
   // Keep showing the last non-zero count while the section folds away.
   const shownCount = useRef(count)
@@ -27,12 +26,9 @@ export function DoneSection({ count, open, onToggle, children }: Props) {
     const grew = count > prev.current; prev.current = count
     const el = scope.current
     if (!grew || !el) return
-    const from = getComputedStyle(el).color
-    const to = getComputedStyle(el).getPropertyValue('--accent').trim() || from
-    const a = animate(el, { scale: [1, 1.08, 1], color: [from, to, from] }, pulse)
-    // Drop the inline color afterwards so a later theme or accent change still applies.
-    a.then(() => { el.style.color = '' })
-    return () => { a.stop(); el.style.color = '' }
+    // The browser's own animation: Motion can't blend a display-P3 accent.
+    const a = el.animate([{}, { scale: '1.08', color: 'var(--accent)', offset: 0.35 }, {}], { duration: 300, easing: 'ease-out' })
+    return () => a.cancel()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pulse only on a count change
   }, [count])
 

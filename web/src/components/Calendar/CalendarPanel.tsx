@@ -11,7 +11,7 @@ import { useMotion } from '../../motion.ts'
 import { WeekView } from './WeekView.tsx'
 import { MonthView } from './MonthView.tsx'
 import { MiniMonth } from './MiniMonth.tsx'
-import { CalendarsMenu } from './CalendarsMenu.tsx'
+import { CalendarsDrop, CalendarsMenu } from './CalendarsMenu.tsx'
 import { ContextMenu, EventPopover } from './EventPopover.tsx'
 import { UndoToast, type Undoable } from './UndoToast.tsx'
 import { CalCtx, keyOf, type CalInteract } from './interact.ts'
@@ -175,9 +175,10 @@ export function CalendarPanel() {
           <div className="cal-head">
             <h2 className="cal-title">{title}</h2>
             <div className="cal-ctl">
-              {ui.theme !== 'liquid' && <CalendarsMenu />}
+              {ui.theme === 'blueprint' ? <CalendarsDrop /> : ui.theme === 'atrium' && <CalendarsMenu />}
               <Segmented ariaLabel="Calendar view" value={view} onChange={setCalendarView}
                 options={[{ id: 'day', label: 'D', ariaLabel: 'Day' }, { id: '5day', label: '5D', ariaLabel: '5 days' }, { id: 'week', label: 'W', ariaLabel: 'Week' }, { id: 'month', label: 'M', ariaLabel: 'Month' }]} />
+              {ui.theme === 'blueprint' && <span className="cal-strip" aria-hidden="true" />}
               <div role="group" aria-label="Navigate" className="cal-nav">
                 <button type="button" className="cn ic" aria-label={`Previous ${unit}`} onClick={() => move(-1)}><ChevronLeft /></button>
                 <button type="button" className="cn" onClick={() => setAnchor(new Date(now))}>Today</button>

@@ -1,6 +1,6 @@
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { useSource, useUi } from '../../data/DataProvider.tsx'
+import { ALL_THEMES, useSource, useUi } from '../../data/DataProvider.tsx'
 import { hourLabel } from '../Calendar/dates.ts'
 import { Segmented } from '../Segmented.tsx'
 import { Gear, TILES } from '../icons.tsx'
@@ -72,6 +72,7 @@ function PctSlider({ value, max, label, onChange }: { value: number; max: number
 
 function ThemePicker() {
   const { ui, setTheme } = useUi()
+  if (!ALL_THEMES) return null
   const themeName = THEMES.find(t => t.id === ui.theme)?.name ?? ''
   const swatch = BACKDROPS.find(b => b.id === ui.themes.atrium.backdrop)?.swatch ?? BACKDROPS[0].swatch
   return (
@@ -139,29 +140,44 @@ function PaneRows({ layout, base, sizes, set }: { layout: Layout; base: Layout; 
   )
 }
 
-function BlueprintAppearance() {
+/** Light or dark, and the accent: in Settings and in the profile menu. */
+export function BlueprintMode() {
   const { ui, setBlueprint } = useUi()
-  const { accent } = ui.themes.blueprint
+  return (
+    <Row label="Mode">
+      <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
+        options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
+    </Row>
+  )
+}
+export function BlueprintAccents() {
+  const { ui, setBlueprint } = useUi(), { accent } = ui.themes.blueprint
+  return (
+    <div className="dots" role="group" aria-label="Accent color">
+      {BLUEPRINT_ACCENTS.map(a => (
+        <button key={a.id} type="button" className="dotbtn" aria-pressed={accent === a.id} aria-label={a.name} title={a.name} onClick={() => setBlueprint({ accent: a.id })}>
+          <span className="dot" style={{ background: a.swatch }} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function BlueprintAppearance() {
+  const { ui, setBlueprint } = useUi(), bp = ui.themes.blueprint
   return (
     <>
       <ThemePicker />
+      <div className="pop-section"><BlueprintMode /></div>
       <div className="pop-section">
-        <Row label="Mode">
-          <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
-            options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
-        </Row>
+        <h3 className="h">Accent · <span className="h-val">{BLUEPRINT_ACCENTS.find(a => a.id === bp.accent)!.name}</span></h3>
+        <BlueprintAccents />
       </div>
       <div className="pop-section">
-        <h3 className="h">Accent · <span className="h-val">{BLUEPRINT_ACCENTS.find(a => a.id === accent)!.name}</span></h3>
-        <div className="dots" role="group" aria-label="Accent color">
-          {BLUEPRINT_ACCENTS.map(a => (
-            <button key={a.id} type="button" className="dotbtn" aria-pressed={accent === a.id} aria-label={a.name} title={a.name} onClick={() => setBlueprint({ accent: a.id })}>
-              <span className="dot" style={{ background: a.swatch }} />
-            </button>
-          ))}
-        </div>
+        <Row label="Moving characters"><PctSlider value={bp.texture} max={200} label="Strength of the moving characters" onChange={texture => setBlueprint({ texture })} /></Row>
+        <Row label="Frosted pop-ups"><PctSlider value={bp.glass} max={100} label="How frosted pop-ups are" onChange={glass => setBlueprint({ glass })} /></Row>
       </div>
-      <PaneRows layout={ui.themes.blueprint.layout ?? DEFAULT_LAYOUT} base={DEFAULT_LAYOUT} set={layout => setBlueprint({ layout })} />
+      <PaneRows layout={bp.layout ?? DEFAULT_LAYOUT} base={DEFAULT_LAYOUT} set={layout => setBlueprint({ layout })} />
     </>
   )
 }

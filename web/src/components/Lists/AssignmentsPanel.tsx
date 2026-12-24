@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { dueDays, fmtShortDate } from '../../data/derive.ts'
 import type { Assignment } from '../../data/types.ts'
+import { Drift } from '../Blueprint/Drift.tsx'
 import { Grip } from '../icons.tsx'
 import { Panel } from '../Panel.tsx'
 import { DoneSection, None } from './DoneSection.tsx'
@@ -19,7 +20,7 @@ export function AssignmentsPanel() {
   const open = assignments.filter(a => a.status === 'todo').sort((a, b) => a.sortOrder - b.sortOrder)
   const done = assignments.filter(a => a.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
   const dep = useReorderKey(open.map(a => a.id))
-  const { rowClass, rowProps, gripProps } = useReorder(open.map(a => a.id), ids => dispatch({ type: 'assignment.reorder', ids }))
+  const { rowClass, rowProps, gripProps } = useReorder(open.map(a => a.id), ids => dispatch({ type: 'assignment.reorder', ids }), 'assignment')
   const hold = useHold(assignments, (id, status) => dispatch({ type: 'assignment.setStatus', targetId: id, status }))
   const toggle = (a: Assignment) => hold.toggle(a.id)
   const isDone = (a: Assignment) => hold.shown(a.id, a.status) === 'completed'
@@ -53,6 +54,7 @@ export function AssignmentsPanel() {
           </AnimatePresence>
         </DoneSection>
       </div>
+      <Drift art="contour" />
     </Panel>
   )
 }
