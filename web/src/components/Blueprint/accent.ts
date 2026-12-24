@@ -29,3 +29,17 @@ export function accentValues(picked: Hex, mode: 'dark' | 'light') {
   const white = contrast('#ffffff', fill) > contrast('#000000', fill)
   return { fill, text, ink: white ? '#ffffff' : '#000000', /** Shades of the fill go this way, so ink on it never gets harder to read. */ away: white ? '#000000' : '#ffffff', reddish: reddish(fill) }
 }
+
+/** Hue 0 to 360, saturation and brightness 0 to 1: what the picker's square and slider are made of. */
+export type Hsv = [h: number, s: number, v: number]
+export function toHsv(h: string): Hsv {
+  const [r, g, b] = rgb(h).map(x => x / 255), v = Math.max(r, g, b), d = v - Math.min(r, g, b)
+  const hue = !d ? 0 : v === r ? ((g - b) / d + 6) % 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [hue * 60, v && d / v, v]
+}
+export const fromHsv = ([h, s, v]: Hsv): Hex => hex([5, 3, 1].map(n => { const k = (n + h / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) }) as Rgb)
+/** What was typed or pasted, as a colour: with or without #, three digits or six. */
+export function readHex(text: string): Hex | null {
+  const t = text.trim().toLowerCase().replace(/^#/, ''), h = `#${t.length === 3 ? [...t].map(c => c + c).join('') : t}`
+  return isHex(h) ? h : null
+}

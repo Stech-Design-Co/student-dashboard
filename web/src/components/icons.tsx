@@ -1,13 +1,13 @@
 // The app's own icon names, drawn by the theme: Phosphor (MIT) bold in Atrium, in Liquid its own (Liquid/icons.tsx) with Phosphor regular for the small ones, Lucide (ISC) as thin square-ended lines in Blueprint.
 import type { ComponentProps } from 'react'
 import {
-  CalendarBlank, CalendarDots, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Database, DotsSixVertical, EnvelopeSimple, Gauge, Gear as PhGear,
+  CalendarBlank, CalendarDots, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
   GraduationCap, House, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 import {
   ArrowLeft, ArrowRight, Check as LuCheck, ChevronDown as LuDown, CircleDashed, GraduationCap as LuCap, GripVertical, House as LuHouse, Layers, ListOrdered, LoaderCircle,
-  Mail, Minus as LuMinus, PanelLeft, Plus as LuPlus, SlidersHorizontal, SquareCheckBig, TextAlignStart, X as LuX, type LucideIcon,
+  Mail, Minus as LuMinus, PanelLeft, Pipette as LuPipette, Plus as LuPlus, SlidersHorizontal, SquareCheckBig, TextAlignStart, X as LuX, type LucideIcon,
 } from 'lucide-react'
 import { useUi } from '../data/DataProvider.tsx'
 import { LqDay, LqGear, LqHome, LqMail, LqSidebar, LqTasks } from './Liquid/icons.tsx'
@@ -42,6 +42,7 @@ export const UsedIcon = mk(PhPlus, LuPlus, 16)
 export const LeftIcon = mk(Minus, LuMinus, 16)
 export const CapIcon = mk(GraduationCap, LuCap, 16)
 export const CollapseIcon = mk(SidebarSimple, PanelLeft, 16, LqSidebar)
+export const Pipette = mk(Eyedropper, LuPipette, 15)
 export const StackIcon = mk(PhStack, Layers, 16)
 
 /** Calendar page showing today's date. */

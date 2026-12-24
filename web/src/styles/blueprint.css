@@ -394,11 +394,24 @@ html[data-theme="blueprint"] {
   .bp-name-in { display: grid; gap: 0.6rem; padding: 0.8rem 1rem 1.2rem; .gi { width: 100%; box-sizing: border-box; min-height: 3.6rem; } }
   .bp-look { padding: 0.4rem 1rem 1rem; margin: 0 -0.8rem 0.8rem; border-top: 1px solid var(--line); padding-inline: 1.8rem; border-bottom: 1px solid var(--line); .srow { border: 0; } }
 
-  /* A colour of your own: the browser's picker lies invisibly over a dot, and what you picked before stands under it. */
-  .dotpick { position: relative; }
+  /* A colour of your own (AccentPicker.tsx): a ruled square, a hue strip and the hex in brackets, under the dots. */
   .dotpick .dot { background: conic-gradient(from 90deg, #f43f5e, #eab308, #22c55e, #06b6d4, #6366f1, #d946ef, #f43f5e); }
-  .dotpick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
-  .dotpick:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .dotbtn.dotpick[aria-expanded="true"] { border-color: var(--frost-line); background: var(--glass-2); }
+  .ap { display: grid; gap: 1.2rem; margin-top: 1rem; padding: 1.2rem 0 0.4rem; border-top: 1px solid var(--frost-line); scroll-margin: 1rem; }
+  .ap-sq { position: relative; height: 13rem; border-radius: calc(0.8rem * var(--rk)); background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--hue); box-shadow: inset 0 0 0 1px var(--frost-line); cursor: crosshair; touch-action: none; }
+  .ap-thumb { position: absolute; width: 1.8rem; height: 1.8rem; margin: -0.9rem 0 0 -0.9rem; border-radius: 50%; corner-shape: round; background: var(--now); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+  .ap-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ap-hue { appearance: none; width: 100%; height: 1.8rem; margin: 0; background: none; cursor: pointer; }
+  .ap-hue::-webkit-slider-runnable-track { height: 1rem; border-radius: 0.5rem; background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  .ap-hue::-moz-range-track { height: 1rem; border-radius: 0.5rem; background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  .ap-hue::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 1.8rem; height: 1.8rem; margin-top: -0.4rem; border-radius: 50%; corner-shape: round; background: var(--hue); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+  .ap-hue::-moz-range-thumb { box-sizing: border-box; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--hue); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+  .ap-hue:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 0.9rem; }
+  .ap-row { display: flex; align-items: center; gap: 0.8rem; > .dot { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; corner-shape: round; background: var(--now); box-shadow: inset 0 0 0 1px var(--frost-line); } }
+  .ap-hex { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.7ch; font: 450 1.3rem/1 var(--mono); color: var(--text); &::before { content: '['; color: var(--accent-text); } &::after { content: ']'; color: var(--accent-text); } }
+  .ap-hex input { width: 7ch; padding: 0.6rem 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; text-transform: uppercase; }
+  .ap-hex:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 0.4rem; }
+  .ap .gb { flex: none; min-height: 0; height: 3.2rem; } .ap .gb.ic { width: 3.2rem; } .ap-done { padding: 0 1.2rem; }
   .bp-recent { margin-top: 0.4rem; }
   .bp-look .dots { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; .dotbtn { width: auto; } }
 
