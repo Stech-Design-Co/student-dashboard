@@ -367,6 +367,7 @@ html[data-theme="blueprint"] {
     /* Seven days don't fit a phone: the grid keeps a readable width and scrolls sideways. */
     .cal-body { overflow-x: auto; }
     .cal-body > .wk, .cal-body > .mo-grid { min-width: 74rem; }
+    .wk-axis, .ad-label, .wk-top > :first-child { position: relative; z-index: 4; translate: var(--sx, 0); background: var(--bg); }
     .dv > .wk { flex: 1 1 100%; }
     .dv > .mini { flex: 1 1 100%; }
     .gi { font-size: 1.6rem; } /* under 16px, iOS zooms the page on focus */

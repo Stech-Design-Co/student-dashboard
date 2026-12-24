@@ -83,11 +83,12 @@ export function WeekView({ anchor, items, now, mode = 'week', onOpenDay }: { anc
     measure()
     let last = { pad, hh }, top = el.scrollTop
     // From before a resize: the browser cuts scrollTop to the new height first, and that must not count as scrolling.
-    const scrolled = () => { if (geo().hh === last.hh) top = el.scrollTop }
+    // The browser rounds scrollTop to whole pixels: only a real move counts, or every step of a drag adds its rounding.
+    const scrolled = () => { if (geo().hh === last.hh && Math.abs(el.scrollTop - top) > 1) top = el.scrollTop }
     el.addEventListener('scroll', scrolled, { passive: true })
     const ro = new ResizeObserver(() => {
       const g = geo()
-      if (g.hh !== last.hh) { el.scrollTo({ top: top * g.hh / last.hh, behavior: 'instant' }); top = el.scrollTop }
+      if (g.hh !== last.hh) { top *= g.hh / last.hh; el.scrollTo({ top, behavior: 'instant' }) }
       last = g
       measure()
     })
@@ -96,10 +97,15 @@ export function WeekView({ anchor, items, now, mode = 'week', onOpenDay }: { anc
     return () => { ro.disconnect(); el.removeEventListener('scroll', scrolled); cancelAnimationFrame(raf) }
   }, [winStart, winEnd])
 
-  // Where the week is wider than the screen (Blueprint on a phone) it opens with today at the left, not at Sunday.
+  // Where the week is wider than the screen (Blueprint on a phone) it opens with today at the left, not at Sunday,
+  // and the hours stay in view (--sx moves them along; position: sticky can't, they are in a scroller of their own).
   useLayoutEffect(() => {
     const el = scroller.current, col = el?.querySelector<HTMLElement>('.col.today'), body = el?.closest<HTMLElement>('.cal-body')
-    if (col && body) body.scrollLeft += col.getBoundingClientRect().left - body.getBoundingClientRect().left
+    if (!body) return
+    const along = () => body.style.setProperty('--sx', `${body.scrollLeft}px`)
+    if (col) body.scrollLeft += col.getBoundingClientRect().left - body.getBoundingClientRect().left - el!.querySelector<HTMLElement>('.wk-axis')!.offsetWidth
+    along(); body.addEventListener('scroll', along, { passive: true })
+    return () => body.removeEventListener('scroll', along)
   }, [firstMs, n])
 
   const placedByDay = useMemo(() => days.map(d => place(items, d, mode === 'day' ? Infinity : wide ? 2 : 1, i => keyOf(i) === ix.selected)), [days, items, mode, wide, ix.selected])
