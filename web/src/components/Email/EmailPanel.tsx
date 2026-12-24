@@ -1,4 +1,9 @@
-import { useSnapshot } from '../../data/DataProvider.tsx'
+import { motion } from 'motion/react'
+import { useSnapshot, useUi } from '../../data/DataProvider.tsx'
+import { arrange, keepOrder } from '../../data/derive.ts'
+import { Grip } from '../icons.tsx'
+import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
+import { useReorder } from '../Lists/useReorder.ts'
 import { Panel } from '../Panel.tsx'
 import './email.css'
 
@@ -16,22 +21,29 @@ const MAIL: Mail[] = [
 /** "Dr. Okafor" is O, "Priya Nair" is PN: titles don't count. */
 const initials = (name: string) => name.split(' ').filter(w => !w.endsWith('.')).slice(0, 2).map(w => w[0]).join('')
 
+/** Newest first until you move one; that order stays on this device. Only Blueprint has the handles: Liquid's cards stand in columns. */
 export function EmailPanel() {
+  const { ui, setOrder } = useUi(), { row } = useListMotion(), sort = ui.theme === 'blueprint'
   // Done or snoozed on the Emails page: gone from here too.
   const away = new Set(useSnapshot().emails.filter(e => e.status === 'completed' || (e.snoozedUntil && Date.parse(e.snoozedUntil) > Date.now())).map(e => e.id))
+  const newest = MAIL.filter(m => !away.has(m.id)), mail = arrange(newest, ui.order.emails), ids = mail.map(m => m.id), dep = useReorderKey(ids)
+  const { rowClass, rowProps, gripProps } = useReorder(ids, to => setOrder('emails', keepOrder(newest, to)))
   return (
     <Panel title="Email Highlights" grow className="email-panel">
       <ul className="list-scroll em-list">
-        {MAIL.filter(m => !away.has(m.id)).map(m => (
-          <li key={m.id}>
-            <button type="button" className="em">
-              <span className="em-av" aria-hidden="true">{initials(m.from)}</span>
-              <span className="t1 em-from">{m.from}</span>
-              <span className="t2 em-subj" title={m.subject}>{m.subject}</span>
-              <span className={m.accent ? 'em-chip acc' : 'em-chip'}>{m.reason}</span>
-              <span className="t2 em-when">{m.when}</span>
-            </button>
-          </li>
+        {mail.map((m, i) => (
+          <motion.li key={m.id} layout={sort} layoutDependency={dep} transition={row.transition} className={sort ? `dr ${rowClass(m.id)}` : undefined}>
+            <div className="ri" {...(sort && rowProps(m.id, i))}>
+              {sort && <button type="button" className="grip" {...gripProps(m.id, i, `${m.from}, ${m.subject}`)}><Grip /></button>}
+              <button type="button" className="em">
+                <span className="em-av" aria-hidden="true">{initials(m.from)}</span>
+                <span className="t1 em-from">{m.from}</span>
+                <span className="t2 em-subj" title={m.subject}>{m.subject}</span>
+                <span className={m.accent ? 'em-chip acc' : 'em-chip'}>{m.reason}</span>
+                <span className="t2 em-when">{m.when}</span>
+              </button>
+            </div>
+          </motion.li>
         ))}
       </ul>
     </Panel>

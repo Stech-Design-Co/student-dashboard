@@ -6,6 +6,7 @@ const { makeSnapshot } = await import('../src/data/mock/fixtures.ts')
 const { withState } = await import('../src/data/mock/states.ts')
 const { applyMutation } = await import('../src/data/reduce.ts')
 const { byWeek, dayKey, fmtMinutes, mailView, planView, wakeTimes } = await import('../src/data/plan.ts')
+const { arrange, keepOrder } = await import('../src/data/derive.ts')
 const { isMutation } = await import('../src/data/log.ts')
 const { describe } = await import('../src/data/refused.ts')
 
@@ -93,4 +94,11 @@ test('snooze: never past a deadline that is still ahead, and no two choices that
   const names = (due, now = NOW) => wakeTimes({ dueAt: due && due.toISOString() }, now).map(x => x[0]), h = n => new Date(NOW.getTime() + n * 3_600_000)
   assert.deepEqual([names(null), names(h(1)), names(h(5)), names(h(48)), names(h(-1))], [['In 3 hours', 'Tomorrow', 'Next week'], [], ['In 3 hours'], ['In 3 hours', 'Tomorrow'], ['In 3 hours', 'Tomorrow', 'Next week']])
   assert.deepEqual(names(null, new Date(2026, 10, 8, 12)), ['In 3 hours', 'Tomorrow']) // a Sunday
+})
+
+test('exams and mail: your order holds, new ones go where they belong, and the list’s own order is not kept', () => {
+  const l = [...'abcd'].map(id => ({ id })), order = (...ids) => arrange(l, ids).map(x => x.id).join('')
+  assert.equal(order(), 'abcd'); assert.equal(order('d', 'a', 'b', 'c'), 'dabc')
+  assert.equal(order('c', 'b'), 'acdb'); assert.equal(order('gone', 'b', 'a', 'd', 'c'), 'badc')
+  assert.deepEqual(keepOrder(l, ['a', 'b', 'c', 'd']), []); assert.deepEqual(keepOrder(l, ['b', 'a', 'c', 'd']), ['b', 'a', 'c', 'd'])
 })

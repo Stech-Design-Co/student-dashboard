@@ -1,40 +1,45 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
-import { dueDays, fmtShortDate } from '../../data/derive.ts'
+import { arrange, dueDays, fmtShortDate, keepOrder } from '../../data/derive.ts'
 import type { Exam } from '../../data/types.ts'
+import { Grip } from '../icons.tsx'
 import { Panel } from '../Panel.tsx'
 import { DoneSection, None } from './DoneSection.tsx'
 import { DueTag } from './DueTag.tsx'
-import { useListMotion } from './listMotion.ts'
+import { useListMotion, useReorderKey } from './listMotion.ts'
+import { useReorder } from './useReorder.ts'
 import { useHold } from './useHold.ts'
 import './lists.css'
 
 
-/** The exam list and its Done section, without a panel around them. */
+/** Exams by date until you move one; that order stays on this device. The list and its Done section, without a panel around them. */
 export function ExamsList() {
   const { row: rowMotion } = useListMotion()
   const { exams } = useSnapshot(); const dispatch = useDispatch(); const now = useNow()
-  const { ui, setDoneOpen } = useUi()
-  const open = exams.filter(e => e.status === 'todo').sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+  const { ui, setDoneOpen, setOrder } = useUi()
+  const byDate = exams.filter(e => e.status === 'todo').sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   const done = exams.filter(e => e.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+  const open = arrange(byDate, ui.order.exams), ids = open.map(e => e.id), dep = useReorderKey(ids)
+  const { rowClass, rowProps, gripProps } = useReorder(ids, to => setOrder('exams', keepOrder(byDate, to)))
   const hold = useHold(exams, (id, status) => dispatch({ type: 'exam.setStatus', targetId: id, status }))
   const toggle = (e: Exam) => hold.toggle(e.id)
 
-  const row = (e: Exam) => (
-    <motion.li key={e.id} className="row" {...rowMotion}>
-      <span className="gs" aria-hidden="true" />
-      <DueTag days={dueDays(e.startsAt, now)} done={hold.shown(e.id, e.status) === 'completed'} onToggle={() => toggle(e)} name={e.title}>
-        <span className="tx"><span className="t1">{e.title}</span><span className="t2">{e.course} · {fmtShortDate(e.startsAt)}</span></span>
-      </DueTag>
-    </motion.li>
+  const tag = (e: Exam) => (
+    <DueTag days={dueDays(e.startsAt, now)} done={hold.shown(e.id, e.status) === 'completed'} onToggle={() => toggle(e)} name={e.title}>
+      <span className="tx"><span className="t1">{e.title}</span><span className="t2">{e.course} · {fmtShortDate(e.startsAt)}</span></span>
+    </DueTag>
   )
 
   return (
       <div className="list-scroll">
-        <ul><AnimatePresence initial={false}>{open.map(e => row(e))}</AnimatePresence></ul>
+        <ul><AnimatePresence initial={false}>{open.map((e, i) => (
+          <motion.li key={e.id} layout layoutDependency={dep} className={`row dr ${rowClass(e.id)}`} {...rowMotion}>
+            <div className="ri" {...rowProps(e.id, i)}><button type="button" className="grip" {...gripProps(e.id, i, e.title)}><Grip /></button>{tag(e)}</div>
+          </motion.li>
+        ))}</AnimatePresence></ul>
         <None when={!open.length}>No exams coming up.</None>
         <DoneSection count={done.length} open={ui.doneOpen.exams} onToggle={() => setDoneOpen('exams', !ui.doneOpen.exams)}>
-          <AnimatePresence initial={false}>{done.map(e => row(e))}</AnimatePresence>
+          <AnimatePresence initial={false}>{done.map(e => <motion.li key={e.id} className="row" {...rowMotion}><span className="gs" aria-hidden="true" />{tag(e)}</motion.li>)}</AnimatePresence>
         </DoneSection>
       </div>
   )

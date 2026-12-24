@@ -6,7 +6,7 @@ const moveTo = (ids: string[], id: string, to: number): string[] => {
 }
 
 /** Drag-to-reorder (HTML5 DnD) plus arrow keys on the grip, as in the wireframe. */
-export function useReorder(ids: string[], onReorder: (ids: string[]) => void) {
+export function useReorder(ids: string[], onReorder: (ids: string[], moved: string) => void) {
   const [dragId, setDragId] = useState<string | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
   const clear = () => { setDragId(null); setOverId(null) }
@@ -19,15 +19,15 @@ export function useReorder(ids: string[], onReorder: (ids: string[]) => void) {
     draggable: true,
     onDragStart: (e: DragEvent) => { try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move' } catch { /* older engines */ } setDragId(id); setOverId(null) },
     onDragOver: (e: DragEvent) => { if (!dragId) return; e.preventDefault(); if (overId !== id) setOverId(id) },
-    onDrop: (e: DragEvent) => { e.preventDefault(); if (dragId && dragId !== id) onReorder(moveTo(ids, dragId, index)); clear() },
+    onDrop: (e: DragEvent) => { e.preventDefault(); if (dragId && dragId !== id) onReorder(moveTo(ids, dragId, index), dragId); clear() },
     onDragEnd: clear,
   })
 
   const gripProps = (id: string, index: number, name: string) => ({
     'aria-label': `Reorder ${name}, use arrow keys`,
     onKeyDown: (e: KeyboardEvent) => {
-      if (e.key === 'ArrowUp' && index > 0) { e.preventDefault(); onReorder(moveTo(ids, id, index - 1)) }
-      if (e.key === 'ArrowDown' && index < ids.length - 1) { e.preventDefault(); onReorder(moveTo(ids, id, index + 1)) }
+      if (e.key === 'ArrowUp' && index > 0) { e.preventDefault(); onReorder(moveTo(ids, id, index - 1), id) }
+      if (e.key === 'ArrowDown' && index < ids.length - 1) { e.preventDefault(); onReorder(moveTo(ids, id, index + 1), id) }
     },
   })
 

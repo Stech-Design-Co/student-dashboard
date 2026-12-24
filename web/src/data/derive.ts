@@ -106,3 +106,12 @@ export function calendarItems(s: Snapshot, now: Date, hidden?: HiddenFilter): Ca
   }
   return out.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
 }
+
+/** A list in the order you gave it. What you haven't placed yet goes where it would stand by itself: right after its neighbour. */
+export function arrange<T extends { id: string }>(list: T[], order: readonly string[]): T[] {
+  const out = order.map(id => list.find(x => x.id === id)).filter(x => x !== undefined)
+  list.forEach((x, i) => { if (!order.includes(x.id)) out.splice(i ? out.indexOf(list[i - 1]) + 1 : 0, 0, x) })
+  return out
+}
+/** What to keep of a new order: nothing if it's the list's own, so it goes on sorting itself. */
+export const keepOrder = (own: { id: string }[], ids: string[]): string[] => (own.every((x, i) => x.id === ids[i]) ? [] : ids)

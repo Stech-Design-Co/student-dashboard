@@ -33,7 +33,9 @@ export interface BlueprintSettings {
   /** Where the panes stand and how big they are; null = the default. */
   layout: Layout | null
 }
-export interface UiPrefs { usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean; assignmentsBy: GroupBy
+/** Lists that sort themselves until you move something. */
+export type OwnOrder = 'exams' | 'emails'
+export interface UiPrefs { order: Record<OwnOrder, string[]>; usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean; assignmentsBy: GroupBy
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null; trayTopSplit: number | null }
 /** While the API can't be reached: how often to look whether it's back. */
 const BACK_MS = 15_000
@@ -50,7 +52,7 @@ const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSet
   navOpen: v?.navOpen !== false,
   layout: validLayout(v?.layout),
 })
-const UI_DEFAULT: UiPrefs = { usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
+const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false }, theme: 'atrium', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
 const validTheme = (t: unknown): ThemeId => (t === 'liquid' || t === 'blueprint' ? t : 'atrium')
 const BACKDROP_IDS: readonly string[] = ['midnight', 'graphite', 'aurora', 'ember', 'ocean', 'dusk', 'mono', 'pine', 'wine', 'steel']
 const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
@@ -58,6 +60,7 @@ const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
 interface UiV1 { usageStyle?: UsageStyle; calendarView?: CalendarView; accent?: AccentId; usageMode?: UsageMode; theme?: string; pane?: string; backdropIntensity?: number }
 
 const isInt = (n: unknown, lo: number, hi: number): n is number => typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 15 && n <= 85
 /** Out-of-range or wrong-type values fall back to defaults; the pairs are validated together (end - start >= 6, warn < crit). */
 function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStartHour' | 'dayEndHour' | 'nowLine' | 'usageWarn' | 'usageCrit' | SplitKey> {
@@ -87,7 +90,7 @@ function loadUi(): UiPrefs {
   if (v2) {
     const extras = validExtras(v2)
     return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium, paneLevel: v2.themes?.atrium?.paneLevel ?? {}, layout: validLayout(v2.themes?.atrium?.layout) ?? withSplits(ATRIUM_LAYOUT, [['assignments', 'exams', extras.leftSplit], ['calendar', 'emails', extras.centerSplit], ['agenda', 'todo', extras.rightSplit]]) }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid, layout: validLayout(v2.themes?.liquid?.layout, LIQUID_LAYOUT) ?? liquidSplits(extras) }, blueprint: validBlueprint(v2.themes?.blueprint) },
-      hiddenCalendars: Array.isArray(v2.hiddenCalendars) ? v2.hiddenCalendars.filter((x): x is string => typeof x === 'string') : [],
+      hiddenCalendars: strings(v2.hiddenCalendars), order: { exams: strings(v2.order?.exams), emails: strings(v2.order?.emails) },
       hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, assignmentsBy: v2.assignmentsBy === 'class' ? 'class' : 'week', ...extras, doneOpen: { ...UI_DEFAULT.doneOpen } }
   }
   const v1 = readJson<UiV1 | null>(UI_KEY_V1, null)
@@ -117,6 +120,7 @@ interface Ctx {
   setUsageStyle: (s: UsageStyle) => void
   setCalendarView: (v: CalendarView) => void
   setDoneOpen: (list: DoneList, open: boolean) => void
+  setOrder: (list: OwnOrder, ids: string[]) => void
   setTheme: (t: ThemeId) => void
   setAccent: (a: AccentId) => void
   setUsageMode: (m: UsageMode) => void
@@ -205,6 +209,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setUsageStyle: s => setUi(u => ({ ...u, usageStyle: s })),
     setCalendarView: v => setUi(u => ({ ...u, calendarView: v })),
     setDoneOpen: (list, open) => setUi(u => ({ ...u, doneOpen: { ...u.doneOpen, [list]: open } })),
+    setOrder: (list, ids) => setUi(u => ({ ...u, order: { ...u.order, [list]: ids } })),
     setTheme: theme => setUi(u => ({ ...u, theme })),
     setAccent: accent => setUi(u => ({ ...u, accent })),
     setUsageMode: usageMode => setUi(u => ({ ...u, usageMode })),
