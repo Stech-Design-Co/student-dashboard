@@ -1,5 +1,5 @@
 // @ts-nocheck -- taken as it is from Sid's page "Liquid glass, close match" (https://claude.ai/artifact/BPEnN7zY8qPa8Nzkpcp1tt).
-// Change it there first, then copy it here. How this app uses it: glassPage.ts.
+// Changed here: the corners (roundBox) are the CSS's superellipses. How this app uses it: glassPage.ts.
 /* glass.js: a WebGL 1 renderer for glass that is fitted to Apple's published pictures of its
    Liquid Glass material. No dependencies. CSS pixels, y pointing down.
 
@@ -112,12 +112,11 @@ varying vec2 vP;
 
 struct Field { float d; vec2 g; vec2 c; vec2 b; vec4 form; vec4 bend; vec4 mat; vec4 accent; };
 
-/* Distance to a box whose corners leave the straight sides gradually, not on a plain arc.
-   Circles stay circles, capsules bulge a little, panels most (exponents 2, 2.2, 2.5). */
+/* Distance to a box with the corners the page's CSS draws, so glass and HTML share one edge: superellipses with
+   exponent 4 (corner-shape: squircle) where the sides are straight, 2.64 (superellipse(1.4)) for capsules. */
 vec3 roundBox(vec2 p, vec2 b, float r) {
-  float lo = min(b.x, b.y), hi = max(b.x, b.y);
-  float n = 2. + max(.2 * clamp((hi / lo - 1.) * 2., 0., 1.), .5 * clamp((1. - r / lo) * 5., 0., 1.));
-  r = min(r * (1. + (n - 2.) * .22), lo);
+  float lo = min(b.x, b.y); r = min(r, lo);
+  float n = mix(4., 2.64, smoothstep(.85, .99, r / lo));
   vec2 w = abs(p) - (b - r), s = vec2(p.x < 0. ? -1. : 1., p.y < 0. ? -1. : 1.);
   float m = max(w.x, w.y); vec2 q = max(w, 0.);
   if (min(w.x, w.y) <= 0. || m <= 0.) return vec3(m - r, s * (w.x > w.y ? vec2(1., 0.) : vec2(0., 1.)));
