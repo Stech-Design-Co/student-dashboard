@@ -30,7 +30,7 @@ await Promise.all(THEMES.flatMap(theme => [[2560, 1277, 1], [1707, 903, 1.5], [1
   const box = id => p.locator(`.pn-c.${id}`).boundingBox(), shot = n => shots && p.screenshot({ path: path.join(shots, `${theme}-${width}-${n}.png`) })
   const first = await read(); ok(!first.bad, first.bad)
   // A line between two columns follows the mouse, and only its two neighbours change.
-  const line = p.locator('.splitter.sideways').first(), l = await line.boundingBox(), x = l.x + l.width / 2, y = l.y + l.height / 2, by = width * (x > width * 0.6 ? -0.03 : 0.03) // away from the narrow side, which may be at its smallest
+  const line = p.locator('.pn-panes .splitter.sideways').first(), l = await line.boundingBox(), x = l.x + l.width / 2, y = l.y + l.height / 2, by = width * (x > width * 0.6 ? -0.03 : 0.03) // away from the narrow side, which may be at its smallest
   await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + by, y, { steps: 5 }); await shot('line'); await p.mouse.up()
   const moved = await line.boundingBox(); ok(Math.abs(moved.x - l.x - by) <= 2, `line off by ${(moved.x - l.x - by).toFixed(1)}`)
   // Pick assignments up, over the lower half of the email pane, and let go.

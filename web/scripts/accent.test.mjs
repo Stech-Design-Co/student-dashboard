@@ -7,7 +7,7 @@ test('any colour can be read, in both modes', () => {
   const steps = ['00', '22', '44', '66', '77', '88', 'aa', 'cc', 'ee', 'ff']
   for (const r of steps) for (const g of steps) for (const b of steps) for (const mode of ['dark', 'light']) {
     const c = `#${r}${g}${b}`, v = accentValues(c, mode), ground = mode === 'dark' ? '#0a0a0a' : '#f9f9f9'
-    assert.ok(contrast(v.fill, ground) >= 3 && contrast(v.text, ground) >= 4.5 && contrast(v.ink, v.fill) >= 4.5, `${c} ${mode} ${JSON.stringify(v)}`)
+    assert.ok(contrast(v.fill, ground) >= 3 && contrast(v.fill, mode === 'dark' ? '#2b2b2b' : ground) >= 3 && contrast(v.text, ground) >= 4.5 && contrast(v.ink, v.fill) >= 4.5, `${c} ${mode} ${JSON.stringify(v)}`)
   }
 })
 test('a colour that reads well is used exactly as picked', () => {
@@ -16,7 +16,7 @@ test('a colour that reads well is used exactly as picked', () => {
 })
 test('only reds move the late tags', () => {
   for (const c of ['#e11d48', '#ff0000', '#c7123d']) assert.equal(accentValues(c, 'dark').reddish, true, c)
-  for (const c of ['#fa5d19', '#22c55e', '#3b82f6', '#a855f7', '#c8c8c8', '#ec4899']) assert.equal(accentValues(c, 'dark').reddish, false, c)
+  for (const c of ['#ff3300', '#fa5d19', '#22c55e', '#3b82f6', '#a855f7', '#c8c8c8', '#ec4899']) assert.equal(accentValues(c, 'dark').reddish, false, c)
 })
 test('recent colours: newest first, five, no repeats, rubbish left out', () => {
   const five = ['#000001', '#000002', '#000003', '#000004', '#000005']

@@ -130,7 +130,8 @@ html[data-theme="blueprint"] {
   .bp-hello { flex: 1 1 0; min-width: 0; height: 100%; overflow: hidden; }
   .bp-hello, .bp-name, .bp-me svg, .bp-foot > .data-note { opacity: var(--show); }
   .bp-name { flex: 1 1 0; min-width: 0; overflow: hidden; }
-  .bp-hello, .bp-name { mask: linear-gradient(90deg, #000 calc(100% - clamp(0.3rem, (16.5 - var(--w)) * 0.6rem, 1.2rem)), transparent); }
+  .bp-name { mask: linear-gradient(90deg, #000 calc(100% - clamp(0.3rem, (16.5 - var(--w)) * 0.6rem, 1.2rem)), transparent); }
+  .bp-hello { mask: linear-gradient(90deg, #000 calc(100% - clamp(0rem, (14 - var(--w)) * 0.6rem, 1.2rem)), transparent); } /* at every width it can rest at, the date fits */
   .bp-fold { margin-right: calc((1 - var(--show)) * 0.4rem); }
   .bp-fold, .bp-alert { flex: none; width: 2.8rem; height: 2.8rem; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; transition: color 0.15s, background 0.15s; }
   .bp-fold:hover { color: var(--text); background: var(--glass-2); }
@@ -426,7 +427,7 @@ html[data-theme="blueprint"] {
   /* ---- Collapsed nav: icons only. Not on a phone, where the nav is a strip on top. --------- */
   @media (min-width: 721px) {
     .shut :is(.bp-me svg, .bp-foot > :not(.bp-item, .bp-menu)) { display: none; }
-    .shut:not(.sizing) :is(.bp-name, .bp-hello) { visibility: hidden; }
+    .shut:not(.sizing) :is(.bp-name, .bp-hello) { visibility: hidden; transition: visibility 0s 0.18s; } /* once they have faded */
     .shut .bp-me { justify-content: flex-start; padding: 0 0 0 0.15rem; }
   }
 
