@@ -139,6 +139,19 @@ async function behaviour() {
       ok(await token('--frost') === await token('--surface') && await token('--text-2') === await token('--text'), `more contrast in ${mode}`)
       await p.emulateMedia({ contrast: null })
     }
+    // The sidebar: greeting first, the name last. One highlight slides between its items and stands exactly on the one under the mouse.
+    ok(await p.evaluate(() => { const y = s => document.querySelector(`.bp-side ${s}`).getBoundingClientRect().top; return y('.greeting') < y('.bp-nav') && y('.bp-nav') < y('[aria-label="Settings"]') && y('[aria-label="Settings"]') < y('.bp-brand') }), 'greeting, pages, Settings, name')
+    const at = s => p.locator(s).evaluate(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] }), off = async s => { const [a, b] = [await at('.bp-side > .bp-hl.in'), await at(s)]; return Math.max(...a.map((n, i) => Math.abs(n - b[i]))) }
+    await p.hover('.bp-side [aria-label="Emails"]'); await p.waitForTimeout(300); ok(await off('.bp-side [aria-label="Emails"]') < 1, 'the highlight is on the item')
+    await p.hover('.bp-side [aria-label="Settings"]'); await p.waitForTimeout(300); ok(await off('.bp-side [aria-label="Settings"]') < 1 && await p.locator('.bp-side > .bp-hl').count() === 1, 'and slides to the next')
+    await p.hover('.cal-title'); await p.waitForTimeout(250); ok(await p.locator('.bp-side > .bp-hl').evaluate(e => getComputedStyle(e).opacity) === '0', 'and goes when the mouse leaves')
+    // Handles: the agenda's order is the plan's; exams and mail keep yours.
+    for (const [row, text] of [['.agenda-panel li.dr', '.t1'], ['.exams li.dr', '.t1'], ['.em-list li.dr', '.em-from']]) {
+      const names = () => p.locator(`${row} ${text}`).allTextContents(), was = await names()
+      await p.locator(`${row} .grip`).first().focus(); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(400); const now = await names()
+      ok(now[0] === was[1] && now[1] === was[0], `${row}: arrow down moves the first below the second: ${now}`)
+      await p.keyboard.press('ArrowUp'); await p.waitForTimeout(400); ok((await names()).join() === was.join(), `${row}: and back`)
+    }
     // Delete with Settings open must not reach the event selected behind it.
     const ev = p.locator('.wev.evt:visible').first(), count = () => p.locator('.wev.evt').count(), had = await count()
     await ev.focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Escape')

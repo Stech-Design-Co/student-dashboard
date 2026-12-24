@@ -23,7 +23,7 @@ export function BlueprintHover() {
     const over = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return
       const t = e.target as Element, item = t.closest(ITEM)
-      if (item || !lit || !lit.parentElement?.isConnected || t.closest(MENU) !== lit.parentElement || t.closest('.drift, .bp-hello, .bp-brand')) put(item)
+      if (item || !lit || !lit.parentElement?.isConnected || t.closest(MENU) !== lit.parentElement || t.closest('.drift, .bp-top, .bp-brand')) put(item)
     }
     const out = () => put(null)
     document.addEventListener('pointerover', over); document.documentElement.addEventListener('pointerleave', out)
