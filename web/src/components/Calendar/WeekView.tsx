@@ -138,27 +138,27 @@ export function WeekView({ anchor, items, now, mode = 'week', onOpenDay }: { anc
             </div>
           )
         })}
-        <div className="ad-label">all-day</div>
-        <div className="ad-row" style={{ gridColumn: '2 / -1', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.max(1, shownRows + (folded ? 1 : 0))}, var(--chip-h))` }}>
+        <div className="allday-label">all-day</div>
+        <div className="allday-row" style={{ gridColumn: '2 / -1', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.max(1, shownRows + (folded ? 1 : 0))}, var(--chip-h))` }}>
           {days.map((d, c) => (
-            <div key={d.getTime()} className={sameDay(d, now) ? 'ad-cell today' : 'ad-cell'} style={{ gridColumn: c + 1, gridRow: '1 / -1' }}
+            <div key={d.getTime()} className={sameDay(d, now) ? 'allday-cell today' : 'allday-cell'} style={{ gridColumn: c + 1, gridRow: '1 / -1' }}
               onDoubleClick={() => ix.create(d, true)} aria-hidden="true" />
           ))}
           {adSpans.filter(s => s.row < shownRows).map(s => {
             const hp = hitProps(ix, s.item)
             return (
-              <button key={s.key} type="button" className={`ev ad ${s.item.cls}${s.item.done ? ' done' : ''}`} title={s.item.title}
+              <button key={s.key} type="button" className={`ev allday ${s.item.cls}${s.item.done ? ' done' : ''}`} title={s.item.title}
                 {...hp} style={{ ...hp.style, gridColumn: `${s.col + 1} / span ${s.len}`, gridRow: s.row + 1 }}>
-                <span className="ad-t">{s.item.title}</span>
+                <span className="allday-t">{s.item.title}</span>
               </button>
             )
           })}
           {folded && hiddenPer.map((h, c) => h > 0 && (
-            <button key={`more${c}`} type="button" className="ad-more" style={{ gridColumn: c + 1, gridRow: AD_ROWS }}
+            <button key={`more${c}`} type="button" className="allday-more" style={{ gridColumn: c + 1, gridRow: AD_ROWS }}
               aria-label={`Show ${h} more all-day events`} onClick={() => setAdOpen(true)}>+{h}</button>
           ))}
           {adOpen && adRows > AD_ROWS && (
-            <button type="button" className="ad-more" style={{ gridColumn: 1, gridRow: adRows + 1 }} onClick={() => setAdOpen(false)}>Show less</button>
+            <button type="button" className="allday-more" style={{ gridColumn: 1, gridRow: adRows + 1 }} onClick={() => setAdOpen(false)}>Show less</button>
           )}
         </div>
       </div>

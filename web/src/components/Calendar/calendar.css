@@ -40,18 +40,18 @@
 .wh.today { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .wh.today .wd { color: var(--accent); font-weight: 500; }
 
-.ad-label { font-size: var(--fs-xs, 1.2rem); color: var(--text-2); text-align: right; padding: 0.3rem 0.8rem 0 0; line-height: var(--chip-h); border-top: 1px solid rgba(255, 255, 255, 0.12); white-space: nowrap; }
-.ad-row { position: relative; display: grid; grid-auto-rows: var(--chip-h); row-gap: 0.3rem; padding: 0.3rem 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
-.ad-cell { margin: -0.3rem 0; border-left: 1px solid rgba(255, 255, 255, 0.12); }
-.ad-cell.today { background-color: rgba(255, 255, 255, 0.05); }
-.cal-panel .ev.ad {
+.allday-label { font-size: var(--fs-xs, 1.2rem); color: var(--text-2); text-align: right; padding: 0.3rem 0.8rem 0 0; line-height: var(--chip-h); border-top: 1px solid rgba(255, 255, 255, 0.12); white-space: nowrap; }
+.allday-row { position: relative; display: grid; grid-auto-rows: var(--chip-h); row-gap: 0.3rem; padding: 0.3rem 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.allday-cell { margin: -0.3rem 0; border-left: 1px solid rgba(255, 255, 255, 0.12); }
+.allday-cell.today { background-color: rgba(255, 255, 255, 0.05); }
+.cal-panel .ev.allday {
   position: relative; z-index: 1; width: auto; margin: 0 0.3rem; height: var(--chip-h); line-height: calc(var(--chip-h) - 2px);
   padding: 0 0.7rem; border-radius: calc(0.3rem * var(--rk)); font-size: var(--fs-sm, 1.3rem); font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-.ad-t { overflow: hidden; text-overflow: ellipsis; }
-.ad-more { position: relative; z-index: 1; font: inherit; font-size: var(--fs-xs, 1.2rem); color: var(--text-dim); background: none; border: 0; padding: 0 0.7rem; text-align: left; cursor: pointer; border-radius: calc(0.225rem * var(--rk)); }
-.ad-more:hover { color: var(--text); text-decoration: underline; }
-.ad-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.allday-t { overflow: hidden; text-overflow: ellipsis; }
+.allday-more { position: relative; z-index: 1; font: inherit; font-size: var(--fs-xs, 1.2rem); color: var(--text-dim); background: none; border: 0; padding: 0 0.7rem; text-align: left; cursor: pointer; border-radius: calc(0.225rem * var(--rk)); }
+.allday-more:hover { color: var(--text); text-decoration: underline; }
+.allday-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .wk-view { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 /* Size container: the hour height is CSS, 1/span of the visible height (minus the label pads), so

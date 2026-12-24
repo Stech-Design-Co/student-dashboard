@@ -162,7 +162,7 @@ html[data-theme="blueprint"] {
   .h-val { font-family: var(--font); }
   .panel-head { min-height: 3rem; margin-bottom: 0.6rem; }
   .cal-title { font-size: 2rem; font-weight: 500; letter-spacing: -0.015em; }
-  .t2, .em-when, .hl, .ad-label, .wd, .mini-n, .ws { font-variant-numeric: tabular-nums; }
+  .t2, .em-when, .hl, .allday-label, .wd, .mini-n, .ws { font-variant-numeric: tabular-nums; }
 
   /* ---- Controls ------------------------------------------------------------------------- */
   /* A button is a thin outline that fills under the mouse. What is chosen stands in brackets, like the name in the sidebar. */
@@ -289,15 +289,15 @@ html[data-theme="blueprint"] {
   .wd { font-size: 1.7rem; font-weight: 400; }
   .wh.today { background: none; box-shadow: inset 0 2px 0 var(--accent); .wd { font-weight: 600; } }
   .wh.today .dow, .wh.today .wd, .day.today .dn, .day.today .tl, .mini-d.today .mini-n { color: var(--accent-text); }
-  .ad-label, .ad-row, .ad-cell, .wk-view, .col { border-color: var(--line); }
-  .ad-label { padding-right: 0.6rem; font: 1.05rem/var(--chip-h) var(--mono); letter-spacing: -0.06em; } /* the hour column is 5rem: at the usual size the word sticks out */
+  .allday-label, .allday-row, .allday-cell, .wk-view, .col { border-color: var(--line); }
+  .allday-label { padding-right: 0.6rem; font: 1.05rem/var(--chip-h) var(--mono); letter-spacing: -0.06em; } /* the hour column is 5rem: at the usual size the word sticks out */
   /* The hours are a ruler: a mark every quarter, a longer one on the hour. */
   .wk-axis { background: linear-gradient(var(--tick) 1px, transparent 1px) 100% 0 / 0.8rem calc(100% / 24) repeat-y, linear-gradient(var(--line-3) 1px, transparent 1px) 100% 0 / 0.4rem calc(100% / 96) repeat-y; }
   .hl { right: 1.1rem; font: max(1.05rem, 8.5px)/1 var(--mono); letter-spacing: -0.03em; text-transform: uppercase; }
   .hl, .mo-more { color: var(--text-2); }
   .hl.near { visibility: hidden; }
   .col { border-bottom: 0; background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px); }
-  .col.today, .ad-cell.today { background-color: color-mix(in srgb, var(--accent) 4%, transparent); }
+  .col.today, .allday-cell.today { background-color: color-mix(in srgb, var(--accent) 4%, transparent); }
   /* Now: a flag at the ruler, a line across today that starts in one of the frame's stars. */
   .now { height: 1px; margin-top: 0; }
   .now::before { left: -6px; width: 13px; height: 13px; margin-top: -6.5px; border-radius: 0; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
@@ -479,7 +479,7 @@ html[data-theme="blueprint"] {
     /* Seven days don't fit a phone: the grid keeps a readable width and scrolls sideways. */
     .cal-body { overflow-x: auto; }
     .cal-body > .wk, .cal-body > .mo-grid { min-width: 74rem; }
-    .wk-axis, .ad-label, .wk-top > :first-child { position: relative; z-index: 4; translate: var(--sx, 0); background: var(--bg); }
+    .wk-axis, .allday-label, .wk-top > :first-child { position: relative; z-index: 4; translate: var(--sx, 0); background: var(--bg); }
     .dv > .wk { flex: 1 1 100%; }
     .dv > .mini { flex: 1 1 100%; }
     .gi { font-size: 1.6rem; } /* under 16px, iOS zooms the page on focus */
