@@ -6,6 +6,7 @@ import { dayKey, fmtMinutes, planView, type Kind, type Planned, type Task } from
 import { uid } from '../../data/storage.ts'
 import type { Ref } from '../../data/types.ts'
 import { Close, Grip, Plus } from '../icons.tsx'
+import { Drift } from '../Blueprint/Drift.tsx'
 import { Panel } from '../Panel.tsx'
 import { IconButton, Segmented } from '../Segmented.tsx'
 import { DoneSection } from '../Lists/DoneSection.tsx'
@@ -154,6 +155,7 @@ export function PlannerPage() {
           <DoneSection count={view.done.length} open={ui.doneOpen.planner} onToggle={() => setDoneOpen('planner', !ui.doneOpen.planner)}>
             {view.done.map(t => <li key={t.ref} data-row={t.ref} className="row"><span className="gs" aria-hidden="true" />{tick(t, <><span className="t1">{taskName(t)}</span><span className="t2">{taskInfo(t, now)}</span></>)}</li>)}
           </DoneSection>
+          <Drift />
         </div>
         <div className="add">
           <label htmlFor="plan-task">Add a to-do for today</label>
@@ -191,6 +193,7 @@ export function PlannerPage() {
             )
           })}
           {!found.length && <p className="pg-none">{q ? `Nothing matches “${q}”.` : view.today.length + view.later.length ? 'Everything is in your plan.' : 'Nothing to plan.'}</p>}
+          <Drift />
         </div>
       </Panel>
       <p className="sr-only" role="status">{said}</p>

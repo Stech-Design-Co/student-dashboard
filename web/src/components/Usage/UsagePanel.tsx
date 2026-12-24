@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
+import { Drift } from '../Blueprint/Drift.tsx'
 import { Panel } from '../Panel.tsx'
 import { Segmented } from '../Segmented.tsx'
 import { BarsIcon, GaugeIcon, LeftIcon, RingsIcon, UsedIcon } from '../icons.tsx'
@@ -59,6 +60,7 @@ export function UsagePanel() {
             {style === 'rings' && <UsageRings session={session} weekly={weekly} />}
           </motion.div>
         </AnimatePresence>
+        <Drift />
       </div>
     </Panel>
   )

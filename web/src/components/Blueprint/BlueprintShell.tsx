@@ -10,6 +10,7 @@ import { Panes } from '../Panes/Panes.tsx'
 import { CELLS } from '../Panes/cells.tsx'
 import { DEFAULT_LAYOUT } from '../Panes/layout.ts'
 import { BlueprintSettings } from './BlueprintSettings.tsx'
+import { Drift } from './Drift.tsx'
 import { BlueprintTip } from './BlueprintTip.tsx'
 
 const PAGES: { id: Page; name: string; icon: ReactNode }[] = [
@@ -44,6 +45,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
             </button>
           ))}
         </nav>
+        <Drift />
         {/* The note about offline or refused changes needs the full width: collapsed, this says there is one. */}
         {!open && (source.offline || source.refused().length > 0) && (
           <button type="button" className="bp-alert" aria-label="Data notice, expand sidebar" title={source.offline ? 'Offline' : 'Changes not accepted'} onClick={() => setBlueprint({ navOpen: true })}>!</button>

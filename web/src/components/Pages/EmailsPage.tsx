@@ -4,6 +4,7 @@ import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider
 import { dueDays, fmtClock, fmtShortDate } from '../../data/derive.ts'
 import { mailView, wakeTimes } from '../../data/plan.ts'
 import type { Email } from '../../data/types.ts'
+import { Drift } from '../Blueprint/Drift.tsx'
 import { Panel } from '../Panel.tsx'
 import { DoneSection } from '../Lists/DoneSection.tsx'
 import { DueTag } from '../Lists/DueTag.tsx'
@@ -75,6 +76,7 @@ export function EmailsPage() {
           {list(needs)}
           {!needs.length && <p className="pg-none">{emails.length ? 'Nobody is waiting for you.' : 'No emails yet.'}</p>}
           <DoneSection count={done.length} open={ui.doneOpen.emails} onToggle={() => setDoneOpen('emails', !ui.doneOpen.emails)}>{done.map(row)}</DoneSection>
+          <Drift />
         </div>
       </Panel>
       <Panel title="Just so you know" grow className="pg-side">
@@ -82,6 +84,7 @@ export function EmailsPage() {
           {list(news)}
           {!news.length && <p className="pg-none">No news.</p>}
           {snoozed.length > 0 && <section className="pg-group"><h3 className="h">Snoozed <span className="pg-n">{snoozed.length}</span></h3>{list(snoozed)}</section>}
+          <Drift />
         </div>
       </Panel>
       <p className="sr-only" role="status">{said}</p>

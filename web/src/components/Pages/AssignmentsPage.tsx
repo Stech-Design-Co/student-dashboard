@@ -5,6 +5,7 @@ import { dueDays, fmtClock } from '../../data/derive.ts'
 import { byWeek, dayKey, plannedFor } from '../../data/plan.ts'
 import type { Assignment, Ref } from '../../data/types.ts'
 import { Check, Plus } from '../icons.tsx'
+import { Drift } from '../Blueprint/Drift.tsx'
 import { Panel } from '../Panel.tsx'
 import { Segmented } from '../Segmented.tsx'
 import { DueTag } from '../Lists/DueTag.tsx'
@@ -81,6 +82,7 @@ export function AssignmentsPage() {
             {(q || only !== null) && <> <button type="button" className="data-note-link" onClick={reset}>Show all</button></>}
           </p>
         )}
+        <Drift />
       </div>
     </Panel>
   )
