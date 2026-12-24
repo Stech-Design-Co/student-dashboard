@@ -306,8 +306,10 @@ html[data-theme="blueprint"] {
 
   /* An event is an outline with two corners drawn over. Its title leads where it starts; the time steps back. */
   .wev, .cal-panel .ev { border-radius: 0; transition: background-color 0.15s; }
-  .cal-panel .evt { --c: var(--text-dim); border: 1px solid var(--line-3); background: linear-gradient(var(--c), var(--c)) 0 0 / 0.8rem 2px, linear-gradient(var(--c), var(--c)) 0 0 / 2px 0.8rem, linear-gradient(var(--c), var(--c)) 100% 100% / 0.8rem 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 0.8rem, var(--surface); background-repeat: no-repeat; background-origin: border-box; }
-  .cal-panel .evt:hover { --c: var(--text); background-color: var(--raised); }
+  .cal-panel .evt, .cm-line > span { --c: oklch(from var(--cc, #8a8a8a) max(l, 0.55) c h); } /* the calendar's colour; a very dark one is lifted until it can be seen */
+  &[data-mode="light"] :is(.cal-panel .evt, .cm-line > span) { --c: oklch(from var(--cc, #6e6e6e) min(l, 0.62) c h); }
+  .cal-panel .evt { border: 1px solid var(--line-3); background: linear-gradient(var(--c), var(--c)) 0 0 / 0.8rem 2px, linear-gradient(var(--c), var(--c)) 0 0 / 2px 0.8rem, linear-gradient(var(--c), var(--c)) 100% 100% / 0.8rem 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 0.8rem, var(--surface); background-repeat: no-repeat; background-origin: border-box; }
+  .cal-panel .evt:hover { background-color: var(--raised); }
   .wt { font-weight: 500; letter-spacing: -0.01em; }
   .ws { font: max(1.1rem, 9px)/1.3 var(--mono); letter-spacing: -0.04em; opacity: 1; }
   .evt .ws { color: var(--text-2); }
@@ -315,7 +317,7 @@ html[data-theme="blueprint"] {
   @container (min-height: 3.71rem) { .wev { display: flex; flex-direction: column; justify-content: flex-start; padding: 0.4rem 0.4rem 0.2rem 0.7rem; } }
   /* Deadlines and exams are hatched, as on a drawing: they read apart from classes without their colour. */
   .cal-panel :is(.wev, .ev):is(.r, .y, .gn, .n) { border: 1px solid color-mix(in srgb, currentColor 45%, transparent); background-image: repeating-linear-gradient(135deg, color-mix(in srgb, currentColor 13%, transparent) 0 1px, transparent 1px 6px); }
-  .cal-panel .evt[data-sel] { --c: var(--accent); background-color: var(--raised); }
+  .cal-panel .evt[data-sel] { background-color: var(--raised); }
   .wev[data-sel], .cal-panel .ev[data-sel] { box-shadow: 0 0 0 1px var(--accent); }
   .wev.rest { border: 1px solid var(--line-3); background: var(--surface); }
 
@@ -383,6 +385,12 @@ html[data-theme="blueprint"] {
   .bp-menu .cm-sep { margin: 0.6rem -0.8rem; }
   .bp-menu .cm-row { height: 3.6rem; padding: 0 1rem; border-radius: calc((1.74rem - 0.8rem) * var(--rk)); } /* the menu's corner less its padding: the two curves run side by side */
   .bp-menu .cm-item { display: flex; align-items: center; gap: 1rem; height: 3.6rem; padding: 0 1rem; border-radius: calc((1.74rem - 0.8rem) * var(--rk)); }
+  /* A calendar's colour: a short line in a square of its own at the end of the row, away from the tick. */
+  #bp-calendars li { position: relative; .cm-row { padding-right: 4.4rem; } }
+  .cm-line { position: absolute; top: 0.2rem; right: 0.6rem; width: 3.2rem; height: 3.2rem; padding: 0; border: 0; border-radius: var(--radius-control); background: none; display: grid; place-items: center; cursor: pointer; > span { width: 1.8rem; height: 0.5rem; border-radius: 0.25rem; corner-shape: round; background: var(--c); } }
+  .cm-line:is(:hover, :focus-visible) > span { outline: 1px solid var(--text-2); outline-offset: 3px; } .cm-line:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .cm-list .bp-pick { position-area: right span-bottom; position-try-fallbacks: flip-inline, bottom span-left, top span-left; margin: 0 1.6rem; .gi { width: 100%; box-sizing: border-box; min-height: 3.4rem; margin-bottom: 1rem; } }
+  .cm-reset { margin: 0 0 1rem; padding: 0; border: 0; background: none; font: inherit; font-size: 1.2rem; color: var(--text-2); cursor: pointer; text-align: left; &:hover { color: var(--text); text-decoration: underline; } &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } }
   #bp-calendars { position-area: bottom span-left; width: 22rem; }
   .calsel .cm-btn { width: 100%; height: 100%; border: 0; border-radius: 0; }
   .calsel .cm-btn:hover, .calsel:has(:popover-open) .cm-btn { background: var(--glass-2); }

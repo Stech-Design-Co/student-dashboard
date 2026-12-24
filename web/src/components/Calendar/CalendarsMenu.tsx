@@ -1,7 +1,9 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { useSnapshot, useUi } from '../../data/DataProvider.tsx'
+import { useSnapshot, useUi, type CalendarLook } from '../../data/DataProvider.tsx'
+import type { Calendar } from '../../data/types.ts'
+import { PickerPop } from '../Blueprint/AccentPicker.tsx'
 import { useMotion } from '../../motion.ts'
 import { Check, StackIcon } from '../icons.tsx'
 
@@ -9,28 +11,46 @@ import { Check, StackIcon } from '../icons.tsx'
    rows 3.2 each, separator 1.2 + 1px, border 2px. Kept here so the pane morphs to its exact content height. */
 const ROW = 3.2, SEP = 1.3, TOP = 1.0 + 3.8 + 0.6, BOTTOM = 1.0 + 0.2
 
-function Row({ on, color, label, onToggle }: { on: boolean; color?: string; label: string; onToggle: () => void }) {
+function Row({ on, color, label, onToggle, look }: { on: boolean; color?: string; label: string; onToggle: () => void; look?: Calendar }) {
+  const line = useRef<HTMLButtonElement>(null)
   return (
-    <li>
+    <li onContextMenu={look && (e => { if ((e.target as Element).closest('[popover]') !== e.currentTarget.closest('[popover]')) return; e.preventDefault(); line.current!.click() })}>
       <label className="cm-row" style={color ? { '--cc': color } as React.CSSProperties : undefined}>
         <input type="checkbox" className="cm-cb" checked={on} onChange={onToggle} />
         <span className="cm-box" aria-hidden="true">{on && <Check size={11} />}</span>
-        {color && <span className="cdot" style={{ background: color }} aria-hidden="true" />}
+        {color && !look && <span className="cdot" style={{ background: color }} aria-hidden="true" />}
         <span className="cm-name">{label}</span>
       </label>
+      {look && <LookEdit real={look} name={label} color={color!} line={line} />}
     </li>
   )
 }
 
+/** Blueprint: the calendar's colour as a line at the end of its row. Clicked, or the row right-clicked, it opens your own colour and name for it. */
+function LookEdit({ real, name, color, line }: { real: Calendar; name: string; color: string; line: RefObject<HTMLButtonElement | null> }) {
+  const { ui, setCalendarLook } = useUi(), look = ui.calendarLooks[real.id], was = useRef(look)
+  const id = `cal-look-${real.id}`, set = (patch: CalendarLook) => setCalendarLook(real.id, { ...look, ...patch }), hide = () => document.getElementById(id)!.hidePopover()
+  return (
+    <>
+      <button ref={line} type="button" className="cm-line" popoverTarget={id} aria-label={`Color and name of ${name}`} title="Color and name"><span style={{ '--cc': color } as React.CSSProperties} /></button>
+      <PickerPop id={id} label={`Color and name of ${name}`} accent={color.toLowerCase()} onPick={c => set({ color: c })} onOpen={() => { was.current = look }} onCancel={() => setCalendarLook(real.id, was.current ?? null)}>
+        <input className="gi" aria-label="Calendar name" defaultValue={name} placeholder={real.name} maxLength={40} spellCheck={false} autoComplete="off" onChange={e => set({ name: e.target.value.trim() })}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); hide() } }} />
+        {(name !== real.name || color !== real.color) && <button type="button" className="cm-reset" onClick={() => { setCalendarLook(real.id, null); hide() }}>Back to {real.name} and its color</button>}
+      </PickerPop>
+    </>
+  )
+}
+
 /** The calendar on/off lists, shared with Liquid's sidebar. */
-export function CalendarToggles() {
+export function CalendarToggles({ looks = false }: { looks?: boolean }) {
   const { calendars } = useSnapshot()
-  const { ui, toggleCalendar, setHideAssignments, setHideExams } = useUi()
+  const { ui, realCalendars, toggleCalendar, setHideAssignments, setHideExams } = useUi()
   const hidden = new Set(ui.hiddenCalendars)
   return (
     <>
       <ul className="cm-list">
-        {calendars.map(c => <Row key={c.id} on={!hidden.has(c.id)} color={c.color} label={c.name} onToggle={() => toggleCalendar(c.id)} />)}
+        {calendars.map(c => <Row key={c.id} on={!hidden.has(c.id)} color={c.color} label={c.name} onToggle={() => toggleCalendar(c.id)} look={looks ? realCalendars.find(r => r.id === c.id) : undefined} />)}
       </ul>
       <hr className="cm-sep" />
       <ul className="cm-list">
@@ -127,7 +147,7 @@ export function CalendarsDrop() {
   return (
     <div className="calsel">
       <button type="button" className="gb ic cm-btn" popoverTarget="bp-calendars" aria-label="Calendars" title="Calendars"><StackIcon /></button>
-      <div id="bp-calendars" popover="auto" className="bp-menu cm-inner" role="dialog" aria-label="Calendars"><p className="h">Calendars</p><CalendarToggles /></div>
+      <div id="bp-calendars" popover="auto" className="bp-menu cm-inner" role="dialog" aria-label="Calendars"><p className="h">Calendars</p><CalendarToggles looks /></div>
     </div>
   )
 }

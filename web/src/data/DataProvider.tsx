@@ -1,7 +1,7 @@
 import type { Art } from '../components/Blueprint/drift.ts'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DataSource } from './source.ts'
-import type { Mutation, MutationInput, Snapshot } from './types.ts'
+import type { Calendar, Mutation, MutationInput, Snapshot } from './types.ts'
 import { applyMutation } from './reduce.ts'
 import { calendarItems, type CalendarItem } from './derive.ts'
 import { readJson, uid, writeJson } from './storage.ts'
@@ -46,7 +46,8 @@ export interface BlueprintSettings {
 }
 /** Lists that sort themselves until you move something. */
 export type OwnOrder = 'exams' | 'emails'
-export interface UiPrefs { /** Yours, at the foot of Blueprint's sidebar. */ name: string; order: Record<OwnOrder, string[]>; usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; hideAssignments: boolean; hideExams: boolean; assignmentsBy: GroupBy
+export interface CalendarLook { name?: string; color?: string }
+export interface UiPrefs { /** Yours, at the foot of Blueprint's sidebar. */ name: string; order: Record<OwnOrder, string[]>; usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; /** By calendar id: how you show it here. The calendar itself keeps its name and colour. */ calendarLooks: Record<string, CalendarLook>; hideAssignments: boolean; hideExams: boolean; assignmentsBy: GroupBy
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null; trayTopSplit: number | null }
 /** While the API can't be reached: how often to look whether it's back. */
 const BACK_MS = 15_000
@@ -64,7 +65,7 @@ const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSet
   art: v?.art === 'clouds' ? 'clouds' : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
   layout: validLayout(v?.layout),
 })
-const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false }, theme: 'blueprint', name: 'Sid', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
+const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false }, theme: 'blueprint', name: 'Sid', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
 /** Atrium and Liquid are put away (Sid, 2026-12-24); their code stays. `= true` here brings them and the theme picker back. For one browser, as the checks do: localStorage.setItem('sd.themes', '1'). */
 export const ALL_THEMES: boolean = readJson<unknown>('sd.themes', null) === 1
 const validTheme = (t: unknown): ThemeId => (ALL_THEMES && (t === 'liquid' || t === 'atrium') ? t : 'blueprint')
@@ -75,6 +76,10 @@ const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
 interface UiV1 { usageStyle?: UsageStyle; calendarView?: CalendarView; accent?: AccentId; usageMode?: UsageMode; theme?: string; pane?: string; backdropIntensity?: number }
 
 const isInt = (n: unknown, lo: number, hi: number): n is number => typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi
+const validLooks = (v: unknown): Record<string, CalendarLook> => Object.fromEntries(Object.entries(v && typeof v === 'object' && !Array.isArray(v) ? v : {}).flatMap(([id, l]: [string, Partial<CalendarLook> | null]) => {
+  const look = { ...(typeof l?.name === 'string' && l.name.trim() && { name: l.name.trim().slice(0, 40) }), ...(isHex(l?.color) && { color: l.color }) }
+  return Object.keys(look).length ? [[id, look]] : []
+}))
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 15 && n <= 85
 /** Out-of-range or wrong-type values fall back to defaults; the pairs are validated together (end - start >= 6, warn < crit). */
@@ -105,7 +110,7 @@ function loadUi(): UiPrefs {
   if (v2) {
     const extras = validExtras(v2)
     return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), name: validName(v2.name), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium, paneLevel: v2.themes?.atrium?.paneLevel ?? {}, layout: validLayout(v2.themes?.atrium?.layout) ?? withSplits(ATRIUM_LAYOUT, [['assignments', 'exams', extras.leftSplit], ['calendar', 'emails', extras.centerSplit], ['agenda', 'todo', extras.rightSplit]]) }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid, layout: validLayout(v2.themes?.liquid?.layout, LIQUID_LAYOUT) ?? liquidSplits(extras) }, blueprint: validBlueprint(v2.themes?.blueprint) },
-      hiddenCalendars: strings(v2.hiddenCalendars), order: { exams: strings(v2.order?.exams), emails: strings(v2.order?.emails) },
+      hiddenCalendars: strings(v2.hiddenCalendars), calendarLooks: validLooks(v2.calendarLooks), order: { exams: strings(v2.order?.exams), emails: strings(v2.order?.emails) },
       hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, assignmentsBy: v2.assignmentsBy === 'class' ? 'class' : 'week', ...extras, doneOpen: { ...UI_DEFAULT.doneOpen } }
   }
   const v1 = readJson<UiV1 | null>(UI_KEY_V1, null)
@@ -148,6 +153,9 @@ interface Ctx {
   setLiquid: (patch: Partial<LiquidSettings>) => void
   setBlueprint: (patch: Partial<BlueprintSettings>) => void
   toggleCalendar: (id: string) => void
+  /** The calendars as they came, before your own names and colours. */
+  realCalendars: Calendar[]
+  setCalendarLook: (id: string, look: CalendarLook | null) => void
   setHideAssignments: (b: boolean) => void
   setHideExams: (b: boolean) => void
   setAssignmentsBy: (b: GroupBy) => void
@@ -213,7 +221,8 @@ export function DataProvider({ source, children }: { source: DataSource; childre
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t) }, [])
   useEffect(() => { const { doneOpen: _d, ...persisted } = ui; void _d; writeJson(UI_KEY, persisted) }, [ui])
 
-  const snapshot = useMemo(() => (base ? log.reduce(applyMutation, base) : null), [base, log])
+  const real = useMemo(() => (base ? log.reduce(applyMutation, base) : null), [base, log]), looks = ui.calendarLooks
+  const snapshot = useMemo(() => real && { ...real, calendars: real.calendars.map(c => ({ ...c, name: looks[c.id]?.name || c.name, color: looks[c.id]?.color ?? c.color })) }, [real, looks])
 
   const dispatch = useCallback((input: MutationInput) => {
     const m = { ...input, mid: uid(), at: new Date().toISOString() } as Mutation
@@ -237,6 +246,8 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setAtriumLayout: layout => setUi(u => withAtrium(u, { layout })),
     setLiquid: patch => setUi(u => ({ ...u, themes: { ...u.themes, liquid: { ...u.themes.liquid, ...patch } } })),
     setBlueprint: patch => setUi(u => ({ ...u, themes: { ...u.themes, blueprint: { ...u.themes.blueprint, ...patch } } })),
+    realCalendars: real!.calendars,
+    setCalendarLook: (id, look) => setUi(u => { const { [id]: _was, ...rest } = u.calendarLooks; void _was; return { ...u, calendarLooks: look ? { ...rest, [id]: look } : rest } }),
     toggleCalendar: id => setUi(u => ({ ...u, hiddenCalendars: u.hiddenCalendars.includes(id) ? u.hiddenCalendars.filter(x => x !== id) : [...u.hiddenCalendars, id] })),
     setHideAssignments: hideAssignments => setUi(u => ({ ...u, hideAssignments })),
     setHideExams: hideExams => setUi(u => ({ ...u, hideExams })),
