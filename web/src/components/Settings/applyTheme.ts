@@ -2,8 +2,6 @@ import type { UiPrefs } from '../../data/DataProvider.tsx'
 import { applyBlueprint } from '../Blueprint/BlueprintBoot.tsx'
 import { accentHex, liquidAccentOf, paneCss, paneOpacity, surfaceOf } from './themes.ts'
 
-const EDGES = { compact: '1.2rem', comfortable: '3rem', roomy: '5rem' }
-
 /** Puts the chosen theme on <html>, so the body background and every panel pick it up. */
 export function applyTheme(ui: UiPrefs) {
   const root = document.documentElement
@@ -22,11 +20,10 @@ export function applyTheme(ui: UiPrefs) {
     root.style.setProperty('--lq-base', surface.base)
     root.style.setProperty('--lq-tray', surface.tray)
     root.style.setProperty('--g', String(lq.glass / 100))
-    root.style.setProperty('--edge', EDGES[lq.edges] ?? EDGES.comfortable)
     return
   }
   const paneLevel = t.paneLevel[t.pane]
-  for (const p of ['--accent-ink', '--accent-fill', '--lq-base', '--lq-tray', '--g', '--edge']) root.style.removeProperty(p)
+  for (const p of ['--accent-ink', '--accent-fill', '--lq-base', '--lq-tray', '--g']) root.style.removeProperty(p)
   root.dataset.backdrop = t.backdrop
   root.style.setProperty('--accent', accentHex(ui.accent))
   root.style.setProperty('--pane', paneCss(t.pane, paneLevel))

@@ -82,9 +82,7 @@ rounded:
   pane: 2.4rem
   full: 9999px
 spacing:
-  page: 3rem
-  page-compact: 1.2rem
-  page-roomy: 5rem
+  page: 1.2rem
   gap: 1.2rem
   pane-padding: 1.8rem
   control-height: 3.6rem
@@ -170,7 +168,7 @@ Write code against the CSS variables, never hard-coded hex values. `npm run glas
 
 ## Layout
 
-- Desktop: no page scroll. Sidebar (30rem, folded 6.8rem), then the greeting row over the page: calendar and email (fluid) and the tray (35rem). 1.2rem between panes; the outer edge follows the Edges setting (1.2, 3 or 5rem).
+- Desktop: no page scroll. Sidebar (30rem, folded 6.8rem), then the greeting row over the page: calendar and email (fluid) and the tray (35rem). 1.2rem between panes and at the window's edge; there is no setting for it.
 - **Sidebar, top to bottom:** fold button, pages, exams, calendars, and Claude usage at the foot. The icons stand on one axis, open or folded, so folding only takes the words away. Folded, exams, calendars and usage open beside it.
 - **Tray:** one pane, three groups. The line between two groups is also the handle that resizes them.
 - **Under 1100px:** one column (calendar, email, assignments, agenda, to-do), the page scrolls, and the sidebar is a capsule at the bottom with the same icons; its pop-ups open upwards. Under 720px a month shows a coloured line per item, a week wraps the names, and Settings fills the width.

@@ -155,7 +155,7 @@ html[data-theme="liquid"] {
   .cp .cp-trow .gi { padding-inline: 1.1rem 0.6rem; }
   .cmenu { width: 18rem; padding: 0.6rem; }
   .cm-item { padding: 0.9rem 1.2rem; border-radius: 1.6rem; font-weight: 500; }
-  .cal-toast-live { left: 50%; bottom: calc(var(--edge, 1.2rem) + 1.2rem); translate: -50%; }
+  .cal-toast-live { left: 50%; bottom: 2.4rem; translate: -50%; }
   /* The line along the bottom is the time left to undo (SHOW_MS in UndoToast.tsx); under the mouse it waits, full, like the toast itself. */
   .cal-toast { position: relative; overflow: hidden; &::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 0.3rem; background: var(--accent); scale: 0 1; transform-origin: 0 50%; animation: lq-left 20s linear; } &:is(:hover, :focus-within)::after { animation: none; scale: 1 1; } }
   .cal-toast { padding: 0.7rem 0.7rem 0.7rem 2rem; border-radius: 2.4rem; button { min-height: 3.4rem; border-radius: 1.7rem; } }
@@ -229,7 +229,7 @@ html[data-theme="liquid"] {
 html[data-theme="liquid"] :is(.wev, .ev).n:not(.evt) { background: var(--glass-3); }
 
 /* ---- Layout -------------------------------------------------------------------------------- */
-.lq { --rail: 6.8rem; --open: 30rem; --w: var(--open); height: 100dvh; display: grid; grid-template-columns: var(--w) minmax(0, 1fr); gap: 1.2rem; padding: var(--edge, 1.2rem); }
+.lq { --rail: 6.8rem; --open: 30rem; --w: var(--open); height: 100dvh; display: grid; grid-template-columns: var(--w) minmax(0, 1fr); gap: 1.2rem; padding: 1.2rem; }
 .lq.closed { --w: var(--rail); }
 .lq-main { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 1.2rem; }
 .lq-main > .hd { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 3.8rem; }

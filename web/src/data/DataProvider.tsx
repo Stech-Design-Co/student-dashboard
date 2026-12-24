@@ -24,8 +24,7 @@ export type LiquidAccentId = 'blue' | 'green' | 'indigo' | 'teal' | 'orange' | '
 /** Claude usage in the collapsed sidebar. */
 export type RailUsage = 'both' | 'rings' | 'bars' | 'nums'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneLevel: Partial<Record<PaneId, number>> }
-export type LiquidEdges = 'compact' | 'comfortable' | 'roomy'
-export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage; edges: LiquidEdges }
+export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage }
 export type BlueprintAccentId = 'orange' | 'blue' | 'crimson' | 'gray'
 export interface BlueprintSettings {
   mode: 'dark' | 'light'
@@ -43,7 +42,7 @@ const FRESH_MS = 5 * 60_000
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {} }
-const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', edges: 'comfortable' }
+const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both' }
 const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', navOpen: true, layout: null }
 const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',

@@ -54,7 +54,7 @@ export function App() {
   const t = ui.themes.atrium
   const lq = ui.themes.liquid
   const paneLevel = t.paneLevel[t.pane]
-  useEffect(() => applyTheme(ui), [ui.theme, t.backdrop, ui.accent, t.pane, paneLevel, t.intensity, lq.surface, lq.accent, lq.glass, lq.edges, ui.themes.blueprint.mode, ui.themes.blueprint.accent]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => applyTheme(ui), [ui.theme, t.backdrop, ui.accent, t.pane, paneLevel, t.intensity, lq.surface, lq.accent, lq.glass, ui.themes.blueprint.mode, ui.themes.blueprint.accent]) // eslint-disable-line react-hooks/exhaustive-deps
   if (ui.theme === 'liquid') return <LiquidShell pages={LIQUID_PAGES} page={page} shown={shown} leaving={leaving} go={go} home="home" />
   if (ui.theme === 'blueprint') return <BlueprintShell page={page} go={go} />
   return (
