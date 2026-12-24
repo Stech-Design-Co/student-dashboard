@@ -20,6 +20,7 @@ html[data-theme="blueprint"] {
   --font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
   --gutter: 3.2rem; --side: 20rem;
+  --glide: cubic-bezier(0.22, 0.8, 0.3, 1);
   --star: polygon(4.5px 0, 5.5px 3.5px, 9px 4.5px, 5.5px 5.5px, 4.5px 9px, 3.5px 5.5px, 0 4.5px, 3.5px 3.5px);
   /* The shared scale, but it stops shrinking at the size Sid's laptop gets, so smaller windows stay readable. */
   font-size: clamp(7.18px, calc(0.4206vw * var(--zoom, 1)), 10.094px);
@@ -117,7 +118,13 @@ html[data-theme="blueprint"] {
   .bp-brand { margin: 0; padding: 0.8rem 0.9rem 0; font: 600 1.3rem/1.4 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-text); }
   .bp-nav { display: flex; flex-direction: column; gap: 0.2rem; }
   .bp-item { width: 100%; display: flex; align-items: center; gap: 1rem; min-height: 3.6rem; padding: 0 0.9rem; border: 0; border-radius: 1rem; background: transparent; color: var(--text-2); font-size: 1.4rem; font-weight: 450; text-align: left; white-space: nowrap; cursor: pointer; transition: color 0.15s, background 0.15s; }
-  .bp-item:hover { color: var(--text); background: var(--glass-2); }
+  .bp-item:hover { color: var(--text); }
+  /* The one highlight that slides through a menu (BlueprintHover.tsx). It lies behind the text and over nothing. */
+  .bp-side, .pop-nav, .cmenu, .cm-inner, .cp-callist { isolation: isolate; }
+  .bp-side, .pop-nav, .cm-inner, .cp-callist { position: relative; }
+  .bp-hl { position: absolute; z-index: -1; opacity: 0; background: var(--glass-2); pointer-events: none; transition: opacity 0.13s, left 0.2s var(--glide), top 0.2s var(--glide), width 0.2s var(--glide), height 0.2s var(--glide); }
+  .bp-hl.in { opacity: 1; }
+  @media (hover: hover) { .pop-nav .nav:hover, .cm-item:hover, .cm-row:hover, .cp-calopt:hover { background: none; } }
   .bp-item.on { color: var(--accent-text); font-weight: 500; background: color-mix(in srgb, var(--accent) 9%, transparent); }
   .bp-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .bp-foot { flex: none; margin-top: auto; padding: 1.2rem 0 0; }

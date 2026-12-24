@@ -10,6 +10,7 @@ import { Panes } from '../Panes/Panes.tsx'
 import { CELLS } from '../Panes/cells.tsx'
 import { DEFAULT_LAYOUT } from '../Panes/layout.ts'
 import { BlueprintSettings } from './BlueprintSettings.tsx'
+import { BlueprintHover } from './BlueprintHover.tsx'
 import { Drift } from './Drift.tsx'
 import { BlueprintTip } from './BlueprintTip.tsx'
 
@@ -61,6 +62,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
       ) : <PageBody page={page} className="bp-grid" />}
       <BlueprintSettings open={settings} onClose={() => setSettings(false)} />
       <BlueprintTip />
+      <BlueprintHover />
     </main>
   )
 }
