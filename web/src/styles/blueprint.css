@@ -395,6 +395,10 @@ html[data-theme="blueprint"] {
   .calsel .cm-btn { width: 100%; height: 100%; border: 0; border-radius: 0; }
   .calsel .cm-btn:hover, .calsel:has(:popover-open) .cm-btn { background: var(--glass-2); }
 
+  /* Ticked as in the lists, so no accent stands beside the calendars' colours. */
+  #bp-calendars .cm-box { width: 2.6rem; justify-content: space-between; border: 0; background: none; color: var(--text); font: 500 1.25rem/1 var(--mono); &::before { content: '['; } &::after { content: ']'; } &::before, &::after { color: var(--text-2); opacity: 0.55; } }
+  #bp-calendars .cm-row:hover .cm-box::before, #bp-calendars .cm-row:hover .cm-box::after { opacity: 1; }
+
   /* The profile at the foot of the sidebar. */
   .bp-me { justify-content: space-between; .bp-brand { display: flex; min-width: 0; margin: 0; padding: 0; gap: 0.7ch; > span { min-width: 1ch; overflow: hidden; text-overflow: ellipsis; } i { font-style: normal; } } svg { flex: none; color: var(--text-dim); transition: rotate 0.2s var(--glide); } }
   .bp-foot:has(.bp-profile:popover-open) .bp-me { background: var(--glass-2); svg { rotate: 180deg; } }
