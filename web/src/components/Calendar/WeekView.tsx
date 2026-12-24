@@ -76,9 +76,10 @@ export function WeekView({ anchor, items, now, mode = 'week', onOpenDay }: { anc
     const { pad, hh } = geo()
     const t = new Date()
     const h = t.getHours() + t.getMinutes() / 60
+    const start = (g: { pad: number; hh: number }) => (h >= winStart ? winStart * g.hh : g.pad + h * g.hh - el.clientHeight / 3)
     // The body pads top and bottom so the edge hour labels are never clipped: at scrollTop = start * hh the
     // start line sits one pad below the top and the end line one pad above the bottom.
-    el.scrollTop = h >= winStart ? winStart * hh : pad + h * hh - el.clientHeight / 3
+    el.scrollTop = start({ pad, hh })
     const measure = () => { setSbw(el.offsetWidth - el.clientWidth); setWide(first().offsetWidth >= 19 * parseFloat(getComputedStyle(document.documentElement).fontSize)) }
     measure()
     let last = { pad, hh }, top = el.scrollTop
@@ -88,7 +89,7 @@ export function WeekView({ anchor, items, now, mode = 'week', onOpenDay }: { anc
     el.addEventListener('scroll', scrolled, { passive: true })
     const ro = new ResizeObserver(() => {
       const g = geo()
-      if (g.hh !== last.hh) { top *= g.hh / last.hh; el.scrollTo({ top, behavior: 'instant' }) }
+      if (g.hh !== last.hh) { top = last.hh > 1 ? top * g.hh / last.hh : start(g); /* no height yet at first: the theme's styles come after */ el.scrollTo({ top, behavior: 'instant' }) }
       last = g
       measure()
     })

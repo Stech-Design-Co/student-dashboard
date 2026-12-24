@@ -75,5 +75,5 @@ export function useLift(layout: Layout, box: (id: CellId) => HTMLElement, arrang
     addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', cancel); addEventListener('blur', cancel); addEventListener('keydown', onKey, true)
     drop.current = cancel
   }
-  return { lift, land: createElement('div', { ref: mark, className: 'bp-land', 'aria-hidden': true }) }
+  return { lift, land: createElement('div', { ref: mark, className: 'pn-land', 'aria-hidden': true }) }
 }

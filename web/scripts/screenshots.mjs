@@ -49,7 +49,7 @@ for (const c of cases) {
 
   const r = await page.evaluate(() => {
     const de = document.documentElement
-    const col = sel => [...document.querySelectorAll(`${sel} > .gl`)]
+    const col = sel => { const c = document.querySelectorAll('.pn-col'); return [...(c.length ? c[['.lc', '.cc', '.rc'].indexOf(sel)]?.querySelectorAll('.gl') ?? [] : document.querySelectorAll(`${sel} > .gl`))] }
     const tops = ['.lc', '.cc', '.rc'].map(s => Math.round(col(s)[0]?.getBoundingClientRect().top ?? -1))
     const bottoms = ['.lc', '.cc', '.rc'].map(s => { const a = col(s); return Math.round(a[a.length - 1]?.getBoundingClientRect().bottom ?? -1) })
     const clipped = [...document.querySelectorAll('.tg')].filter(tg => {

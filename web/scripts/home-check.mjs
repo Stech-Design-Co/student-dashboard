@@ -27,7 +27,7 @@ await Promise.all(['atrium', 'liquid'].flatMap(theme => [[2560, 1277], [1707, 90
   if (shots) await p.screenshot({ path: path.join(shots, `${theme}-${width}.png`) })
   await p.mouse.move(x, y - 60); await p.mouse.up(); await p.waitForTimeout(300)
   const y0 = await at(); await line.focus(); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(200)
-  const step = y0 - await at(), room = await p.evaluate(() => document.querySelector('.cc').clientHeight), kept = await off()
+  const step = y0 - await at(), room = await p.evaluate(() => document.querySelector('.cc, .pn-col:has(> .calendar)').clientHeight), kept = await off()
   const ok = miss.every(m => Math.abs(m) <= 2) && step > 0 && Math.abs(step - room * 0.02) < room * 0.012 && Math.abs(seven) <= 1 && Math.abs(kept) <= 1.5
   if (!ok) failed++
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${theme} ${width}: line minus mouse ${miss.join(', ')} px; arrow key moves ${step.toFixed(1)} px (2% is ${(room * 0.02).toFixed(1)}); 7 AM off by ${seven.toFixed(1)} px, after a resize ${kept.toFixed(1)}`)

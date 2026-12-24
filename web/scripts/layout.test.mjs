@@ -1,7 +1,7 @@
 // Moving Blueprint's panes about: npm test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CELL_IDS, DEFAULT_LAYOUT as D, canSplit, move, places, step, validLayout } from '../src/components/Blueprint/layout.ts'
+import { ATRIUM_LAYOUT as A, CELL_IDS, DEFAULT_LAYOUT as D, canSplit, move, places, step, validLayout, withSplits } from '../src/components/Panes/layout.ts'
 
 test('a pane dropped on half of another takes that half', () => {
   const l = move(D, 'usage', 'calendar', 'bottom')
@@ -33,4 +33,13 @@ test('the keyboard can take the calendar to the far left and back', () => {
 test('damaged layouts are refused', () => {
   for (const v of [null, 'x', [], [{ w: 1 }], D.slice(1), [...D, D[0]], [{ ...D[0], w: 0 }, D[1], D[2]], [{ w: 1, cells: [null] }]]) assert.equal(validLayout(v), null)
   assert.ok(validLayout(D))
+})
+
+test("Atrium's old splits carry over, and only theirs", () => {
+  const pairs = n => [['assignments', 'exams', n], ['calendar', 'emails', null], ['agenda', 'todo', null]]
+  assert.equal(withSplits(A, pairs(null)), null)
+  const [left, mid] = withSplits(A, pairs(25)), h = left.cells.map(c => c.h)
+  assert.ok(Math.abs(h[0] / (h[0] + h[1]) - 0.25) < 1e-9)
+  assert.deepEqual(mid, A[1])
+  assert.ok(validLayout(withSplits(A, pairs(25))))
 })

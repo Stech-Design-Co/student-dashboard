@@ -1,0 +1,23 @@
+/* Atrium: what is only its own. Its base is base.css and tokens.css, which it shares with the other themes. */
+html[data-theme="atrium"] {
+  --surface: color-mix(in srgb, var(--bg) 86%, white);
+  --held-radius: var(--radius-panel);
+  .settings { --pop-h: 69rem; }
+
+  /* ---- Panes that move (components/Panes) ---- */
+  .pn-panes { grid-column: 1 / -1; }
+  .pn-panes, .pn-col { gap: 1.2rem; }
+  .pn-panes .splitter.sideways { width: 1.2rem; margin: 0 -1.2rem; }
+  .pn-panes .splitter.sideways::after { width: 0.4rem; height: 4.8rem; margin: -2.4rem 0 0 -0.2rem; }
+  .pn-c { border-radius: var(--radius-panel); }
+  .pn-c.usage { min-height: fit-content; } /* the meters don't shrink */
+  .page.home:has(> [data-moved]) .gl { animation: none; }
+  .pn-pane.held > .gl { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 1100px) {
+  html[data-theme="atrium"] {
+    .pn-c.calendar .wk-view { flex: none; height: 56rem; }
+    .pn-c.calendar .mo-grid { flex: none; height: 64rem; }
+    &:has(.pop.open) .calsel-layer { visibility: hidden; } /* it floats over the page, Settings too */
+  }
+}

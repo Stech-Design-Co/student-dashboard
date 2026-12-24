@@ -1,12 +1,7 @@
 import { Greeting } from './components/Greeting.tsx'
-import { AssignmentsPanel } from './components/Lists/AssignmentsPanel.tsx'
-import { ExamsPanel } from './components/Lists/ExamsPanel.tsx'
-import { TodoPanel } from './components/Lists/TodoPanel.tsx'
-import { UsagePanel } from './components/Usage/UsagePanel.tsx'
-import { CalendarPanel } from './components/Calendar/CalendarPanel.tsx'
-import { EmailPanel } from './components/Email/EmailPanel.tsx'
-import { AgendaPanel } from './components/Agenda/AgendaPanel.tsx'
-import { Splitter, splitCol as col } from './components/Splitter.tsx'
+import { CELLS } from './components/Panes/cells.tsx'
+import { Panes } from './components/Panes/Panes.tsx'
+import { ATRIUM, ATRIUM_LAYOUT } from './components/Panes/layout.ts'
 import { SettingsMenu } from './components/Settings/SettingsMenu.tsx'
 import { useUi } from './data/DataProvider.tsx'
 import { LiquidShell } from './components/Liquid/LiquidShell.tsx'
@@ -14,6 +9,7 @@ import '@fontsource-variable/inter/opsz.css'
 import './styles/liquid.css'
 import { BlueprintShell } from './components/Blueprint/BlueprintShell.tsx'
 import './styles/blueprint.css'
+import './styles/atrium.css'
 import { applyTheme } from './components/Settings/applyTheme.ts'
 import { PageBody } from './components/Pages/PageBody.tsx'
 import { DataNote } from './components/DataNote.tsx'
@@ -38,7 +34,7 @@ const LIQUID_PAGES = [
 const LEAVE_MS = 170 // the .leaving fade in base.css (.14s) plus a frame or two, so it ends before the swap
 
 export function App() {
-  const { ui } = useUi()
+  const { ui, setAtriumLayout } = useUi()
   // page drives the pill (moves at once); shown is what renders, so Home's panels can fade out first.
   const [page, setPage] = useState<Page>('home')
   const [shown, setShown] = useState<Page>('home')
@@ -70,9 +66,7 @@ export function App() {
       </header>
       {shown === 'home' ? (
         <div className={leaving ? 'page home leaving' : 'page home'}>
-          <div {...col('lc', ui.leftSplit)}><AssignmentsPanel /><Splitter k="leftSplit" label="Resize assignments and exams" /><ExamsPanel /></div>
-          <div {...col('cc', ui.centerSplit)}><CalendarPanel /><Splitter k="centerSplit" label="Resize calendar and email highlights" /><EmailPanel /></div>
-          <aside {...col('rc', ui.rightSplit)}><UsagePanel /><AgendaPanel /><Splitter k="rightSplit" label="Resize agenda and to-do" /><TodoPanel /></aside>
+          <Panes layout={t.layout ?? ATRIUM_LAYOUT} sizes={ATRIUM} cell={c => CELLS[c]} onLayout={setAtriumLayout} />
         </div>
       ) : <PageBody page={shown} className="page" />}
     </main>

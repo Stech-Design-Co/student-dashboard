@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react'
 import type { BlueprintSettings } from '../../data/DataProvider.tsx'
-import { BlueprintPanes } from './BlueprintPanes.tsx'
+import { Panes } from '../Panes/Panes.tsx'
+import { DEFAULT_LAYOUT } from '../Panes/layout.ts'
 
 /** Everything Blueprint needs is in blueprint.css, so the other themes' inline values are cleared. */
 export function applyBlueprint({ mode, accent }: BlueprintSettings) {
@@ -27,7 +28,7 @@ export function BlueprintBoot({ bp, failed, onRetry }: { bp: BlueprintSettings; 
         </div>
       ) : (
         <div className="bp-loading" role="status" aria-label="Loading">
-          <BlueprintPanes layout={bp.layout} cell={() => <><i /><i /><i /></>} />
+          <Panes className="bp-grid" layout={bp.layout ?? DEFAULT_LAYOUT} cell={() => <><i /><i /><i /></>} />
         </div>
       )}
     </main>

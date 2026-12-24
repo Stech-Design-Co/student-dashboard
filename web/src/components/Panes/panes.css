@@ -1,0 +1,42 @@
+/* Home's movable panes, in every theme: columns of cells, handles between them, a grip on each pane. Each theme's own file sets the gap and the look. */
+.pn-panes, .pn-col { display: flex; min-width: 0; min-height: 0; }
+.pn-col { flex-direction: column; }
+/* Each pane's share is its flex-grow (Panes.tsx). The minimum keeps a heading and a row or two in view. */
+.pn-panes > *, .pn-col > * { flex: 1 1 0; }
+.pn-panes > .pn-col { min-width: min(30rem, 20vw); } /* vw: zoomed in, the text grows and the window doesn't */
+.pn-panes > .pn-col:has(> .calendar) { min-width: min(46rem, 34vw); }
+.pn-col > .pn-c { min-height: min(16rem, (100dvh - 8rem) / var(--n)); } /* --n panes in this column */
+.pn-panes .splitter { flex: none; }
+.pn-panes .splitter.sideways { height: auto; cursor: col-resize; }
+.pn-c, .pn-pane { min-width: 0; display: flex; flex-direction: column; }
+.pn-pane { border-radius: inherit; position: relative; flex: 1 1 0; min-height: 0; }
+.pn-pane > .gl { flex: 1 1 0; }
+
+/* The grip shows over the middle of a pane's top edge. */
+.pn-grab { position: absolute; z-index: 3; top: 4px; left: 50%; width: 12rem; height: max(1.8rem - 4px, 12px); margin: 0 0 0 -6rem; padding: 0; border: 0; background: none; opacity: 0; cursor: grab; touch-action: none; transition: opacity 0.12s; }
+.pn-grab::before { content: ''; position: absolute; left: 50%; top: 2px; width: 4.4rem; height: 5px; margin-left: -2.2rem; border-radius: 3px; background: var(--text-dim); transition: background-color 0.12s; }
+.pn-grab:is(:hover, :focus-visible) { opacity: 1; }
+.pn-grab:focus-visible { outline: none; }
+.pn-grab:focus-visible::before { background: var(--accent); }
+@media (hover: none) { .pn-grab { opacity: 0.6; } }
+
+/* In the hand a pane is a card above the page. `translate` follows the pointer, so only the rest is eased. */
+.pn-pane { transition: scale 0.16s var(--ease-out), border-radius 0.16s, box-shadow 0.16s; }
+.pn-pane:is(.held, .landing) { z-index: 40; overflow: hidden; pointer-events: none; }
+.pn-pane.held { background: var(--surface); scale: var(--held); border-radius: var(--held-radius, 1.6rem); box-shadow: 0 0 0 1px var(--line-3), 0 2.4rem 6rem rgba(0, 0, 0, 0.5), 0 0.6rem 1.6rem rgba(0, 0, 0, 0.3); will-change: translate; }
+.pn-pane.held > .pn-grab { opacity: 1; }
+.pn-land { position: fixed; z-index: 30; display: none; pointer-events: none; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); transition: left 0.14s var(--ease-out), top 0.14s var(--ease-out), width 0.14s var(--ease-out), height 0.14s var(--ease-out); }
+.pn-land.home { border: 1px dashed var(--line-3); background: none; }
+html[data-lift] { cursor: grabbing; user-select: none; }
+html[data-lift] .pn-land { display: block; }
+html[data-lift] main { pointer-events: none; }
+html:is([data-lift="calendar"], :has(.calendar > .landing)) .calsel-layer { visibility: hidden; } /* it floats over the page, and would stay behind */
+.pn-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (max-width: 1100px) {
+  .pn-panes { display: flex; flex-direction: column; }
+  .pn-col { display: contents; }
+  .pn-panes :is(.splitter, .pn-grab) { display: none; }
+  .pn-col > .pn-c { min-height: 0; }
+  .pn-col > .pn-c, .pn-pane, .pn-pane > .gl { flex: none; }
+}

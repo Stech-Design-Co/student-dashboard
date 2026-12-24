@@ -1,4 +1,4 @@
-// Where Blueprint's panes stand on Home: columns of cells, each with its share. Pure, so scripts/layout.test.mjs can check it.
+// Where the panes stand on Home: columns of cells, each with its share. Pure, so scripts/layout.test.mjs can check it.
 export const CELL_IDS = ['assignments', 'exams', 'todo', 'calendar', 'emails', 'usage', 'agenda'] as const
 export type CellId = (typeof CELL_IDS)[number]
 export interface Column { w: number; cells: { id: CellId; h: number }[] }
@@ -8,12 +8,18 @@ export type Dir = 'up' | 'down' | 'left' | 'right'
 
 /** More would not fit a laptop. */
 const MAX_COLS = 3
-const HEIGHT: Partial<Record<CellId, number>> = { assignments: 2, emails: 2, calendar: 2 }
+/** A theme's default shares: of a column (the calendar's, the first, any other) and of a pane in its column (1 unless said). */
+export interface Sizes { cols: [calendar: number, first: number, other: number]; cells: Partial<Record<CellId, number>> }
+const BLUEPRINT: Sizes = { cols: [2, 1.2, 1.1], cells: { assignments: 2, emails: 2, calendar: 2 } }
+/** Measured from Atrium before its panes could move, so the default looks as it did. */
+export const ATRIUM: Sizes = { cols: [5.6, 1, 1], cells: { assignments: 1.92, calendar: 2.78, usage: 1.1, agenda: 2, todo: 2 } }
 
 /** The same places, with the default sizes. */
-export const sized = (l: { cells: { id: CellId }[] }[]): Layout =>
-  l.map((c, i) => ({ w: c.cells.some(x => x.id === 'calendar') ? 2 : i ? 1.1 : 1.2, cells: c.cells.map(({ id }) => ({ id, h: HEIGHT[id] ?? 1 })) }))
-export const DEFAULT_LAYOUT: Layout = sized([['assignments', 'exams', 'todo'], ['calendar'], ['emails', 'usage', 'agenda']].map(ids => ({ cells: ids.map(id => ({ id: id as CellId })) })))
+export const sized = (l: { cells: { id: CellId }[] }[], { cols, cells }: Sizes = BLUEPRINT): Layout =>
+  l.map((c, i) => ({ w: cols[c.cells.some(x => x.id === 'calendar') ? 0 : i ? 2 : 1], cells: c.cells.map(({ id }) => ({ id, h: cells[id] ?? 1 })) }))
+const stand = (ids: CellId[][], sizes?: Sizes) => sized(ids.map(c => ({ cells: c.map(id => ({ id })) })), sizes)
+export const DEFAULT_LAYOUT = stand([['assignments', 'exams', 'todo'], ['calendar'], ['emails', 'usage', 'agenda']])
+export const ATRIUM_LAYOUT = stand([['assignments', 'exams'], ['calendar', 'emails'], ['usage', 'agenda', 'todo']], ATRIUM)
 
 export const places = (l: Layout): string => l.map(c => c.cells.map(x => x.id).join()).join('|')
 export const spot = (l: Layout, id: CellId): [col: number, row: number] => { const c = l.findIndex(x => x.cells.some(y => y.id === id)); return [c, l[c].cells.findIndex(y => y.id === id)] }
@@ -24,6 +30,15 @@ export function validLayout(v: unknown): Layout | null {
   if (!Array.isArray(v) || !v.length || v.length > MAX_COLS || !v.every(c => share(c?.w) && Array.isArray(c.cells) && c.cells.length && c.cells.every((x: { h?: unknown } | null) => share(x?.h)))) return null
   return (v as Layout).flatMap(c => c.cells.map(x => x.id)).sort().join() === [...CELL_IDS].sort().join() ? (v as Layout) : null
 }
+
+/** Atrium's old handles saved three splits: they carry over the first time its panes load. */
+export const withSplits = (l: Layout, pairs: [CellId, CellId, number | null][]): Layout | null => (pairs.every(p => p[2] === null) ? null
+  : l.map(c => ({ ...c, cells: c.cells.map(x => {
+    const p = pairs.find(q => q[2] !== null && (q[0] === x.id || q[1] === x.id))
+    if (!p) return x
+    const both = c.cells.reduce((n, y) => (y.id === p[0] || y.id === p[1] ? n + y.h : n), 0)
+    return { ...x, h: both * (x.id === p[0] ? p[2]! : 100 - p[2]!) / 100 }
+  }) })))
 
 const without = (l: Layout, id: CellId): Layout => l.map(c => ({ ...c, cells: c.cells.filter(x => x.id !== id) })).filter(c => c.cells.length)
 

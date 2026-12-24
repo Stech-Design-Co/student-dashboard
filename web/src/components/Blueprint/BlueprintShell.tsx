@@ -1,20 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import type { Page } from '../../App.tsx'
 import { useNow, useSource, useUi } from '../../data/DataProvider.tsx'
-import { AgendaPanel } from '../Agenda/AgendaPanel.tsx'
-import { CalendarPanel } from '../Calendar/CalendarPanel.tsx'
 import { DataNote } from '../DataNote.tsx'
-import { EmailPanel } from '../Email/EmailPanel.tsx'
 import { Greeting } from '../Greeting.tsx'
-import { AssignmentsPanel } from '../Lists/AssignmentsPanel.tsx'
-import { ExamsPanel } from '../Lists/ExamsPanel.tsx'
-import { TodoPanel } from '../Lists/TodoPanel.tsx'
 import { PageBody } from '../Pages/PageBody.tsx'
-import { UsagePanel } from '../Usage/UsagePanel.tsx'
 import { ChecklistIcon, CollapseIcon, Gear, HomeIcon, MailIcon, PlannerIcon } from '../icons.tsx'
 import { BlueprintFrame } from './BlueprintBoot.tsx'
-import { BlueprintPanes } from './BlueprintPanes.tsx'
-import type { CellId } from './layout.ts'
+import { Panes } from '../Panes/Panes.tsx'
+import { CELLS } from '../Panes/cells.tsx'
+import { DEFAULT_LAYOUT } from '../Panes/layout.ts'
 import { BlueprintSettings } from './BlueprintSettings.tsx'
 import { BlueprintTip } from './BlueprintTip.tsx'
 
@@ -24,11 +18,6 @@ const PAGES: { id: Page; name: string; icon: ReactNode }[] = [
   { id: 'emails', name: 'Emails', icon: <MailIcon size={18} /> },
   { id: 'planner', name: 'Planner', icon: <PlannerIcon size={18} /> },
 ]
-
-const CELLS: Record<CellId, ReactNode> = {
-  assignments: <AssignmentsPanel />, exams: <ExamsPanel />, todo: <TodoPanel />, calendar: <CalendarPanel />,
-  emails: <EmailPanel />, usage: <UsagePanel />, agenda: <AgendaPanel />,
-}
 
 /** Blueprint's layout (design/wireframes/blueprint.html): one ruled frame, text nav on the left, panels as cells of a single grid. */
 export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void }) {
@@ -64,7 +53,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         </div>
       </aside>
       {page === 'home' ? (
-        <BlueprintPanes layout={ui.themes.blueprint.layout} cell={c => CELLS[c]} onLayout={layout => setBlueprint({ layout })} />
+        <Panes className="bp-grid" layout={ui.themes.blueprint.layout ?? DEFAULT_LAYOUT} cell={c => CELLS[c]} onLayout={layout => setBlueprint({ layout })} />
       ) : <PageBody page={page} className="bp-grid" />}
       <BlueprintSettings open={settings} onClose={() => setSettings(false)} />
       <BlueprintTip />

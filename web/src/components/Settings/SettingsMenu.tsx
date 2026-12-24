@@ -7,7 +7,7 @@ import { Gear, TILES } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
 import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
-import { DEFAULT_LAYOUT, places, sized } from '../Blueprint/layout.ts'
+import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
 import './settings.css'
 
 export type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
@@ -124,9 +124,23 @@ function LiquidAppearance() {
   )
 }
 
+/** Puts Home's panes back: their sizes only, or where they stand too. */
+function PaneRows({ layout, base, sizes, set }: { layout: Layout; base: Layout; sizes?: Sizes; set: (l: Layout) => void }) {
+  return (
+    <div className="pop-section">
+      <Row label="Pane sizes">
+        <button type="button" className="gb cp-btn" disabled={JSON.stringify(layout) === JSON.stringify(sized(layout, sizes))} onClick={() => set(sized(layout, sizes))}>Reset</button>
+      </Row>
+      <Row label="Pane places">
+        <button type="button" className="gb cp-btn" aria-label="Reset pane places" disabled={places(layout) === places(base)} onClick={() => set(base)}>Reset</button>
+      </Row>
+    </div>
+  )
+}
+
 function BlueprintAppearance() {
   const { ui, setBlueprint } = useUi()
-  const { layout, accent } = ui.themes.blueprint, moved = layout !== null && places(layout) !== places(DEFAULT_LAYOUT)
+  const { accent } = ui.themes.blueprint
   return (
     <>
       <ThemePicker />
@@ -146,20 +160,13 @@ function BlueprintAppearance() {
           ))}
         </div>
       </div>
-      <div className="pop-section">
-        <Row label="Pane sizes">
-          <button type="button" className="gb cp-btn" disabled={!layout || JSON.stringify(layout) === JSON.stringify(sized(layout))} onClick={() => setBlueprint({ layout: layout && sized(layout) })}>Reset</button>
-        </Row>
-        <Row label="Pane places">
-          <button type="button" className="gb cp-btn" aria-label="Reset pane places" disabled={!moved} onClick={() => setBlueprint({ layout: null })}>Reset</button>
-        </Row>
-      </div>
+      <PaneRows layout={ui.themes.blueprint.layout ?? DEFAULT_LAYOUT} base={DEFAULT_LAYOUT} set={layout => setBlueprint({ layout })} />
     </>
   )
 }
 
 function Appearance() {
-  const { ui, setBackdrop, setAccent, setPane, setBackdropIntensity, setPaneLevel } = useUi()
+  const { ui, setBackdrop, setAccent, setPane, setBackdropIntensity, setPaneLevel, setAtriumLayout } = useUi()
   const cur = ui.themes.atrium
   const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
   if (ui.theme === 'liquid') return <LiquidAppearance />
@@ -203,6 +210,7 @@ function Appearance() {
           ))}
         </div>
       </div>
+      <PaneRows layout={cur.layout ?? ATRIUM_LAYOUT} base={ATRIUM_LAYOUT} sizes={ATRIUM} set={setAtriumLayout} />
     </>
   )
 }
