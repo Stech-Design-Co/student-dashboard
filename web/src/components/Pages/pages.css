@@ -1,5 +1,5 @@
 /* Assignments, Emails and Planner. One set of rows for every theme, on the lists' own classes (lists.css);
-   the last part places the panels per theme. */
+   the last part places the panels in Atrium and Blueprint; Liquid's are in styles/liquid.css. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .pg .panel-head > .t2 { margin: 0; }
 .pg .t1, .pg .t2 { overflow-wrap: anywhere; }
@@ -69,11 +69,6 @@ select.act option { background: #1c1c1e; color: #f5f5f5; }
 .app > .page.assignments-pg { grid-template-columns: minmax(0, 1fr); }
 .page.pg > .gl { animation: page-in .32s cubic-bezier(.2, .8, .2, 1) backwards; }
 
-html[data-theme="liquid"] .lq-main > .pg { grid-template-columns: minmax(0, 1fr) 44rem; gap: 1.2rem; }
-html[data-theme="liquid"] .lq-main > .assignments-pg { grid-template-columns: minmax(0, 1fr); }
-html[data-theme="liquid"] .pg > .pg-main { padding: 0.4rem 0.6rem 0.8rem; border-radius: 0; }
-html[data-theme="liquid"] .pg > .pg-side { border-radius: 2.4rem; background: var(--lq-sheen), var(--lq-fill); box-shadow: var(--lq-shadow); }
-html[data-theme="liquid"] .act { border-radius: 1.4rem; }
 
 html[data-theme="blueprint"] .bp-grid.pg { grid-template: minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr); }
 html[data-theme="blueprint"] .bp-grid.assignments-pg { grid-template-columns: minmax(0, 1fr); }
@@ -81,7 +76,7 @@ html[data-theme="blueprint"] .pg > .gl { background: var(--bg); border: 0; borde
 html[data-theme="blueprint"] select.act option { background: var(--surface); color: var(--text); }
 
 @media (max-width: 1100px) {
-  .pg, .app > .page.pg, html[data-theme] .lq-main > .pg, html[data-theme="blueprint"] .bp-grid.pg { display: flex; flex-direction: column; }
+  .pg, .app > .page.pg, html[data-theme="blueprint"] .bp-grid.pg { display: flex; flex-direction: column; }
   .pg > .panel.grow { flex: none; }
 }
 @media (max-width: 720px) {
@@ -91,10 +86,6 @@ html[data-theme="blueprint"] select.act option { background: var(--surface); col
   .pg .act { min-height: 3.6rem; }
   .pg-tools .seg { max-width: 100%; }
   .pg .sg { padding-inline: 1rem; }
-  /* These two themes shrink their text with the window; here it stays readable. */
-  html:is([data-theme="atrium"], [data-theme="liquid"]) .pg { zoom: 1.7; }
-  /* The open sidebar would leave the page half a phone: it goes on top. */
-  .lq:not(.closed):has(.pg) { display: block; }
-  .lq:not(.closed):has(.pg) .lq-side { position: relative; top: 0; height: auto; margin-bottom: 1.2rem; }
-  .lq:not(.closed):has(.pg) .lq-side-in { width: 100%; }
+  /* Atrium shrinks its text with the window; here it stays readable. */
+  html[data-theme="atrium"] .pg { zoom: 1.7; }
 }

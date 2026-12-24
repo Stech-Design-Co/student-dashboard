@@ -5,7 +5,6 @@
 .cal-ctl { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 /* Previous / Today / next: one capsule, one outline, thin dividers. */
 .cal-nav { display: flex; height: 3.8rem; overflow: hidden; border: 1px solid var(--line-3); background: var(--glass-2); border-radius: var(--radius-control); }
-html[data-theme="liquid"] .cal-nav { border-radius: 1.9rem; border-color: transparent; background-image: var(--lq-sheen); }
 .cn { min-width: 0; padding: 0 1.4rem; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: 1.3rem; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s; }
 .cn.ic { width: 3.8rem; padding: 0; }
 .cn + .cn { border-left: 1px solid var(--line-3); }
@@ -15,8 +14,6 @@ html[data-theme="liquid"] .cal-nav { border-radius: 1.9rem; border-color: transp
 
 /* Undo toast: bottom-left, above everything. */
 .cal-toast-live { position: fixed; left: 2rem; bottom: 2rem; z-index: 60; }
-/* Liquid: sit inside the sidebar's bottom corner, following the Edges padding. */
-html[data-theme="liquid"] .cal-toast-live { left: calc(var(--edge, 1.2rem) + 0.8rem); bottom: calc(var(--edge, 1.2rem) + 0.8rem); }
 .cal-toast { display: flex; align-items: center; gap: 1.6rem; max-width: 40rem; padding: 0.8rem 0.8rem 0.8rem 1.8rem; font-size: 1.4rem; color: var(--text); border-radius: 1.9rem; }
 .cal-toast-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-toast button { flex: none;  min-height: 3rem; padding: 0 1.4rem; border: 0; border-radius: 1.5rem; background: var(--glass-3); color: var(--text); font-size: 1.3rem; font-weight: 600; cursor: pointer; }
@@ -139,11 +136,8 @@ html[data-theme="liquid"] .cal-toast-live { left: calc(var(--edge, 1.2rem) + 0.8
 
 /* ---- Floating glass: event popover and context menu (portaled to body) --------------- */
 .cal-float { position: fixed; left: 0; top: 0; z-index: 50; border-radius: 1.05rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); outline: none; }
-/* A darker veil than the panels so text reads over the blurred grid. Specificity beats liquid.css's .gl. */
+/* A darker veil than the panels so text reads over the blurred grid. */
 html:root .cal-float.gl { background: linear-gradient(rgba(6, 8, 14, 0.5), rgba(6, 8, 14, 0.5)), var(--pane); }
-html:root[data-theme="liquid"] .cal-float.gl {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025) 1rem, rgba(255, 255, 255, 0) 2rem), var(--pane);
-}
 .cp { width: 30rem; padding: 1.4rem 1.6rem 1.4rem; }
 .cp-kind { margin: 0 0 0.4rem; font-size: var(--fs-xs, 1.2rem); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
 .cp-title {

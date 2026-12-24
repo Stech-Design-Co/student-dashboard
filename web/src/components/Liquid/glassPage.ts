@@ -63,7 +63,7 @@ export function startGlass(canvas: HTMLCanvasElement, onLost: () => void): Glass
     const rem = parseFloat(getComputedStyle(root).fontSize), shapes: object[] = [], seen = new Set<Element>()
     let where = `${surface} ${amount} ${W} ${H} ${quality}`, moving = false
     for (const { at, kind, tint, bend } of PARTS) for (const el of document.querySelectorAll<HTMLElement>(at)) {
-      const b = el.getBoundingClientRect(); if (b.width < 2 || b.height < 2) continue
+      const b = el.getBoundingClientRect(); if (b.width < 2 || b.height < 2 || getComputedStyle(el).position === 'fixed') continue // the bar on small screens floats over text, so it blurs that itself
       seen.add(el)
       let p = pieces.get(el)
       if (!p) { p = { show: new Spring(calm.matches ? 1 : 0, 170, 0.8), press: new Spring(0, 420, 0.55), swell: new Spring(0, 260, 0.42), width: b.width }; p.show.to = 1; pieces.set(el, p) }

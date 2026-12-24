@@ -1,208 +1,378 @@
-/* Liquid: real glass on what floats (sidebar, tray, gear), drawn on a canvas behind the page with its backdrop; see "Real glass"
-   below and components/Liquid/glassPage.ts. The rest of this file is the layout, the pop-ups' own glass, and solid panels for when there is no canvas.
-   Layout lives in components/Liquid/. Every rule is scoped to html[data-theme="liquid"] or a .lq-* class,
-   except the picker thumbnail at the end, which also shows under Atrium.
-   --lq-base, --lq-tray, --accent and --g (glass amount, 0-1) are set on <html> by App. */
+/* Liquid. Two materials and one fill:
+   - glass, only for what floats: the sidebar, the tray (and a page's side list) and the gear. A canvas behind the page draws it and the
+     picture it bends (components/Liquid/glassPage.ts). Pop-ups, and the bar on small screens, float over text, so the browser blurs what is under them.
+   - plates, for what you read: calendar, email and the pages lie on the picture as dark, plain sheets.
+   - a neutral fill (--glass-2 and up) for whatever you press, on either of them. Never glass on glass, never a box in a box.
+   Shapes: capsules and circles for controls, 2.4rem corners for everything big, what lies inside follows that curve.
+   --lq-base, --lq-tray, --accent, --accent-fill, --accent-ink and --g (glass amount, 0-1) are set on <html> by applyTheme. */
 
 html[data-theme="liquid"] {
+  /* The other themes shrink with the window; this one stops where text gets too small to read. */
+  font-size: clamp(7px, calc(0.4206vw * var(--zoom, 1)), 10.094px);
   --bg: var(--lq-base);
-  --text: #f2f2f5; --text-2: #a6a6ad; --text-dim: #8b8b93;
-  --glass: rgba(255, 255, 255, 0.06); --glass-2: rgba(255, 255, 255, 0.09); --glass-3: rgba(255, 255, 255, 0.13); --glass-4: rgba(255, 255, 255, 0.16);
-  --line: rgba(255, 255, 255, 0.1); --line-2: rgba(255, 255, 255, 0.1); --line-3: rgba(255, 255, 255, 0.16);
-  --red: #ff453a; --red-ink: #ffffff; --yellow: #ffd60a; --yellow-ink: #2b2500; --green: #30d158; --green-ink: #06210e; --blue: #0091ff;
-  --gray: rgba(255, 255, 255, 0.14); --gray-ink: #e6e6ea;
-  --radius-panel: 2rem; --radius-control: 1.9rem; --radius-cell: 0.6rem;
+  --text: #f5f5f7; --text-2: #c3c4cf; --text-dim: #a9aab8;
+  --glass: rgba(150, 156, 180, 0.12); --glass-2: rgba(150, 156, 180, 0.2); --glass-3: rgba(150, 156, 180, 0.27); --glass-4: rgba(150, 156, 180, 0.34);
+  --line: rgba(255, 255, 255, 0.09); --line-2: rgba(255, 255, 255, 0.09); --line-3: rgba(255, 255, 255, 0.2);
+  --red: #ff453a; --yellow: #ffd60a; --green: #30d158; --blue: #0091ff; --gray: var(--glass-2); --gray-ink: #dcdde6;
+  --radius-panel: 2.4rem; --radius-control: 1.9rem; --radius-cell: 0.8rem;
   /* Apple devices get their own system font; everywhere else gets Inter, bundled under the SIL Open Font License. SF Pro's licence bars shipping it. */
   --font: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Helvetica Neue', Arial, sans-serif;
-  --lq-raised: color-mix(in srgb, white 11%, var(--lq-tray));
+  --plate: color-mix(in srgb, var(--lq-base) 76%, transparent);
+  /* Pop-ups, and the solid stand-in for glass: how see-through, how frosted, how bright the rim, all from the Glass setting */
   --pane-overlay: color-mix(in srgb, color-mix(in srgb, white 5%, var(--lq-tray)) calc(97% - 14% * var(--g)), transparent);
-  /* The material: how see-through, how frosted, how bright the rim, all from the Glass setting */
   --lq-fill: color-mix(in srgb, var(--lq-tray) calc(100% - 20% * var(--g)), transparent);
   --lq-blur: blur(calc(6px + 26px * var(--g))) saturate(calc(1 + 0.7 * var(--g)));
-  --lq-sheen: linear-gradient(180deg, rgba(255, 255, 255, calc(0.13 * var(--g))), rgba(255, 255, 255, 0) 3rem);
-  --lq-shadow: 0 1.2rem 4rem rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, calc(0.16 * var(--g)));
-  --lq-rim: linear-gradient(140deg, rgba(255, 255, 255, calc(0.1 + 0.42 * var(--g))), rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0.02) 62%, rgba(255, 255, 255, calc(0.03 + 0.2 * var(--g))));
-}
-html[data-theme="liquid"] body::before { display: none; }
-html[data-theme="liquid"] :is(.wh.today .wd, .wh.today .dow, .day.today .dn, .day.today .tl) { color: color-mix(in srgb, var(--accent) 72%, white); } /* the plain accent is just too dark to read */
-html[data-theme="liquid"] body { font-feature-settings: 'tnum' 0; letter-spacing: -0.006em; }
+  --lq-rim: inset 0 0 0 1px rgba(255, 255, 255, calc(0.07 + 0.05 * var(--g))), inset 0 1px 0 rgba(255, 255, 255, calc(0.08 + 0.22 * var(--g)));
+  --lq-lift: 0 1.8rem 5rem rgba(0, 0, 0, 0.5);
 
-/* A 1px directional rim on anything floating: bright where the light lands, faint opposite. */
-.lq-side::after, .lq-page > .rc::before, .lq-fly::before,
-html[data-theme="liquid"] .gl.pop.open::before, html[data-theme="liquid"] .gl.cal-float::before, html[data-theme="liquid"] .hd-r::after,
-html[data-theme="liquid"] .gb:not(.gear)::before, html[data-theme="liquid"] .seg::before {
-  content: ''; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none;
-  background: var(--lq-rim);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
+  body { font-feature-settings: 'tnum' 0; letter-spacing: -0.008em; }
+  body::before { display: none; }
 
-/* ---- Layout -------------------------------------------------------------------------- */
-.lq { --rail: 6.8rem; --open: 31rem; --w: var(--open); height: 100dvh; display: grid; grid-template-columns: var(--w) minmax(0, 1fr); gap: 1.2rem; padding: var(--edge, 1.2rem); transition: grid-template-columns .26s var(--ease-out); }
+  /* ---- Type: sentence case everywhere, size and weight carry the order ------------------- */
+  .greeting { font-size: 3rem; font-weight: 700; letter-spacing: -0.022em; }
+  .h { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.008em; text-transform: none; color: var(--text-2); }
+  .panel-head { min-height: 3rem; }
+  .panel-head .h, .lq-fly > .h { font-size: 1.7rem; font-weight: 600; letter-spacing: -0.016em; color: var(--text); }
+  .cal-title { font-size: 2.2rem; font-weight: 600; letter-spacing: -0.02em; }
+  .mini-title { font-weight: 600; }
+  .dow, .tl, .cp-kind { font-size: 1.2rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+  .hl, .mo-more, .ad-label { color: var(--text-2); }
+  .t1 { letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .none-yet { margin: 0; padding: 0.6rem 0; font-size: 1.4rem; }
+  .email-panel .h { text-transform: lowercase; &::first-letter { text-transform: uppercase; } }
+
+  /* ---- Colour that means something: a tint with its own light text, never white on a bright block ------ */
+  .r { --c: var(--red); } .y { --c: var(--yellow); } .gn { --c: var(--green); }
+  .r, .y, .gn { background: color-mix(in srgb, var(--c) 24%, transparent); color: color-mix(in srgb, var(--c) 52%, white); }
+  .n { background: var(--glass-2); color: var(--gray-ink); }
+
+  /* ---- Controls -------------------------------------------------------------------------- */
+  .gb, .cn, .seg, .gi, .act { border-color: transparent; background-color: var(--glass-2); border-radius: var(--radius-control); }
+  .gb, .act, .cn, .sg, .tgl { transition: background-color 0.15s, color 0.15s; }
+  .gb:hover, .act:hover, .cn:hover { background-color: var(--glass-4); }
+  .gb.accent { background-color: var(--accent-fill); color: var(--accent-ink); }
+  .gb.accent:hover { background-color: color-mix(in srgb, var(--accent-fill) 86%, white); }
+  .gb:disabled { opacity: 0.4; cursor: default; }
+  .cal-nav { gap: 0.6rem; height: 3.6rem; overflow: visible; border: 0; background: none; }
+  .cn { font-weight: 600; & + & { border: 0; } &.ic { width: 3.6rem; } &:focus-visible { outline-offset: 1px; } }
+  .seg { border: 0; padding: 0.2rem; gap: 0; &.sm { border-radius: 1.6rem; } }
+  .sg { white-space: nowrap; min-height: 3.2rem; border-radius: 1.6rem; font-weight: 500; color: var(--text-2); &:hover, &.on { color: var(--text); } }
+  .seg.sm .sg { min-height: 2.8rem; }
+  .sg-pill { border-radius: 1.6rem; background: rgba(170, 176, 200, 0.34); box-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.18); }
+  .gi { padding-inline: 1.5rem; &:focus { outline: 2px solid var(--accent); outline-offset: 0; } &::placeholder { color: var(--text-2); } }
+  .pg-search { padding-left: 3.8rem; background: var(--glass-2) 1.4rem 50% / 1.6rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c3c4cf' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='7'/%3E%3Cpath d='m16 16 5 5'/%3E%3C/svg%3E"); }
+  .act { min-height: 3rem; padding: 0 1.2rem; }
+  .act.none { background: none; font-weight: 500; &:hover { background: var(--glass-2); } }
+  .act.on { background: var(--glass-3); border-color: transparent; }
+  .act[data-act="out"] { width: 3rem; padding: 0; background: none; &:hover { background: var(--glass-2); } }
+  .pg-chips .act.on { background: rgba(170, 176, 200, 0.42); border-color: transparent; }
+  .add label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } /* the field says it; screen readers still get it */
+
+  /* ---- Rows: hairlines start at the text, handles show when you reach for them ------------- */
+  .row, .tr, .em-list > li { position: relative; border-bottom: 0; }
+  :is(.row, .tr, .em-list > li):not(:last-child)::after { content: ''; position: absolute; left: var(--from, 0); right: 0; bottom: 0; height: 1px; background: var(--line); pointer-events: none; }
+  .row { --from: 5.6rem; } .tr { --from: 3rem; } .row.ag { --from: 2.6rem; }
+  .row .tk { padding: 0.9rem 0; gap: 1.2rem; }
+  /* The handle hangs in the margin, so tags and text line up with the title above them. */
+  .list-scroll { padding-inline: 1.8rem; margin-inline: -1.8rem; }
+  .ri { position: relative; gap: 0; }
+  .grip { position: absolute; left: -1.7rem; top: 50%; width: 1.7rem; height: 3.2rem; margin: -1.6rem 0 0; color: var(--text-dim); opacity: 0; transition: opacity 0.15s, color 0.15s; }
+  .tr .grip { top: 2rem; margin-top: -1.6rem; }
+  .dr:hover .grip, .grip:focus-visible, .dragging .grip { opacity: 1; }
+  .grip:hover, .grip:focus-visible { color: var(--text); background: none; }
+  .ag .grip, .gs { display: none; }
+  .ag { gap: 0; padding: 1.1rem 0; }
+  .ag-n { width: 2.6rem; margin: 0; text-align: left; color: var(--text-2); }
+  .dr.over-up { box-shadow: 0 -2px 0 var(--accent); } .dr.over-down { box-shadow: 0 2px 0 var(--accent); }
+  /* The due tag is also the tick: a ring shows it can be pressed. */
+  .tg { width: 4.4rem; height: 2.4rem; border-radius: 1.2rem; font-size: 1.2rem; }
+  .tk:hover .tg { box-shadow: inset 0 0 0 1.5px currentColor; }
+  .tg.none, .cb .box { width: 2.1rem; height: 2.1rem; border: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1.5px var(--text-dim); }
+  .tg.none { margin-inline: 1.15rem; }
+  .tk:hover .tg.none, .cb:hover .box { box-shadow: inset 0 0 0 1.5px var(--text); }
+  .tg.done, .cb input:checked + .box { background: var(--accent-fill); color: var(--accent-ink); box-shadow: none; }
+  .cb { gap: 0.9rem; min-height: 4.2rem; padding: 1.1rem 0; }
+  .cb .box { margin-top: -0.05rem; }
+  .is-done .t1, .cb.is-done .tx { text-decoration-color: var(--text-dim); }
+  .done-head { gap: 0.6rem; padding: 1rem 0; margin: 0; border: 0; .h { font-weight: 500; } }
+  /* Email rows: the highlight is a rounded sheet that reaches into the margin. */
+  .em-list { --from: 0; }
+  .em { width: calc(100% + 2rem); margin: 0 -1rem; padding: 1.1rem 1rem; border-radius: 1.2rem; }
+  .em-chip { padding: 0.2rem 1rem; border: 0; border-radius: 1.2rem; background: var(--glass-2); color: var(--gray-ink); font-weight: 500; }
+  .em-chip.acc { background: color-mix(in srgb, var(--accent) 26%, transparent); color: color-mix(in srgb, var(--accent) 45%, white); font-weight: 600; }
+
+  /* ---- Claude usage ------------------------------------------------------------------------ */
+  .uz-t { font-size: 1.3rem; font-weight: 600 !important; }
+  .bar { height: 0.8rem; margin-top: 0.8rem; border-radius: 0.4rem; background: var(--glass-3); }
+  .fill { border-radius: 0.4rem; }
+  .gv { font-weight: 600; letter-spacing: -0.02em; }
+
+  /* ---- Calendar ---------------------------------------------------------------------------- */
+  .cal-head { margin-bottom: 1rem; }
+  .wh { margin-bottom: 0.4rem; padding: 0.2rem 0 0.5rem; }
+  .wd { width: 3.4rem; height: 3.4rem; margin: 0.3rem auto 0; border-radius: 50%; font-size: 1.9rem; font-weight: 500; line-height: 3.4rem; letter-spacing: -0.02em; }
+  .wh.today { background: none; box-shadow: none; .dow { color: var(--text); font-weight: 600; } .wd { background: var(--accent-fill); color: var(--accent-ink); font-weight: 600; } }
+  .ad-label, .ad-row, .wk-view { border-top-color: var(--line); }
+  .ad-cell, .col { border-left-color: rgba(255, 255, 255, 0.06); }
+  .col { border-bottom: 0; background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px); }
+  .col.today, .ad-cell.today { background-color: rgba(150, 156, 180, 0.07); }
+  /* An event: a tint of its calendar's colour with a rounded bar. A deadline: its due colour with an edge all round, so it stands out. */
+  .wev, .cal-panel .ev { border-radius: 0.7rem; letter-spacing: -0.01em; }
+  /* The name on the left, the time on the right; where both don't fit on a line, the time goes under the name. */
+  .wev { display: flex; flex-flow: row wrap; align-content: flex-start; justify-content: space-between; column-gap: 0.8rem; padding: 0.4rem 0.8rem 0.4rem 0.9rem; }
+  .wt, .ws { max-width: 100%; }
+  @container (max-height: 3.7rem) { .wev { flex-wrap: nowrap; align-items: center; padding-block: 0; & .ws { flex: 0 100 auto; min-width: 0; } } }
+  .cal-panel .evt { position: relative; border: 0; padding-left: 1.2rem; background: color-mix(in srgb, var(--cc, #8e8e93) 24%, transparent); color: color-mix(in srgb, var(--cc, #8e8e93) 28%, white);
+    &::before { content: ''; position: absolute; left: 0.4rem; top: 0.4rem; bottom: 0.4rem; width: 0.3rem; border-radius: 0.15rem; background: var(--cc, #8e8e93); }
+    &:hover { background: color-mix(in srgb, var(--cc, #8e8e93) 34%, transparent); } }
+  .cal-panel :is(.wev, .ev):is(.r, .y, .gn) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 75%, transparent); &:hover { background: color-mix(in srgb, var(--c) 34%, transparent); } }
+  .cal-panel :is(.wev, .ev)[data-sel] { box-shadow: 0 0 0 2px var(--text), 0 0.6rem 1.8rem rgba(0, 0, 0, 0.4); }
+  .cal-panel .evt[data-sel] { background: color-mix(in srgb, var(--cc, #8e8e93) 46%, var(--lq-base)); }
+  .wev.rest { padding-inline: 0; align-items: center; }
+  .mo-grid { gap: 0.6rem; }
+  .day { padding: 0.7rem; border-radius: 1.2rem; background: rgba(150, 156, 180, 0.08); }
+  .day.today { background: rgba(150, 156, 180, 0.18); box-shadow: none; .dn { color: var(--text); } .dn > span:first-child { min-width: 2.4rem; height: 2.4rem; margin: -0.3rem 0 -0.3rem -0.3rem; border-radius: 1.2rem; background: var(--accent-fill); color: var(--accent-ink); line-height: 2.4rem; text-align: center; } .tl { display: none; } }
+  .mini-d.today .mini-n { color: color-mix(in srgb, var(--accent) 62%, white); }
+  .mini-d.sel .mini-n { background: var(--glass-4); box-shadow: none; }
+  .mini-d.sel.today .mini-n { background: var(--accent-fill); color: var(--accent-ink); }
+  .mini .gb.ic { border-radius: 50%; }
+
+  /* ---- Pop-ups: one sheet, whatever opens it ------------------------------------------------ */
+  .gl { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :is(.gl.pop.open, .gl.cal-float, .gl.cal-toast, .lq-fly) { background: var(--pane-overlay); border: 0; box-shadow: var(--lq-lift), var(--lq-rim); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
+  .cal-float { border-radius: 2.2rem; }
+  .cp { width: 32rem; padding: 1.6rem 1.8rem; }
+  .cp-title { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.016em; border-radius: 1rem; }
+  .cp-status { padding: 0.3rem 1rem; border-radius: 1.3rem; }
+  .cp-calbtn { padding-inline: 1rem; margin-left: -1rem; border-radius: 1.6rem; }
+  .cp-callist { border: 0; padding: 0.4rem; border-radius: 1.4rem; background: var(--glass); }
+  .cp-calopt { border-radius: 1rem; padding: 0.7rem 0.8rem; }
+  .cp-notes { border-color: transparent; border-radius: 1.4rem; padding: 0.9rem 1.2rem; &::placeholder { color: var(--text-2); } &:focus { outline: 2px solid var(--accent); } }
+  .cp-actions .cp-btn { flex: 1; min-height: 3.4rem; }
+  .cp-btn.danger, .cm-item.danger, .sbtn.danger { border-color: transparent; color: #ff8a82; }
+  .cp-btn[type="submit"] { background-color: var(--accent-fill); color: var(--accent-ink); }
+  .cp:has(.cp-time) { width: 38rem; }
+  .cp .cp-trow .gi { padding-inline: 1.1rem 0.6rem; }
+  .cmenu { width: 18rem; padding: 0.6rem; }
+  .cm-item { padding: 0.9rem 1.2rem; border-radius: 1.6rem; font-weight: 500; }
+  .cal-toast-live { left: 50%; bottom: calc(var(--edge, 1.2rem) + 1.2rem); translate: -50%; }
+  /* The line along the bottom is the time left to undo (SHOW_MS in UndoToast.tsx); under the mouse it waits, full, like the toast itself. */
+  .cal-toast { position: relative; overflow: hidden; &::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 0.3rem; background: var(--accent); scale: 0 1; transform-origin: 0 50%; animation: lq-left 20s linear; } &:is(:hover, :focus-within)::after { animation: none; scale: 1 1; } }
+  .cal-toast { padding: 0.7rem 0.7rem 0.7rem 2rem; border-radius: 2.4rem; button { min-height: 3.4rem; border-radius: 1.7rem; } }
+  .rf-head h2, .load-error h1 { font-weight: 600; letter-spacing: -0.016em; }
+  .load-error > .gl { background: var(--lq-tray); padding: 2.8rem; }
+
+  /* Calendars on and off: a round tick in the calendar's own colour, no dot beside it */
+  .cm-list { display: grid; }
+  .cm-row { height: 3.6rem; padding: 0 1rem; margin-inline: -1rem; gap: 1.1rem; border-radius: 1.2rem; .cdot { display: none; } }
+  .cm-box { width: 2rem; height: 2rem; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cc, var(--text-dim)) 80%, white); color: #0b0d14; }
+  .cm-cb:checked + .cm-box { background: var(--cc, #d5d6de); box-shadow: none; }
+  .cm-sep { margin: 0.4rem 0; }
+
+  /* ---- Settings: coloured tiles on the left, one inset sheet per group on the right ------------- */
+  .settings { --pop-w: 62rem; --pop-h: 54rem; }
+  .hd-r .settings { min-width: 3.8rem; min-height: 3.8rem; }
+  .hd-r { width: 3.8rem; padding: 0; justify-content: center; border-radius: 50%; }
+  .hd-r .pop, .hd-r .pop-shadow { top: 0; right: 0; }
+  .pop-shadow { box-shadow: none; }
+  .pop { padding: 1.8rem 2rem; }
+  .pop .gear { top: 0; right: 0; }
+  .pop.open .gear { top: 1.6rem; right: 1.6rem; width: 3.4rem; height: 3.4rem; min-width: 0; min-height: 0; border-color: transparent; }
+  .pop-inner { width: 58rem; }
+  .pop-title { margin: 0 0 1.6rem; font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
+  .pop-cols { grid-template-columns: 17rem minmax(0, 1fr); gap: 2rem; }
+  .pop-nav { border: 0; padding: 0; gap: 0.2rem; }
+  .nav { display: flex; align-items: center; gap: 1rem; height: 4rem; padding: 0 0.8rem; border-radius: 1.2rem; font-size: 1.4rem; color: var(--text); }
+  .nav-pill { border-radius: 1.2rem; background: var(--glass-3); }
+  .nav-tile { position: relative; z-index: 1; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 0.7rem; color: #fff; background: #6b6d78;
+    &.appearance { background: #5e5ce6; } &.calendar { background: #e0352b; } &.usage { background: #d9730d; } &.data { background: #1f9d45; } }
+  .pop-section { padding: 1.2rem 1.4rem; border-radius: 1.6rem; background: var(--glass); .h { margin-bottom: 1rem; } & + & { margin-top: 1rem; } }
+  .pop-section .h-row { height: 2.4rem; margin: 0; .h { margin: 0; } }
+  .h-val { color: var(--text); font-weight: 500; }
+  .swatches { gap: 1rem; }
+  .sw { padding: 0; gap: 0.9rem; border: 0; .chip { width: 6.4rem; height: 4rem; border-radius: 1rem; border: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); } }
+  .sw:hover, .dotbtn:hover { background: none; }
+  .sw[aria-pressed="true"] { font-weight: 600; .chip { outline: 2px solid var(--accent); outline-offset: 2px; } }
+  .sw:focus-visible, .dotbtn:focus-visible { outline: none; .chip, .dot { outline: 2px solid var(--text); outline-offset: 2px; } }
+  .dots { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0; }
+  .dotbtn { width: auto; height: 3.4rem; padding: 0; border: 0; .dot { width: 2.2rem; height: 2.2rem; border: 0; } }
+  .dotbtn[aria-pressed="true"] .dot { outline: 2px solid var(--text); outline-offset: 2px; }
+  .srow { height: 4.2rem; font-size: 1.4rem; white-space: nowrap; .sg { padding-inline: 1.1rem; } .gi { padding-inline: 1.2rem; border-radius: 1.5rem; } }
+  .pop-section:has(> .srow) { padding-block: 1.2rem 0.4rem; }
+  .pct { border-radius: 1.2rem; }
+  .slider-track { --th: 2.8rem; }
+  .slider-track input { --fill: linear-gradient(90deg, var(--accent) calc(var(--th) / 2 + (100% - var(--th)) * var(--p)), var(--glass-4) 0); }
+  .slider-track input::-webkit-slider-runnable-track { box-shadow: none; }
+  .slider-track input::-moz-range-track { box-shadow: none; }
+  .slider-track input::-webkit-slider-thumb { height: 1.8rem; margin-top: -0.6rem; border: 0; border-radius: 0.9rem; background: #fff; box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.35); }
+  .slider-track input::-moz-range-thumb { height: 1.8rem; border: 0; border-radius: 0.9rem; background: #fff; box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.35); }
+
+  /* ---- Pages --------------------------------------------------------------------------------- */
+  .lq-main > .pg { grid-template-columns: minmax(0, 1fr) 44rem; gap: 1.2rem; }
+  .lq-main > .assignments-pg { grid-template-columns: minmax(0, 1fr); }
+  .pg-main, .lq-page > .cc > .gl { padding: 1.6rem 1.8rem; border-radius: 2.4rem; background: var(--plate); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+  .pg-side { padding: 1.6rem 1.8rem; border-radius: 2.4rem; }
+  .pg-tools { margin: 0.8rem 0; }
+  .pg-tools > .gi { min-height: 3.6rem; }
+  .pg-group > .h { padding: 1.8rem 0 0.4rem; }
+  .pl-zone.later { border: 0; }
+  .pg .acts { min-height: 4.4rem; } /* not on the row: it has to close to nothing when it leaves */
+  .pg .row.first .t1 { font-size: 2.1rem; }
+  .pl-zone.over, .pg-side .list-scroll.over { border-radius: 1.6rem; }
+  .pg .ri > .tg { margin-right: 1.2rem; }
+  .pg .ri > .tg:empty { display: none; }
+  .pg-side .row:has(.tg:empty) { --from: 0; }
+
+  .data-note { border-left: 0; padding: 0.8rem 1.6rem; border-radius: 1.6rem; background: var(--plate); }
+  .hd > .data-note { margin-inline: 1.6rem auto; }
+}
+html[data-theme="liquid"] :is(.wev, .ev).n:not(.evt) { background: var(--glass-3); }
+
+/* ---- Layout -------------------------------------------------------------------------------- */
+.lq { --rail: 6.8rem; --open: 30rem; --w: var(--open); height: 100dvh; display: grid; grid-template-columns: var(--w) minmax(0, 1fr); gap: 1.2rem; padding: var(--edge, 1.2rem); }
 .lq.closed { --w: var(--rail); }
-.lq-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.8rem; }
-.lq-main > .hd { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 4rem; }
-.lq-hello { display: flex; align-items: baseline; gap: 1.4rem; padding-left: 0.6rem; }
-.lq-date { color: var(--text-2); font-size: 1.4rem; }
-html[data-theme="liquid"] .greeting { font-size: 2.6rem; font-weight: 600; letter-spacing: -0.008em; }
-.lq-page { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 34rem; gap: 1.2rem; }
+.lq-main { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 1.2rem; }
+.lq-main > .hd { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 3.8rem; }
+.lq-hello { position: relative; display: flex; align-items: baseline; gap: 1.2rem; padding-left: 1.8rem; }
+.lq-date { color: var(--text-2); font-size: 1.6rem; font-weight: 500; letter-spacing: -0.012em; }
+.lq-page { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 35rem; gap: 1.2rem; }
+.lq-main .lq-page > .cc { grid-column: 1; min-width: 0; }
+.lq-main .lq-page > .cc > .email-panel { padding-bottom: 0.4rem; }
 
-/* Panels are plain sections here; only floating things get a surface of their own. */
-html[data-theme="liquid"] .gl { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-theme="liquid"] .h { font-size: 1.35rem; letter-spacing: -0.01em; text-transform: none; }
-html[data-theme="liquid"] .panel-head .h, html[data-theme="liquid"] .lq-fly > .h { font-size: 1.5rem; font-weight: 600; color: var(--text); }
-html[data-theme="liquid"] .done-head .h { font-size: 1.3rem; font-weight: 500; text-transform: none; }
-html[data-theme="liquid"] .wt { font-weight: 500; letter-spacing: inherit; }
-
-/* Ground: calendar and email sit straight on the base surface */
-.lq-main .lq-page > .cc { grid-column: 1; gap: 0; min-width: 0; }
-.lq-page > .cc > .gl { padding: 0.4rem 0.6rem 0.8rem; border-radius: 0; }
-.lq-page > .cc > .email-panel { border-top: 1px solid var(--line); padding-top: 1rem; }
-.lq-page > .cc > .splitter { height: 1.2rem; margin: -0.6rem 0; }
-
-/* Tray: the floating right column */
-.lq-main .lq-page > .rc { grid-column: 2; position: relative; gap: 0.8rem; min-height: 0; padding: 0.8rem; border-radius: 2.4rem; background: var(--lq-sheen), var(--lq-fill); box-shadow: var(--lq-shadow); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
-.lq-page > .rc .gl { background: var(--lq-base); border-radius: 1.6rem; border: 0; padding: 1.3rem 1.4rem; }
-.lq-low { display: flex; flex-direction: column; gap: 0.8rem; min-height: 0; }
+/* The tray: one pane, three groups, a line between them that is also the handle */
+.lq-main .lq-page > .rc { grid-column: 2; position: relative; gap: 0; min-height: 0; border-radius: 2.4rem; }
+.lq-page > .rc .gl { border: 0; padding: 1.4rem 1.8rem; }
+.lq-low { display: flex; flex-direction: column; min-height: 0; }
 /* Defaults until a handle is dragged: assignments 40%, then agenda and to-do share the rest. */
 .lq-page > .rc:not(.split-set) > .panel.assignments { flex: 40 1 0; }
 .lq-page > .rc:not(.split-set) > .lq-low { flex: 60 1 0; }
 /* .lq-low has a --split of its own for agenda/to-do, so it takes its share of the tray from the tray's value. */
 .lq-page > .rc { --tray-split: var(--split); }
 .lq-page > .rc.split-set > .lq-low { flex: calc(100 - var(--tray-split)) 1 0; }
-/* Grab handles, in the tray and between calendar and email: always faintly visible, accent on hover or drag. */
-.lq-page > .rc .splitter { height: 0.8rem; margin: -0.8rem 0; }
-.lq-page .splitter::after { background: var(--text-2); opacity: 0.4; transition: opacity .15s ease-out, background .15s ease-out; }
-.lq-page .splitter:hover::after, .lq-page .splitter.dragging::after, .lq-page .splitter:focus-visible::after { background: var(--accent); opacity: 1; }
+.lq-page > .rc .splitter { height: 1.2rem; margin: -0.6rem 0; }
+.lq-page > .rc .splitter::before { content: ''; position: absolute; left: 1.8rem; right: 1.8rem; top: 50%; height: 1px; background: var(--line-3); }
+.lq-page .splitter::after { width: 4rem; height: 0.5rem; margin: -0.25rem 0 0 -2rem; border-radius: 0.25rem; background: #8b8e9e; opacity: 1; transition: background 0.15s ease-out, scale 0.2s var(--ease-out); }
+.lq-page .splitter:hover::after, .lq-page .splitter.dragging::after, .lq-page .splitter:focus-visible::after { background: var(--text); opacity: 1; scale: 1.2 1; }
+.lq-page .splitter:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lq-page > .cc > .splitter::after { background: rgba(255, 255, 255, 0.3); }
 
-/* ---- Sidebar ------------------------------------------------------------------------- */
-/* The glass sits on a layer behind the sidebar, so popovers inside it can still blur the page. */
-/* The rail's width makes this radius a true capsule; the open sidebar keeps it, so it reads as the same object grown. */
-.lq-side { position: relative; z-index: 5; min-width: 0; min-height: 0; border-radius: calc(var(--rail) / 2); }
-.lq-side::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--lq-sheen), var(--lq-fill); box-shadow: var(--lq-shadow); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
-.lq-side.open { overflow: hidden; }
-.lq-side-in { width: var(--open); height: 100%; display: flex; flex-direction: column; gap: 1.6rem; padding: 1.7rem 1.3rem; overflow-y: auto; scrollbar-width: none; animation: lq-in .24s ease-out; }
-@keyframes lq-in { from { opacity: 0; } }
-.lq-usage { padding: 0 0.4rem; }
-.lq-usage .panel-head { margin-bottom: 0.8rem; }
-
-/* Collapse: a neutral round button, same fill and rim as the other round buttons */
-html[data-theme="liquid"] .gb.lq-collapse { position: relative; flex: none; width: 3.4rem; height: 3.4rem; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; color: var(--text-2); transition: background .15s, color .15s; }
-html[data-theme="liquid"] .gb.lq-collapse:hover { color: var(--text); }
-
-/* Page links: selection is a full pill */
+/* ---- Sidebar --------------------------------------------------------------------------------- */
+/* Icons stand on one axis, half a rail from the edge, open or folded, so folding only takes the words away.
+   Only this box changes width; its content and the page are laid out once (useFold in LiquidShell). */
+.lq-side { position: relative; z-index: 5; justify-self: start; width: var(--w); min-height: 0; border-radius: calc(var(--rail) / 2); contain: layout; transition: width 0.32s var(--ease-out), border-radius 0.32s var(--ease-out); }
+.lq-side.open { overflow: hidden; border-radius: 2.4rem; }
+.lq-side-in { display: flex; flex-direction: column; gap: 0.8rem; width: var(--rail); height: 100%; padding: 1.3rem; }
+.lq-side.open .lq-side-in { width: var(--open); overflow-y: auto; scrollbar-width: none; }
+html[data-theme="liquid"] .gb.lq-collapse { flex: none; width: 4.2rem; height: 4.2rem; padding: 0; border-radius: 50%; background: none; color: var(--text-2); }
+html[data-theme="liquid"] .gb.lq-collapse:hover { background: var(--glass-2); color: var(--text); }
 .lq-nav { display: flex; flex-direction: column; gap: 0.2rem; }
-.lq-nav button { position: relative; display: flex; align-items: center; gap: 1.1rem; width: 100%; height: 3.8rem; padding: 0 1.2rem; border: 0; border-radius: 1.9rem; background: transparent; color: var(--text-2); font-size: 1.4rem; text-align: left; cursor: pointer; transition: color .15s, background .15s; }
-.lq-nav button:hover { color: var(--text); background: var(--glass); }
-.lq-nav button.on { color: var(--text); font-weight: 600; background: transparent; }
-.lq-nav button.on .lq-nav-ic { color: var(--accent); }
-.lq-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.lq-nav-pill { position: absolute; inset: 0; border-radius: 1.9rem; background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.09)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0.2rem 0.8rem rgba(0, 0, 0, 0.25); }
-.lq-nav-ic, .lq-nav-name { position: relative; z-index: 1; display: inline-flex; }
+.lq-nav button { position: relative; display: flex; align-items: center; gap: 1.2rem; width: 100%; height: 4.2rem; padding: 0 1.05rem; border: 0; border-radius: 2.1rem; background: none; color: var(--text); font-size: 1.5rem; font-weight: 500; letter-spacing: -0.012em; text-align: left; cursor: pointer; transition: background 0.15s; }
+.lq-nav button:hover { background: var(--glass); }
+.lq-nav button.on { font-weight: 600; background: none; }
+.lq-nav button.on .lq-nav-ic { color: color-mix(in srgb, var(--accent) 78%, white); }
+.lq-nav button:focus-visible, .lq-sec-head:focus-visible, .lq-ri-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lq-nav-pill { position: absolute; inset: 0; border-radius: 2.1rem; background: var(--glass-3); }
+.lq-nav-ic, .lq-nav-name { position: relative; z-index: 1; display: inline-flex; white-space: nowrap; }
+.lq-nav-name, .lq-more { animation: lq-in 0.28s ease-out; }
+@keyframes lq-in { from { opacity: 0; } }
+@keyframes lq-left { from { scale: 1 1; } }
+.lq-more { flex: 1 0 auto; display: flex; flex-direction: column; gap: 0.4rem; padding-top: 1.2rem; }
+.lq-side.open .lq-more { padding-inline: 1.05rem; }
 
-/* Dropdowns: a pill in the lighter gray, contents framed in the darker gray when open */
-.lq-dd { flex: none; border-radius: 1.9rem; background: var(--lq-raised); }
-.lq-dd-head { display: flex; align-items: center; gap: 0.8rem; width: 100%; height: 3.8rem; padding: 0 1.4rem; border: 0; border-radius: 1.9rem; background: transparent; color: var(--text); font-size: 1.4rem; font-weight: 500; cursor: pointer; }
-.lq-dd-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.lq-dd-title { flex: 1; text-align: left; }
-.lq-dd-meta { color: var(--text-2); font-size: 1.3rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-.lq-dd-head svg { flex: none; color: var(--text-2); transition: transform .2s var(--ease-out); }
-.lq-dd.open .lq-dd-head svg { transform: rotate(180deg); }
-.lq-dd-in { margin: 0 0.4rem 0.4rem; padding: 0.4rem 1rem; border-radius: 1.5rem; background: var(--lq-tray); }
-.lq-dd-in .list-scroll, .lq-fly .list-scroll { padding-inline: 0; margin-inline: 0; overflow: visible; }
-.lq-dd-in .gs, .lq-fly .gs { display: none; }
-.lq-dd-in .cm-sep, .lq-fly .cm-sep { margin-inline: 0.2rem; }
+.lq-sec-head { display: flex; align-items: center; gap: 0.8rem; width: calc(100% + 1.6rem); height: 3.6rem; margin-inline: -0.8rem; padding: 0 0.8rem; border: 0; border-radius: 1.2rem; background: none; color: var(--text); font-size: 1.4rem; font-weight: 600; letter-spacing: -0.012em; cursor: pointer; }
+.lq-sec-head:hover { background: var(--glass); }
+.lq-sec-title { flex: 1; text-align: left; }
+.lq-sec-meta { color: var(--text-2); font-size: 1.3rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.lq-sec-head svg { flex: none; color: var(--text-2); rotate: -90deg; transition: rotate 0.2s var(--ease-out); }
+.lq-sec.open .lq-sec-head svg { rotate: 0deg; }
+.lq-sec-in { padding-bottom: 1rem; }
+.lq-sec-in .list-scroll, .lq-fly .list-scroll { overflow: visible; }
+.lq-usage { margin-top: auto; padding: 1.6rem 0 0.6rem; }
+html[data-theme="liquid"] .lq-usage .h { margin-bottom: 1.2rem; font-size: 1.4rem; color: var(--text); }
 
-/* Collapsed rail */
-/* 1.7rem at the ends centers the round button in the capsule's curve. */
-.lq-rail { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; height: 100%; padding: 1.7rem 0.6rem; animation: lq-in .24s ease-out; }
-.lq-rail .lq-collapse { margin-bottom: 0.4rem; }
-.lq-rule { width: 3.6rem; height: 0; margin: 0.4rem 0; border: 0; border-top: 1px solid var(--line); }
-.lq-rail .lq-nav { width: 100%; align-items: center; }
-.lq-rail .lq-nav button { justify-content: center; width: 4.2rem; height: 4.2rem; padding: 0; border-radius: 50%; }
-.lq-rail .lq-nav-pill { border-radius: 50%; }
-.lq-ri { position: relative; width: 100%; }
-.lq-ri-btn { display: grid; justify-items: center; align-content: center; gap: 0.3rem; width: 100%; min-height: 4.4rem; padding: 0.6rem 0; border: 0; border-radius: 2rem; background: transparent; color: var(--text-2); cursor: pointer; transition: color .15s; }
-/* The hover circle sits around the icon alone, with any label below it. */
-.lq-ri-ic { display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: 50%; transition: background .15s; }
-.lq-ri:hover .lq-ri-ic, .lq-ri:focus-within .lq-ri-ic { background: var(--glass-2); }
-.lq-ri-btn small { font-size: 1.1rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
-.lq-ri:hover > .lq-ri-btn, .lq-ri:focus-within > .lq-ri-btn { color: var(--text); }
-.lq-ri-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.lq-ri-btn:has(.lq-ri-ic):focus-visible { outline: none; }
-.lq-ri-btn:focus-visible .lq-ri-ic { outline: 2px solid var(--accent); outline-offset: -2px; }
-.lq-fly { display: none; position: absolute; z-index: 8; left: calc(100% + 1.4rem); top: 0; width: 32rem; padding: 1.3rem 1.4rem; border-radius: 2rem; color: var(--text); background: var(--lq-sheen), var(--pane-overlay); box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
+/* Folded: exams, calendars and usage open beside the rail */
+.lq-ri { position: relative; }
+.lq-ri-btn { position: relative; display: grid; justify-items: center; align-content: center; gap: 0.4rem; width: 4.2rem; min-height: 4.2rem; padding: 0; border: 0; border-radius: 2.1rem; background: none; color: var(--text); cursor: pointer; transition: background 0.15s; }
+.lq-ri:is(:hover, :focus-within) > .lq-ri-btn { background: var(--glass-2); }
+.lq-ri-btn > small { position: absolute; top: -0.1rem; right: -0.5rem; min-width: 2rem; padding: 0 0.5rem; border-radius: 0.9rem; background: #3a3d4a; color: var(--text); font-size: 1.05rem; font-weight: 600; line-height: 1.8rem; font-variant-numeric: tabular-nums; }
+.lq-ri-usage { margin-top: auto; padding-bottom: 0.4rem; }
+.lq-ri-usage:is(:hover, :focus-within) > .lq-ri-btn { background: none; }
+.lq-fly { display: none; position: absolute; z-index: 8; left: calc(100% + 2.7rem); top: 0; width: 33rem; padding: 1.4rem 1.8rem; border-radius: 2.2rem; color: var(--text); }
+.lq-ri-usage .lq-fly { top: auto; bottom: 0; padding-bottom: 2rem; }
 /* Bridges the gap so moving from the icon to the popover doesn't close it. */
-.lq-fly::after { content: ''; position: absolute; left: -1.8rem; width: 1.8rem; top: 0; bottom: 0; }
-.lq-ri:hover > .lq-fly, .lq-ri:focus-within > .lq-fly { display: block; animation: lq-in .14s ease-out; }
-.lq-fly > .h { margin: 0 0 0.8rem; }
-
-/* Claude usage at rail size */
-.um-rings { display: block; width: 4.4rem; height: 4.4rem; transform: rotate(-90deg); fill: none; stroke-width: 4; stroke-linecap: round; }
-.um-both { font-size: 1.1rem; font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lq-fly::after { content: ''; position: absolute; left: -2.7rem; width: 2.7rem; top: 0; bottom: 0; }
+.lq-ri:is(:hover, :focus-within) > .lq-fly { display: block; animation: lq-in 0.14s ease-out; }
+.lq-fly > .h { margin: 0 0 0.6rem; }
+.um-rings { display: block; width: 4.2rem; height: 4.2rem; transform: rotate(-90deg); fill: none; stroke-width: 4.4; stroke-linecap: round; }
+.um-both { font-size: 1.15rem; font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .um-bars { display: flex; justify-content: center; gap: 0.8rem; }
 .um-bar { display: grid; justify-items: center; gap: 0.3rem; }
 .um-bar small { font-size: 1.05rem; font-weight: 500; color: var(--text-2); }
-.um-track { display: flex; align-items: flex-end; width: 1.2rem; height: 4.2rem; overflow: hidden; border-radius: 0.5rem; background: rgba(255, 255, 255, 0.14); }
-.um-track i { display: block; width: 100%; }
+.um-track { display: flex; align-items: flex-end; width: 1rem; height: 4.2rem; overflow: hidden; border-radius: 0.5rem; background: var(--glass-3); }
+.um-track i { display: block; width: 100%; border-radius: 0.5rem; }
 .um-nums { display: grid; gap: 0.1rem; color: var(--text); font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .um-nums small { margin-right: 0.3rem; font-size: 1.05rem; font-weight: 500; color: var(--text-2); }
 
-/* ---- Controls: pills with a little glass ---------------------------------------------- */
-html[data-theme="liquid"] .gb, html[data-theme="liquid"] .seg, html[data-theme="liquid"] .gi { border-radius: 1.9rem; }
-html[data-theme="liquid"] .gb:not(.gear), html[data-theme="liquid"] .seg { position: relative; border-color: transparent; background-color: var(--glass-2); background-image: var(--lq-sheen); }
-html[data-theme="liquid"] .gb:not(.gear):hover { background-color: var(--glass-4); }
-html[data-theme="liquid"] .gb.accent:not(.gear), html[data-theme="liquid"] .gb.accent:not(.gear):hover { background-color: var(--accent); background-image: none; color: var(--accent-ink); }
-html[data-theme="liquid"] .gb.accent:not(.gear):hover { background-color: color-mix(in srgb, var(--accent) 85%, white); }
-html[data-theme="liquid"] .seg.sm { border-radius: 1.6rem; }
-html[data-theme="liquid"] .sg, html[data-theme="liquid"] .sg-pill { border-radius: 1.6rem; }
-html[data-theme="liquid"] .sg { color: var(--text-2); }
-html[data-theme="liquid"] .sg:hover, html[data-theme="liquid"] .sg.on { color: var(--text); }
-html[data-theme="liquid"] .sg-pill { background: linear-gradient(180deg, rgba(255, 255, 255, 0.21), rgba(255, 255, 255, 0.12)); box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.26); }
-html[data-theme="liquid"] .gi { border-color: var(--line-3); background: var(--glass-2); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25); padding-inline: 1.6rem; }
-html[data-theme="liquid"] .nav-pill { background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.09)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16); }
-html[data-theme="liquid"] .sw, html[data-theme="liquid"] .dotbtn { border-radius: 1.2rem; }
-html[data-theme="liquid"] .add label { display: none; }
-
-/* Gear: a round glass button; the bar behind it is just the circle */
-html[data-theme="liquid"] .hd-r { border-radius: 50%; width: 3.8rem; padding: 0; justify-content: center; }
-html[data-theme="liquid"] .hd-r::before { inset: 0; border: 0; background: var(--lq-sheen), var(--lq-fill); box-shadow: var(--lq-shadow); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
-html[data-theme="liquid"] .hd-r::after { z-index: -1; }
-html[data-theme="liquid"] .hd-r:has(.pop.open)::after { opacity: 0; }
-html[data-theme="liquid"] .hd-r .settings { min-width: 3.8rem; min-height: 3.8rem; }
-html[data-theme="liquid"] .hd-r .pop, html[data-theme="liquid"] .hd-r .pop-shadow { top: 0; right: 0; }
-
-/* Floating overlays over real content: this is where the glass has something to blur */
-html[data-theme="liquid"] .gl.pop.open, html[data-theme="liquid"] .gl.cal-float { border-color: transparent; -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
-html[data-theme="liquid"] .gl.pop.open { background: var(--lq-sheen), var(--pane-overlay); }
-html[data-theme="liquid"] .gl.cal-float { --pane: var(--pane-overlay); }
-html[data-theme="liquid"] .gl.cal-toast { background: var(--lq-sheen), var(--pane-overlay); box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
-html[data-theme="liquid"] .settings { --pop-h: 50.4rem; }
-
-/* ---- Real glass (components/Liquid/glassPage.ts) --------------------------------------- */
-/* With data-glass the canvas behind the page draws the backdrop and every floating surface; here those surfaces only go clear.
-   What sits on glass gets a plain translucent fill, never glass again. Without it, everything above still applies. */
+/* ---- The glass --------------------------------------------------------------------------------- */
 .lq-gl { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: -1; pointer-events: none; }
-html[data-theme="liquid"][data-glass] {
-  --text-2: #c6c6d0; --text-dim: #b3b3bf; --lq-raised: rgba(255, 255, 255, 0.1);
-  .lq-side::before, .lq-side::after, .lq-page > .rc::before, .hd-r::before, .hd-r::after { content: none; }
-  .lq-page > .rc, .pg > .pg-side { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .lq-page > .rc .gl { background: rgba(255, 255, 255, 0.05); }
-  .lq-dd-in { background: rgba(0, 0, 0, 0.2); }
-  .hl, .dow { color: var(--text-2); }
-  /* What stands on the picture itself has a soft shadow under it, so it reads wherever the folds fall. Behind everything, like the
-     canvas: a layer of its own here would put the undo toast under the sidebar. */
-  .lq-page > .cc, .pg > .pg-main, .lq-hello { position: relative; }
-  .lq-page > .cc::before, .pg > .pg-main::before, .lq-hello::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 2.4rem; background: var(--lq-base); opacity: 0.72; filter: blur(1.4rem); pointer-events: none; }
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { html[data-theme="liquid"] { --g: 0 !important; } }
+/* Without the canvas (no WebGL, less transparency or more contrast asked for) the same parts are plain sheets. On the sidebar and the gear
+   the sheet is a layer behind, so the pop-ups inside them can still blur the page. */
+html[data-theme="liquid"]:not([data-glass]) :is(.lq-page > .rc, .pg-side, .lq-side::before, .hd-r::before) { background: var(--lq-fill); box-shadow: var(--lq-lift), var(--lq-rim); }
+html[data-theme="liquid"] :is(.lq-side, .hd-r)::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 0; border-radius: inherit; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* The greeting stands on the picture itself: a soft shadow under it keeps it readable wherever the folds fall. Behind everything, like the canvas. */
+.lq-hello::before { content: ''; position: absolute; z-index: -1; inset: -0.6rem -2rem; border-radius: 2.4rem; background: var(--lq-base); opacity: 0.6; filter: blur(1.4rem); pointer-events: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { html[data-theme="liquid"] { --g: 0 !important; --plate: var(--lq-base); } }
 
+/* ---- Small screens: one column, the sidebar is a bar at the bottom ------------------------------ */
 @media (max-width: 1100px) {
-  .lq { height: auto; min-height: 100dvh; align-items: start; }
-  .lq-side { position: sticky; top: var(--edge, 1.2rem); height: calc(100dvh - 2 * var(--edge, 1.2rem)); }
-  .lq-page { grid-template-columns: minmax(0, 1fr); }
-  .lq-page > .rc > .panel.assignments, .lq-page > .rc > .lq-low { flex: none; }
+  html[data-theme="liquid"] { font-size: 10px; }
+  .lq { display: block; height: auto; min-height: 100dvh; padding: 1.6rem 1.2rem 10rem; }
+  .lq-main { display: flex; flex-direction: column; }
+  .lq-hello { flex-wrap: wrap; column-gap: 1.2rem; padding-left: 0.8rem; }
+  .lq-page, html[data-theme="liquid"] .lq-main > .pg { display: flex; flex-direction: column; gap: 1.2rem; }
+  .lq-page .splitter { display: none; }
+  .lq-page > .cc > .cal-panel.gl { flex: none; height: max(56rem, 78dvh); }
+  .lq-page > .cc > .email-panel.gl { flex: none; max-height: none; }
+  .lq-page > .rc.rc > .panel.assignments, .lq-page > .rc.rc > .lq-low, .lq-page > .rc .lq-low > .gl { flex: none; max-height: none; }
+  .lq-page > .rc .gl + .gl, .lq-low { border-top: 1px solid var(--line); }
+  .lq-page .wk-view { min-height: 0; }
+  .lq-page .dv { flex-wrap: nowrap; .wk.one { flex: 1; } }
+
+  .lq-side { position: fixed; z-index: 30; left: 50%; bottom: 1.6rem; translate: -50%; width: max-content; border-radius: 3.1rem; contain: none; transition: none; }
+  html[data-theme="liquid"] .lq-side.lq-side::before { background: var(--pane-overlay); box-shadow: var(--lq-lift), var(--lq-rim); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); }
+  .lq-side-in { flex-direction: row; align-items: center; gap: 0.4rem; width: auto; height: 6.2rem; padding: 0 1rem; }
+  .lq-side .lq-collapse.lq-collapse { display: none; }
+  .lq-nav, .lq-more { flex-direction: row; align-items: center; gap: 0.2rem; padding: 0; }
+  .lq-nav button { width: 4.4rem; height: 4.4rem; padding: 0 1.15rem; }
+  .lq-ri { position: static; }
+  .lq-ri-usage { margin: 0; padding: 0; .um-both { display: none; } .um-rings { width: 3.4rem; height: 3.4rem; } .um-track { height: 2.4rem; } }
+  .lq-fly, .lq-ri-usage .lq-fly { top: auto; left: 50%; bottom: calc(100% + 1.2rem); translate: -50%; width: min(36rem, calc(100vw - 2.4rem)); max-height: calc(100dvh - 12rem); overflow-y: auto; }
+  .lq-fly::after { left: 0; right: 0; width: auto; top: 100%; bottom: -1.2rem; }
+  html[data-theme="liquid"] .cal-toast-live { bottom: 9rem; }
 }
+@media (max-width: 720px) {
+  html[data-theme="liquid"] {
+    .greeting { font-size: 2.6rem; }
+    .settings { --pop-w: calc(100vw - 2.4rem); --pop-h: min(66rem, calc(100dvh - 3.2rem)); }
+    .pop.open { overflow-y: auto; }
+    .pop-inner { width: auto; }
+    .pop-cols { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+    .pop-nav { flex-direction: row; justify-content: space-between; .nav { padding: 0 0.8rem; } .nav:not(.on) .nav-label { display: none; } }
+    .pg-main, .pg-side, .lq-page > .cc > .gl { padding: 1.4rem; }
+    .cal-ctl { width: 100%; justify-content: space-between; }
+    .hl { font-size: 1.1rem; }
+    .mini { display: none; }
+    .pop .sg { padding-inline: 0.9rem; }
+    /* A month on a phone: a coloured line for each thing, a tap on a line opens it */
+    .mo-grid { gap: 0.3rem; }
+    .dow { padding-inline: 0; text-align: center; }
+    .day { padding: 0.5rem 0.4rem; border-radius: 0.9rem; .ev.ev { height: 0.7rem; padding: 0; margin-top: 0.5rem; border-radius: 0.35rem; font-size: 0; background: var(--cc, var(--c, #8e8e93)); box-shadow: none; &::before { display: none; } } .mo-more { font-size: 1rem; white-space: nowrap; } }
+    /* Seven days on a phone: the names wrap, the times are a tap away */
+    .wk:not(.one) { .wev, .ev.ad { padding: 0.2rem 0.3rem; &::before { display: none; } } .wev { align-items: flex-start; } .wt { font-size: 1rem; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; } .ws { display: none; } .ev.ad { font-size: 1rem; text-overflow: clip; } }
+    .em { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.2rem; .em-subj { grid-row: 2; } .em-chip { grid-row: 2; grid-column: 2; } .em-when { grid-row: 1; grid-column: 2; } }
+  }
+}
+@media (hover: none) { html[data-theme="liquid"] .grip { opacity: 0.7; } }
 
 /* ---- Picker thumbnail (unscoped on purpose: shown under either theme) ---------------- */
 .sw .theme-chip.liquid-chip { background: #1f1f22; }

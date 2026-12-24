@@ -91,10 +91,6 @@
 .pct-in { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; text-align: right; caret-color: var(--accent); }
 .pct-in::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; }
 .pct-sign { flex: none; }
-html[data-theme="liquid"] .pct:hover, html[data-theme="liquid"] .pct:focus-within { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
-html[data-theme="liquid"] .slider-track input::-webkit-slider-runnable-track { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
-html[data-theme="liquid"] .slider-track input::-moz-range-track { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
-html[data-theme="liquid"] .slider-track input::-webkit-slider-thumb { background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.55), transparent 55%), var(--accent); }
 
 /* Rows for the non-Appearance sections: label left, control right, hairline between. */
 .srow { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; height: 4.4rem; box-sizing: border-box; border-bottom: 1px solid var(--line); font-size: 1.3rem; }

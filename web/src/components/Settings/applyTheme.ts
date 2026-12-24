@@ -17,6 +17,8 @@ export function applyTheme(ui: UiPrefs) {
     for (const p of ['--pane', '--pane-overlay', '--gi']) root.style.removeProperty(p)
     root.style.setProperty('--accent', accent.hex)
     root.style.setProperty('--accent-ink', accent.ink)
+    // Where white text stands on it, the accent is darkened until that text reads.
+    root.style.setProperty('--accent-fill', accent.ink === '#ffffff' ? `color-mix(in srgb, ${accent.hex} 78%, black)` : accent.hex)
     root.style.setProperty('--lq-base', surface.base)
     root.style.setProperty('--lq-tray', surface.tray)
     root.style.setProperty('--g', String(lq.glass / 100))
@@ -24,7 +26,7 @@ export function applyTheme(ui: UiPrefs) {
     return
   }
   const paneLevel = t.paneLevel[t.pane]
-  for (const p of ['--accent-ink', '--lq-base', '--lq-tray', '--g', '--edge']) root.style.removeProperty(p)
+  for (const p of ['--accent-ink', '--accent-fill', '--lq-base', '--lq-tray', '--g', '--edge']) root.style.removeProperty(p)
   root.dataset.backdrop = t.backdrop
   root.style.setProperty('--accent', accentHex(ui.accent))
   root.style.setProperty('--pane', paneCss(t.pane, paneLevel))

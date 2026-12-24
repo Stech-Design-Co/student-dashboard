@@ -1,263 +1,222 @@
 ---
 version: alpha
 name: Liquid
-description: The student dashboard's Liquid theme - a dark, Apple-Liquid-Glass-inspired layout over a painted backdrop, where only floating controls and navigation get glass, and that glass really bends what is behind it. Values are the defaults (Graphite surface, Blue accent, Glass 50). Source of truth is web/src/styles/liquid.css and web/src/components/Settings/themes.ts; when they change, update this file.
+description: The student dashboard's Liquid theme - a dark, Apple-Liquid-Glass-inspired layout over a painted backdrop, where only floating controls and navigation get glass, that glass really bends what is behind it, and what you read lies on dark plates. Values are the defaults (Graphite surface, Blue accent, Glass 50). Source of truth is web/src/styles/liquid.css and web/src/components/Settings/themes.ts; when they change, update this file.
 colors:
   primary: "#0091ff"
+  primary-fill: "#0071c7"
   on-primary: "#ffffff"
   neutral: "#11151d"
   surface: "#11151d"
   surface-tray: "#1a212d"
-  surface-raised: "#333944"
-  on-surface: "#f2f2f5"
-  on-surface-variant: "#a6a6ad"
-  on-surface-dim: "#8b8b93"
-  glass-1: "rgba(255, 255, 255, 0.06)"
-  glass-2: "rgba(255, 255, 255, 0.09)"
-  glass-3: "rgba(255, 255, 255, 0.13)"
-  glass-4: "rgba(255, 255, 255, 0.16)"
-  line: "rgba(255, 255, 255, 0.10)"
-  line-strong: "rgba(255, 255, 255, 0.16)"
+  surface-raised: "#242b37"
+  on-surface: "#f5f5f7"
+  on-surface-variant: "#c3c4cf"
+  on-surface-dim: "#a9aab8"
+  glass-1: "rgba(150, 156, 180, 0.12)"
+  glass-2: "rgba(150, 156, 180, 0.20)"
+  glass-3: "rgba(150, 156, 180, 0.27)"
+  glass-4: "rgba(150, 156, 180, 0.34)"
+  line: "rgba(255, 255, 255, 0.09)"
+  line-strong: "rgba(255, 255, 255, 0.20)"
   error: "#ff453a"
-  on-error: "#ffffff"
+  on-error: "#ffa7a2"
   warning: "#ffd60a"
-  on-warning: "#2b2500"
+  on-warning: "#ffea80"
   success: "#30d158"
-  on-success: "#06210e"
+  on-success: "#93e7a8"
 typography:
   headline-lg:
     fontFamily: Inter Variable
-    fontSize: 2.6rem
-    fontWeight: 600
-    letterSpacing: -0.008em
+    fontSize: 3rem
+    fontWeight: 700
+    letterSpacing: -0.022em
   headline-md:
     fontFamily: Inter Variable
-    fontSize: 1.5rem
+    fontSize: 1.7rem
     fontWeight: 600
-    letterSpacing: -0.01em
+    letterSpacing: -0.016em
   headline-sm:
     fontFamily: Inter Variable
-    fontSize: 1.35rem
-    fontWeight: 400
-    letterSpacing: -0.01em
+    fontSize: 1.3rem
+    fontWeight: 600
+    letterSpacing: -0.008em
   body-lg:
     fontFamily: Inter Variable
     fontSize: 1.6rem
     fontWeight: 600
-    letterSpacing: -0.006em
+    letterSpacing: -0.008em
     fontFeature: "'tnum' 1"
   body-md:
     fontFamily: Inter Variable
     fontSize: 1.4rem
     fontWeight: 400
-    letterSpacing: -0.006em
+    letterSpacing: -0.008em
   body-md-strong:
     fontFamily: Inter Variable
     fontSize: 1.4rem
     fontWeight: 600
-    letterSpacing: -0.006em
+    letterSpacing: -0.008em
   body-sm:
     fontFamily: Inter Variable
     fontSize: 1.3rem
     fontWeight: 400
-    letterSpacing: -0.006em
+    letterSpacing: -0.008em
   label-md:
     fontFamily: Inter Variable
     fontSize: 1.1rem
     fontWeight: 600
-    letterSpacing: -0.006em
+    letterSpacing: -0.008em
     fontFeature: "'tnum' 1"
   label-sm:
     fontFamily: Inter Variable
     fontSize: 1.05rem
     fontWeight: 500
-    letterSpacing: -0.006em
+    letterSpacing: -0.008em
 rounded:
-  cell: 0.6rem
-  meter: 0.5rem
-  tray-panel: 1.6rem
+  cell: 0.7rem
+  meter: 0.4rem
+  group: 1.6rem
   control: 1.9rem
-  popover: 2rem
-  tray: 2.4rem
+  popover: 2.2rem
+  pane: 2.4rem
   full: 9999px
 spacing:
   page: 3rem
   page-compact: 1.2rem
   page-roomy: 5rem
-  tray-padding: 0.8rem
-  stack: 0.8rem
-  panel-padding: 1.3rem
-  control-height: 3.8rem
-  icon-button: 4.2rem
+  gap: 1.2rem
+  pane-padding: 1.8rem
+  control-height: 3.6rem
+  nav-item: 4.2rem
   rail: 6.8rem
-  sidebar-open: 31rem
-  tray-width: 34rem
-  popover-width: 32rem
+  sidebar-open: 30rem
+  tray-width: 35rem
+  popover-width: 33rem
 components:
-  icon-button:
+  button:
     backgroundColor: "{colors.glass-2}"
     textColor: "{colors.on-surface}"
     rounded: "{rounded.full}"
-    size: 3.8rem
-  icon-button-hover:
+    height: 3.6rem
+  button-hover:
     backgroundColor: "{colors.glass-4}"
-  collapse-button:
-    backgroundColor: "{colors.glass-2}"
-    textColor: "{colors.on-surface-variant}"
+  button-primary:
+    backgroundColor: "{colors.primary-fill}"
+    textColor: "{colors.on-primary}"
     rounded: "{rounded.full}"
-    size: 3.4rem
   nav-item:
-    textColor: "{colors.on-surface-variant}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.control}"
-    height: 3.8rem
-    padding: 1.2rem
-  nav-item-hover:
-    backgroundColor: "{colors.glass-1}"
     textColor: "{colors.on-surface}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.full}"
+    height: 4.2rem
   nav-item-selected:
+    backgroundColor: "{colors.glass-3}"
     textColor: "{colors.on-surface}"
     typography: "{typography.body-md-strong}"
-  rail-item:
-    textColor: "{colors.on-surface-variant}"
-    rounded: "{rounded.full}"
-    size: 4.2rem
-  rail-item-hover:
-    backgroundColor: "{colors.glass-2}"
-    textColor: "{colors.on-surface}"
-  dropdown:
-    backgroundColor: "{colors.surface-raised}"
-    textColor: "{colors.on-surface}"
-    rounded: "{rounded.control}"
-    height: 3.8rem
-  dropdown-open-content:
-    backgroundColor: "{colors.surface-tray}"
-    rounded: 1.5rem
-  tray:
-    backgroundColor: "{colors.surface-tray}"
-    rounded: "{rounded.tray}"
-    padding: 0.8rem
-  tray-panel:
+  plate:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.on-surface}"
-    rounded: "{rounded.tray-panel}"
-    padding: 1.3rem
+    rounded: "{rounded.pane}"
+    padding: 1.8rem
   popover:
     backgroundColor: "{colors.surface-raised}"
     textColor: "{colors.on-surface}"
     rounded: "{rounded.popover}"
-    width: 32rem
+  settings-group:
+    backgroundColor: "{colors.glass-1}"
+    rounded: "{rounded.group}"
   input-field:
     backgroundColor: "{colors.glass-2}"
     textColor: "{colors.on-surface}"
     rounded: "{rounded.control}"
-  chip-error:
-    backgroundColor: "{colors.error}"
-    textColor: "{colors.on-error}"
-  chip-warning:
-    backgroundColor: "{colors.warning}"
-    textColor: "{colors.on-warning}"
-  chip-success:
-    backgroundColor: "{colors.success}"
-    textColor: "{colors.on-success}"
 ---
 
 # Liquid
 
+Designed afresh on 2026-12-23 around the glass, which stayed. Source of truth: `web/src/styles/liquid.css` (all of it), `components/Liquid/`, `themes.ts`.
+
 ## Overview
 
-A calm, dark dashboard for one student: week calendar in the middle, email under it, a floating tray of assignments, agenda and to-dos on the right, and a floating sidebar that collapses to a capsule rail. It borrows the discipline of Apple's Liquid Glass (Human Interface Guidelines and WWDC 2025 and 2026 talks), not its spectacle: **glass is a material for things that float above content (navigation and controls), never for the content itself.** Content stands on the calm, dark middle of the backdrop. The feel should be quiet, precise and native, closer to iOS than to a web template. Hierarchy comes from layout, grouping and type weight, not decoration.
+A calm, dark dashboard for one student: week calendar in the middle, email under it, a tray with assignments, agenda and to-dos on the right, and a sidebar that folds to a capsule. It borrows the discipline of Apple's Liquid Glass (Human Interface Guidelines and WWDC 2025 and 2026 talks), not its spectacle. **Two materials and one fill:**
+
+- **Glass** is for what floats: sidebar, tray, a page's side list, the gear. Never for content.
+- **Plates** are for what you read: calendar, email and the pages lie on the picture as dark, plain sheets (76% of the surface colour, a hairline edge, no blur, no shadow).
+- **A neutral fill** is for what you press, on either of them. Never glass on glass, never a box in a box: groups in one pane are separated by a hairline.
+
+Hierarchy comes from size, weight and grouping, not from boxes.
 
 ## Colors
 
-One dark painted backdrop carries everything; color in the interface is rare and means something.
-
 - **Backdrop:** folds of cloth painted in code (`components/Liquid/backdrop.ts`), one palette per Surface: Graphite steel blue, Charcoal grey, Slate teal, Stone copper. At the sides, under the glass, each fold ends in a crisp edge, because glass only shows where there is an edge to bend. The middle is soft and dark.
-- **Surface (#11151d, Graphite):** the solid ground when there is no glass, and the soft shadow under the calendar, the emails and the greeting.
-- **Surface tray (#1a212d):** pop-ups, and the sidebar and tray when there is no glass.
-- **Surface raised (#333944):** 11% white over the tray color, for dropdown pills and opaque popover fallbacks. On glass: 10% white.
-- **On-surface (#f2f2f5), variant (#a6a6ad), dim (#8b8b93):** text in three steps. With glass on, the lower two are lighter (#c6c6d0, #b3b3bf).
-- **Glass fills (white at 6, 9, 13 and 16%):** translucent fills for controls and hover states. They are the "plain translucent fill" used on top of glass, so glass never stacks on glass.
-- **Primary (#0091ff, system blue):** the accent, user-selectable from Apple's system colors (blue, green, indigo, teal, orange, pink, purple, red, yellow, silver), each with a matching ink color for text on it. Reserve it for primary actions, focus rings, the active grab handle and selection. It is not decoration.
-- **Status (red #ff453a, yellow #ffd60a, green #30d158):** Apple's dark-mode system colors, with dark ink on yellow and green so text stays readable. Use them only for status and due-date urgency, always with a text label too.
+- **Surface (#11151d) and tray (#1a212d):** plates and the solid ground; pop-ups, and the glass parts when there is no glass.
+- **Text:** #f5f5f7, #c3c4cf, #a9aab8. One set for glass and plates.
+- **Fills:** a cool grey (150, 156, 180) at 12, 20, 27 and 34%. 12% groups, 20% controls, 27% selection, 34% hover.
+- **Accent (#0091ff):** ten of Apple's system colours to choose from. For the add button, today, the time line, ticks, selection and focus. Where white text stands on it, it is darkened to 78% (`--accent-fill`, blue becomes #0071c7), so the text reaches 4.5:1. As text or an icon it is mixed with white.
+- **Red, yellow, green mean how soon something is due.** Always a 24% tint of the colour with light text of the same colour, never white text on a bright block, and always with words ("2d").
+- **Calendar colours** work the same way: a 24% tint, light text, and a small rounded bar in the full colour. A deadline or exam has an edge all round instead of a bar, so it stands out from events.
 
-Contrast notes from `design.md lint` (2026-11-13): it composites translucent glass fills over white, so its warnings on glass components are false; over the real dark surfaces text contrast is about 13:1. Two warnings are real: white on the blue accent is 3.23:1 and white on red is 3.41:1. Both are fine for icons and large text (3:1) but below WCAG AA (4.5:1) for small text, so don't put small white text on those two colors without a decision (see Open decisions).
-
-Users can switch the surface pair (Graphite, Charcoal, Slate, Stone) and the accent in Settings; the tokens above are the defaults. Write code against the CSS variables (`--lq-base`, `--lq-tray`, `--accent`, `--accent-ink`, `--text`, `--text-2`, `--text-dim`, `--glass*`, `--line*`), never hard-coded hex values.
+Write code against the CSS variables, never hard-coded hex values. `npm run glass:check` measures every text against the real pixels behind it: at least 4.5:1 on every Surface and at every Glass setting. `design.md lint` composites translucent fills over white; its warnings about them are false.
 
 ## Typography
 
-One family: **Inter Variable** (bundled through `@fontsource-variable/inter`, SIL Open Font License), with Apple devices using their own system font first (`-apple-system, BlinkMacSystemFont`). **SF Pro must never be bundled**: Apple's licence allows it only in mock-ups for Apple platforms.
+**Inter Variable** (`@fontsource-variable/inter`, SIL Open Font License); Apple devices use their own system font first. **SF Pro must never be bundled**: Apple's licence allows it only in mock-ups for Apple platforms.
 
-- Slightly tight tracking everywhere (-0.006em body, -0.008em greeting, -0.01em headings) to match Apple's text optics; don't tighten further, Inter gets cramped.
-- Weight carries hierarchy: 600 for headings, the greeting, selected items and numbers; 500 for secondary labels and event titles; 400 for body.
-- Sentence case for headings and labels. No all-caps labels.
-- Numbers that line up or change (usage, counts, times) use tabular figures (`font-variant-numeric: tabular-nums`).
-- Sizes are in rem on a scaled root (`html { font-size: clamp(5.7px, 0.4206vw, 10.094px) }`), so 1rem is about 10px on the target 2560px-wide screens and the whole layout scales with the window.
+- Greeting 3rem at 700, calendar title 2.2rem, group titles 1.7rem, rows 1.4 to 1.5rem, details 1.2 to 1.3rem. The larger, the tighter (-0.008 to -0.022em).
+- Weight carries hierarchy: 700 greeting, 600 titles and selection, 500 rows, 400 details.
+- Sentence case everywhere, no capitals, not even for weekdays.
+- Numbers that line up or change use tabular figures.
+- Sizes are in rem on a root that scales with the window, `clamp(7px, 0.4206vw, 10.094px)`: 10px on a 2560 screen. It stops shrinking sooner than Atrium does, so text stays readable. Under 1100px it is a fixed 10px.
 
 ## Layout
 
-A full-height grid with no page scroll on desktop: sidebar column (31rem open, 6.8rem collapsed rail) plus the main area, with 1.2rem gaps. Outer padding follows the Edges setting: Compact 1.2rem, Comfortable 3rem (default), Roomy 5rem; only the outer edge changes, never the gaps between panels, so the mouse never travels further. The root size scales with the viewport width and with browser zoom (`--zoom`, read from outer/inner window width), so Ctrl + enlarges everything while the laptop at 100% keeps the monitor's proportions. The main area is a greeting row over a two-column page: the calendar and email column (fluid) and the tray (34rem). Inside the tray, panels stack with 0.8rem gaps. Grab handles between panels let the user resize, and the split is saved.
-
-Spacing is tight and even, on a loose 0.2rem step; the common values are tokens above. Below 1100px wide, the page stacks into one column and the sidebar becomes sticky.
-
-Test at the real viewports: 2560x1277 at 1x (external monitors) and 1707x903 at 1.5x (laptop), in Edge.
+- Desktop: no page scroll. Sidebar (30rem, folded 6.8rem), then the greeting row over the page: calendar and email (fluid) and the tray (35rem). 1.2rem between panes; the outer edge follows the Edges setting (1.2, 3 or 5rem).
+- **Sidebar, top to bottom:** fold button, pages, exams, calendars, and Claude usage at the foot. The icons stand on one axis, open or folded, so folding only takes the words away. Folded, exams, calendars and usage open beside it.
+- **Tray:** one pane, three groups. The line between two groups is also the handle that resizes them.
+- **Under 1100px:** one column (calendar, email, assignments, agenda, to-do), the page scrolls, and the sidebar is a capsule at the bottom with the same icons; its pop-ups open upwards. Under 720px a month shows a coloured line per item, a week wraps the names, and Settings fills the width.
+- Test at 2560x1277 at 1x and 1707x903 at 1.5x, in Edge; then 1280x800, 900x1100 and 390x844.
 
 ## Elevation & Depth
 
-Two levels, never more:
-
-1. **Ground:** the backdrop, with the calendar and email straight on it over a soft shadow of the surface color. No blur, no box.
-2. **Floating:** two kinds.
-   - **Real glass: sidebar or rail, tray (on Home and the pages), the gear.** Drawn with WebGL on one canvas behind the page (`glassPage.ts`), exactly under each element; the HTML on top stays sharp text. The renderer and its material numbers (`glass.ts`) are Sid's "Liquid glass, close match", unchanged. It bends the backdrop at the rim over 44px with a little colour split, is lightly frosted, lights up under a press and swings a little when the sidebar folds. The canvas can only bend its own backdrop, never the page's HTML.
-   - **Pop-ups** (Settings, event details, rail popovers, undo toast) float over HTML, so they keep the browser's blur: the tray color at 90% by default, a soft top sheen, a large soft shadow and a 1px directional rim.
-
-It draws only while something moves, and nothing at rest. Without WebGL, or when the system asks for less transparency or more contrast, the sidebar, tray and gear are solid. `npm run glass:check` measures the text against the real pixels behind it (at least 4.5:1) on every Surface, and checks the rest and the solid versions.
-
-The material's strength comes from one user setting, **Glass** (`--g`, 0 to 1, default 0.5): more means clearer. For the real glass it runs from dark and frosted (0) to nearly clear (1); for pop-ups it sets transparency, blur and rim.
+- **Real glass** is drawn with WebGL on one canvas behind the page (`glassPage.ts`), exactly under each element; the HTML on top stays sharp. The renderer and its material (`glass.ts`) are Sid's "Liquid glass, close match", unchanged. It bends the backdrop at the rim over 44px with a little colour split, is lightly frosted, lights up under a press and swings a little when the sidebar folds. It can only bend its own backdrop, never the page's HTML.
+- **Pop-ups** (Settings, event details, menus, beside the rail, the undo toast) and the bar on small screens float over text, so they use the browser's blur. All share one recipe: tray colour at 90%, a 1px light edge, a soft shadow, 2.2rem corners.
+- The canvas draws only while something moves, and nothing at rest. Without WebGL, or when the system asks for less transparency or more contrast, glass and plates are solid.
+- **Glass** in Settings (`--g`, 0 to 1, default 0.5): more is clearer.
 
 ## Shapes
 
-Deliberately iOS-leaning:
-
-- **Circles** for icon-only buttons (gear, collapse, rail icons). Hover backgrounds are circles around the icon alone.
-- **Capsules** for bars, pills, fields, nav items, dropdown heads and segmented controls (radius 1.9rem on a 3.8rem height; the collapsed rail is a true capsule, radius half its width, and the open sidebar keeps that radius so it reads as the same object grown).
-- **Rounded rectangles** only where content needs room: calendar cells and events (0.6rem), tray panels (1.6rem), popovers (2rem), the tray (2.4rem).
-- **Concentric corners:** an inner radius equals the outer radius minus the padding between them (tray 2.4rem with 0.8rem padding gives 1.6rem panels).
+Circles for icon buttons and ticks, capsules for everything else you press, 2.4rem corners for panes and plates, 1.6rem for a group inside one, 0.7rem for events. A row's highlight reaches into the margin and is rounded.
 
 ## Components
 
-- **Icon buttons:** 3.8rem circles with the glass-2 fill and sheen, glass-4 on hover, and a directional rim.
-- **Icons:** Phosphor (MIT), one weight for the whole app (bold), sized in rem so they scale with the text. The only custom glyph is the calendar with today's date.
-- **Collapse button:** a neutral 3.4rem circle like the other icon buttons (no accent, no glow), SidebarSimple glyph in variant text, full text on hover.
-- **Nav items:** capsule rows, variant text color; selection is a brighter pill behind the item with a slight inner highlight, the text turns full on-surface at weight 600, and the icon switches to its filled form in the accent. On the rail they become 4.2rem circles.
-- **Rail items:** an icon in a 4.2rem circle with an optional small number under it; hovering opens a glass popover beside the rail, bridged so the cursor can travel to it.
-- **Dropdowns:** a raised-gray capsule head; when open, the content sits in a darker tray-colored inset with 1.5rem corners.
-- **Grab handles:** a thin bar in variant gray at 40% opacity, full accent on hover, drag or keyboard focus. The same look everywhere.
-- **Calendar navigation:** previous, Today and next share one capsule with thin dividers, beside the D/5D/W/M selector.
-- **Undo toast:** after deleting an event, a glass capsule in the sidebar's bottom-left corner says what was deleted with an Undo button, for 20 s (paused while hovered or focused); Ctrl+Z also undoes.
-- **Add task:** the one filled accent button on the page.
-- **Focus:** a 2px accent outline on every interactive element, never removed without a replacement.
+- **Icons:** Phosphor (MIT), regular weight, filled when selected; small arrows and ticks bold. A house, a tick in a circle, an envelope, a sunrise (planner). White on coloured tiles in Settings. No Apple artwork.
+- **Due tag:** a tinted capsule that is also the tick; on hover a ring shows it can be pressed. To-dos and calendars have a round tick, calendars in their own colour.
+- **Rows:** hairlines start where the text starts. The handle to drag a row hangs in the margin and shows on hover or focus, always on touch screens.
+- **Today** is a filled circle around the number, as in a paper calendar, and a faintly lighter column.
+- **Events:** name on the left, time on the right; where both don't fit, the time goes under the name.
+- **Calendar navigation:** two round arrows and a "Today" capsule.
+- **Settings:** sections with coloured tiles on the left, one inset sheet per group on the right, a white capsule on the slider.
+- **Undo toast:** bottom centre, with a line that runs out over its 20 s; under the mouse or focus it waits.
+- **Empty lists** say so in a few words ("Nothing due.").
+- **Focus:** a 2px accent outline, never removed without a replacement.
+
+## Motion
+
+Short and in answer to something: 0.14 to 0.32s, `cubic-bezier(0.2, 0.8, 0.2, 1)`, springs for pills. **Never animate a width that lays out the calendar.** Folding the sidebar sets the final layout once, then stretches the content from where it was (`useFold` in `LiquidShell.tsx`); only the sidebar's own box changes width. `node scripts/smooth-check.mjs` measures it. Reduced motion removes it all.
 
 ## Do's and Don'ts
 
-- Do keep glass on floating navigation and controls only; content stands on the backdrop's calm middle, never on glass of its own.
-- Don't put glass on glass. Anything on a glass surface uses a plain translucent fill.
-- Do use the accent only for primary actions, selection, focus and active handles; don't use it to decorate.
-- Do show hierarchy with layout, grouping and weight; don't add borders, dividers or badges to fake it.
-- Do make inner corners concentric with their container.
-- Don't use all-caps labels, gradient decoration, or a different radius on every element.
-- Do support reduced transparency, increased contrast and reduced motion: glass falls back to solid, rims and text strengthen, motion is removed or shortened.
-- Do keep motion short and purposeful (0.14 to 0.26s, `cubic-bezier(0.2, 0.8, 0.2, 1)` for movement, fades for appearing), answering a user action.
+- Do keep glass on floating navigation and controls; put what is read on a plate.
+- Don't put glass on glass, or a box in a box. Anything on glass or a plate uses the neutral fill.
+- Do use the accent only for selection, today, ticks, focus and the one main button.
+- Don't put white text on a bright colour. Tint it, or darken it.
 - Don't bundle SF Pro or any font or asset without a licence that allows sharing the dashboard.
-- Do check every new surface at both test viewports.
 
 ## Open decisions
 
-These are not settled; don't decide them while doing other work, ask Sid. Status is tracked in `.claude/project/state.md`.
+Ask Sid; status is tracked in `.claude/project/state.md`.
 
 - Hover sidebar: open over the page floating or edge to edge, and whether the hover trigger is the expand button only or the whole rail.
-- Small white text on blue (3.23:1) and red (3.41:1) misses WCAG AA: where it occurs (due chips, accent buttons with text), either darken the fill, use dark ink, or accept it as Apple's own pairing.
 
 # Blueprint
 
@@ -276,7 +235,7 @@ The third theme (built 2026-12-22). Everything above is Liquid only. Source of t
 - **Accent:** orange by default, `#fa5d19` (light `#f0500f`, and `#b83604` where it is text); blue, deep crimson and black or gray in Settings > Appearance, each with its own values per mode in `blueprint.css`. Text and ink reach 4.5:1, fills 3:1 (`blueprint:check accents`). With crimson, late tags turn orange-red so they aren't taken for the accent. It marks selection: the current page, `[ Alex ]`, today, the time line, checked boxes, the add button. **It never marks a deadline.** Ink on it is near-black; white misses AA.
 - **Due colours:** kept away from the accent by hue and by shape. Red leans crimson (`#ff5c77`, light `#b81035`), yellow leans lemon (`#f4dc4e`, light `#665200`), green `#4fd483` (light `#116337`). A due tag is always in brackets and always has its text (`[2D]`); the accent never is, except in `[ Alex ]`. A done tag is neutral, not accent.
 - **Usage colours** stay the ones chosen for the usage panel.
-- **Sizes:** the shared `rem` scale, but it stops shrinking at 7.18px (Sid's laptop). Under 1100px: one column, the page scrolls. Under 720px: nav on top, 44px targets, week and month scroll sideways.
+- **Sizes:** the shared `rem` scale, but it stops shrinking at 7.18px (Sid's laptop). Under 1100px: one column, the page scrolls. Under 720px: nav on top, 44px targets, week and month scroll sideways, with the hours staying in view.
 - **Calendar blocks:** the title sits at the top, where the event starts, with the time under it in the second text colour.
 - **Lists:** the row under the mouse gets a faint fill to the cell's edge. A list with more below fades out at the bottom; at its end the fade is gone.
 - **Collapsed nav:** the button beside `[ Alex ]` folds the nav to icons, the current page on a faint accent tile. Remembered. Offline or refused changes show as a "!" that opens it again. Tablet too; on a phone the nav stays a strip of names.
@@ -287,7 +246,7 @@ The third theme (built 2026-12-22). Everything above is Liquid only. Source of t
 Shared by all themes; `web/src/components/Pages/pages.css`. First versions, Sid hasn't judged them.
 
 - Rows are the lists' own rows: due tag that is also the tick, title, then details. Without a due date the tag is an empty box; where nothing can be ticked there is no box.
-- The main list is on the left and wider, what feeds it on the right. In Liquid the right one is the floating tray; in Blueprint both are cells.
+- The main list is on the left and wider, what feeds it on the right. In Liquid the left one is a plate and the right one floating glass; in Blueprint both are cells.
 - Row buttons (`.act`) are quiet and always visible, so they work by touch and keyboard. "In your plan" is an outline and a check, never a filled button.
 - Under Today is a field for a new to-do: Enter adds it at the end of today, and it is an ordinary to-do on Home too.
 - The planner says where something came from ("from yesterday") in plain grey. Nothing there turns red because a day passed; only a real due date has a colour.

@@ -3,7 +3,7 @@ import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider
 import { dueDays, fmtShortDate } from '../../data/derive.ts'
 import type { Exam } from '../../data/types.ts'
 import { Panel } from '../Panel.tsx'
-import { DoneSection } from './DoneSection.tsx'
+import { DoneSection, None } from './DoneSection.tsx'
 import { DueTag } from './DueTag.tsx'
 import { useListMotion } from './listMotion.ts'
 import { useHold } from './useHold.ts'
@@ -32,6 +32,7 @@ export function ExamsList() {
   return (
       <div className="list-scroll">
         <ul><AnimatePresence initial={false}>{open.map(e => row(e))}</AnimatePresence></ul>
+        <None when={!open.length}>No exams coming up.</None>
         <DoneSection count={done.length} open={ui.doneOpen.exams} onToggle={() => setDoneOpen('exams', !ui.doneOpen.exams)}>
           <AnimatePresence initial={false}>{done.map(e => row(e))}</AnimatePresence>
         </DoneSection>

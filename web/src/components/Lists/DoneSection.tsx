@@ -1,8 +1,12 @@
 import { useAnimate } from 'motion/react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useUi } from '../../data/DataProvider.tsx'
 import { ChevronDown } from '../icons.tsx'
 import { Collapse } from './Collapse.tsx'
 import { useListMotion } from './listMotion.ts'
+
+/** What an empty list says, instead of an empty space. Blueprint says it in its own style (blueprint.css), Atrium leaves the space. */
+export const None = ({ when, children }: { when: boolean; children: string }) => (useUi().ui.theme === 'liquid' && when ? <p className="t2 none-yet">{children}</p> : null)
 
 interface Props { count: number; open: boolean; onToggle: () => void; children: ReactNode }
 

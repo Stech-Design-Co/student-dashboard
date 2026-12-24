@@ -4,7 +4,7 @@ import { dueDays, fmtShortDate } from '../../data/derive.ts'
 import type { Assignment } from '../../data/types.ts'
 import { Grip } from '../icons.tsx'
 import { Panel } from '../Panel.tsx'
-import { DoneSection } from './DoneSection.tsx'
+import { DoneSection, None } from './DoneSection.tsx'
 import { DueTag } from './DueTag.tsx'
 import { useReorder } from './useReorder.ts'
 import { useListMotion, useReorderKey } from './listMotion.ts'
@@ -41,6 +41,7 @@ export function AssignmentsPanel() {
             ))}
           </AnimatePresence>
         </ul>
+        <None when={!open.length}>Nothing due.</None>
         <DoneSection count={done.length} open={ui.doneOpen.assignments} onToggle={() => setDoneOpen('assignments', !ui.doneOpen.assignments)}>
           <AnimatePresence initial={false}>
             {done.map(a => (

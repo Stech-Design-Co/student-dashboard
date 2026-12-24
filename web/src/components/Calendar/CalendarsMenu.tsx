@@ -12,7 +12,7 @@ const ROW = 3.2, SEP = 1.3, TOP = 1.0 + 3.8 + 0.6, BOTTOM = 1.0 + 0.2
 function Row({ on, color, label, onToggle }: { on: boolean; color?: string; label: string; onToggle: () => void }) {
   return (
     <li>
-      <label className="cm-row">
+      <label className="cm-row" style={color ? { '--cc': color } as React.CSSProperties : undefined}>
         <input type="checkbox" className="cm-cb" checked={on} onChange={onToggle} />
         <span className="cm-box" aria-hidden="true">{on && <Check size={11} />}</span>
         {color && <span className="cdot" style={{ background: color }} aria-hidden="true" />}

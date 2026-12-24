@@ -1,8 +1,8 @@
-// The app's own icon names, drawn by the theme: Phosphor (MIT) in Atrium and Liquid, Lucide (ISC) as thin square-ended lines in Blueprint.
+// The app's own icon names, drawn by the theme: Phosphor (MIT) bold in Atrium, Phosphor regular with a few shapes of its own in Liquid, Lucide (ISC) as thin square-ended lines in Blueprint.
 import type { ComponentProps } from 'react'
 import {
-  CalendarBlank, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, Check as PhCheck, EnvelopeSimple, Gauge, Gear as PhGear,
-  GraduationCap, House, List, ListChecks, ListNumbers, Minus, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, X as PhX,
+  CalendarBlank, CalendarDots, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, CheckCircle, Database, DotsSixVertical, EnvelopeSimple, Gauge, Gear as PhGear, GearSix,
+  GraduationCap, House, HouseSimple, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, Plus as PhPlus, SidebarSimple, Stack as PhStack, SunHorizon, Target, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 import {
@@ -16,8 +16,10 @@ export const ICON_WEIGHT: IconWeight = 'bold'
 
 type P = Omit<ComponentProps<Icon>, 'size'> & { size?: number }
 /** size is tenths of a rem (19 = 1.9rem), so icons scale with the text. */
-const mk = (Ph: Icon, Lu: LucideIcon, dflt: number) => function ThemeIcon({ size = dflt, weight, ...p }: P) {
-  if (useUi().ui.theme !== 'blueprint') return <Ph size={`${size / 10}rem`} weight={weight ?? ICON_WEIGHT} aria-hidden {...p} />
+const mk = (Ph: Icon, Lu: LucideIcon, dflt: number, Lq = Ph) => function ThemeIcon({ size = dflt, weight, ...p }: P) {
+  const { theme } = useUi().ui, Shape = theme === 'liquid' ? Lq : Ph
+  // Liquid's icons weigh what the text beside them weighs: small arrows and ticks stay bold, the rest is regular.
+  if (theme !== 'blueprint') return <Shape size={`${size / 10}rem`} weight={weight ?? (theme === 'liquid' && size > 16 ? 'regular' : ICON_WEIGHT)} aria-hidden {...p} />
   return <Lu size={`${size / 9}rem`} strokeWidth={1.6} strokeLinecap="square" strokeLinejoin="miter" aria-hidden className={p.className} style={p.style} />
 }
 
@@ -25,13 +27,13 @@ export const ChevronLeft = mk(CaretLeft, ArrowLeft, 16)
 export const ChevronRight = mk(CaretRight, ArrowRight, 16)
 export const ChevronDown = mk(CaretDown, LuDown, 14)
 export const Plus = mk(PhPlus, LuPlus, 16)
-export const Grip = mk(List, GripVertical, 14)
+export const Grip = mk(List, GripVertical, 14, DotsSixVertical)
 export const Check = mk(PhCheck, LuCheck, 13)
 export const Close = mk(PhX, LuX, 13)
 export const BarsIcon = mk(ChartBarHorizontal, TextAlignStart, 16)
 export const GaugeIcon = mk(Gauge, LoaderCircle, 16)
 export const RingsIcon = mk(Target, CircleDashed, 16)
-export const Gear = mk(PhGear, SlidersHorizontal, 16)
+export const Gear = mk(PhGear, SlidersHorizontal, 16, GearSix)
 /** Used / left toggle: plus = showing used, minus = showing remaining. */
 export const UsedIcon = mk(PhPlus, LuPlus, 16)
 export const LeftIcon = mk(Minus, LuMinus, 16)
@@ -47,7 +49,10 @@ export const CalendarIcon = ({ size = 16, day, ...p }: P & { day: number }) => (
 )
 
 // Page selector icons (top bar and Liquid sidebar). Pass weight="fill" for the selected variant.
-export const HomeIcon = mk(House, LuHouse, 16)
-export const ChecklistIcon = mk(ListChecks, SquareCheckBig, 16)
+export const HomeIcon = mk(House, LuHouse, 16, HouseSimple)
+export const ChecklistIcon = mk(ListChecks, SquareCheckBig, 16, CheckCircle)
 export const MailIcon = mk(EnvelopeSimple, Mail, 16)
-export const PlannerIcon = mk(ListNumbers, ListOrdered, 16)
+export const PlannerIcon = mk(ListNumbers, ListOrdered, 16, SunHorizon)
+
+/** Liquid's settings sections: white shapes on coloured tiles (liquid.css). */
+export const TILES: Record<string, Icon> = { appearance: PaintBrush, calendar: CalendarDots, usage: ChartDonut, data: Database, about: Info }

@@ -26,8 +26,5 @@
 .load-error > .gl { max-width: 40rem; padding: 2.4rem; }
 .load-error h1 { margin: 0; font-size: 2rem; font-weight: 500; }
 .load-error p { margin: 0.6rem 0 1.8rem; font-size: 1.4rem; color: var(--text-2); }
-/* Liquid: solid content on its darker surface, no glass. */
-html[data-theme="liquid"] .load-error > .gl { background: var(--lq-tray); border-radius: 2rem; }
-html[data-theme="liquid"] .load-error h1 { font-weight: 600; }
 
 @media (max-width: 1100px) { .hd:has(> .data-note) { flex-wrap: wrap; } .hd > .data-note { order: 3; flex: 1 1 100%; } }

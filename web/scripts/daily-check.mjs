@@ -151,7 +151,6 @@ const CHECKS = {
     ok(!errors.length, errors.join()); await ctx.close()
   },
   async today(theme, ok) {
-    if (theme === 'liquid') return // on a phone its panels cover the calendar, so there is nothing to open at today yet
     const { ctx, p, shot } = await open(theme, { width: 390, height: 844 })
     await p.goto(base); await p.locator('.cal-title').waitFor()
     await p.locator('.cal-panel').evaluate(e => e.scrollIntoView())

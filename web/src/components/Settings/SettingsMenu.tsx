@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSource, useUi } from '../../data/DataProvider.tsx'
 import { hourLabel } from '../Calendar/dates.ts'
 import { Segmented } from '../Segmented.tsx'
-import { Gear } from '../icons.tsx'
+import { Gear, TILES } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
 import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
@@ -388,15 +388,18 @@ const BODY: Record<SectionId, () => React.JSX.Element> = {
   about: About,
 }
 
+const Tile = ({ id }: { id: SectionId }) => { const I = TILES[id]; return <span className={`nav-tile ${id}`} aria-hidden="true"><I size="1.5rem" weight="fill" /></span> }
+
 /** Section list and the chosen section's controls. The pill comes from the owner, which outlives this (see usePillMotion). */
 export function SettingsPages({ section, setSection, pill }: { section: SectionId; setSection: (s: SectionId) => void; pill: ReturnType<typeof usePillMotion> }) {
-  const Body = BODY[section]
+  const Body = BODY[section], liquid = useUi().ui.theme === 'liquid'
   return (
     <div className="pop-cols">
       <nav className="pop-nav" aria-label="Settings sections">
         {SECTIONS.map(s => (
           <button key={s.id} type="button" className={section === s.id ? 'nav on' : 'nav'} aria-current={section === s.id} onClick={() => setSection(s.id)}>
             {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" {...pill} aria-hidden="true" />}
+            {liquid && <Tile id={s.id} />}
             <span className="nav-label">{s.name}</span>
           </button>
         ))}

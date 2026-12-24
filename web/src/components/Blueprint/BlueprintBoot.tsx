@@ -9,7 +9,7 @@ export function applyBlueprint({ mode, accent }: BlueprintSettings) {
   root.dataset.mode = mode
   root.dataset.accent = accent
   delete root.dataset.backdrop
-  for (const p of ['--accent', '--accent-ink', '--pane', '--pane-overlay', '--gi', '--lq-base', '--lq-tray', '--g', '--edge']) root.style.removeProperty(p)
+  for (const p of ['--accent', '--accent-ink', '--accent-fill', '--pane', '--pane-overlay', '--gi', '--lq-base', '--lq-tray', '--g', '--edge']) root.style.removeProperty(p)
 }
 
 /** The empty frame while data loads, or what to do when it can't. */

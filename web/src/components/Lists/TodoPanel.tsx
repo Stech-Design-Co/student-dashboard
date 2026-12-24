@@ -6,7 +6,7 @@ import type { Todo } from '../../data/types.ts'
 import { Check, Grip, Plus } from '../icons.tsx'
 import { Panel } from '../Panel.tsx'
 import { IconButton } from '../Segmented.tsx'
-import { DoneSection } from './DoneSection.tsx'
+import { DoneSection, None } from './DoneSection.tsx'
 import { useReorder } from './useReorder.ts'
 import { useListMotion, useReorderKey } from './listMotion.ts'
 import { useHold } from './useHold.ts'
@@ -57,6 +57,7 @@ export function TodoPanel() {
             ))}
           </AnimatePresence>
         </ul>
+        <None when={!open.length}>Nothing to do.</None>
         <DoneSection count={done.length} open={ui.doneOpen.todos} onToggle={() => setDoneOpen('todos', !ui.doneOpen.todos)}>
           <AnimatePresence initial={false}>
             {done.map(t => (
