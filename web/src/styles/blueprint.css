@@ -311,7 +311,7 @@ html[data-theme="blueprint"] {
 
   /* The calendars button is its own pane (CalendarsMenu.tsx): flat when shut, frosted when open. */
   .cm-pop, .cm-shadow { --radius-panel: 2rem; --radius-control: 0px; }
-  .cm-pop .cm-btn { border-radius: 0.6rem; } .cm-pop.shut .cm-btn { border: 0; background: none; } .cm-pop.open .cm-btn { width: 3.6rem; height: 3.6rem; background: none; }
+  .cm-pop .cm-btn { border-radius: 0.6rem; } .cm-pop.shut .cm-btn { border-color: transparent; background: none; } .cm-pop.open .cm-btn { width: 3.6rem; height: 3.6rem; background: none; }
   .cm-shadow { box-shadow: none; }
   .gl.cm-pop.shut { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .gl.cm-pop.shut .cm-btn { top: 0; right: 0; }
