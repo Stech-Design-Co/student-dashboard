@@ -59,8 +59,13 @@ html[data-theme="liquid"] {
   .gb.accent { background-color: var(--accent-fill); color: var(--accent-ink); }
   .gb.accent:hover { background-color: color-mix(in srgb, var(--accent-fill) 86%, white); }
   .gb:disabled { opacity: 0.4; cursor: default; }
-  .cal-nav { gap: 0.6rem; height: 3.6rem; overflow: visible; border: 0; background: none; }
-  .cn { font-weight: 600; & + & { border: 0; } &.ic { width: 3.6rem; } &:focus-visible { outline-offset: 1px; } }
+  /* The calendar's controls are glass on the canvas; here is only their light. Whole pixels, so everything stands in the middle. */
+  .cal-panel { --ctl: round(3.8rem, 2px); }
+  .cal-nav { gap: 0.8rem; height: var(--ctl); overflow: visible; border: 0; background: none; }
+  .cal-ctl { gap: 0.8rem; .seg { height: var(--ctl); padding: 0.3rem; } .sg { min-height: 0; } }
+  .cn { font-weight: 600; & + & { border: 0; } &.ic { width: var(--ctl); } &:focus-visible { outline-offset: 1px; } }
+  .cal-ctl > .seg, .cn { border-radius: calc(var(--ctl) / 2); background: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07)); }
+  .cn:hover { background: linear-gradient(rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.14)); } .cn:active { background: rgba(255, 255, 255, 0.32); }
   .seg { border: 0; padding: 0.2rem; gap: 0; &.sm { border-radius: calc(1.6rem * var(--rk)); } }
   .sg { white-space: nowrap; min-height: 3.2rem; border-radius: 1.6rem; font-weight: 500; color: var(--text-2); &:hover, &.on { color: var(--text); } }
   .seg.sm .sg { min-height: 2.8rem; }
@@ -101,11 +106,14 @@ html[data-theme="liquid"] {
   .cb .box { margin-top: -0.05rem; }
   .is-done .t1, .cb.is-done .tx { text-decoration-color: var(--text-dim); }
   .done-head { gap: 0.6rem; padding: 1rem 0; margin: 0; border: 0; .h { font-weight: 500; } }
-  /* Email rows: the highlight is a rounded sheet that reaches into the margin. */
-  .em-list { --from: 0; }
-  .em { width: calc(100% + 2rem); margin: 0 -1rem; padding: 1.1rem 1rem; border-radius: calc(1.2rem * var(--rk)); }
-  .em-chip { padding: 0.2rem 1rem; border: 0; border-radius: 1.2rem; background: var(--glass-2); color: var(--gray-ink); font-weight: 500; }
-  .em-chip.acc { background: color-mix(in srgb, var(--accent) 26%, transparent); color: color-mix(in srgb, var(--accent) 45%, white); font-weight: 600; }
+  /* Emails: a tile for each message, as many beside each other as fit. */
+  .email-panel { container-type: inline-size; }
+  .em-list { display: grid; grid-template-columns: minmax(0, 1fr); @container (min-width: 64rem) { grid-template-columns: repeat(2, minmax(0, 1fr)); } @container (min-width: 100rem) { grid-template-columns: repeat(3, minmax(0, 1fr)); } grid-auto-rows: minmax(7.6rem, 1fr); gap: 0.8rem; margin: 0; padding: 0; & > li { display: grid; min-width: 0; &::after { display: none; } } }
+  .em { grid-template: "av from when" auto "av subj subj" auto "av chip chip" auto / auto minmax(0, 1fr) auto; align-content: center; gap: 0.1rem 1.2rem; padding: 1rem 1.6rem 1rem 1.2rem; border-radius: calc(var(--radius-panel) - 1.8rem); background: rgba(170, 182, 220, 0.09); &:hover { background: rgba(170, 182, 220, 0.16); } }
+  .em-av { grid-area: av; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: calc(1.2rem * var(--rk)); background: linear-gradient(rgba(190, 200, 235, 0.34), rgba(190, 200, 235, 0.18)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); color: var(--text); font-size: 1.4rem; font-weight: 600; letter-spacing: 0; }
+  .em-from { grid-area: from; font-size: 1.45rem; } .em-when { grid-area: when; } .em-subj { grid-area: subj; color: var(--text); }
+  .em-chip { grid-area: chip; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text-2); font-size: 1.2rem; font-weight: 500; }
+  .em-chip.acc { background: none; color: color-mix(in srgb, var(--accent) 60%, white); font-weight: 600; }
 
   /* ---- Claude usage ------------------------------------------------------------------------ */
   .uz-t { font-size: 1.3rem; font-weight: 600 !important; }
@@ -113,31 +121,46 @@ html[data-theme="liquid"] {
   .fill { border-radius: 0.4rem; }
   .gv { font-weight: 600; letter-spacing: -0.02em; }
 
-  /* ---- Calendar ---------------------------------------------------------------------------- */
-  .cal-head { margin-bottom: 1rem; }
-  .wh { margin-bottom: 0.4rem; padding: 0.2rem 0 0.5rem; }
-  .wd { width: 3.4rem; height: 3.4rem; margin: 0.3rem auto 0; border-radius: 50%; corner-shape: round; font-size: 1.9rem; font-weight: 500; line-height: 3.4rem; letter-spacing: -0.02em; }
-  .wh.today { background: none; box-shadow: none; .dow { color: var(--text); font-weight: 600; } .wd { background: var(--accent-fill); color: var(--accent-ink); font-weight: 600; } }
-  .ad-label, .ad-row, .wk-view { border-top-color: var(--line); }
-  .ad-cell, .col { border-left-color: rgba(255, 255, 255, 0.06); }
+  /* ---- Calendar: no table. Hours are hairlines, today is a lit lane, an event is a pane of tinted glass, a deadline has a ring to tick. ------ */
+  .cal-head { margin-bottom: 1.2rem; }
+  .cal-title { font-size: 2.4rem; font-weight: 700; letter-spacing: -0.024em; }
+  .wh { display: flex; align-items: center; justify-content: center; gap: 0.7rem; margin: 0; padding: 0.7rem 0; border-radius: calc(1.2rem * var(--rk)) calc(1.2rem * var(--rk)) 0 0; .dow { font-size: 1.4rem; } }
+  .wd { min-width: 3rem; height: 3rem; font-size: 1.7rem; font-weight: 600; line-height: 3rem; letter-spacing: -0.02em; border-radius: calc(1rem * var(--rk)); }
+  .wh:not(.today) .wd { min-width: 0; }
+  .cal-wrap { container: cal / inline-size; }
+  @container cal (max-width: 76rem) { .wk:not(.one) .wh { flex-direction: column; gap: 0.2rem; padding: 0.5rem 0; .dow { padding: 0; font-size: 1.2rem; } .wd { min-width: 0; } &.today .wd { min-width: 2.8rem; } } .hl.by { visibility: hidden; } .wev { padding-inline: 0.6rem; } }
+  .wh.today { background: var(--lane); box-shadow: none; .dow { color: var(--text); font-weight: 600; } .wd { background: var(--accent-fill); color: var(--accent-ink); } }
+  --lane: rgba(170, 182, 220, 0.11);
+  .ad-label, .ad-row, .wk-view { border-top: 0; }
+  .ad-cell, .col { border-left: 0; }
   .col { border-bottom: 0; background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px); }
-  .col.today, .ad-cell.today { background-color: rgba(150, 156, 180, 0.07); }
-  /* An event: a tint of its calendar's colour with a rounded bar. A deadline: its due colour with an edge all round, so it stands out. */
-  .wev, .cal-panel .ev { border-radius: calc(0.7rem * var(--rk)); letter-spacing: -0.01em; }
+  .col.today, .ad-cell.today { background-color: var(--lane); }
+  .one :is(.wh, .ad-cell, .col).today { background-color: transparent; } /* a lane needs others beside it */
+  .hl.near { visibility: hidden; }
+  .now-t { display: block; right: 0.4rem; translate: 0 -50%; z-index: 4; padding: 0 0.7rem; border-radius: 1.1rem; corner-shape: superellipse(1.4); background: var(--accent-fill); color: var(--accent-ink); font-size: 1.15rem; font-weight: 600; line-height: 2.2rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .now::before { display: none; }
+  .now::after { content: ''; position: absolute; inset: 0.5px -200vw; background: var(--accent); opacity: 0.4; }
   /* The name on the left, the time on the right; where both don't fit on a line, the time goes under the name. */
-  .wev { display: flex; flex-flow: row wrap; align-content: flex-start; justify-content: space-between; column-gap: 0.8rem; padding: 0.4rem 0.8rem 0.4rem 0.9rem; }
+  .wev { display: flex; flex-flow: row wrap; align-content: flex-start; justify-content: space-between; column-gap: 0.8rem; padding: 0.5rem 1rem; }
   .wt, .ws { max-width: 100%; }
   @container (max-height: 3.7rem) { .wev { flex-wrap: nowrap; align-items: center; padding-block: 0; & .ws { flex: 0 100 auto; min-width: 0; } } }
-  .cal-panel .evt { position: relative; border: 0; padding-left: 1.2rem; background: color-mix(in srgb, var(--cc, #8e8e93) 24%, transparent); color: color-mix(in srgb, var(--cc, #8e8e93) 28%, white);
-    &::before { content: ''; position: absolute; left: 0.4rem; top: 0.4rem; bottom: 0.4rem; width: 0.3rem; border-radius: calc(0.15rem * var(--rk)); background: var(--cc, #8e8e93); }
-    &:hover { background: color-mix(in srgb, var(--cc, #8e8e93) 34%, transparent); } }
-  .cal-panel :is(.wev, .ev):is(.r, .y, .gn) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 75%, transparent); &:hover { background: color-mix(in srgb, var(--c) 34%, transparent); } }
-  .cal-panel :is(.wev, .ev)[data-sel] { box-shadow: 0 0 0 2px var(--text), 0 0.6rem 1.8rem rgba(0, 0, 0, 0.4); }
-  .cal-panel .evt[data-sel] { background: color-mix(in srgb, var(--cc, #8e8e93) 46%, var(--lq-base)); }
-  .wev.rest { padding-inline: 0; align-items: center; }
-  .mo-grid { gap: 0.6rem; }
-  .day { padding: 0.7rem; border-radius: calc(1.2rem * var(--rk)); background: rgba(150, 156, 180, 0.08); }
-  .day.today { background: rgba(150, 156, 180, 0.18); box-shadow: none; .dn { color: var(--text); } .dn > span:first-child { min-width: 2.4rem; height: 2.4rem; margin: -0.3rem 0 -0.3rem -0.3rem; border-radius: calc(1.2rem * var(--rk)); background: var(--accent-fill); color: var(--accent-ink); line-height: 2.4rem; text-align: center; } .tl { display: none; } }
+  .wev { border-radius: calc(0.9rem * var(--rk)); letter-spacing: -0.01em; }
+  .cal-panel .ev.ad { border-radius: calc(var(--chip-h) / 2); corner-shape: superellipse(1.4); padding-inline: 1rem; line-height: var(--chip-h); }
+  /* Tinted glass: more colour at the top, light along the upper edge. */
+  .cal-panel :is(.wev, .ev) { --cl: var(--cc, #8e8e93); --k: 1; border: 0; background: linear-gradient(color-mix(in srgb, var(--cl) calc(44% * var(--k)), transparent), color-mix(in srgb, var(--cl) calc(27% * var(--k)), transparent)); color: color-mix(in srgb, var(--cl) 22%, white); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl) 26%, transparent), inset 0 1px 0 color-mix(in srgb, color-mix(in srgb, var(--cl) 45%, white) 38%, transparent); &:hover { --k: 1.3; } }
+  .cal-panel :is(.wev, .ev):is(.r, .y, .gn) { --cl: var(--c); --k: 0.75; }
+  .cal-panel :is(.wev, .ev).n:not(.evt) { --cl: #aeb2c4; }
+  .cal-panel :is(.wev, .ev):is(.r, .y, .gn, .n):not(.evt, .rest) .wt::before, .day .ev:is(.r, .y, .gn, .n):not(.evt)::before { content: ''; display: inline-block; width: 1.05rem; height: 1.05rem; margin-right: 0.6rem; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 0.18rem color-mix(in srgb, var(--cl) 80%, white); vertical-align: -0.1rem; }
+  .cal-panel :is(.wev, .ev).done:not(.evt) .wt::before { background: color-mix(in srgb, var(--cl) 80%, white); }
+  .cal-panel :is(.wev, .ev)[data-sel] { --k: 1.7; box-shadow: 0 0 0 2px var(--text), 0 0.6rem 1.8rem rgba(0, 0, 0, 0.4); }
+  .wev.rest { padding-inline: 0; align-items: center; justify-content: center; }
+  /* Month: weeks between hairlines, a dot and a name for each thing. */
+  .mo-grid { gap: 0; }
+  .day { padding: 0.7rem 0.9rem; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+  .day.today { border-radius: calc(1.2rem * var(--rk)); border-color: transparent; background: var(--lane); box-shadow: none; .dn { color: var(--text); } .dn > span:first-child { min-width: 2.6rem; height: 2.6rem; margin: -0.4rem 0 -0.4rem -0.5rem; border-radius: calc(0.9rem * var(--rk)); background: var(--accent-fill); color: var(--accent-ink); line-height: 2.6rem; text-align: center; } .tl { display: none; } }
+  .dn { font-size: 1.4rem; font-weight: 600; }
+  .cal-panel .day .ev { margin: 0.3rem 0 0 -0.5rem; width: calc(100% + 1rem); padding: 0.2rem 0.5rem; border-radius: calc(0.7rem * var(--rk)); white-space: nowrap; text-overflow: ellipsis; &:not([data-sel]) { background: none; box-shadow: none; color: var(--text); &:hover { background: var(--glass-2); } } }
+  .cal-panel .day .ev.evt::before { content: ''; display: inline-block; width: 0.8rem; height: 0.8rem; margin: 0 0.75rem 0 0.12rem; border-radius: 50%; corner-shape: round; background: var(--cl); }
   .mini-d.today .mini-n { color: color-mix(in srgb, var(--accent) 62%, white); }
   .mini-d.sel .mini-n { background: var(--glass-4); box-shadow: none; }
   .mini-d.sel.today .mini-n { background: var(--accent-fill); color: var(--accent-ink); }
@@ -220,7 +243,7 @@ html[data-theme="liquid"] {
   /* ---- Pages --------------------------------------------------------------------------------- */
   .lq-main > .pg { grid-template-columns: minmax(0, 1fr) 44rem; gap: 1.2rem; }
   .lq-main > .assignments-pg { grid-template-columns: minmax(0, 1fr); }
-  .pg-main, .lq-page > .cc > .gl { padding: 1.6rem 1.8rem; border-radius: var(--radius-panel); background: var(--plate); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+  .pg-main, .lq-page > .cc > .gl { padding: 1.6rem 1.8rem; border-radius: var(--radius-panel); }
   .pg-side { padding: 1.6rem 1.8rem; border-radius: calc(2.4rem * var(--rk)); }
   .pg-tools { margin: 0.8rem 0; }
   .pg-tools > .gi { min-height: 3.6rem; }
@@ -236,7 +259,6 @@ html[data-theme="liquid"] {
   .data-note { border-left: 0; padding: 0.8rem 1.6rem; border-radius: 1.6rem; background: var(--plate); }
   .hd > .data-note { margin-inline: 1.6rem auto; }
 }
-html[data-theme="liquid"] :is(.wev, .ev).n:not(.evt) { background: var(--glass-3); }
 
 /* ---- Layout -------------------------------------------------------------------------------- */
 .lq { --rail: 6.8rem; --open: 30rem; --w: var(--open); height: 100dvh; display: grid; grid-template-columns: var(--w) minmax(0, 1fr); gap: 1.2rem; padding: 1.2rem; }
@@ -327,6 +349,7 @@ html[data-theme="liquid"] .lq-usage .h { margin-bottom: 1.2rem; font-size: 1.4re
 .lq-gl { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: -1; pointer-events: none; }
 /* Without the canvas (no WebGL, less transparency or more contrast asked for) the same parts are plain sheets. On the sidebar and the gear
    the sheet is a layer behind, so the pop-ups inside them can still blur the page. */
+html[data-theme="liquid"]:not([data-glass]) :is(.lq-page > .cc > .gl, .pg-main) { background: var(--plate); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
 html[data-theme="liquid"]:not([data-glass]) :is(.lq-page > .rc, .pg-side, .lq-side::before, .hd-r::before) { background: var(--lq-fill); box-shadow: var(--lq-lift), var(--lq-rim); }
 html[data-theme="liquid"] :is(.lq-side, .hd-r)::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 0; border-radius: inherit; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* The greeting stands on the picture itself: a soft shadow under it keeps it readable wherever the folds fall. Behind everything, like the canvas. */
@@ -374,12 +397,11 @@ html[data-theme="liquid"] :is(.lq-side, .hd-r)::before { content: ''; position: 
     .mini { display: none; }
     .pop .sg { padding-inline: 0.9rem; }
     /* A month on a phone: a coloured line for each thing, a tap on a line opens it */
-    .mo-grid { gap: 0.3rem; }
+    .mo-grid { gap: 0 0.3rem; }
     .dow { padding-inline: 0; text-align: center; }
-    .day { padding: 0.5rem 0.4rem; border-radius: calc(0.9rem * var(--rk)); .ev.ev { height: 0.7rem; padding: 0; margin-top: 0.5rem; border-radius: calc(0.35rem * var(--rk)); font-size: 0; background: var(--cc, var(--c, #8e8e93)); box-shadow: none; &::before { display: none; } } .mo-more { font-size: 1rem; white-space: nowrap; } }
+    .day { padding: 0.7rem 0.4rem 0.4rem; .ev.ev.ev.ev.ev { width: 100%; height: 0.7rem; padding: 0; margin: 0.5rem 0 0; border-radius: 0.35rem; font-size: 0; background: var(--cl); box-shadow: none; &::before { display: none; } } .mo-more { font-size: 1rem; white-space: nowrap; } }
     /* Seven days on a phone: the names wrap, the times are a tap away */
-    .wk:not(.one) { .wev, .ev.ad { padding: 0.2rem 0.3rem; &::before { display: none; } } .wev { align-items: flex-start; } .wt { font-size: 1rem; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; } .ws { display: none; } .ev.ad { font-size: 1rem; text-overflow: clip; } }
-    .em { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.2rem; .em-subj { grid-row: 2; } .em-chip { grid-row: 2; grid-column: 2; } .em-when { grid-row: 1; grid-column: 2; } }
+    .wk:not(.one) { .wev.wev, .ev.ev.ad { padding: 0.2rem 0.3rem; border-radius: 0.8rem; .wt::before { content: none !important; } } .wev { align-items: flex-start; } .wt { font-size: 1rem; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; } .ws { display: none; } .ev.ad { font-size: 1rem; text-overflow: clip; } }
   }
 }
 @media (hover: none) { html[data-theme="liquid"] .grip { opacity: 0.7; } }

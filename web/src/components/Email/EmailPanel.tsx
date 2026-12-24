@@ -13,6 +13,9 @@ const MAIL: Mail[] = [
   { id: 'm6', from: 'Career Services', subject: 'Reminder: internship fair RSVP due this week', reason: 'Deadline', when: 'Sun' },
 ]
 
+/** "Dr. Okafor" is O, "Priya Nair" is PN: titles don't count. */
+const initials = (name: string) => name.split(' ').filter(w => !w.endsWith('.')).slice(0, 2).map(w => w[0]).join('')
+
 export function EmailPanel() {
   // Done or snoozed on the Emails page: gone from here too.
   const away = new Set(useSnapshot().emails.filter(e => e.status === 'completed' || (e.snoozedUntil && Date.parse(e.snoozedUntil) > Date.now())).map(e => e.id))
@@ -22,6 +25,7 @@ export function EmailPanel() {
         {MAIL.filter(m => !away.has(m.id)).map(m => (
           <li key={m.id}>
             <button type="button" className="em">
+              <span className="em-av" aria-hidden="true">{initials(m.from)}</span>
               <span className="t1 em-from">{m.from}</span>
               <span className="t2 em-subj" title={m.subject}>{m.subject}</span>
               <span className={m.accent ? 'em-chip acc' : 'em-chip'}>{m.reason}</span>

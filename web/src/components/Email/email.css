@@ -4,6 +4,7 @@
 .em { display: grid; grid-template-columns: minmax(8rem, 18rem) minmax(0, 1fr) 12.4rem 6rem; column-gap: 1.2rem; align-items: center; width: 100%; padding: 1rem 0.4rem; margin: 0; border: 0; border-radius: calc(0.6rem * var(--rk)); background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background 0.15s; }
 .em:hover { background: var(--glass); }
 .em:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.em-av { display: none; } /* the sender's initials, in themes that show them */
 .em-from { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .em-when { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .em-subj { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CalendarItem } from '../../data/derive.ts'
+import { fmtClock, type CalendarItem } from '../../data/derive.ts'
 import { useUi } from '../../data/DataProvider.tsx'
 import { addDays, dayLabel, hourLabel, sameDay, startOfWeek } from './dates.ts'
 import { hitProps, keyOf, useInteract } from './interact.ts'
@@ -116,6 +116,7 @@ export function WeekView({ anchor, items, now, mode = 'week', onOpenDay }: { anc
   const shownRows = folded ? AD_ROWS - 1 : adRows
   const hiddenPer = days.map((_, c) => adSpans.filter(s => s.row >= shownRows && c >= s.col && c < s.col + s.len).length)
   const nowMin = now.getHours() * 60 + now.getMinutes()
+  const nowHere = nowLine && days.some(d => sameDay(d, now))
   const allDayCount = items.filter(i => i.allDay && sameDay(i.startsAt, anchor)).length
 
   const createAt = (e: React.MouseEvent<HTMLElement>, d: Date) => {
@@ -165,7 +166,8 @@ export function WeekView({ anchor, items, now, mode = 'week', onOpenDay }: { anc
         <div className="wk-scroll" ref={scroller} tabIndex={-1}>
           <div className="wk-body" style={{ gridTemplateColumns: cols, '--span': winEnd - winStart } as React.CSSProperties}>
             <div className="wk-axis" aria-hidden="true">
-              {HOURS.map(h => <div key={h} className="hl" style={{ top: `${h / 24 * 100}%` }}>{hourLabel(h)}</div>)}
+              {HOURS.map(h => <div key={h} className={`hl${nowHere && Math.abs(h * 60 - nowMin) < 22 ? ' near' : nowHere && Math.abs(h * 60 - nowMin) < 35 ? ' by' : ''}`} style={{ top: `${h / 24 * 100}%` }}>{hourLabel(h)}</div>)}
+              {nowHere && <div className="now-t" style={{ top: `${nowMin / 1440 * 100}%` }}>{fmtClock(now).replace(/ .M$/, '')}</div>}
             </div>
             {days.map((d, c) => {
               const today = sameDay(d, now)

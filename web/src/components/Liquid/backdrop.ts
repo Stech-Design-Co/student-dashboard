@@ -23,7 +23,7 @@ export function paintBackdrop(id: LiquidSurfaceId, w: number, h: number): HTMLCa
     // Which fold, and how far across it (0 = crest, 1 = just before the next edge).
     const s = 3.1 * (y * 0.95 + x * 0.42 + 0.17 * Math.sin(x * 2.3 + y * 1.4) + 0.09 * Math.sin(x * 5.1 - y * 3.2 + 1) + 0.03 * Math.sin(x * 11 + y * 4)), n = Math.floor(s), f = s - n
     const mid = calm ? 1 : smooth(0.1, 0.2, k / W) * smooth(0.02, 0.17, 1 - k / W), edge = smooth(0, 0.012 + 0.42 * mid, f), hue = 0.5 + 0.5 * Math.sin(x * 1.9 + n * 1.7 + y * 0.8)
-    const body = (1 - f) ** 1.6 * edge, crest = Math.exp(-f * 16) * edge * (0.4 + 0.3 * Math.sin(x * 3 + n * 2.4)) * (1 - mid), top = (1 - 0.5 * mid) * (1 - mid * Math.max(0, 0.5 - y * 1.6))
+    const body = (1 - f) ** 1.6 * edge, crest = Math.exp(-f * 16) * edge * (0.4 + 0.3 * Math.sin(x * 3 + n * 2.4)) * (1 - mid), top = (1 - 0.25 * mid) * (1 - mid * Math.max(0, 0.5 - y * 1.6))
     for (let q = 0; q < 3; q++) { const cloth = one[q] + (two[q] - one[q]) * hue, v = deep[q] + (cloth - deep[q]) * body; px[i + q] = deep[q] + (v + (light[q] - v) * crest - deep[q]) * top }
     px[i + 3] = 255
   }

@@ -6,14 +6,18 @@ import { GlassRenderer, material } from './glass.ts'
    backdrop with a piece of glass exactly under each floating part of the layout, and the HTML's sharp text on top. Pop-ups float
    over HTML, so they keep the browser's own blur. It draws only while something moves. */
 
-/** What is glass: only what floats. tint is how much dark is in it, before the Glass setting.
- *  The big ones start from the original's clear glass, with a wider and stronger bend because they are so much larger. */
+/** What the canvas draws. tint is how much dark is in it, before the Glass setting. What floats is glass; its big pieces start from the original's
+ *  clear glass, with a wider and stronger bend because they are so much larger. The sheets you read from are the quiet kind: thick, frosted,
+ *  hardly bent. `over` pieces are controls on a sheet: a second layer, so they bend the sheet under them. */
 const BEND = { edge: 44, reach: 110, split: 0.08, frost: 3 }
-const PARTS = [
+const SHEET = { edge: 26, reach: 34, split: 0, frost: 18, shadow: 0.14 }
+const PARTS: { at: string; kind: string; tint: number; bend: object; over?: boolean }[] = [
   { at: '.lq-side', kind: 'clear', tint: 0.26, bend: BEND },
   { at: '.lq-page > .rc, .lq-main > .pg > .pg-side', kind: 'clear', tint: 0.26, bend: BEND },
+  { at: '.lq-page > .cc > .gl, .lq-main > .pg > .pg-main', kind: 'panel', tint: 0.35, bend: SHEET },
   { at: '.lq-main .hd-r', kind: 'bar', tint: 0.28, bend: {} },
-] as const
+  { at: '.lq-page .cal-ctl > .seg, .lq-page .cal-nav > .cn', kind: 'bar', tint: 0.1, bend: { shadow: 0.2 }, over: true },
+]
 const LIGHT = { x: -0.42, y: -0.907 }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -60,9 +64,9 @@ export function startGlass(canvas: HTMLCanvasElement, onLost: () => void): Glass
     // Slow frames: draw fewer pixels, down to half.
     if (ms < 100) { slow += ms; if (++count === 40) { if (slow / 40 > 22 && quality > 0.5) quality -= 0.25; count = slow = 0 } }
     fit()
-    const rem = parseFloat(getComputedStyle(root).fontSize), shapes: object[] = [], seen = new Set<Element>()
+    const rem = parseFloat(getComputedStyle(root).fontSize), shapes: object[] = [], over: object[] = [], seen = new Set<Element>()
     let where = `${surface} ${amount} ${W} ${H} ${quality}`, moving = false
-    for (const { at, kind, tint, bend } of PARTS) for (const el of document.querySelectorAll<HTMLElement>(at)) {
+    for (const { at, kind, tint, bend, over: top } of PARTS) for (const el of document.querySelectorAll<HTMLElement>(at)) {
       const b = el.getBoundingClientRect(); if (b.width < 2 || b.height < 2 || getComputedStyle(el).position === 'fixed') continue // the bar on small screens floats over text, so it blurs that itself
       seen.add(el)
       let p = pieces.get(el)
@@ -74,13 +78,13 @@ export function startGlass(canvas: HTMLCanvasElement, onLost: () => void): Glass
       where += ` ${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)} ${b.height.toFixed(1)}`
       const m = { ...material(kind, Math.min(b.width, b.height), 0), ...bend }, f = 0.5 - amount, grow = p.press.v * 5, k = 0.94 + 0.06 * p.show.v
       const radius = kind === 'bar' ? 99 : Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 2.4 * rem, b.width / 2)
-      shapes.push({ ...m, x: b.x + b.width / 2 + p.swell.v / 2, y: b.y + b.height / 2, w: (b.width + grow + p.swell.v) * k, h: (b.height + grow) * k, r: radius, merge: 0, show: clamp(p.show.v, 0, 1),
+      ;(top ? over : shapes).push({ ...m, x: b.x + b.width / 2 + p.swell.v / 2, y: b.y + b.height / 2, w: (b.width + grow + p.swell.v) * k, h: (b.height + grow) * k, r: radius, merge: 0, show: clamp(p.show.v, 0, 1),
         edge: Math.min(m.edge, b.width / 2), tint: clamp(tint + f * (f > 0 ? 0.5 : 0.12), 0.05, 0.92), frost: m.frost * 2 ** (f * 3) })
     }
     for (const el of pieces.keys()) if (!seen.has(el)) { pieces.delete(el); moving = true }
     for (let i = 0; i < 4; i++) glow.step(dt / 4)
     if (glow.still) { glow.v = glow.to; glow.s = 0 } else moving = true
-    R.frame({ light: LIGHT, touch: { ...finger, glow: glow.v, radius: 90 }, drawScene: () => R.drawSprite(picture!, 0, 0, W, H), layers: [{ shapes }] })
+    R.frame({ light: LIGHT, touch: { ...finger, glow: glow.v, radius: 90 }, drawScene: () => R.drawSprite(picture!, 0, 0, W, H), layers: over.length ? [{ shapes }, { shapes: over }] : [{ shapes }] })
     quiet = moving || where !== before ? 0 : quiet + 1; before = where
     if (quiet < 4) raf = requestAnimationFrame(frame)
   }
@@ -89,7 +93,7 @@ export function startGlass(canvas: HTMLCanvasElement, onLost: () => void): Glass
     const el = (e.target as Element).closest?.(PARTS.map(p => p.at).join()), p = el && pieces.get(el)
     if (!p || calm.matches) return
     held = p; finger.x = e.clientX; finger.y = e.clientY; glow.to = 1
-    if (el.matches('.hd-r')) p.press.to = 1 // only the small round one swells; behind text it would look like a slip
+    if (el.matches('.hd-r, .cn, .seg')) p.press.to = 1 // only the small ones swell; behind text it would look like a slip
     wake()
   }
   const drag = (e: PointerEvent) => { if (held) { finger.x = e.clientX; finger.y = e.clientY; wake() } }
