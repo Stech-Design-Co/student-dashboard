@@ -177,12 +177,16 @@ html[data-theme="liquid"] {
 
   /* ---- Settings: coloured tiles on the left, one inset sheet per group on the right ------------- */
   .settings { --pop-w: 62rem; --pop-h: 54rem; }
-  .hd-r .settings { min-width: 3.8rem; min-height: 3.8rem; }
-  .hd-r { width: 3.8rem; padding: 0; justify-content: center; border-radius: 50%; corner-shape: round; }
+  /* A glass pill that says what it opens. Whole pixels, so the icon and the word stand in its middle on every screen. */
+  .hd-r { --s-h: round(4.4rem, 2px); --s-w: round(12.8rem, 2px); width: var(--s-w); height: var(--s-h); padding: 0; border: 0; border-radius: calc(var(--s-h) / 2); }
+  .hd-r .settings { --pop-s: var(--s-h); --pop-sw: var(--s-w); width: var(--s-w); height: var(--s-h); --radius-control: calc(var(--s-h) / 2); }
   .hd-r .pop, .hd-r .pop-shadow { top: 0; right: 0; }
   .pop-shadow { box-shadow: none; }
   .pop { padding: 1.8rem 2rem; }
-  .pop .gear { top: 0; right: 0; }
+  .pop .gear { top: 0; right: 0; width: var(--pop-sw); gap: 0.8rem; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.012em; color: var(--text); }
+  .hd-r { background: linear-gradient(rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.08)); &:has(.open) { background: none; } }
+  .hd-r .pop { border: 0; }
+  .hd-r .pop.shut .gear { color: var(--text); &:hover { background: rgba(255, 255, 255, 0.1); } svg { width: 1.9rem; height: 1.9rem; } }
   .pop.open .gear { top: 1.6rem; right: 1.6rem; width: 3.4rem; height: 3.4rem; min-width: 0; min-height: 0; border-color: transparent; }
   .pop-inner { width: 58rem; }
   .pop-title { margin: 0 0 1.6rem; font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }

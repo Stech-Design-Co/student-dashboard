@@ -427,6 +427,7 @@ export function SettingsMenu() {
   const reduce = useReducedMotion()
   const m = useMotion()
   const pill = usePillMotion('expand', 'y')
+  const { theme } = useUi().ui
 
   useEffect(() => {
     if (!open) return
@@ -453,7 +454,7 @@ export function SettingsMenu() {
     }
   }, [open])
 
-  const size = { width: open ? 'var(--pop-w)' : 'var(--pop-s)', height: open ? 'var(--pop-h)' : 'var(--pop-s)', borderRadius: open ? 'var(--radius-panel)' : 'var(--radius-control)' }
+  const size = { width: open ? 'var(--pop-w)' : 'var(--pop-sw)', height: open ? 'var(--pop-h)' : 'var(--pop-s)', borderRadius: open ? 'var(--radius-panel)' : 'var(--radius-control)' }
   // The drop shadow lives on its own layer that tracks the pane's size, so it can fade
   // instead of snapping: quick in on open; on close it holds until the pane is nearly gear-sized.
   const shadowFade = open ? { duration: 0.2, ease: [0.2, 0.8, 0.2, 1] as const } : { duration: 0.12, ease: 'easeOut' as const, delay: reduce ? 0 : 0.24 }
@@ -470,6 +471,7 @@ export function SettingsMenu() {
         <motion.button ref={gearRef} type="button" className="gb ic gear" {...m.press} aria-label={open ? 'Close settings' : 'Settings'} aria-expanded={open}
           onClick={e => { e.stopPropagation(); setOpen(o => !o) }}>
           <Gear />
+          {theme === 'liquid' && !open && <span className="gear-name">Settings</span>}
         </motion.button>
         <AnimatePresence>
           {open && (

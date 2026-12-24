@@ -1,6 +1,6 @@
 .settings { position: relative; min-width: 3.8rem; min-height: 3.8rem; }
 /* The gear IS the pane: one element, two sizes. */
-.settings { --pop-s: 3.8rem; --pop-w: 56rem; --pop-h: 58.4rem; }
+.settings { --pop-s: 3.8rem; --pop-sw: var(--pop-s); /* shut: height and width */ --pop-w: 56rem; --pop-h: 58.4rem; }
 .pop { position: absolute; top: 0; right: 0; z-index: 20; overflow: hidden; padding: 1.6rem 1.8rem 1.8rem; box-shadow: none; }
 .pop.shut { cursor: pointer; }
 /* Drop shadow on its own layer (sized in step with the pane by SettingsMenu) so its opacity can fade. */
