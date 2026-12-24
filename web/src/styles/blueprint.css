@@ -46,6 +46,9 @@ html[data-theme="blueprint"] {
   /* The other accents. Measured: text and ink 4.5:1 or more, fills 3:1 or more, in both modes (blueprint:check accents). */
   &[data-accent="blue"] { --accent: color(display-p3 0.2 0.5 0.98); --accent-text: color(display-p3 0.42 0.64 1); }
   &[data-accent="crimson"] { --accent: color(display-p3 0.78 0.07 0.24); --accent-ink: #ffffff; --accent-text: color(display-p3 0.98 0.37 0.49); --red: color(display-p3 1 0.46 0.22); } /* late is orange-red here, so it isn't taken for the accent */
+  /* One you picked yourself gets its values from accent.ts; if it is a red, late moves here too. */
+  &[data-reddish] { --red: color(display-p3 1 0.46 0.22); }
+  &[data-mode="light"][data-reddish] { --red: color(display-p3 0.65 0.21 0); --red-tint: #fbe6d8; }
   &[data-accent="gray"] { --accent: #c8c8c8; --accent-text: #f5f5f5; }
   &[data-mode="light"][data-accent="blue"] { --accent: color(display-p3 0.12 0.37 0.94); --accent-ink: #ffffff; --accent-text: color(display-p3 0.1 0.29 0.83); }
   &[data-mode="light"][data-accent="crimson"] { --accent: color(display-p3 0.67 0.03 0.17); --accent-ink: #ffffff; --accent-text: color(display-p3 0.64 0.03 0.16); --red: color(display-p3 0.65 0.21 0); --red-tint: #fbe6d8; }
@@ -175,9 +178,9 @@ html[data-theme="blueprint"] {
   .gb, .cn, .act, .tgl, .bp-item { transition: color 0.2s, background-color 0.2s, border-color 0.2s, scale 0.1s; }
   :is(.gb, .act, .bp-item):active { scale: 0.98; }
   /* Lit from inside, the one button that glows. */
-  .gb.accent { border-color: transparent; background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 -0.6rem 1.2rem var(--glow, color-mix(in srgb, var(--accent) 88%, black)), 0 0.5px 0.5px color-mix(in srgb, var(--accent) 20%, transparent), 0 1px 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 0.2rem 0.6rem color-mix(in srgb, var(--accent) 20%, transparent); }
+  .gb.accent { border-color: transparent; background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 -0.6rem 1.2rem var(--glow, color-mix(in srgb, var(--accent) 88%, var(--away, black))), 0 0.5px 0.5px color-mix(in srgb, var(--accent) 20%, transparent), 0 1px 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 0.2rem 0.6rem color-mix(in srgb, var(--accent) 20%, transparent); }
   &[data-accent="orange"] { --glow: color(display-p3 0.98 0.11 0.1 / 0.2); } /* red, not black, so the orange stays vivid */
-  .gb.accent:hover { background: color-mix(in srgb, var(--accent) 92%, var(--text)); }
+  .gb.accent:hover { background: color-mix(in srgb, var(--accent) 92%, var(--away, var(--text))); }
   .gb.accent svg { stroke-width: 2.4; } /* near-black on vivid orange needs a stronger line than the other icons */
   .gb:disabled:hover { background: none; }
   .gi { background: var(--surface); border-color: var(--line-2); }
@@ -389,6 +392,14 @@ html[data-theme="blueprint"] {
   @starting-style { .bp-profile:popover-open { transform: translateY(0.5rem); } }
   .bp-name-in { display: grid; gap: 0.6rem; padding: 0.8rem 1rem 1.2rem; .gi { width: 100%; box-sizing: border-box; min-height: 3.6rem; } }
   .bp-look { padding: 0.4rem 1rem 1rem; margin: 0 -0.8rem 0.8rem; border-top: 1px solid var(--line); padding-inline: 1.8rem; border-bottom: 1px solid var(--line); .srow { border: 0; } }
+
+  /* A colour of your own: the browser's picker lies invisibly over a dot, and what you picked before stands under it. */
+  .dotpick { position: relative; }
+  .dotpick .dot { background: conic-gradient(from 90deg, #f43f5e, #eab308, #22c55e, #06b6d4, #6366f1, #d946ef, #f43f5e); }
+  .dotpick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+  .dotpick:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .bp-recent { margin-top: 0.4rem; }
+  .bp-look .dots { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; .dotbtn { width: auto; } }
 
   .bp-dialog { width: 62rem; max-width: calc(100vw - 3.2rem); height: 50rem; max-height: calc(100dvh - 3.2rem); padding: 0; border-radius: var(--radius-pop); overflow: hidden;
     opacity: 0; transform: translateY(0.4rem); transition: opacity 0.16s ease-out, transform 0.16s ease-out, display 0.16s allow-discrete, overlay 0.16s allow-discrete; }

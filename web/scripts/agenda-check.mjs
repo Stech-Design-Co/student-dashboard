@@ -107,6 +107,23 @@ const CHECKS = {
     await p.setViewportSize({ width: 900, height: 1100 }); ok(!await edge.isVisible(), 'no edge on a tablet'); await p.setViewportSize({ width: 390, height: 844 }); ok(!await edge.isVisible() && await p.locator('.bp-name:visible').count() === 5, 'nor on a phone')
     for (const bad of ['"x"', '3', '900', 'null']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{"navWidth":${v}}}}`), bad); await p.setViewportSize({ width: 1707, height: 903 }); await p.reload({ waitUntil: 'networkidle' }); await sized(20) }
   },
+  async accent(p, ok) {
+    const root = () => p.evaluate(() => { const r = document.documentElement, s = getComputedStyle(r); return { accent: s.getPropertyValue('--accent').trim(), id: r.dataset.accent } }), saved = () => p.evaluate(() => { const b = JSON.parse(localStorage.getItem('sd.ui.v2')).themes.blueprint; return `${b.accent} ${b.recentAccents}` })
+    const open = async () => { await p.click('.bp-side >> text=Settings'); await p.waitForTimeout(300) }, own = p.locator('.bp-dialog input[type=color]')
+    // What the browser's picker does: `input` for every colour on the way, `change` when it closes.
+    const pick = (...list) => own.evaluate((el, list) => { el.click(); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; for (const c of list) { set.call(el, c); el.dispatchEvent(new Event('input', { bubbles: true })) } }, list), close = () => own.evaluate(el => el.dispatchEvent(new Event('change', { bubbles: true })))
+    await open(); await pick('#112233', '#22c55e'); await p.waitForTimeout(100); ok((await root()).accent === '#22c55e' && await saved() === '#22c55e ', `the page follows, nothing remembered yet: ${await saved()}`)
+    await close(); await p.waitForTimeout(100); ok(await saved() === '#22c55e #22c55e', `remembered once: ${await saved()}`)
+    for (const c of ['#7dd3fc', '#e11d48', '#22c55e', '#fde047', '#a855f7', '#334155']) { await pick(c); await p.waitForTimeout(60); await close(); await p.waitForTimeout(60) }
+    ok(await saved() === '#334155 #334155,#a855f7,#fde047,#22c55e,#e11d48', `newest first, five, no repeats: ${await saved()}`)
+    const recent = p.locator('.bp-dialog .bp-recent button'); await recent.nth(2).click(); ok(await saved() === '#fde047 #334155,#a855f7,#fde047,#22c55e,#e11d48' && await recent.nth(2).getAttribute('aria-pressed') === 'true', 'one click brings one back, and the row stays as it is')
+    await p.locator('.bp-dialog').getByRole('button', { name: 'Blue', exact: true }).click(); ok((await root()).id === 'blue' && (await root()).accent.includes('display-p3'), 'the four are as they were')
+    const first = await own.inputValue(); await pick('#00ff00', first); await p.waitForTimeout(80); await close(); await p.waitForTimeout(80); ok((await root()).id === 'blue' && await recent.count() === 5, `Esc in the picker gives the old one back: ${JSON.stringify(await root())}`)
+    await pick('#0f766e'); await p.waitForTimeout(80); await p.keyboard.press('Escape'); /* the picker's own */ await p.waitForTimeout(200); await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok((await saved()).startsWith('#0f766e #0f766e,'), 'closing Settings first remembers it too')
+    await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'custom' && await p.locator('.bp-profile .bp-recent button').count() === 5, 'there after a reload, in the profile too')
+    await p.click('.bp-me'); await p.waitForTimeout(400); ok(await p.locator('.bp-profile').evaluate(m => { const b = m.getBoundingClientRect(), d = [...m.querySelectorAll('.dotbtn')]; return d.length === 10 && d.every(e => { const r = e.getBoundingClientRect(); return r.left >= b.left + 8 && r.right <= b.right - 8 }) }), 'all ten dots fit the profile'); await p.keyboard.press('Escape')
+    for (const bad of ['"accent":"#12"', '"accent":7,"recentAccents":"x"', '"accent":"url(x)","recentAccents":[1,null,"#zzzzzz"]']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{${v}}}}`), bad); await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'orange' && await p.locator('.bp-recent').count() === 0, `damaged: ${bad}`) }
+  },
   async hover(p, ok) {
     for (const s of ['.todo .tr', '.ag', '.assignments .row', '.exams .row', '.em']) {
       await p.locator(s).nth(1).hover(); await p.waitForTimeout(350)

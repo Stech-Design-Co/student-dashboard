@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import type { BlueprintSettings } from '../../data/DataProvider.tsx'
+import { accentValues, isHex } from './accent.ts'
 import { navStyle } from './BlueprintNavEdge.tsx'
 import { Panes } from '../Panes/Panes.tsx'
 import { DEFAULT_LAYOUT } from '../Panes/layout.ts'
@@ -9,11 +10,14 @@ export function applyBlueprint({ mode, accent, texture, glass }: BlueprintSettin
   const root = document.documentElement
   root.dataset.theme = 'blueprint'
   root.dataset.mode = mode
-  root.dataset.accent = accent
+  root.dataset.accent = isHex(accent) ? 'custom' : accent
   delete root.dataset.backdrop
   root.style.setProperty('--texture', String(texture / 100))
   root.style.setProperty('--glass-level', String(glass / 100))
-  for (const p of ['--accent', '--accent-ink', '--accent-fill', '--pane', '--pane-overlay', '--gi', '--lq-base', '--lq-tray', '--g']) root.style.removeProperty(p)
+  for (const p of ['--accent', '--accent-ink', '--accent-text', '--away', '--accent-fill', '--pane', '--pane-overlay', '--gi', '--lq-base', '--lq-tray', '--g']) root.style.removeProperty(p)
+  const own = isHex(accent) ? accentValues(accent, mode) : null
+  if (own) for (const [p, v] of [['--accent', own.fill], ['--accent-ink', own.ink], ['--accent-text', own.text], ['--away', own.away]]) root.style.setProperty(p, v)
+  root.toggleAttribute('data-reddish', !!own?.reddish)
 }
 
 /** The empty frame while data loads, or what to do when it can't. */

@@ -5,6 +5,7 @@ import type { Mutation, MutationInput, Snapshot } from './types.ts'
 import { applyMutation } from './reduce.ts'
 import { calendarItems, type CalendarItem } from './derive.ts'
 import { readJson, uid, writeJson } from './storage.ts'
+import { isHex, validRecent, type Hex } from '../components/Blueprint/accent.ts'
 import { NAV_MAX, validNavWidth } from '../components/Blueprint/nav.ts'
 import { ATRIUM_LAYOUT, LIQUID_LAYOUT, validLayout, withSplits, type Layout } from '../components/Panes/layout.ts'
 import { BlueprintBoot } from '../components/Blueprint/BlueprintBoot.tsx'
@@ -30,7 +31,9 @@ export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accen
 export type BlueprintAccentId = 'orange' | 'blue' | 'crimson' | 'gray'
 export interface BlueprintSettings {
   mode: 'dark' | 'light'
-  accent: BlueprintAccentId
+  accent: BlueprintAccentId | Hex
+  /** Colours you picked yourself, newest first. */
+  recentAccents: Hex[]
   navOpen: boolean
   /** In rem, while it is open (Blueprint/nav.ts). */
   navWidth: number
@@ -53,10 +56,10 @@ const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {}, layout: null }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', layout: null }
-const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', navOpen: true, navWidth: NAV_MAX, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null }
+const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', recentAccents: [], navOpen: true, navWidth: NAV_MAX, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null }
 const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',
-  accent: v?.accent && ['blue', 'crimson', 'gray'].includes(v.accent) ? v.accent : 'orange',
+  accent: v?.accent && (isHex(v.accent) || ['blue', 'crimson', 'gray'].includes(v.accent)) ? v.accent : 'orange', recentAccents: validRecent(v?.recentAccents),
   navOpen: v?.navOpen !== false, navWidth: validNavWidth(v?.navWidth),
   art: v?.art === 'clouds' ? 'clouds' : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
   layout: validLayout(v?.layout),

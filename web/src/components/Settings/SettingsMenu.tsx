@@ -6,6 +6,7 @@ import { hourLabel } from '../Calendar/dates.ts'
 import { Segmented } from '../Segmented.tsx'
 import { Gear, TILES } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
+import { isHex, remember, type Hex } from '../Blueprint/accent.ts'
 import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
 import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
@@ -152,15 +153,49 @@ export function BlueprintMode() {
   )
 }
 export function BlueprintAccents() {
-  const { ui, setBlueprint } = useUi(), { accent } = ui.themes.blueprint
+  const { ui, setBlueprint } = useUi(), { accent, recentAccents } = ui.themes.blueprint
   return (
+    <>
     <div className="dots" role="group" aria-label="Accent color">
       {BLUEPRINT_ACCENTS.map(a => (
         <button key={a.id} type="button" className="dotbtn" aria-pressed={accent === a.id} aria-label={a.name} title={a.name} onClick={() => setBlueprint({ accent: a.id })}>
           <span className="dot" style={{ background: a.swatch }} />
         </button>
       ))}
+      <AccentPicker />
     </div>
+    {recentAccents.length > 0 && (
+      <div className="dots bp-recent" role="group" aria-label="Recent colors">
+        {recentAccents.map(c => (
+          <button key={c} type="button" className="dotbtn" aria-pressed={accent === c} aria-label={c} title={c} onClick={() => setBlueprint({ accent: c })}>
+            <span className="dot" style={{ background: c }} />
+          </button>
+        ))}
+      </div>
+    )}
+    </>
+  )
+}
+/** The browser's own picker. The page follows while you pick; the colour is remembered once you are done. */
+function AccentPicker() {
+  const { ui, setBlueprint } = useUi(), { accent, recentAccents } = ui.themes.blueprint
+  const input = useRef<HTMLInputElement>(null), now = useRef({ accent, recentAccents, setBlueprint })
+  const value = isHex(accent) ? accent : recentAccents[0] ?? '#8b5cf6', from = useRef({ accent, value }) // from: as it was when the picker opened
+  useEffect(() => { now.current = { accent, recentAccents, setBlueprint } })
+  useEffect(() => {
+    // React's onChange is the browser's `input`. Its `change`, when the picker closes, has to be asked for; closing Settings first counts too.
+    const el = input.current!, keep = (a: string) => { const { recentAccents: r, setBlueprint: set } = now.current; if (isHex(a)) set({ recentAccents: remember(a, r) }) }
+    const done = () => { if (now.current.accent === el.value) keep(el.value) }
+    el.addEventListener('change', done)
+    return () => { el.removeEventListener('change', done); const { accent: a, recentAccents: r } = now.current; if (!(r as string[]).includes(a)) keep(a) }
+  }, [])
+  return (
+    <label className="dotbtn dotpick" title="Your own color">
+      <span className="dot" />
+      <input ref={input} type="color" aria-label="Your own color" value={value} onClick={() => { from.current = { accent, value } }}
+        // Esc in the picker puts its first colour back; that means the accent you had, also when that was one of the four.
+        onChange={e => setBlueprint({ accent: e.target.value === from.current.value ? from.current.accent : e.target.value as Hex })} />
+    </label>
   )
 }
 
@@ -171,7 +206,7 @@ function BlueprintAppearance() {
       <ThemePicker />
       <div className="pop-section"><BlueprintMode /></div>
       <div className="pop-section">
-        <h3 className="h">Accent · <span className="h-val">{BLUEPRINT_ACCENTS.find(a => a.id === bp.accent)!.name}</span></h3>
+        <h3 className="h">Accent · <span className="h-val">{BLUEPRINT_ACCENTS.find(a => a.id === bp.accent)?.name ?? bp.accent}</span></h3>
         <BlueprintAccents />
       </div>
       <div className="pop-section">
