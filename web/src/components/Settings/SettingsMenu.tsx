@@ -55,15 +55,15 @@ function PctField({ value, max, label, onCommit }: { value: number; max: number;
   )
 }
 
-/** Slider with a tick at its middle (the default) and an editable value. A drag released within 3% of the middle lands on it. */
-function PctSlider({ value, max, label, onChange }: { value: number; max: number; label: string; onChange: (n: number) => void }) {
+/** Slider with a tick at its default (the middle, unless told otherwise) and an editable value. A drag released within 3% of the tick lands on it. */
+function PctSlider({ value, max, mid = max / 2, label, onChange }: { value: number; max: number; mid?: number; label: string; onChange: (n: number) => void }) {
   return (
     <div className="intensity">
       <span className="slider-track" style={{ '--p': value / max } as React.CSSProperties}>
-        <span className="slider-tick" aria-hidden="true" />
+        <span className="slider-tick" style={{ left: `calc(var(--th) / 2 + (100% - var(--th)) * ${mid / max})` }} aria-hidden="true" />
         <input type="range" min={0} max={max} step={1} value={value} aria-label={label}
           onChange={e => onChange(Number(e.target.value))}
-          onPointerUp={e => { const v = Number((e.target as HTMLInputElement).value); onChange(Math.abs(v - max / 2) <= max * 0.03 ? max / 2 : v) }} />
+          onPointerUp={e => { const v = Number((e.target as HTMLInputElement).value); onChange(Math.abs(v - mid) <= max * 0.03 ? mid : v) }} />
       </span>
       <PctField value={value} max={max} label={label} onCommit={onChange} />
     </div>
@@ -174,7 +174,13 @@ function BlueprintAppearance() {
         <BlueprintAccents />
       </div>
       <div className="pop-section">
-        <Row label="Moving characters"><PctSlider value={bp.texture} max={200} label="Strength of the moving characters" onChange={texture => setBlueprint({ texture })} /></Row>
+        <Row label="Moving characters">
+          <Segmented small ariaLabel="Moving characters" value={bp.art} onChange={art => setBlueprint({ art })} options={[{ id: 'dunes', label: 'Dunes', ariaLabel: 'Dunes' }, { id: 'clouds', label: 'Clouds', ariaLabel: 'Clouds' }]} />
+        </Row>
+        <Row label="Strength"><PctSlider value={bp.texture} max={200} label="Strength of the moving characters" onChange={texture => setBlueprint({ texture })} /></Row>
+        <Row label="Speed"><PctSlider value={bp.speed} max={300} mid={100} label="Speed of the moving characters" onChange={speed => setBlueprint({ speed })} /></Row>
+      </div>
+      <div className="pop-section">
         <Row label="Frosted pop-ups"><PctSlider value={bp.glass} max={100} label="How frosted pop-ups are" onChange={glass => setBlueprint({ glass })} /></Row>
       </div>
       <PaneRows layout={bp.layout ?? DEFAULT_LAYOUT} base={DEFAULT_LAYOUT} set={layout => setBlueprint({ layout })} />

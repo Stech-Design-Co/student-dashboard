@@ -60,7 +60,7 @@ export function UsagePanel() {
             {style === 'rings' && <UsageRings session={session} weekly={weekly} />}
           </motion.div>
         </AnimatePresence>
-        <Drift art="dunes" />
+        <Drift />
       </div>
     </Panel>
   )

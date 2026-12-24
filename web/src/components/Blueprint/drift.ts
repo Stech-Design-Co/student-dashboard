@@ -1,56 +1,43 @@
-// The moving textures: short loops of characters that come back to where they began, and repeat without a seam. Pure, so scripts/drift.test.mjs can check them.
-export type Art = 'waves' | 'contour' | 'rain' | 'rings' | 'dunes'
-interface Loop { cols: number; rows: number; frames: number; /** Time per step. */ ms: number; at: (x: number, y: number, t: number) => string }
+// The moving backdrop: one sheet of characters behind the whole page, never repeating. Pure, so scripts/drift.test.mjs can check it.
+// Places are cells, counted from the page's top left; t is seconds. It is worked out from the place alone, so every pane shows its part of the same sheet.
+export type Art = 'dunes' | 'clouds'
 
-const TAU = 2 * Math.PI
+const S = Math.sin
+/** Soft step from 0 to 1 between a and b. */
+const ease = (a: number, b: number, x: number) => { const n = Math.min(1, Math.max(0, (x - a) / (b - a))); return n * n * (3 - 2 * n) }
 /** Always the same number for the same cell, 0 to 1. */
-const grain = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n) }
-const pick = (s: string, n: number) => s[Math.min(s.length - 1, Math.max(0, Math.floor(n * s.length)))]
-/** Waves with whole numbers of turns across the tile and the loop. */
-const field = (waves: number[][], cols: number, rows: number, frames: number) => (x: number, y: number, t: number) =>
-  waves.reduce((n, [a, b, c, p], i) => n + Math.sin(TAU * (a * x / cols + b * y / rows + c * t / frames) + p) / (1 + i * 0.35), 0)
+export const grain = (x: number, y: number) => { const n = S(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n) }
 
-const soft = field([[1, 1, 1, 0.3], [2, -1, -1, 1.9], [-1, 2, 1, 4.1], [3, 1, -2, 2.6], [1, -3, 2, 5.2]], 72, 48, 20)
-const land = field([[1, 0, 1, 0.4], [0, 1, -1, 2.2], [1, 1, 0, 3.7], [2, -1, 1, 1.1]], 72, 48, 32)
-const EDGE = '",^:;_-+', BODY = '.\'.|..\'.'
+/** From light to heavy; the second set is the upright ticks some clouds are made of. */
+const LYING = '.:-=+*', UPRIGHT = ".':|;+"
+export const CHARS = [...new Set(LYING + UPRIGHT)].join('')
+const RAMPS = [LYING, UPRIGHT].map(r => [...r].map(c => CHARS.indexOf(c)))
+/** How many strengths a character is drawn in, so it fades instead of blinking. */
+export const LEVELS = 12
 
-export const ARTS: Record<Art, Loop> = {
-  /** Soft shapes that drift: mostly points and short ticks, busier marks along the edges. */
-  waves: { cols: 72, rows: 48, frames: 20, ms: 100, at: (x, y, t) => {
-    const h = soft(x, y, t), g = grain(x, y)
-    return h < 0.15 ? ' ' : h < 0.5 ? EDGE[Math.floor((g + h * 4) * 4) % EDGE.length] : BODY[Math.floor((g * 3 + h) * 3) % BODY.length]
-  } },
-  /** A map's height lines, each drawn with the stroke that runs its way. */
-  contour: { cols: 72, rows: 48, frames: 32, ms: 140, at: (x, y, t) => {
-    const h = land(x, y, t), dx = land(x + 1, y, t) - h, dy = land(x, y + 1, t) - h, slope = Math.hypot(dx, dy * 0.6), k = h * 2.4, off = Math.abs(k - Math.round(k)) / 2.4
-    if (off > slope * 0.55) return grain(x, y) > 0.985 ? '+' : ' '
-    const a = Math.abs(dx) / (Math.abs(dy) * 0.6 + 1e-6)
-    return a < 0.45 ? '-' : a > 2.2 ? '|' : dx * dy > 0 ? '/' : '\\'
-  } },
-  /** Columns that fall, each with a tail that thins out. */
-  rain: { cols: 180, rows: 32, frames: 32, ms: 90, at: (x, y, t) => {
-    if (grain(x, 7) < 0.45) return ' '
-    const tail = 6 + Math.floor(grain(x, 3) * 14), d = ((Math.floor(grain(x, 1) * 32) + t - y) % 32 + 32) % 32
-    return d > tail ? ' ' : d === 0 ? '|' : pick(":;'.", d / tail)
-  } },
-  /** Rings that spread from a few points and fade. */
-  rings: { cols: 150, rows: 88, frames: 24, ms: 100, at: (x, y, t) => {
-    let best = 0
-    for (const [cx, cy, p, size] of [[18, 14, 0, 15], [52, 34, 0.4, 21], [88, 12, 0.7, 11], [124, 26, 0.2, 18], [22, 60, 0.55, 19], [70, 72, 0.1, 13], [106, 58, 0.85, 22], [142, 78, 0.35, 12]]) {
-      const dx = Math.abs(x - cx), dy = Math.abs(y - cy), d = Math.hypot(Math.min(dx, 150 - dx), Math.min(dy, 88 - dy) * 1.6)
-      if (d < size) best = Math.max(best, (0.5 + 0.5 * Math.cos(TAU * (d / 5 - t / 24 - p))) * (1 - d / size))
-    }
-    return best < 0.16 ? ' ' : pick(".':-+*", (best - 0.16) * 1.4)
-  } },
-  /** Bands that get denser and thinner, like shading. */
-  dunes: { cols: 160, rows: 80, frames: 24, ms: 110, at: (x, y, t) => {
-    const v = 0.5 + 0.5 * Math.sin(TAU * (2 * x / 160 + 2 * y / 80 - t / 24) + 1.5 * Math.sin(TAU * (3 * y / 80 - 3 * x / 160)) + 0.8 * Math.sin(TAU * (x / 160 + y / 80 + 0.2)) + 0.5 * Math.sin(TAU * (7 * x / 160 + t / 24)))
-    return v < 0.52 ? ' ' : pick('..::--==+*', (v - 0.52) / 0.5 + (grain(x, y) - 0.5) * 0.22)
-  } },
+const FIELDS: Record<Art, { /** How full a place is, 0 to 1. */ full: (x: number, y: number, t: number) => number; /** Lying (0) or upright (1) characters. */ upright: (x: number, y: number, t: number) => number }> = {
+  /** Bands that thicken and thin. */
+  dunes: {
+    full: (x, y, t) => {
+      const a = x + 34 * S(y / 120 + t * 0.10), b = y + 30 * S(x / 160 - t * 0.08)
+      return ease(0.02, 1.3, S((a * 0.62 + b * 1.05) / 78 - t * 0.16 + 1.35 * S(b / 105 - a / 150 + t * 0.05) + 0.7 * S((a + b) / 260 - t * 0.04)) + 0.32 * S(a / 47 + t * 0.12))
+    },
+    upright: () => 0,
+  },
+  /** Rounder, looser shapes with more empty room. */
+  clouds: {
+    full: (x, y, t) => {
+      const a = x + 46 * S(y / 131 + t * 0.11) + 30 * S((x + y) / 210 - t * 0.07), b = y + 38 * S(x / 173 - t * 0.09) + 26 * S((x - y) / 240 + t * 0.06)
+      return ease(0.25, 2.1, S(a / 92 + b / 150 - t * 0.10) + 0.8 * S(b / 71 - a / 190 + t * 0.08) + 0.55 * S((a + b) / 57 - t * 0.13) + 0.35 * S((a - 1.4 * b) / 43 + t * 0.09))
+    },
+    upright: (x, y, t) => ease(-0.3, 0.3, S(x / 190 - t * 0.04) + S(y / 160 + t * 0.05 + x / 310)),
+  },
 }
 
-/** One frame, row by row; a space is an empty cell. */
-export function frame(t: number, art: Art = 'waves'): string[] {
-  const { cols, rows, frames, at } = ARTS[art]
-  return Array.from({ length: rows }, (_, y) => Array.from({ length: cols }, (_, x) => at(x, y, t % frames)).join(''))
+/** What stands in a cell: 0 for nothing, else 1 + character * LEVELS + strength. n is the cell's grain. */
+export function cell(art: Art, cx: number, cy: number, t: number, n = grain(cx, cy)): number {
+  const { full, upright } = FIELDS[art], x = cx * 6, y = cy * 9, v = full(x, y, t)
+  if (v < 0.03) return 0
+  const ramp = RAMPS[upright(x, y, t) > 0.12 + n * 0.76 ? 1 : 0]
+  return 1 + ramp[Math.min(5, Math.max(0, Math.floor(v * 6 + (n - 0.5) * 1.1)))] * LEVELS + Math.min(LEVELS - 1, Math.floor((0.12 + v * 0.95) * LEVELS))
 }

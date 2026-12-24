@@ -82,7 +82,7 @@ export function AssignmentsPage() {
             {(q || only !== null) && <> <button type="button" className="data-note-link" onClick={reset}>Show all</button></>}
           </p>
         )}
-        <Drift art="rain" />
+        <Drift />
       </div>
     </Panel>
   )

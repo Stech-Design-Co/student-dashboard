@@ -1,3 +1,4 @@
+import type { Art } from '../components/Blueprint/drift.ts'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DataSource } from './source.ts'
 import type { Mutation, MutationInput, Snapshot } from './types.ts'
@@ -30,8 +31,10 @@ export interface BlueprintSettings {
   mode: 'dark' | 'light'
   accent: BlueprintAccentId
   navOpen: boolean
-  /** How strong the moving characters are, 0 to 200%, and how frosted the pop-ups, 0 to 100. */
-  texture: number; glass: number
+  /** The moving characters: which, how strong (0 to 200%) and how fast (0 to 300%, 0 stands still). */
+  art: Art; texture: number; speed: number
+  /** How frosted the pop-ups are, 0 to 100. */
+  glass: number
   /** Where the panes stand and how big they are; null = the default. */
   layout: Layout | null
 }
@@ -47,12 +50,12 @@ const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {}, layout: null }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', layout: null }
-const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', navOpen: true, texture: 100, glass: 50, layout: null }
+const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', navOpen: true, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null }
 const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',
   accent: v?.accent && ['blue', 'crimson', 'gray'].includes(v.accent) ? v.accent : 'orange',
   navOpen: v?.navOpen !== false,
-  texture: isInt(v?.texture, 0, 200) ? v.texture : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
+  art: v?.art === 'clouds' ? 'clouds' : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
   layout: validLayout(v?.layout),
 })
 const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false }, theme: 'blueprint', name: 'Sid', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }

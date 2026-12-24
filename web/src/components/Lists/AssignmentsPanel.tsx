@@ -54,7 +54,7 @@ export function AssignmentsPanel() {
           </AnimatePresence>
         </DoneSection>
       </div>
-      <Drift art="contour" />
+      <Drift />
     </Panel>
   )
 }

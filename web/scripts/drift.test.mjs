@@ -1,14 +1,22 @@
-// Blueprint's moving textures: npm test
+// Blueprint's moving backdrop: npm test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ARTS, frame } from '../src/components/Blueprint/drift.ts'
+import { cell, LEVELS } from '../src/components/Blueprint/drift.ts'
 
-for (const [art, { cols, rows, frames }] of Object.entries(ARTS)) test(`${art}: the loop closes, moves every step, and leaves room`, () => {
-  const all = Array.from({ length: frames }, (_, t) => frame(t, art).join(''))
-  assert.equal(frame(frames, art).join(''), all[0]); assert.ok(all.every(f => f.length === cols * rows))
-  const step = all.map((f, t) => [...f].filter((c, i) => c !== all[(t + 1) % frames][i]).length / f.length)
-  assert.ok(Math.min(...step) > 0.01 && Math.max(...step) < 0.6, `cells that change per step: ${step.map(n => n.toFixed(2))}`)
-  assert.ok(Math.max(...step) < 3 * Math.min(...step), `no jump where the loop closes: ${step.map(n => n.toFixed(2))}`)
-  const filled = all.join('').replaceAll(' ', '').length / all.join('').length
-  assert.ok(filled > 0.08 && filled < 0.62, `filled ${filled}`)
+const W = 285, H = 100, page = (art, t) => Array.from({ length: W * H }, (_, i) => cell(art, i % W, Math.floor(i / W), t))
+const share = l => l.filter(Boolean).length / l.length, strength = c => (c ? (c - 1) % LEVELS + 1 : 0)
+
+for (const art of ['dunes', 'clouds']) test(`${art}: always room and always something, moves, and fades instead of blinking`, () => {
+  for (const t of [0, 37, 500, 4000, 86_399]) {
+    // Two steps at the highest speed: 0.066 s times 3.
+    const a = page(art, t), b = page(art, t + 0.2)
+    assert.ok(share(a) > 0.12 && share(a) < 0.7, `filled ${share(a)} at ${t}`)
+    assert.ok(a.every(c => Number.isInteger(c) && c >= 0 && c < 256), 'fits what is kept per cell')
+    assert.ok(share(a.map((c, i) => c !== b[i])) > 0.005, `moves at ${t}`)
+    const jumps = share(a.map((c, i) => Math.abs(strength(c) - strength(b[i])) > 2)); assert.ok(jumps < 0.005, `${jumps} jump at ${t}`)
+  }
+})
+
+test('a place on the page always shows the same, whichever pane asks', () => {
+  assert.deepEqual(page('clouds', 12.5), page('clouds', 12.5)); assert.notDeepEqual(page('clouds', 12.5), page('dunes', 12.5))
 })

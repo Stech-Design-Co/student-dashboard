@@ -138,7 +138,7 @@ export function PlannerPage() {
           <DoneSection count={view.done.length} open={ui.doneOpen.planner} onToggle={() => setDoneOpen('planner', !ui.doneOpen.planner)}>
             {view.done.map(t => <li key={t.ref} data-row={t.ref} className="row"><span className="gs" aria-hidden="true" />{tick(t, <><span className="t1">{taskName(t)}</span><span className="t2">{taskInfo(t, now)}</span></>)}</li>)}
           </DoneSection>
-          <Drift art="contour" />
+          <Drift />
         </div>
         <AddTask id="plan-task" label="Add a to-do for today" placeholder="New to-do for today" onAdd={add} />
       </Panel>
@@ -169,7 +169,7 @@ export function PlannerPage() {
             )
           })}
           {!found.length && <p className="pg-none">{q ? `Nothing matches “${q}”.` : view.today.length + view.later.length ? 'Everything is in your plan.' : 'Nothing to plan.'}</p>}
-          <Drift art="waves" />
+          <Drift />
         </div>
       </Panel>
       <p className="sr-only" role="status">{said}</p>

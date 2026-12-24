@@ -69,6 +69,17 @@ const CHECKS = {
     await p.reload({ waitUntil: 'networkidle' }); ok((await p.locator('.bp-me').textContent()).includes('Alex'), 'name kept')
     await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'atrium' }))); await p.reload({ waitUntil: 'networkidle' }); ok(await p.locator('.bp').count() === 1, 'whoever was on Atrium gets Blueprint')
   },
+  async backdrop(p, ok) {
+    await p.click('.bp-nav >> text=Emails'); await p.waitForTimeout(700)
+    const pic = () => p.locator('.drift').evaluateAll(l => l.map(c => c.toDataURL()).join()), set = async (label, v) => { await p.click('.bp-side >> text=Settings'); await p.getByLabel(`${label} of the moving characters percent`).fill(v); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await p.waitForTimeout(500) }
+    ok(await p.locator('.drift').count() === 3 && await p.locator('.drift').evaluateAll(l => l.every(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean))), 'three windows with something in them')
+    const a = await pic(); await p.waitForTimeout(400); ok(await pic() !== a, 'moves')
+    await set('Speed', '0'); const b = await pic(); await p.waitForTimeout(400); ok(await pic() === b, 'speed 0 stands still')
+    await p.click('.bp-side >> text=Settings'); await p.click('.bp-dialog >> text=Clouds'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(await pic() !== b, 'clouds are drawn, also while it stands still')
+    await set('Speed', '300'); await set('Strength', '150')
+    await p.reload({ waitUntil: 'networkidle' }); const s = await p.evaluate(() => JSON.parse(localStorage.getItem('sd.ui.v2')).themes.blueprint); ok(s.art === 'clouds' && s.speed === 300 && s.texture === 150, `remembered: ${JSON.stringify(s)}`)
+    await p.emulateMedia({ reducedMotion: 'reduce' }); await p.waitForTimeout(300); const c = await pic(); await p.waitForTimeout(400); ok(await pic() === c, 'less motion asked for: stands still')
+  },
   async hover(p, ok) {
     for (const s of ['.todo .tr', '.ag', '.assignments .row', '.exams .row', '.em']) {
       await p.locator(s).nth(1).hover(); await p.waitForTimeout(350)
