@@ -1,8 +1,8 @@
-// The app's own icon names, drawn by the theme: Phosphor (MIT) bold in Atrium, Phosphor regular with a few shapes of its own in Liquid, Lucide (ISC) as thin square-ended lines in Blueprint.
+// The app's own icon names, drawn by the theme: Phosphor (MIT) bold in Atrium, in Liquid its own (Liquid/icons.tsx) with Phosphor regular for the small ones, Lucide (ISC) as thin square-ended lines in Blueprint.
 import type { ComponentProps } from 'react'
 import {
-  CalendarBlank, CalendarDots, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, CheckCircle, Database, DotsSixVertical, EnvelopeSimple, Gauge, Gear as PhGear, GearSix,
-  GraduationCap, House, HouseSimple, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, Plus as PhPlus, SidebarSimple, Stack as PhStack, SunHorizon, Target, X as PhX,
+  CalendarBlank, CalendarDots, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Database, DotsSixVertical, EnvelopeSimple, Gauge, Gear as PhGear,
+  GraduationCap, House, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 import {
@@ -10,6 +10,7 @@ import {
   Mail, Minus as LuMinus, PanelLeft, Plus as LuPlus, SlidersHorizontal, SquareCheckBig, TextAlignStart, X as LuX, type LucideIcon,
 } from 'lucide-react'
 import { useUi } from '../data/DataProvider.tsx'
+import { LqDay, LqGear, LqHome, LqMail, LqSidebar, LqTasks } from './Liquid/icons.tsx'
 
 /** The one place that sets icon weight: 'regular' | 'bold' | ... */
 export const ICON_WEIGHT: IconWeight = 'bold'
@@ -35,12 +36,12 @@ export const Close = mk(PhX, LuX, 13)
 export const BarsIcon = mk(ChartBarHorizontal, TextAlignStart, 16)
 export const GaugeIcon = mk(Gauge, LoaderCircle, 16)
 export const RingsIcon = mk(Target, CircleDashed, 16)
-export const Gear = mk(PhGear, SlidersHorizontal, 16, GearSix)
+export const Gear = mk(PhGear, SlidersHorizontal, 16, LqGear)
 /** Used / left toggle: plus = showing used, minus = showing remaining. */
 export const UsedIcon = mk(PhPlus, LuPlus, 16)
 export const LeftIcon = mk(Minus, LuMinus, 16)
 export const CapIcon = mk(GraduationCap, LuCap, 16)
-export const CollapseIcon = mk(SidebarSimple, PanelLeft, 16)
+export const CollapseIcon = mk(SidebarSimple, PanelLeft, 16, LqSidebar)
 export const StackIcon = mk(PhStack, Layers, 16)
 
 /** Calendar page showing today's date. */
@@ -51,10 +52,10 @@ export const CalendarIcon = ({ size = 16, day, ...p }: P & { day: number }) => (
 )
 
 // Page selector icons (top bar and Liquid sidebar). Pass weight="fill" for the selected variant.
-export const HomeIcon = mk(House, LuHouse, 16, HouseSimple)
-export const ChecklistIcon = mk(ListChecks, SquareCheckBig, 16, CheckCircle)
-export const MailIcon = mk(EnvelopeSimple, Mail, 16)
-export const PlannerIcon = mk(ListNumbers, ListOrdered, 16, SunHorizon)
+export const HomeIcon = mk(House, LuHouse, 16, LqHome)
+export const ChecklistIcon = mk(ListChecks, SquareCheckBig, 16, LqTasks)
+export const MailIcon = mk(EnvelopeSimple, Mail, 16, LqMail)
+export const PlannerIcon = mk(ListNumbers, ListOrdered, 16, LqDay)
 
 /** Liquid's settings sections: white shapes on coloured tiles (liquid.css). */
 export const TILES: Record<string, Icon> = { appearance: PaintBrush, calendar: CalendarDots, usage: ChartDonut, data: Database, about: Info }
