@@ -31,6 +31,7 @@ html[data-lift] { cursor: grabbing; user-select: none; }
 html[data-lift] .pn-land { display: block; }
 html[data-lift] main { pointer-events: none; }
 html:is([data-lift="calendar"], :has(.calendar > .landing)) .calsel-layer { visibility: hidden; } /* it floats over the page, and would stay behind */
+.page.home:has(> [data-moved]) .gl { animation: none; } /* panes fade in with the page, not again when one lands */
 .pn-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (max-width: 1100px) {

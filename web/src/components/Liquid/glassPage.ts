@@ -13,8 +13,8 @@ const BEND = { edge: 44, reach: 110, split: 0.08, frost: 3 }
 const SHEET = { edge: 26, reach: 34, split: 0, frost: 18, shadow: 0.14 }
 const PARTS: { at: string; kind: string; tint: number; bend: object; over?: boolean }[] = [
   { at: '.lq-side', kind: 'clear', tint: 0.26, bend: BEND },
-  { at: '.lq-page > .rc, .lq-main > .pg > .pg-side', kind: 'clear', tint: 0.26, bend: BEND },
-  { at: '.lq-page > .cc > .gl, .lq-main > .pg > .pg-main', kind: 'panel', tint: 0.35, bend: SHEET },
+  { at: '.pn-c:not(.calendar, .emails) > .pn-pane, .lq-main > .pg > .pg-side', kind: 'clear', tint: 0.26, bend: BEND },
+  { at: '.pn-c:is(.calendar, .emails) > .pn-pane, .lq-main > .pg > .pg-main', kind: 'panel', tint: 0.35, bend: SHEET },
   { at: '.lq-main .hd-r', kind: 'bar', tint: 0.28, bend: {} },
   { at: '.lq-page .cal-ctl > .seg, .lq-page .cal-nav > .cn', kind: 'bar', tint: 0.1, bend: { shadow: 0.2 }, over: true },
 ]
@@ -69,10 +69,12 @@ export function startGlass(canvas: HTMLCanvasElement, onLost: () => void): Glass
     for (const { at, kind, tint, bend, over: top } of PARTS) for (const el of document.querySelectorAll<HTMLElement>(at)) {
       const b = el.getBoundingClientRect(); if (b.width < 2 || b.height < 2 || getComputedStyle(el).position === 'fixed') continue // the bar on small screens floats over text, so it blurs that itself
       seen.add(el)
+      // In the hand a pane floats over the others' text, so the browser draws it (liquid.css); its glass is back the moment it lands.
+      if (el.closest('.held, .landing')) { moving = true; continue }
       let p = pieces.get(el)
       if (!p) { p = { show: new Spring(calm.matches ? 1 : 0, 170, 0.8), press: new Spring(0, 420, 0.55), swell: new Spring(0, 260, 0.42), width: b.width }; p.show.to = 1; pieces.set(el, p) }
       // Liquid: a side that is moving runs ahead of the layout a little and swings back.
-      if (!calm.matches) p.swell.to = clamp((b.width - p.width) / dt * 0.012, -14, 14)
+      if (!calm.matches && at === '.lq-side') p.swell.to = clamp((b.width - p.width) / dt * 0.012, -14, 14)
       p.width = b.width
       for (const s of [p.show, p.press, p.swell]) { for (let i = 0; i < 4; i++) s.step(dt / 4); if (s.still) { s.v = s.to; s.s = 0 } else moving = true }
       where += ` ${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)} ${b.height.toFixed(1)}`
@@ -90,13 +92,14 @@ export function startGlass(canvas: HTMLCanvasElement, onLost: () => void): Glass
   }
 
   const down = (e: PointerEvent) => {
+    wake()
     const el = (e.target as Element).closest?.(PARTS.map(p => p.at).join()), p = el && pieces.get(el)
     if (!p || calm.matches) return
     held = p; finger.x = e.clientX; finger.y = e.clientY; glow.to = 1
     if (el.matches('.hd-r, .cn, .seg')) p.press.to = 1 // only the small ones swell; behind text it would look like a slip
     wake()
   }
-  const drag = (e: PointerEvent) => { if (held) { finger.x = e.clientX; finger.y = e.clientY; wake() } }
+  const drag = (e: PointerEvent) => { if (root.dataset.lift) wake(); if (held) { finger.x = e.clientX; finger.y = e.clientY; wake() } }
   const up = () => { if (held) { held.press.to = 0; held = null; glow.to = 0; wake() } }
   const lost = (e: Event) => { e.preventDefault(); stop(); onLost() }
 

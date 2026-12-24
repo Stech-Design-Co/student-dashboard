@@ -15,6 +15,7 @@ export function Panes({ layout, sizes, className = '', cell, onLayout }: { layou
   const grid = useRef<HTMLDivElement>(null)
   const boxes = useRef<Partial<Record<CellId, HTMLDivElement>>>({})
   const box = (id: CellId) => (boxes.current[id] ??= Object.assign(document.createElement('div'), { className: 'pn-pane' }))
+  const ids = CELL_IDS.filter(id => layout.some(c => c.cells.some(x => x.id === id)))
   const [said, say] = useState('')
   const after = useRef<(() => void)[]>([])
 
@@ -22,7 +23,7 @@ export function Panes({ layout, sizes, className = '', cell, onLayout }: { layou
   const arrange = (next: Layout, then?: () => void) => {
     if (next === layout) { then?.(); return }
     grid.current!.dataset.moved = '' // Atrium's panes fade in with the page; a pane that lands doesn't
-    for (const id of CELL_IDS) for (const el of box(id).querySelectorAll('*')) if (el.scrollTop || el.scrollLeft) {
+    for (const id of ids) for (const el of box(id).querySelectorAll('*')) if (el.scrollTop || el.scrollLeft) {
       const [top, left] = [el.scrollTop, el.scrollLeft]
       after.current.push(() => el.scrollTo({ top, left, behavior: 'instant' }))
     }
@@ -80,7 +81,7 @@ export function Panes({ layout, sizes, className = '', cell, onLayout }: { layou
         </Fragment>
       ))}
       {/* After the cells, so each box is in the page before its contents measure themselves. */}
-      {CELL_IDS.map(id => createPortal(<>
+      {ids.map(id => createPortal(<>
         {onLayout && <button type="button" className="pn-grab" aria-label={`Move ${NAME[id]}`} aria-description="Arrow keys move this pane, Escape puts it back"
           onPointerDown={e => lift(e, id)} onFocus={() => { if (!moving.current) start.current = layout }} onKeyDown={e => onKey(e, id)} />}
         {cell(id)}

@@ -4,12 +4,12 @@ import type { Mutation, MutationInput, Snapshot } from './types.ts'
 import { applyMutation } from './reduce.ts'
 import { calendarItems, type CalendarItem } from './derive.ts'
 import { readJson, uid, writeJson } from './storage.ts'
-import { ATRIUM_LAYOUT, validLayout, withSplits, type Layout } from '../components/Panes/layout.ts'
+import { ATRIUM_LAYOUT, LIQUID_LAYOUT, validLayout, withSplits, type Layout } from '../components/Panes/layout.ts'
 import { BlueprintBoot } from '../components/Blueprint/BlueprintBoot.tsx'
 import { LoadError } from '../components/LoadError.tsx'
 
 export type UsageStyle = 'bars' | 'gauge' | 'rings'
-/** Saved share (15–85) of the panel above each column's drag handle; null = layout default. */
+/** Where Atrium's and Liquid's drag handles stood (15–85) before their panes could move: read once, into the layout. */
 export type SplitKey = 'leftSplit' | 'centerSplit' | 'rightSplit' | 'trayTopSplit'
 export type CalendarView = 'day' | '5day' | 'week' | 'month'
 export type UsageMode = 'used' | 'left'
@@ -24,7 +24,7 @@ export type LiquidAccentId = 'blue' | 'green' | 'indigo' | 'teal' | 'orange' | '
 /** Claude usage in the collapsed sidebar. */
 export type RailUsage = 'both' | 'rings' | 'bars' | 'nums'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneLevel: Partial<Record<PaneId, number>>; /** Where the panes stand and how big they are; null = the default. */ layout: Layout | null }
-export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage }
+export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage; layout: Layout | null }
 export type BlueprintAccentId = 'orange' | 'blue' | 'crimson' | 'gray'
 export interface BlueprintSettings {
   mode: 'dark' | 'light'
@@ -42,7 +42,7 @@ const FRESH_MS = 5 * 60_000
 const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {}, layout: null }
-const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both' }
+const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', layout: null }
 const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', navOpen: true, layout: null }
 const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',
@@ -75,12 +75,18 @@ function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStart
   }
 }
 
+/** Liquid's old handles: the calendar's, the one under the assignments, and the one between agenda and to-dos. */
+function liquidSplits({ centerSplit, rightSplit, trayTopSplit: t }: Pick<UiPrefs, SplitKey>): Layout | null {
+  const l = t === null ? LIQUID_LAYOUT : LIQUID_LAYOUT.map(c => (c.cells[0].id === 'assignments' ? { ...c, cells: c.cells.map((x, i) => ({ ...x, h: i ? (100 - t) / 2 : t })) } : c))
+  return withSplits(l, [['calendar', 'emails', centerSplit], ['agenda', 'todo', rightSplit]]) ?? (t === null ? null : l)
+}
+
 /** v2 wins if present; otherwise migrate v1 (left untouched); otherwise defaults. doneOpen is never restored. */
 function loadUi(): UiPrefs {
   const v2 = readJson<Partial<UiPrefs> | null>(UI_KEY, null)
   if (v2) {
     const extras = validExtras(v2)
-    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium, paneLevel: v2.themes?.atrium?.paneLevel ?? {}, layout: validLayout(v2.themes?.atrium?.layout) ?? withSplits(ATRIUM_LAYOUT, [['assignments', 'exams', extras.leftSplit], ['calendar', 'emails', extras.centerSplit], ['agenda', 'todo', extras.rightSplit]]) }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid }, blueprint: validBlueprint(v2.themes?.blueprint) },
+    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium, paneLevel: v2.themes?.atrium?.paneLevel ?? {}, layout: validLayout(v2.themes?.atrium?.layout) ?? withSplits(ATRIUM_LAYOUT, [['assignments', 'exams', extras.leftSplit], ['calendar', 'emails', extras.centerSplit], ['agenda', 'todo', extras.rightSplit]]) }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid, layout: validLayout(v2.themes?.liquid?.layout, LIQUID_LAYOUT) ?? liquidSplits(extras) }, blueprint: validBlueprint(v2.themes?.blueprint) },
       hiddenCalendars: Array.isArray(v2.hiddenCalendars) ? v2.hiddenCalendars.filter((x): x is string => typeof x === 'string') : [],
       hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, assignmentsBy: v2.assignmentsBy === 'class' ? 'class' : 'week', ...extras, doneOpen: { ...UI_DEFAULT.doneOpen } }
   }
@@ -128,7 +134,6 @@ interface Ctx {
   setWeekStart: (w: 0 | 1) => void
   setDayHours: (start: number, end: number) => void
   setNowLine: (b: boolean) => void
-  setSplit: (k: SplitKey, n: number | null) => void
   setUsageThresholds: (warn: number, crit: number) => void
 }
 const DataCtx = createContext<Ctx | null>(null)
@@ -217,7 +222,6 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setWeekStart: weekStart => setUi(u => ({ ...u, weekStart })),
     setDayHours: (dayStartHour, dayEndHour) => setUi(u => ({ ...u, dayStartHour, dayEndHour })),
     setNowLine: nowLine => setUi(u => ({ ...u, nowLine })),
-    setSplit: (k, n) => setUi(u => ({ ...u, [k]: n })),
     setUsageThresholds: (usageWarn, usageCrit) => setUi(u => ({ ...u, usageWarn, usageCrit })),
   }), [snapshot, source, dispatch, now, ui, changed]) // eslint-disable-line react-hooks/exhaustive-deps
 

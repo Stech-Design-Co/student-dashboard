@@ -1,5 +1,5 @@
 /* Liquid. Two materials and one fill:
-   - glass, only for what floats: the sidebar, the tray (and a page's side list) and the gear. A canvas behind the page draws it and the
+   - glass, only for what floats: the sidebar, the lists, Settings and the calendar's controls. A canvas behind the page draws it and the
      picture it bends (components/Liquid/glassPage.ts). Pop-ups, and the bar on small screens, float over text, so the browser blurs what is under them.
    - plates, for what you read: calendar, email and the pages lie on the picture as dark, plain sheets.
    - a neutral fill (--glass-2 and up) for whatever you press, on either of them. Never glass on glass, never a box in a box.
@@ -209,7 +209,7 @@ html[data-theme="liquid"] {
   .cm-sep { margin: 0.4rem 0; }
 
   /* ---- Settings: coloured tiles on the left, one inset sheet per group on the right ------------- */
-  .settings { --pop-w: 62rem; --pop-h: 54rem; }
+  .settings { --pop-w: 62rem; --pop-h: 59rem; }
   /* A glass pill that says what it opens. Whole pixels, so the icon and the word stand in its middle on every screen. */
   .hd-r { --s-h: round(4.4rem, 2px); --s-w: round(12.8rem, 2px); width: var(--s-w); height: var(--s-h); padding: 0; border: 0; border-radius: calc(var(--s-h) / 2); }
   .hd-r .settings { --pop-s: var(--s-h); --pop-sw: var(--s-w); width: var(--s-w); height: var(--s-h); --radius-control: calc(var(--s-h) / 2); }
@@ -253,7 +253,7 @@ html[data-theme="liquid"] {
   /* ---- Pages --------------------------------------------------------------------------------- */
   .lq-main > .pg { grid-template-columns: minmax(0, 1fr) 44rem; gap: 1.2rem; }
   .lq-main > .assignments-pg { grid-template-columns: minmax(0, 1fr); }
-  .pg-main, .lq-page > .cc > .gl { padding: 1.6rem 1.8rem; border-radius: var(--radius-panel); }
+  .pg-main { padding: 1.6rem 1.8rem; border-radius: var(--radius-panel); }
   .pg-side { padding: 1.6rem 1.8rem; border-radius: calc(2.4rem * var(--rk)); }
   .pg-tools { margin: 0.8rem 0; }
   .pg-tools > .gi { min-height: 3.6rem; }
@@ -277,26 +277,20 @@ html[data-theme="liquid"] {
 .lq-main > .hd { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 3.8rem; }
 .lq-hello { position: relative; display: flex; align-items: baseline; gap: 1.2rem; padding-left: 1.8rem; }
 .lq-date { color: var(--text-2); font-size: 1.6rem; font-weight: 500; letter-spacing: -0.012em; }
-.lq-page { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 35rem; gap: 1.2rem; }
-.lq-main .lq-page > .cc { grid-column: 1; min-width: 0; }
-.lq-main .lq-page > .cc > .email-panel { padding-bottom: 0.4rem; }
-
-/* The tray: one pane, three groups, a line between them that is also the handle */
-.lq-main .lq-page > .rc { grid-column: 2; position: relative; gap: 0; min-height: 0; border-radius: calc(2.4rem * var(--rk)); }
-.lq-page > .rc .gl { border: 0; padding: 1.4rem 1.8rem; }
-.lq-low { display: flex; flex-direction: column; min-height: 0; }
-/* Defaults until a handle is dragged: assignments 40%, then agenda and to-do share the rest. */
-.lq-page > .rc:not(.split-set) > .panel.assignments { flex: 40 1 0; }
-.lq-page > .rc:not(.split-set) > .lq-low { flex: 60 1 0; }
-/* .lq-low has a --split of its own for agenda/to-do, so it takes its share of the tray from the tray's value. */
-.lq-page > .rc { --tray-split: var(--split); }
-.lq-page > .rc.split-set > .lq-low { flex: calc(100 - var(--tray-split)) 1 0; }
-.lq-page > .rc .splitter { height: 1.2rem; margin: -0.6rem 0; }
-.lq-page > .rc .splitter::before { content: ''; position: absolute; left: 1.8rem; right: 1.8rem; top: 50%; height: 1px; background: var(--line-3); }
-.lq-page .splitter::after { width: 4rem; height: 0.5rem; margin: -0.25rem 0 0 -2rem; border-radius: 0.25rem; background: #8b8e9e; opacity: 1; transition: background 0.15s ease-out, scale 0.2s var(--ease-out); }
-.lq-page .splitter:hover::after, .lq-page .splitter.dragging::after, .lq-page .splitter:focus-visible::after { background: var(--text); opacity: 1; scale: 1.2 1; }
-.lq-page .splitter:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
-.lq-page > .cc > .splitter::after { background: rgba(255, 255, 255, 0.3); }
+.lq-page { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+/* Home's panes (components/Panes): the gap between them is the handle. */
+.lq-panes, .lq-panes .pn-col { gap: 1.2rem; }
+.lq-panes .pn-c { border-radius: var(--radius-panel); }
+.lq-panes .pn-pane > .gl { padding: 1.6rem 1.8rem; border: 0; border-radius: inherit; }
+.lq-panes .splitter { height: 1.2rem; margin: -1.2rem 0; }
+.lq-panes .splitter.sideways { width: 1.2rem; height: auto; margin: 0 -1.2rem; }
+.lq-panes .splitter::after { width: 4rem; height: 0.5rem; margin: -0.25rem 0 0 -2rem; border-radius: 0.25rem; background: rgba(255, 255, 255, 0.3); opacity: 1; transition: background 0.15s ease-out, scale 0.2s var(--ease-out); }
+.lq-panes .splitter.sideways::after { width: 0.5rem; height: 4rem; margin: -2rem 0 0 -0.25rem; }
+.lq-panes .splitter:is(:hover, .dragging, :focus-visible)::after { background: var(--text); opacity: 1; scale: 1.2; }
+.lq-panes .splitter:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lq-panes .pn-pane:is(.held, .landing) { background: var(--pane-overlay); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); box-shadow: var(--lq-rim); }
+.lq-panes .pn-pane.held { border-radius: var(--radius-panel); box-shadow: var(--lq-lift), var(--lq-rim); }
+.lq-panes .pn-land { border-radius: var(--radius-panel); }
 
 /* ---- Sidebar --------------------------------------------------------------------------------- */
 /* Icons stand on one axis, half a rail from the edge, open or folded, so folding only takes the words away.
@@ -359,8 +353,8 @@ html[data-theme="liquid"] .lq-usage .h { margin-bottom: 1.2rem; font-size: 1.4re
 .lq-gl { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: -1; pointer-events: none; }
 /* Without the canvas (no WebGL, less transparency or more contrast asked for) the same parts are plain sheets. On the sidebar and the gear
    the sheet is a layer behind, so the pop-ups inside them can still blur the page. */
-html[data-theme="liquid"]:not([data-glass]) :is(.lq-page > .cc > .gl, .pg-main) { background: var(--plate); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
-html[data-theme="liquid"]:not([data-glass]) :is(.lq-page > .rc, .pg-side, .lq-side::before, .hd-r::before) { background: var(--lq-fill); box-shadow: var(--lq-lift), var(--lq-rim); }
+html[data-theme="liquid"]:not([data-glass]) :is(.pn-c:is(.calendar, .emails) > .pn-pane, .pg-main) { background: var(--plate); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+html[data-theme="liquid"]:not([data-glass]) :is(.pn-c:not(.calendar, .emails) > .pn-pane, .pg-side, .lq-side::before, .hd-r::before) { background: var(--lq-fill); box-shadow: var(--lq-lift), var(--lq-rim); }
 html[data-theme="liquid"] :is(.lq-side, .hd-r)::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 0; border-radius: inherit; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* The greeting stands on the picture itself: a soft shadow under it keeps it readable wherever the folds fall. Behind everything, like the canvas. */
 .lq-hello::before { content: ''; position: absolute; z-index: -1; inset: -0.6rem -2rem; border-radius: calc(2.4rem * var(--rk)); background: var(--lq-base); opacity: 0.6; filter: blur(1.4rem); pointer-events: none; }
@@ -373,11 +367,8 @@ html[data-theme="liquid"] :is(.lq-side, .hd-r)::before { content: ''; position: 
   .lq-main { display: flex; flex-direction: column; }
   .lq-hello { flex-wrap: wrap; column-gap: 1.2rem; padding-left: 0.8rem; }
   .lq-page, html[data-theme="liquid"] .lq-main > .pg { display: flex; flex-direction: column; gap: 1.2rem; }
-  .lq-page .splitter { display: none; }
-  .lq-page > .cc > .cal-panel.gl { flex: none; height: max(56rem, 78dvh); }
-  .lq-page > .cc > .email-panel.gl { flex: none; max-height: none; }
-  .lq-page > .rc.rc > .panel.assignments, .lq-page > .rc.rc > .lq-low, .lq-page > .rc .lq-low > .gl { flex: none; max-height: none; }
-  .lq-page > .rc .gl + .gl, .lq-low { border-top: 1px solid var(--line); }
+  .lq-panes .cal-panel.gl { height: max(56rem, 78dvh); }
+  .lq-panes .gl { max-height: none; }
   .lq-page .wk-view { min-height: 0; }
   .lq-page .dv { flex-wrap: nowrap; .wk.one { flex: 1; } }
 
@@ -401,7 +392,7 @@ html[data-theme="liquid"] :is(.lq-side, .hd-r)::before { content: ''; position: 
     .pop-inner { width: auto; }
     .pop-cols { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
     .pop-nav { flex-direction: row; justify-content: space-between; .nav { padding: 0 0.8rem; } .nav:not(.on) .nav-label { display: none; } }
-    .pg-main, .pg-side, .lq-page > .cc > .gl { padding: 1.4rem; }
+    .pg-main, .pg-side, .lq-panes .pn-pane > .gl { padding: 1.4rem; }
     .cal-ctl { width: 100%; justify-content: space-between; }
     .hl { font-size: 1.1rem; }
     .mini { display: none; }

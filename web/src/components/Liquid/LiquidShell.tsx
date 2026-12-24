@@ -1,15 +1,12 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { useNow, useUi } from '../../data/DataProvider.tsx'
-import { AgendaPanel } from '../Agenda/AgendaPanel.tsx'
-import { CalendarPanel } from '../Calendar/CalendarPanel.tsx'
 import { DataNote } from '../DataNote.tsx'
-import { EmailPanel } from '../Email/EmailPanel.tsx'
 import { Greeting } from '../Greeting.tsx'
-import { AssignmentsPanel } from '../Lists/AssignmentsPanel.tsx'
-import { TodoPanel } from '../Lists/TodoPanel.tsx'
+import { CELLS } from '../Panes/cells.tsx'
+import { LIQUID, LIQUID_LAYOUT } from '../Panes/layout.ts'
+import { Panes } from '../Panes/Panes.tsx'
 import { PageBody } from '../Pages/PageBody.tsx'
 import { SettingsMenu } from '../Settings/SettingsMenu.tsx'
-import { Splitter, splitCol } from '../Splitter.tsx'
 import { LiquidGlass } from './LiquidGlass.tsx'
 import { LiquidSidebar } from './LiquidSidebar.tsx'
 
@@ -29,14 +26,14 @@ function useFold(open: boolean) {
     if (!folded || !by || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const go = (e: Element | null, transform: string) => e?.animate([{ transform, transformOrigin: '100% 50%' }, { transform: 'none', transformOrigin: '100% 50%' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' })
     go(el.querySelector('.lq-hello'), `translateX(${by}px)`)
-    for (const e of el.querySelectorAll<HTMLElement>('.cc, .pg-main')) go(e, `scaleX(${(e.offsetWidth - by) / e.offsetWidth})`)
+    for (const e of el.querySelectorAll<HTMLElement>('.lq-panes, .pg-main')) go(e, `scaleX(${(e.offsetWidth - by) / e.offsetWidth})`)
   }, [open])
   return main
 }
 
-/** Liquid's layout: glass for what floats (sidebar, tray, gear), dark plates for what you read (calendar, email). */
+/** Liquid's layout: glass for what floats (sidebar, lists, Settings), quiet sheets for what you read (calendar, email). */
 export function LiquidShell<T extends string>({ pages, page, shown, leaving, go, home }: { pages: LiquidPage<T>[]; page: T; shown: T; leaving: boolean; go: (p: T) => void; home: T }) {
-  const { ui } = useUi()
+  const { ui, setLiquid } = useUi()
   const now = useNow()
   const narrow = useSyncExternalStore(onNarrow, () => matchMedia(NARROW).matches)
   const open = ui.themes.liquid.sidebarOpen && !narrow
@@ -56,12 +53,7 @@ export function LiquidShell<T extends string>({ pages, page, shown, leaving, go,
         </header>
         {shown === home ? (
           <div className={leaving ? 'page home lq-page leaving' : 'page home lq-page'}>
-            <div {...splitCol('cc', ui.centerSplit)}><CalendarPanel /><Splitter k="centerSplit" label="Resize calendar and email highlights" /><EmailPanel /></div>
-            <aside {...splitCol('rc', ui.trayTopSplit)}>
-              <AssignmentsPanel />
-              <Splitter k="trayTopSplit" label="Resize assignments and agenda" />
-              <div {...splitCol('lq-low', ui.rightSplit)}><AgendaPanel /><Splitter k="rightSplit" label="Resize agenda and to-do" /><TodoPanel /></div>
-            </aside>
+            <Panes className="lq-panes" layout={ui.themes.liquid.layout ?? LIQUID_LAYOUT} sizes={LIQUID} cell={c => CELLS[c]} onLayout={layout => setLiquid({ layout })} />
           </div>
         ) : <PageBody page={shown} className="page" />}
       </div>

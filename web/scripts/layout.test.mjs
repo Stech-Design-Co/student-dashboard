@@ -1,7 +1,7 @@
 // Moving Blueprint's panes about: npm test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ATRIUM_LAYOUT as A, CELL_IDS, DEFAULT_LAYOUT as D, canSplit, move, places, step, validLayout, withSplits } from '../src/components/Panes/layout.ts'
+import { ATRIUM_LAYOUT as A, CELL_IDS, DEFAULT_LAYOUT as D, LIQUID_LAYOUT as L, canSplit, move, places, step, validLayout, withSplits } from '../src/components/Panes/layout.ts'
 
 test('a pane dropped on half of another takes that half', () => {
   const l = move(D, 'usage', 'calendar', 'bottom')
@@ -32,7 +32,7 @@ test('the keyboard can take the calendar to the far left and back', () => {
 })
 test('damaged layouts are refused', () => {
   for (const v of [null, 'x', [], [{ w: 1 }], D.slice(1), [...D, D[0]], [{ ...D[0], w: 0 }, D[1], D[2]], [{ w: 1, cells: [null] }]]) assert.equal(validLayout(v), null)
-  assert.ok(validLayout(D))
+  assert.ok(validLayout(D)); assert.ok(validLayout(L, L)); assert.equal(validLayout(L), null); assert.equal(validLayout(D, L), null) // Liquid has five panes
 })
 
 test("Atrium's old splits carry over, and only theirs", () => {

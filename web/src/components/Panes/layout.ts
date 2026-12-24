@@ -14,6 +14,9 @@ const BLUEPRINT: Sizes = { cols: [2, 1.2, 1.1], cells: { assignments: 2, emails:
 /** Measured from Atrium before its panes could move, so the default looks as it did. */
 export const ATRIUM: Sizes = { cols: [5.6, 1, 1], cells: { assignments: 1.92, calendar: 2.78, usage: 1.1, agenda: 2, todo: 2 } }
 
+/** Liquid keeps exams and usage in its sidebar, so Home has five panes. Sizes as before they could move. */
+export const LIQUID: Sizes = { cols: [4.8, 1, 1], cells: { calendar: 3, assignments: 4, agenda: 3, todo: 3 } }
+
 /** The same places, with the default sizes. */
 export const sized = (l: { cells: { id: CellId }[] }[], { cols, cells }: Sizes = BLUEPRINT): Layout =>
   l.map((c, i) => ({ w: cols[c.cells.some(x => x.id === 'calendar') ? 0 : i ? 2 : 1], cells: c.cells.map(({ id }) => ({ id, h: cells[id] ?? 1 })) }))
@@ -21,14 +24,17 @@ const stand = (ids: CellId[][], sizes?: Sizes) => sized(ids.map(c => ({ cells: c
 export const DEFAULT_LAYOUT = stand([['assignments', 'exams', 'todo'], ['calendar'], ['emails', 'usage', 'agenda']])
 export const ATRIUM_LAYOUT = stand([['assignments', 'exams'], ['calendar', 'emails'], ['usage', 'agenda', 'todo']], ATRIUM)
 
+export const LIQUID_LAYOUT = stand([['calendar', 'emails'], ['assignments', 'agenda', 'todo']], LIQUID)
+
 export const places = (l: Layout): string => l.map(c => c.cells.map(x => x.id).join()).join('|')
 export const spot = (l: Layout, id: CellId): [col: number, row: number] => { const c = l.findIndex(x => x.cells.some(y => y.id === id)); return [c, l[c].cells.findIndex(y => y.id === id)] }
 
-/** What was saved, if it still makes sense: every pane exactly once. */
-export function validLayout(v: unknown): Layout | null {
+/** What was saved, if it still makes sense: every pane of `like` exactly once. */
+export function validLayout(v: unknown, like: Layout = DEFAULT_LAYOUT): Layout | null {
+  const ids = (l: Layout) => l.flatMap(c => c.cells.map(x => x.id)).sort().join()
   const share = (n: unknown) => typeof n === 'number' && n > 0 && n <= 100
   if (!Array.isArray(v) || !v.length || v.length > MAX_COLS || !v.every(c => share(c?.w) && Array.isArray(c.cells) && c.cells.length && c.cells.every((x: { h?: unknown } | null) => share(x?.h)))) return null
-  return (v as Layout).flatMap(c => c.cells.map(x => x.id)).sort().join() === [...CELL_IDS].sort().join() ? (v as Layout) : null
+  return ids(v as Layout) === ids(like) ? (v as Layout) : null
 }
 
 /** Atrium's old handles saved three splits: they carry over the first time its panes load. */

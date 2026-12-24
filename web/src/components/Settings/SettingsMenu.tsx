@@ -7,7 +7,7 @@ import { Gear, TILES } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
 import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
-import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
+import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
 import './settings.css'
 
 export type SectionId = 'appearance' | 'calendar' | 'usage' | 'data' | 'about'
@@ -120,6 +120,7 @@ function LiquidAppearance() {
           ))}
         </div>
       </div>
+      <PaneRows layout={lq.layout ?? LIQUID_LAYOUT} base={LIQUID_LAYOUT} sizes={LIQUID} set={layout => setLiquid({ layout })} />
     </>
   )
 }

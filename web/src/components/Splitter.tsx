@@ -1,9 +1,4 @@
 import { useRef } from 'react'
-import { useUi, type SplitKey } from '../data/DataProvider.tsx'
-
-/** Column props: a saved split adds .split-set and --split (the upper panel's share); otherwise CSS defaults apply. */
-export const splitCol = (cls: string, split: number | null) =>
-  split === null ? { className: cls } : { className: `${cls} split-set`, style: { ['--split' as string]: String(split) } }
 
 interface HandleProps {
   label: string
@@ -57,24 +52,5 @@ export function Handle({ label, sideways, value, show, save, reset }: HandleProp
         save(e.currentTarget, keep(share + d))
       }}
     />
-  )
-}
-
-/** What a panel takes before flex shares out the rest. */
-const rim = (el: Element) => { const c = getComputedStyle(el); return parseFloat(c.paddingTop) + parseFloat(c.paddingBottom) + parseFloat(c.borderTopWidth) + parseFloat(c.borderBottomWidth) }
-
-/** Between two panels in a column, in Atrium and Liquid. --split is the upper panel's share of what the pair's rims leave (CSS turns it
- *  into flex ratios); live drags write it on the column, the pref saves on release. */
-export function Splitter({ k, label }: { k: SplitKey; label: string }) {
-  const { ui, setSplit } = useUi()
-  const show = (el: HTMLElement, pct: number): number => {
-    const [a, b] = [el.previousElementSibling!, el.nextElementSibling!], both = a.getBoundingClientRect().height + b.getBoundingClientRect().height
-    const split = Math.min(85, Math.max(15, Math.round((both * pct / 100 - rim(a)) / (both - rim(a) - rim(b)) * 10_000) / 100))
-    const c = el.parentElement!; c.style.setProperty('--split', String(split)); c.classList.add('split-set')
-    return split
-  }
-  return (
-    <Handle label={label} value={ui[k] === null ? undefined : Math.round(ui[k])} show={show} save={(el, pct) => setSplit(k, show(el, pct))}
-      reset={el => { el.parentElement!.classList.remove('split-set'); setSplit(k, null) }} />
   )
 }
