@@ -3,6 +3,8 @@
 Sid's desktop dashboard: week-first calendar, assignments, exams, to-dos and Claude usage, built from the
 "Dashboard Wireframes" design canvas (source in `design/`).
 
+**Alpha (0.4.0-alpha): not ready for others to use yet.** Licensed under the [AGPL-3.0](LICENSE).
+
 ## Status and running
 
 `.claude/project/state.md` shows the phase we are in. `docs/dev.md` is the step-by-step for a local dev server.
