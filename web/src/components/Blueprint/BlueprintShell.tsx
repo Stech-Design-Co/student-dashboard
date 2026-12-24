@@ -31,16 +31,18 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
       <BlueprintFrame />
       <aside className="bp-side" aria-label="Sidebar">
         <div className="bp-top">
-          <p className="bp-brand">[ Alex ]</p>
+          <div className="bp-hello">
+            <Greeting />
+            <p className="bp-date">{now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</p>
+          </div>
           <button type="button" className="bp-fold" aria-label={fold} title={fold} aria-expanded={open} onClick={() => setBlueprint({ navOpen: !open })}><CollapseIcon size={16} /></button>
         </div>
         <nav className="bp-nav" aria-label="Pages">
           {PAGES.map(p => (
-            <button key={p.id} type="button" className={p.id === page ? 'on' : ''} aria-current={p.id === page ? 'page' : undefined} aria-label={p.name} title={open ? undefined : p.name} onClick={() => go(p.id)}>
+            <button key={p.id} type="button" className={p.id === page ? 'bp-item on' : 'bp-item'} aria-current={p.id === page ? 'page' : undefined} aria-label={p.name} title={open ? undefined : p.name} onClick={() => go(p.id)}>
               <span className="bp-ic">{p.icon}</span><span className="bp-name">{p.name}</span>
             </button>
           ))}
-          <button type="button" aria-haspopup="dialog" aria-expanded={settings} aria-label="Settings" title={open ? undefined : 'Settings'} onClick={() => setSettings(true)}><span className="bp-ic"><Gear size={18} /></span><span className="bp-name">Settings</span></button>
         </nav>
         {/* The note about offline or refused changes needs the full width: collapsed, this says there is one. */}
         {!open && (source.offline || source.refused().length > 0) && (
@@ -48,8 +50,8 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         )}
         <div className="bp-foot">
           <DataNote />
-          <Greeting />
-          <p className="bp-date">{now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</p>
+          <button type="button" className="bp-item" aria-haspopup="dialog" aria-expanded={settings} aria-label="Settings" title={open ? undefined : 'Settings'} onClick={() => setSettings(true)}><span className="bp-ic"><Gear size={18} /></span><span className="bp-name">Settings</span></button>
+          <p className="bp-brand">[ Alex ]</p>
         </div>
       </aside>
       {page === 'home' ? (

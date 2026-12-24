@@ -16,7 +16,7 @@ const base = server.resolvedUrls.local[0]
 
 const SIZES = { monitor: [2560, 1277, 1], laptop: [1707, 903, 1.5], '2560x1440': [2560, 1440, 1], '1920x1080': [1920, 1080, 1], '1440x810': [1440, 810, 1], short: [1366, 650, 1], tablet: [900, 1100, 1], phone: [390, 844, 2] }
 const view = name => p => p.click(`.cal-ctl button[aria-label="${name}"]`)
-const settings = section => async p => { await p.click('.bp-nav >> text=Settings'); await p.click(`.pop-nav >> text=${section}`) }
+const settings = section => async p => { await p.click('.bp-side >> text=Settings'); await p.click(`.pop-nav >> text=${section}`) }
 const event = (p, opts) => p.locator('.wev.evt:visible').first().click({ force: true, ...opts })
 const STATES = {
   home: null, '5day': view('5 days'), day: view('Day'), month: view('Month'),
@@ -107,7 +107,7 @@ async function behaviour() {
     const bp = await root()
     ok(bp.data.theme === 'blueprint' && bp.data.mode === 'dark' && !/--(accent|pane|gi|lq|g|edge)/.test(bp.style), `Blueprint keeps another theme's values: ${JSON.stringify(bp)}`)
     ok(await p.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(10, 10, 10)', 'dark ground')
-    await p.click('.bp-nav >> text=Settings')
+    await p.click('.bp-side >> text=Settings')
     await p.click('.bp-dialog .seg >> text=Light')
     ok((await root()).data.mode === 'light', 'light mode')
     await p.click('.pop-nav >> text=Claude usage')
@@ -126,7 +126,7 @@ async function behaviour() {
     ok(await el.getAttribute('title') === title && !await p.locator('.bp-tip').count(), 'tooltip goes and the title comes back')
     await p.reload({ waitUntil: 'networkidle' })
     ok((await root()).data.mode === 'light', 'mode is remembered')
-    await p.click('.bp-nav >> text=Settings'); await pick('Atrium')
+    await p.click('.bp-side >> text=Settings'); await pick('Atrium')
     const after = await root()
     ok(JSON.stringify(after) === JSON.stringify(before), `Atrium differs after a visit to Blueprint: ${JSON.stringify([before, after])}`)
     await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })))
@@ -142,7 +142,7 @@ async function behaviour() {
     // Delete with Settings open must not reach the event selected behind it.
     const ev = p.locator('.wev.evt:visible').first(), count = () => p.locator('.wev.evt').count(), had = await count()
     await ev.focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Escape')
-    await p.locator('.bp-nav button[aria-label="Settings"]').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
+    await p.locator('.bp-side button[aria-label="Settings"]').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
     ok(await count() === had, 'Delete in Settings leaves events alone')
     await pick('Liquid')
     const back = await root(); ok(JSON.stringify(back) === JSON.stringify(liquid), `Liquid differs after a visit to Blueprint: ${JSON.stringify([liquid, back])}`)
@@ -211,7 +211,7 @@ async function panes(only) {
     const mails = p.getByRole('separator', { name: 'Resize email highlights and Claude usage' }), mb = await mails.boundingBox()
     await p.mouse.dblclick(mb.x + 20, mb.y + 4); await p.waitForTimeout(150); now = await sizes()
     ok(['emails', 'usage', 'agenda'].every(c => Math.abs(now[c][1] - first[c][1]) <= 2) && Math.abs(now.exams[1] - first.exams[1]) > 10, 'double-click resets that column only')
-    await p.click('.bp-nav >> text=Settings'); await p.getByRole('button', { name: 'Reset', exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+    await p.click('.bp-side >> text=Settings'); await p.getByRole('button', { name: 'Reset', exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300)
     ok(near(await sizes(), first), 'Reset in Settings puts everything back')
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300)
     ok(!await p.locator('.splitter:visible').count() && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no lines to drag on a phone, nothing sideways')
@@ -220,7 +220,7 @@ async function panes(only) {
     const cal = (await sizes()).calendar[0]; await p.getByRole('button', { name: 'Collapse sidebar' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(300)
     ok((await sizes()).calendar[0] > cal + 30 && await p.evaluate(() => document.activeElement.ariaLabel) === 'Expand sidebar', 'nav folds, calendar grows, focus stays'); await fits('nav folded'); await p.screenshot({ path: path.join(out, 'nav-folded.png') })
     await p.reload({ waitUntil: 'networkidle' }); await p.getByRole('button', { name: 'Planner', exact: true }).click(); ok(await p.locator('.planner-pg').count() === 1, 'still folded after a reload, and its icons work'); await p.screenshot({ path: path.join(out, 'nav-folded-planner.png') })
-    await p.setViewportSize({ width: 390, height: 844 }); ok(await p.locator('.bp-nav .bp-name:visible').count() === 5 && !await p.locator('.bp-fold:visible').count(), 'a phone keeps the names')
+    await p.setViewportSize({ width: 390, height: 844 }); ok(await p.locator('.bp-side .bp-name:visible').count() === 5 && !await p.locator('.bp-fold:visible').count(), 'a phone keeps the names')
     await p.setViewportSize({ width: 900, height: 1100 }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(out, 'nav-folded-tablet.png') }); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'tablet fits')
     await p.setViewportSize({ width: 1707, height: 903 }); await p.getByRole('button', { name: 'Expand sidebar' }).click(); await p.getByRole('button', { name: 'Home', exact: true }).click(); ok(Math.abs((await sizes()).calendar[0] - cal) <= 2, 'and opens again')
     // After Next and Previous the calendar must measure the columns that are there now.
@@ -246,7 +246,7 @@ async function accents() {
     await p.addInitScript(() => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })) })
     await p.goto(base, { waitUntil: 'networkidle' })
     for (const mode of ['Dark', 'Light']) for (const name of ['Orange', 'Blue', 'Deep crimson', 'Black or gray']) {
-      await p.click('.bp-nav >> text=Settings'); await p.click(`.bp-dialog .seg >> text=${mode}`); await p.getByRole('button', { name, exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
+      await p.click('.bp-side >> text=Settings'); await p.click(`.bp-dialog .seg >> text=${mode}`); await p.getByRole('button', { name, exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
       const r = await p.evaluate(() => {
         const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim(), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
         const lum = c => c.map(x => x / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0)
@@ -298,7 +298,7 @@ async function lift() {
     ok(await p.evaluate(() => { const s = document.querySelector('.calsel').getBoundingClientRect(), l = document.querySelector('.calsel-layer').getBoundingClientRect(); return Math.abs(s.top - l.top) + Math.abs(s.right - l.right) < 2 }), 'the calendars button came along')
     await p.screenshot({ path: path.join(out, 'lift-moved.png') })
     await p.reload({ waitUntil: 'networkidle' }); ok((await where()).startsWith('calendar,assignments'), 'remembered')
-    await p.click('.bp-nav >> text=Settings'); await p.getByRole('button', { name: 'Reset pane places' }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await where() === FIRST, 'reset in Settings')
+    await p.click('.bp-side >> text=Settings'); await p.getByRole('button', { name: 'Reset pane places' }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await where() === FIRST, 'reset in Settings')
     // Keyboard: the focus stays on the grip, Escape puts it back.
     await grip('exams').focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowDown'); ok(await where() === 'assignments,todo|calendar,exams|emails,usage,agenda', `arrows: ${await where()}`)
     ok(await p.evaluate(() => document.activeElement.ariaLabel) === 'Move exams' && /column 2 of 3, 2 of 2/.test(await p.locator('.pn-said').textContent()), 'focus stays, and it is said'); await p.screenshot({ path: path.join(out, 'lift-keyboard.png') })

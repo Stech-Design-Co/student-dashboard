@@ -108,22 +108,21 @@ html[data-theme="blueprint"] {
 
   /* ---- Nav ------------------------------------------------------------------------------ */
   .bp-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 1.8rem 1.2rem; overflow-y: auto; }
-  .bp-brand { font-family: var(--mono); font-size: 1.3rem; letter-spacing: 0.04em; text-transform: uppercase; }
-  .bp-top { display: flex; align-items: center; justify-content: space-between; margin: -0.6rem 0 0.8rem; }
+  .bp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.4rem; margin: 0 0 1.8rem; padding-left: 0.8rem; }
   .bp-fold, .bp-alert { flex: none; width: 2.8rem; height: 2.8rem; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; transition: color 0.15s, background 0.15s; }
   .bp-fold:hover { color: var(--text); background: var(--glass-2); }
   :is(.bp-fold, .bp-alert):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .bp-alert { margin: auto auto 0; font-family: var(--mono); font-size: 1.4rem; font-weight: 600; color: var(--text); box-shadow: inset 0 0 0 1px var(--text-dim); }
   .bp-ic { display: flex; }
-  .bp-brand { margin: 0; padding: 0 0.8rem; font-weight: 600; color: var(--accent-text); }
+  .bp-brand { margin: 0; padding: 0.8rem 0.9rem 0; font: 600 1.3rem/1.4 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-text); }
   .bp-nav { display: flex; flex-direction: column; gap: 0.2rem; }
-  .bp-nav button { display: flex; align-items: center; gap: 1rem; min-height: 3.6rem; padding: 0 0.9rem; border: 0; border-radius: 1rem; background: transparent; color: var(--text-2); font-size: 1.4rem; font-weight: 450; text-align: left; white-space: nowrap; cursor: pointer; transition: color 0.15s, background 0.15s; }
-  .bp-nav button:hover { color: var(--text); background: var(--glass-2); }
-  .bp-nav button.on { color: var(--accent-text); font-weight: 500; background: color-mix(in srgb, var(--accent) 9%, transparent); }
-  .bp-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .bp-foot { margin-top: auto; padding: 1.6rem 0.8rem 0; }
-  .bp-foot .greeting { font-size: 1.6rem; font-weight: 500; letter-spacing: -0.01em; }
-  .bp-date { margin: 0.4rem 0 0; font-size: 1.25rem; color: var(--text-2); }
+  .bp-item { width: 100%; display: flex; align-items: center; gap: 1rem; min-height: 3.6rem; padding: 0 0.9rem; border: 0; border-radius: 1rem; background: transparent; color: var(--text-2); font-size: 1.4rem; font-weight: 450; text-align: left; white-space: nowrap; cursor: pointer; transition: color 0.15s, background 0.15s; }
+  .bp-item:hover { color: var(--text); background: var(--glass-2); }
+  .bp-item.on { color: var(--accent-text); font-weight: 500; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .bp-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .bp-foot { margin-top: auto; padding: 1.2rem 0 0; }
+  .bp-hello .greeting { line-height: 1.3; font-size: 1.6rem; font-weight: 500; letter-spacing: -0.01em; }
+  .bp-date { margin: 0.2rem 0 0; font-size: 1.25rem; color: var(--text-2); }
 
   /* ---- Type ----------------------------------------------------------------------------- */
   .h, .cp-kind, .dow, .mini-dow, .tl, .uz-l { font-family: var(--mono); font-size: 1.15rem; font-weight: 400; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-dim); }
@@ -140,8 +139,8 @@ html[data-theme="blueprint"] {
   .gb:not(.accent), .seg, .cal-nav, .tgl, .act:not(.none, .on, [data-act="out"]) { background-color: var(--glass-2); }
   .act { min-height: 3rem; font-weight: 450; }
   .gb:hover, .tgl:hover { background-color: var(--glass-4); }
-  .gb, .cn, .act, .bp-nav button { transition: color 0.2s, background-color 0.2s, scale 0.1s; }
-  :is(.gb, .cn, .act, .bp-nav button):active { scale: 0.98; }
+  .gb, .cn, .act, .bp-item { transition: color 0.2s, background-color 0.2s, scale 0.1s; }
+  :is(.gb, .cn, .act, .bp-item):active { scale: 0.98; }
   /* Lit from inside, the one button that glows. */
   .gb.accent { background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 -0.6rem 1.2rem color-mix(in srgb, var(--accent) 88%, black), 0 0.5px 0.5px color-mix(in srgb, var(--accent) 20%, transparent), 0 1px 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 0.2rem 0.6rem color-mix(in srgb, var(--accent) 20%, transparent); }
   .gb.accent:hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
@@ -301,9 +300,9 @@ html[data-theme="blueprint"] {
   @media (min-width: 721px) {
     .bp.shut { --side: 5.6rem; }
     .shut .bp-side { padding-inline: 0.8rem; }
-    .shut :is(.bp-brand, .bp-name, .bp-foot) { display: none; }
-    .shut .bp-top { justify-content: center; }
-    .shut .bp-nav button { padding: 0; justify-content: center; }
+    .shut :is(.bp-brand, .bp-name, .bp-hello, .bp-foot > :not(.bp-item)) { display: none; }
+    .shut .bp-top { justify-content: center; margin-bottom: 0.8rem; padding: 0; }
+    .shut .bp-item { padding: 0; justify-content: center; }
   }
 
   /* ---- Tablet and phone: one column, page scrolls ------------------------------------------ */
@@ -328,12 +327,14 @@ html[data-theme="blueprint"] {
     .bp-x.x-tm, .bp-x.x-bm { display: none; }
     .bp-side { position: static; height: auto; padding: 1.4rem 1rem 1rem; border-bottom: 1px solid var(--line); }
     .bp-top { margin: 0 0 0.6rem; }
+    .bp-hello { display: flex; align-items: baseline; gap: 1rem; }
     .bp-fold, .bp-alert { display: none; }
     .bp-nav::after { display: none; }
     .bp-nav { flex-flow: row wrap; gap: 0; margin: 0 -0.4rem; }
-    .bp-nav button { min-height: 4.4rem; padding: 0 0.8rem; font-size: 1.3rem; }
+    .bp-item { width: auto; min-height: 4.4rem; padding: 0 0.8rem; font-size: 1.3rem; }
     .bp-ic { display: none; }
-    .bp-foot { padding-top: 1rem; }
+    .bp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-inline: -0.4rem; padding: 0; > .data-note { flex: 1 0 100%; } }
+    .bp-brand { padding-top: 0; }
     :is(.pn-c, .pn-pane) > .gl { padding: 1.6rem 1.4rem 1.2rem; }
     /* Seven days don't fit a phone: the grid keeps a readable width and scrolls sideways. */
     .cal-body { overflow-x: auto; }
