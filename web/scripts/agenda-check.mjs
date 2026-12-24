@@ -61,7 +61,7 @@ const CHECKS = {
     const m = await p.locator('#bp-calendars').boundingBox(), now = await b.boundingBox()
     ok(now.x === at.x && now.width === at.width && m.y >= at.y + at.height && m.x >= 0 && Math.abs(m.x + m.width - at.x - at.width) < 2, `drops down under the button: ${JSON.stringify([at, m])}`)
     const evts = () => p.locator('.wev.evt').count(), n = await evts(); await p.locator('#bp-calendars .cm-row').first().click(); await p.waitForTimeout(400); ok(await evts() < n, 'hides a calendar')
-    await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(!await p.locator('#bp-calendars').isVisible(), 'Esc closes it')
+    await p.keyboard.press('Escape'); await p.locator('#bp-calendars').waitFor({ state: 'hidden', timeout: 2000 }).catch(() => ok(false, 'Esc closes it'))
     await p.click('.bp-me'); await p.waitForTimeout(400); await p.fill('.bp-profile .gi', 'Alex'); await p.keyboard.press('Enter'); ok((await p.locator('.bp-me').textContent()).includes('Alex'), 'name changed')
     await p.click('.bp-profile >> text=Light'); ok(await p.evaluate(() => document.documentElement.dataset.mode === 'light'), 'light')
     await p.click('.bp-profile >> text=All settings'); await p.waitForTimeout(400); ok(await p.locator('.bp-dialog').isVisible() && !await p.locator('.bp-profile').isVisible(), 'opens settings, closes itself')

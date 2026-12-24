@@ -102,3 +102,12 @@ The console was signed out, so nothing was read live; everything here is measure
   edges of drifting shapes; ten steps a second, a 2 s loop. Ours is drawn from its own waves and has no code or artwork of theirs.
 - **Hover:** one highlight slides between items in about 200 ms, eased out, and fades in 100 to 130 ms.
 - **Pop-ups:** a strong soft blur, almost no tint, a thin light edge, about 20px corners. This replaces the opaque pop-ups noted above.
+
+## Fifth pass, 2026-12-24: signed in, element by element
+
+Taken over in our own way: colours in display-P3; filters in one ruled strip; a current-page tile that slides; quiet row buttons;
+bigger page titles; a red glow inside the add button instead of a black one; taller menu rows; a short menu opening; fainter
+scrollbars; a floor under the smallest text; blank strips between columns (ours sets apart the calendar's views and dates).
+
+Kept, because ours is as good or better: bracket selectors, due tags, ruler meters, the calendar, readable label contrast,
+near-black ink on orange, frosted pop-ups, denser lists. Left out: names that fade instead of ending in "…".
