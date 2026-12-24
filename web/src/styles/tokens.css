@@ -24,6 +24,7 @@
   --gray: rgba(255, 255, 255, 0.14); --gray-ink: #dfe2f5;
   --blue: #6ab3f5;
   --fs-xs: 1.2rem; --fs-sm: 1.3rem;
+  --rk: 1; /* how much larger a radius has to be to look the same: a squircle is tighter than an arc */
   --radius-panel: 1.5rem;
   --radius-control: 0.75rem;
   --radius-cell: 0.45rem;

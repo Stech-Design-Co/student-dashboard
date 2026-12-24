@@ -15,11 +15,13 @@ import { useUi } from '../data/DataProvider.tsx'
 export const ICON_WEIGHT: IconWeight = 'bold'
 
 type P = Omit<ComponentProps<Icon>, 'size'> & { size?: number }
+/** Phosphor draws a few shapes off the middle of their box: how far to move them, in % of the size, so a button's icon stands in its centre. */
+const NUDGE = new Map<Icon, string>([[CaretLeft, '3.1% 0'], [CaretRight, '-3.1% 0'], [ChartBarHorizontal, '-3.1% 0'], [Gauge, '0 4.7%'], [House, '0 1.6%'], [ListNumbers, '0 1.6%']])
 /** size is tenths of a rem (19 = 1.9rem), so icons scale with the text. */
 const mk = (Ph: Icon, Lu: LucideIcon, dflt: number, Lq = Ph) => function ThemeIcon({ size = dflt, weight, ...p }: P) {
   const { theme } = useUi().ui, Shape = theme === 'liquid' ? Lq : Ph
   // Liquid's icons weigh what the text beside them weighs: small arrows and ticks stay bold, the rest is regular.
-  if (theme !== 'blueprint') return <Shape size={`${size / 10}rem`} weight={weight ?? (theme === 'liquid' && size > 16 ? 'regular' : ICON_WEIGHT)} aria-hidden {...p} />
+  if (theme !== 'blueprint') return <Shape size={`${size / 10}rem`} weight={weight ?? (theme === 'liquid' && size > 16 ? 'regular' : ICON_WEIGHT)} aria-hidden {...p} style={{ translate: NUDGE.get(Shape), ...p.style }} />
   return <Lu size={`${size / 9}rem`} strokeWidth={1.6} strokeLinecap="square" strokeLinejoin="miter" aria-hidden className={p.className} style={p.style} />
 }
 

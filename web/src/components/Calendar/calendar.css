@@ -14,9 +14,9 @@
 
 /* Undo toast: bottom-left, above everything. */
 .cal-toast-live { position: fixed; left: 2rem; bottom: 2rem; z-index: 60; }
-.cal-toast { display: flex; align-items: center; gap: 1.6rem; max-width: 40rem; padding: 0.8rem 0.8rem 0.8rem 1.8rem; font-size: 1.4rem; color: var(--text); border-radius: 1.9rem; }
+.cal-toast { display: flex; align-items: center; gap: 1.6rem; max-width: 40rem; padding: 0.8rem 0.8rem 0.8rem 1.8rem; font-size: 1.4rem; color: var(--text); border-radius: calc(1.9rem * var(--rk)); }
 .cal-toast-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cal-toast button { flex: none;  min-height: 3rem; padding: 0 1.4rem; border: 0; border-radius: 1.5rem; background: var(--glass-3); color: var(--text); font-size: 1.3rem; font-weight: 600; cursor: pointer; }
+.cal-toast button { flex: none;  min-height: 3rem; padding: 0 1.4rem; border: 0; border-radius: calc(1.5rem * var(--rk)); background: var(--glass-3); color: var(--text); font-size: 1.3rem; font-weight: 600; cursor: pointer; }
 .cal-toast button:hover { background: var(--glass-4); }
 .cal-toast button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cal-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -34,7 +34,7 @@
 /* ---- Time grid (D / 5D / W) -------------------------------------------------------- */
 .wk { --chip-h: 2.2rem; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .wk-top { display: grid; flex: none; }
-.wh { text-align: center; padding: 0.5rem 0; margin: 0 0.3rem 0.6rem; border-radius: 0.45rem; }
+.wh { text-align: center; padding: 0.5rem 0; margin: 0 0.3rem 0.6rem; border-radius: calc(0.45rem * var(--rk)); }
 .wh .dow { padding: 0; }
 .wd { font-variant-numeric: tabular-nums; font-size: 1.8rem; font-weight: 300; line-height: 1.3; }
 .wh.today { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -46,10 +46,10 @@
 .ad-cell.today { background-color: rgba(255, 255, 255, 0.05); }
 .cal-panel .ev.ad {
   position: relative; z-index: 1; width: auto; margin: 0 0.3rem; height: var(--chip-h); line-height: calc(var(--chip-h) - 2px);
-  padding: 0 0.7rem; border-radius: 0.3rem; font-size: var(--fs-sm, 1.3rem); font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  padding: 0 0.7rem; border-radius: calc(0.3rem * var(--rk)); font-size: var(--fs-sm, 1.3rem); font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .ad-t { overflow: hidden; text-overflow: ellipsis; }
-.ad-more { position: relative; z-index: 1; font: inherit; font-size: var(--fs-xs, 1.2rem); color: var(--text-dim); background: none; border: 0; padding: 0 0.7rem; text-align: left; cursor: pointer; border-radius: 0.225rem; }
+.ad-more { position: relative; z-index: 1; font: inherit; font-size: var(--fs-xs, 1.2rem); color: var(--text-dim); background: none; border: 0; padding: 0 0.7rem; text-align: left; cursor: pointer; border-radius: calc(0.225rem * var(--rk)); }
 .ad-more:hover { color: var(--text); text-decoration: underline; }
 .ad-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -73,7 +73,7 @@
 .wev-li { position: absolute; container-type: size; }
 .wev-li:has(.wev[data-sel]) { z-index: 2 } /* container-type makes each li a stacking context, so raise the li, not the block */
 .wev {
-  height: calc(100% - 0.2rem); margin-top: 0.1rem; border-radius: 0.3rem;
+  height: calc(100% - 0.2rem); margin-top: 0.1rem; border-radius: calc(0.3rem * var(--rk));
   padding: 0.2rem 0.4rem 0.2rem 0.5rem; overflow: hidden; line-height: 1.2;
 }
 /* Thresholds are tied to --fs-sm (1.3rem) + --fs-xs (1.2rem) at line-height 1.2 (about 3.6rem for two lines, 1.8rem for one); container conditions can't use var(), so retune if those tokens change. Two lines need about 3.6rem; a shorter block goes to one line, a much shorter one drops the time. Decided by the block's real height. */
@@ -92,7 +92,7 @@
 
 /* Current time: an accent line across today's column, a dot on its left edge. */
 .now { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--accent); z-index: 3; pointer-events: none; }
-.now::before { content: ''; position: absolute; left: -0.5rem; top: 50%; width: 1rem; height: 1rem; margin-top: -0.5rem; border-radius: 50%; background: var(--accent); }
+.now::before { content: ''; position: absolute; left: -0.5rem; top: 50%; width: 1rem; height: 1rem; margin-top: -0.5rem; border-radius: 50%; corner-shape: round; background: var(--accent); }
 
 /* Day view: the column is capped; the mini month uses the width beside it, top-aligned with the grid. */
 .dv { flex: 1; min-height: 0; display: flex; gap: 2.4rem; }
@@ -104,17 +104,17 @@
 .mini-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; height: 3.2rem; margin-bottom: 0.6rem; }
 .mini-title { margin: 0; font-size: 1.5rem; font-weight: 500; padding-left: 0.4rem; }
 .mini-nav { display: flex; gap: 0.4rem; }
-.mini .gb.ic { min-width: 3rem; min-height: 3rem; width: 3rem; height: 3rem; border-radius: 0.6rem; }
+.mini .gb.ic { min-width: 3rem; min-height: 3rem; width: 3rem; height: 3rem; border-radius: calc(0.6rem * var(--rk)); }
 .mini-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 0.2rem; }
 .mini-dow { text-align: center; font-size: 1.1rem; font-weight: 500; color: var(--text-2); height: 2.4rem; line-height: 2.4rem; }
 .mini-d { position: relative; height: 3.4rem; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm, 1.3rem); font-variant-numeric: tabular-nums; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
-.mini-n { width: 2.6rem; height: 2.6rem; line-height: 2.6rem; border-radius: 50%; transition: background 0.15s; }
+.mini-n { width: 2.6rem; height: 2.6rem; line-height: 2.6rem; border-radius: 50%; corner-shape: round; transition: background 0.15s; }
 .mini-d:hover .mini-n { background: var(--glass-3); }
 .mini-d.out { color: var(--text-dim); opacity: 0.55; }
 .mini-d.today .mini-n { color: var(--accent); font-weight: 600; }
 .mini-d.sel .mini-n { background: var(--glass-4); box-shadow: inset 0 0 0 1px var(--line-3); font-weight: 600; }
 .mini-d.sel.today .mini-n { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
-.mini-dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; margin-top: 0.2rem; }
+.mini-dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; corner-shape: round; margin-top: 0.2rem; }
 .mini-dot.on { background: var(--text-2); }
 .mini-d:focus-visible { outline: none; }
 .mini-d:focus-visible .mini-n { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -122,20 +122,20 @@
 /* ---- Month grid -------------------------------------------------------------------- */
 .dow { font-size: 1.1rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #aab0d0; padding: 0.2rem 0.8rem; }
 .mo-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; flex: 1; min-height: 0; outline: none; }
-.day { background: rgba(255, 255, 255, 0.05); border-radius: 0.45rem; padding: 0.7rem; box-sizing: border-box; min-width: 0; min-height: 0; overflow: hidden; }
+.day { background: rgba(255, 255, 255, 0.05); border-radius: calc(0.45rem * var(--rk)); padding: 0.7rem; box-sizing: border-box; min-width: 0; min-height: 0; overflow: hidden; }
 .day.today { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .dn { font-size: 1.2rem; font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; align-items: baseline; gap: 0.4rem; }
 .day.today .dn { font-weight: 600; color: var(--accent); }
 .tl { font-size: 1rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
-.day .ev { font-size: var(--fs-sm, 1.3rem); font-weight: 500; line-height: 1.3; padding: 0.2rem 0.7rem; border-radius: 0.3rem; margin-top: 0.4rem; overflow: hidden; overflow-wrap: anywhere; }
-.mo-more { display: block; font: inherit; font-size: var(--fs-xs, 1.2rem); color: #8d93b5; margin: 0.4rem 0 0; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; border-radius: 0.225rem; }
+.day .ev { font-size: var(--fs-sm, 1.3rem); font-weight: 500; line-height: 1.3; padding: 0.2rem 0.7rem; border-radius: calc(0.3rem * var(--rk)); margin-top: 0.4rem; overflow: hidden; overflow-wrap: anywhere; }
+.mo-more { display: block; font: inherit; font-size: var(--fs-xs, 1.2rem); color: #8d93b5; margin: 0.4rem 0 0; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; border-radius: calc(0.225rem * var(--rk)); }
 .mo-more:hover { color: var(--text); text-decoration: underline; }
 .mo-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .ev.done, .wev.done { text-decoration: line-through; filter: saturate(0.4); }
 
 /* ---- Floating glass: event popover and context menu (portaled to body) --------------- */
-.cal-float { position: fixed; left: 0; top: 0; z-index: 50; border-radius: 1.05rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); outline: none; }
+.cal-float { position: fixed; left: 0; top: 0; z-index: 50; border-radius: calc(1.05rem * var(--rk)); box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); outline: none; }
 /* A darker veil than the panels so text reads over the blurred grid. */
 html:root .cal-float.gl { background: linear-gradient(rgba(6, 8, 14, 0.5), rgba(6, 8, 14, 0.5)), var(--pane); }
 .cp { width: 30rem; padding: 1.4rem 1.6rem 1.4rem; }
@@ -143,7 +143,7 @@ html:root .cal-float.gl { background: linear-gradient(rgba(6, 8, 14, 0.5), rgba(
 .cp-title {
   display: block; width: calc(100% + 1.2rem); margin: -0.4rem -0.6rem 0; padding: 0.3rem 0.6rem; box-sizing: border-box;
   font: inherit; font-size: 1.7rem; font-weight: 500; line-height: 1.3; color: var(--text);
-  background: transparent; border: 1px solid transparent; border-radius: 0.525rem; transition: background 0.15s, border-color 0.15s;
+  background: transparent; border: 1px solid transparent; border-radius: calc(0.525rem * var(--rk)); transition: background 0.15s, border-color 0.15s;
 }
 input.cp-title:hover { background: var(--glass-2); border-color: var(--line); }
 input.cp-title:focus { outline: none; background: var(--glass-2); border-color: var(--accent); }
@@ -165,25 +165,25 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cp-terr:empty { display: none; }
 .cp-time .cp-actions { margin-top: 0; }
 .cp:has(.cp-time) { width: 34rem; max-width: calc(100vw - 2.4rem); }
-.cp-status { display: inline-block; margin: 1rem 0 0; padding: 0.2rem 0.8rem; border-radius: 0.45rem; font-size: var(--fs-xs, 1.2rem); font-weight: 600; }
+.cp-status { display: inline-block; margin: 1rem 0 0; padding: 0.2rem 0.8rem; border-radius: calc(0.45rem * var(--rk)); font-size: var(--fs-xs, 1.2rem); font-weight: 600; }
 .cp-cal { margin-top: 1rem; }
-.cdot { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--line-3); }
+.cdot { flex: none; width: 1rem; height: 1rem; border-radius: 50%; corner-shape: round; background: var(--line-3); }
 .cp-calbtn, .cp-calopt {
   display: flex; align-items: center; gap: 0.7rem; font: inherit; font-size: var(--fs-sm, 1.3rem); color: var(--text);
-  background: transparent; border: 1px solid transparent; border-radius: 0.525rem; cursor: pointer; transition: background 0.15s;
+  background: transparent; border: 1px solid transparent; border-radius: calc(0.525rem * var(--rk)); cursor: pointer; transition: background 0.15s;
 }
 .cp-calbtn { margin-left: -0.7rem; padding: 0.5rem 0.7rem; }
 .cp-calbtn svg { color: var(--text-2); }
 .cp-calbtn:hover, .cp-calopt:hover { background: var(--glass-3); }
 .cp-calbtn:focus-visible, .cp-calopt:focus-visible, .cp-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.cp-callist { margin: 0.4rem 0 0; padding: 0.3rem; border: 1px solid var(--line); border-radius: 0.675rem; background: rgba(0, 0, 0, 0.18); }
+.cp-callist { margin: 0.4rem 0 0; padding: 0.3rem; border: 1px solid var(--line); border-radius: calc(0.675rem * var(--rk)); background: rgba(0, 0, 0, 0.18); }
 .cp-calopt { width: 100%; padding: 0.5rem 0.7rem; }
 .cp-calopt svg { margin-left: auto; color: var(--accent); }
 .cp-calname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-notes {
   display: block; width: 100%; margin-top: 1rem; padding: 0.7rem 0.9rem; box-sizing: border-box; resize: vertical; min-height: 6.4rem;
   font: inherit; font-size: var(--fs-sm, 1.3rem); line-height: 1.4; color: var(--text);
-  background: var(--glass-2); border: 1px solid var(--line-3); border-radius: 0.6rem;
+  background: var(--glass-2); border: 1px solid var(--line-3); border-radius: calc(0.6rem * var(--rk));
 }
 .cp-notes::placeholder { color: var(--text-dim); }
 .cp-notes:focus { outline: none; border-color: var(--accent); }
@@ -191,8 +191,8 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cp-btn { min-height: 3.2rem; padding: 0 1.2rem; font-size: 1.25rem; }
 .cp-btn.danger, .cm-item.danger { color: var(--red); }
 
-.cmenu { width: 16rem; padding: 0.5rem; border-radius: 0.9rem; }
-.cm-item { display: block; width: 100%; padding: 0.7rem 1rem; font: inherit; font-size: var(--fs-sm, 1.3rem); color: var(--text); text-align: left; background: transparent; border: 0; border-radius: 0.525rem; cursor: pointer; }
+.cmenu { width: 16rem; padding: 0.5rem; border-radius: calc(0.9rem * var(--rk)); }
+.cm-item { display: block; width: 100%; padding: 0.7rem 1rem; font: inherit; font-size: var(--fs-sm, 1.3rem); color: var(--text); text-align: left; background: transparent; border: 0; border-radius: calc(0.525rem * var(--rk)); cursor: pointer; }
 .cm-item:hover, .cm-item:focus-visible { background: var(--glass-3); outline: none; }
 
 /* ---- Calendars selector: the button IS the pane (same mechanics as the settings gear) ---- */
@@ -206,11 +206,11 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cm-pop.open .cm-btn { top: calc(1rem - 1px); right: calc(1rem - 1px); background: var(--glass-2); border-color: var(--line-3); }
 .cm-inner { width: calc(var(--cm-w) - 2.8rem); }
 .cm-title { margin: 0 0 0.6rem; height: 3.8rem; line-height: 3.8rem; font-size: 1.6rem; font-weight: 500; }
-.cm-row { position: relative; display: flex; align-items: center; gap: 0.8rem; height: 3.2rem; padding: 0 0.6rem; border-radius: 0.525rem; font-size: var(--fs-sm, 1.3rem); cursor: pointer; transition: background 0.15s; }
+.cm-row { position: relative; display: flex; align-items: center; gap: 0.8rem; height: 3.2rem; padding: 0 0.6rem; border-radius: calc(0.525rem * var(--rk)); font-size: var(--fs-sm, 1.3rem); cursor: pointer; transition: background 0.15s; }
 .cm-row:hover { background: var(--glass-2); }
 .cm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cm-cb { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; clip-path: inset(50%); white-space: nowrap; }
-.cm-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 0.338rem; border: 1.5px solid var(--line-3); color: var(--accent-ink); transition: background 0.15s, border-color 0.15s; }
+.cm-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: calc(0.338rem * var(--rk)); border: 1.5px solid var(--line-3); color: var(--accent-ink); transition: background 0.15s, border-color 0.15s; }
 .cm-cb:checked + .cm-box { background: var(--accent); border-color: var(--accent); }
 .cm-cb:focus-visible + .cm-box { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cm-sep { height: 0; margin: 0.6rem 0.6rem; border: 0; border-top: 1px solid var(--line); }
