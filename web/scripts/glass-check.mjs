@@ -18,7 +18,7 @@ async function open(liquid, { size = [1707, 903], page = '', ...options } = {}) 
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...options }), p = await ctx.newPage()
   await p.clock.install({ time: new Date('2026-11-04T10:30:00') })
   await p.addInitScript(l => {
-    localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'liquid', themes: { liquid: l } }))
+    localStorage.setItem('sd.themes', '1'); localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'liquid', themes: { liquid: l } }))
     const draw = WebGLRenderingContext.prototype.drawArrays; window.draws = 0
     WebGLRenderingContext.prototype.drawArrays = function (...a) { window.draws++; return draw.apply(this, a) }
   }, liquid)

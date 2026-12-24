@@ -17,7 +17,7 @@ const RUNS = {
 for (const [name, run] of Object.entries(RUNS)) for (const [width, height, deviceScaleFactor] of SIZES) {
   if (!name.includes(only)) continue
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor }), p = await ctx.newPage()
-  await p.addInitScript(u => localStorage.setItem('sd.ui.v2', JSON.stringify(u)), run.ui)
+  await p.addInitScript(u => { localStorage.setItem('sd.themes', '1'); localStorage.setItem('sd.ui.v2', JSON.stringify(u)) }, run.ui)
   await p.goto(`${base}/?state=busy`, { waitUntil: 'networkidle' }); await p.waitForTimeout(800)
   let x = width / 2, y = height / 2
   if (run.grab) { [x, y] = await center(run.grab(p)); await p.mouse.move(x, y); await p.mouse.down() }

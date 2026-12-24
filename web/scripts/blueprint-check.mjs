@@ -130,7 +130,7 @@ async function behaviour() {
     const after = await root()
     ok(JSON.stringify(after) === JSON.stringify(before), `Atrium differs after a visit to Blueprint: ${JSON.stringify([before, after])}`)
     await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })))
-    await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'liquid' }))); await p.reload({ waitUntil: 'networkidle' })
+    await p.evaluate(() => { localStorage.setItem('sd.themes', '1'); localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'liquid' })) }); await p.reload({ waitUntil: 'networkidle' })
     const liquid = await root()
     for (const mode of ['dark', 'light']) {
       await p.evaluate(m => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint', themes: { blueprint: { mode: m } } })), mode); await p.reload({ waitUntil: 'networkidle' })

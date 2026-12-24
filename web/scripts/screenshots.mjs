@@ -37,7 +37,7 @@ const browser = await chromium.launch({ channel: 'msedge' }) // ponytail: Edge s
 for (const c of cases) {
   const ctx = await browser.newContext({ viewport: { width: c.w, height: c.h }, deviceScaleFactor: c.dpr })
   const page = await ctx.newPage()
-  if (c.liquid) await page.addInitScript(() => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'liquid' })) })
+  if (c.liquid) await page.addInitScript(() => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'liquid' })) })
   const errors = []
   page.on('pageerror', e => errors.push(`pageerror: ${e.message}`))
   page.on('console', m => { if (m.type() === 'error') errors.push(`console: ${m.text()}`) })

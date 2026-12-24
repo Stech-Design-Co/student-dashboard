@@ -16,7 +16,7 @@ let failed = 0
 await Promise.all(['atrium', 'liquid'].flatMap(theme => [[2560, 1277], [1707, 903]].map(async ([width, height]) => {
   const ctx = await browser.newContext({ viewport: { width, height } }), p = await ctx.newPage()
   await p.clock.install({ time: new Date('2026-11-04T10:30:00') })
-  await p.addInitScript(t => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: t })) }, theme)
+  await p.addInitScript(t => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: t })) }, theme)
   await p.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(900)
   if (theme === 'atrium') {
     const bad = await p.evaluate(() => {
