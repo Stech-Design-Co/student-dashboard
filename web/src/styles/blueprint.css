@@ -16,7 +16,7 @@ html[data-theme="blueprint"] {
   --usage-track: rgba(255, 255, 255, 0.14);
   --frost: rgba(28, 28, 28, 0.72); --frost-line: rgba(255, 255, 255, 0.14);
   --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.36), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.2);
-  --radius-panel: 0; --radius-control: 1rem; --radius-cell: 0.4rem; --radius-pop: 1.6rem;
+  --radius-panel: 0; --radius-control: 0.6rem; --radius-cell: 0.4rem; --radius-pop: 1.6rem;
   --font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
   --gutter: 3.2rem; --side: 20rem;
@@ -141,30 +141,32 @@ html[data-theme="blueprint"] {
   .t2, .em-when, .hl, .ad-label, .wd, .mini-n, .ag-n, .ws { font-variant-numeric: tabular-nums; }
 
   /* ---- Controls ------------------------------------------------------------------------- */
-  .gb, .seg, .cal-nav, .tgl { border-color: transparent; background-color: var(--glass-2); }
-  .gb { font-weight: 450; }
-  .gb:not(.accent), .seg, .cal-nav, .tgl, .act:not(.none, .on, [data-act="out"]) { background-color: var(--glass-2); }
-  .act { min-height: 3rem; font-weight: 450; }
-  .gb:hover, .tgl:hover { background-color: var(--glass-4); }
-  .gb, .cn, .act, .bp-item { transition: color 0.2s, background-color 0.2s, scale 0.1s; }
-  :is(.gb, .cn, .act, .bp-item):active { scale: 0.98; }
+  /* A button is a thin outline that fills under the mouse. What is chosen stands in brackets, like the name in the sidebar. */
+  .gb, .act, .tgl { border: 1px solid var(--line-3); background: none; border-radius: var(--radius-control); font-weight: 450; }
+  .act { min-height: 3rem; }
+  .act:is(.none, [data-act="out"]) { border-color: transparent; }
+  .gb:hover, .act:hover, .tgl:hover { background: var(--glass-3); }
+  .gb, .cn, .act, .tgl, .bp-item { transition: color 0.2s, background-color 0.2s, border-color 0.2s, scale 0.1s; }
+  :is(.gb, .act, .bp-item):active { scale: 0.98; }
   /* Lit from inside, the one button that glows. */
-  .gb.accent { background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 -0.6rem 1.2rem color-mix(in srgb, var(--accent) 88%, black), 0 0.5px 0.5px color-mix(in srgb, var(--accent) 20%, transparent), 0 1px 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 0.2rem 0.6rem color-mix(in srgb, var(--accent) 20%, transparent); }
+  .gb.accent { border-color: transparent; background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 -0.6rem 1.2rem color-mix(in srgb, var(--accent) 88%, black), 0 0.5px 0.5px color-mix(in srgb, var(--accent) 20%, transparent), 0 1px 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 0.2rem 0.6rem color-mix(in srgb, var(--accent) 20%, transparent); }
   .gb.accent:hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
-  .gb:disabled:hover { background-color: var(--glass-2); }
-  .gi { background: var(--surface); border-color: var(--line-2); border-radius: 0.8rem; }
+  .gb:disabled:hover { background: none; }
+  .gi { background: var(--surface); border-color: var(--line-2); }
   .pg-search { padding-left: 3.6rem; background: var(--surface) 1.1rem 50% / 1.6rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='1.8' stroke-linecap='square'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m16.5 16.5 4 4'/%3E%3C/svg%3E"); }
   .gi:hover { border-color: var(--line-3); }
   .gi:focus { outline-width: 2px; }
   select.gi option { background: var(--surface); color: var(--text); }
+  .seg, .seg.sm { padding: 0; gap: 0; border: 0; background: none; }
+  .sg { font: 450 1.2rem/1 var(--mono); text-transform: uppercase; }
   .sg, .tgl { color: var(--text-2); }
   .sg:hover, .sg.on, .tgl:hover, .tgl.on { color: var(--text); }
-  .sg.on { font-weight: 500; }
-  .seg, .cal-nav { padding: 0.3rem; gap: 0; }
-  .sg, .sg-pill, .cn { border-radius: 0.7rem; }
-  .sg-pill { background: var(--raised); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24); }
-  .tgl.on { background: var(--raised); }
-  .cn + .cn { border-left-color: transparent; }
+  .sg.on { font-weight: 600; } .sg.ico { width: 3.4rem; }
+  .tgl.on { border-color: var(--text-dim); background: none; }
+  /* The brackets are one element that slides from choice to choice. */
+  .sg-pill { inset: calc(50% - 0.95rem) 0.2rem; border-radius: 0; background: none; box-shadow: none; }
+  .sg-pill::before, .sg-pill::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 0.45rem; border: 1.5px solid var(--accent); border-right: 0; }
+  .sg-pill::after { left: auto; right: 0; border: 1.5px solid var(--accent); border-left: 0; }
 
   /* ---- Lists ---------------------------------------------------------------------------- */
   .ag { padding: 0.5rem 0; } .ag-n { width: auto; }
@@ -225,34 +227,65 @@ html[data-theme="blueprint"] {
   .pg .row { min-height: 4.6rem; }
 
   /* ---- Calendar ------------------------------------------------------------------------- */
-  .ad-label, .ad-row, .ad-cell, .wk-view, .col { border-color: var(--line); }
-  .ad-label { font-size: 1.05rem; } /* the hour column is 5rem: at the usual size the word sticks out */
-  .hl, .mo-more { color: var(--text-2); }
-  .col { background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px); }
-  .col.today, .ad-cell.today { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
-  .wh.today { background: none; box-shadow: none; }
+  /* Drawn into the frame: the head, the days and the hours are cells of the same ruled sheet, out to the pane's edges. */
+  .cal-panel { --px: 2rem; --py: 1.8rem; --head: 5.8rem; }
+  .cal-wrap { container: cal / inline-size; margin: calc(-1 * var(--py)) calc(-1 * var(--px)) -1.4rem; }
+  .cal-head { align-items: stretch; gap: 0; margin: 0; min-height: var(--head); border-bottom: 1px solid var(--line); }
+  .cal-title { padding-left: var(--px); line-height: var(--head); }
+  .cal-ctl { gap: 0; flex-wrap: nowrap; > * { border: 0 solid var(--line); border-left-width: 1px; } }
+  .cal-ctl > .seg { padding: 0 1rem; } .cal-ctl .sg { min-width: 4rem; padding: 0 1.2rem; }
+  .cal-nav { height: auto; border-radius: 0; background: none; }
+  .cn { padding: 0 1.6rem; font: 450 1.2rem/1 var(--mono); text-transform: uppercase; color: var(--text-2); } .cn.ic { width: var(--head); }
+  .cn:hover { color: var(--text); background: var(--glass-2); } .cn:active { background: var(--glass-3); }
+  .cn + .cn { border-left-color: var(--line); }
+  .cn:last-child { border-top-right-radius: 0.7rem; }
+  .calsel, .calsel-layer { --cm-s: var(--head, 5.8rem); }
+  /* Too narrow for one line: the controls get a row of their own. */
+  @container cal (max-width: 62rem) { .cal-title { flex: 1 0 100%; } .cal-ctl { flex: 1; min-height: 4.4rem; border-top: 1px solid var(--line); > :first-child { border-left: 0; } > .seg { flex: 1; justify-content: space-around; padding: 0; } } .cn:last-child { border-radius: 0; } .calsel, .calsel-layer { --cm-s: 4.4rem; } }
+
+  .wh { display: flex; align-items: baseline; justify-content: space-between; margin: 0; padding: 0.7rem 1rem 0.6rem; border-left: 1px solid var(--line); border-radius: 0; }
+  .wd { font-size: 1.7rem; font-weight: 400; }
+  .wh.today { background: none; box-shadow: inset 0 2px 0 var(--accent); .wd { font-weight: 600; } }
   .wh.today .dow, .wh.today .wd, .day.today .dn, .day.today .tl, .mini-d.today .mini-n { color: var(--accent-text); }
-  .wd { font-weight: 400; }
-  .wh.today .wd { font-weight: 600; }
-  .wev, .cal-panel .ev { border-radius: var(--radius-cell); }
+  .ad-label, .ad-row, .ad-cell, .wk-view, .col { border-color: var(--line); }
+  .ad-label { padding-right: 0.6rem; font: 1.05rem/var(--chip-h) var(--mono); letter-spacing: -0.06em; } /* the hour column is 5rem: at the usual size the word sticks out */
+  /* The hours are a ruler: a mark every quarter, a longer one on the hour. */
+  .wk-axis { background: linear-gradient(var(--tick) 1px, transparent 1px) 100% 0 / 0.8rem calc(100% / 24) repeat-y, linear-gradient(var(--line-3) 1px, transparent 1px) 100% 0 / 0.4rem calc(100% / 96) repeat-y; }
+  .hl { right: 1.1rem; font: 1.05rem/1 var(--mono); letter-spacing: -0.03em; text-transform: uppercase; }
+  .hl, .mo-more { color: var(--text-2); }
+  .hl.near { visibility: hidden; }
+  .col { border-bottom: 0; background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px); }
+  .col.today, .ad-cell.today { background-color: color-mix(in srgb, var(--accent) 4%, transparent); }
+  /* Now: a flag at the ruler, a line across today that starts in one of the frame's stars. */
+  .now { height: 1px; margin-top: 0; }
+  .now::before { left: -6px; width: 13px; height: 13px; margin-top: -6.5px; border-radius: 0; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+  .now-t { display: block; right: 0; translate: 0 -50%; z-index: 4; padding: 0 0.9rem 0 0.5rem; background: var(--accent); color: var(--accent-ink); font: 600 1.1rem/1.8rem var(--mono); letter-spacing: -0.03em; clip-path: polygon(0 0, calc(100% - 0.6rem) 0, 100% 50%, calc(100% - 0.6rem) 100%, 0 100%); }
+
+  /* An event is an outline with two corners drawn over. Its title leads where it starts; the time steps back. */
+  .wev, .cal-panel .ev { border-radius: 0; transition: background-color 0.15s; }
+  .cal-panel .evt { --c: var(--text-dim); border: 1px solid var(--line-3); background: linear-gradient(var(--c), var(--c)) 0 0 / 0.8rem 2px, linear-gradient(var(--c), var(--c)) 0 0 / 2px 0.8rem, linear-gradient(var(--c), var(--c)) 100% 100% / 0.8rem 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 0.8rem, var(--surface); background-repeat: no-repeat; background-origin: border-box; }
+  .cal-panel .evt:hover { --c: var(--text); background-color: var(--raised); }
   .wt { font-weight: 500; letter-spacing: -0.01em; }
-  .ws { opacity: 1; }
-  /* The title leads, at the top of its block where the event starts; the time steps back. */
+  .ws { font: 1.1rem/1.3 var(--mono); letter-spacing: -0.04em; opacity: 1; }
   .evt .ws { color: var(--text-2); }
-  @container (min-height: 3.71rem) { .wev { display: flex; flex-direction: column; justify-content: flex-start; padding-top: 0.4rem; } }
-  .wev, .cal-panel .ev { transition: background-color 0.15s; }
-  .wev.evt:hover, .cal-panel .ev.evt:hover { background: var(--raised); }
-  .evt { background: var(--surface); border-color: transparent; }
-  .wev.evt { border-left: 2px solid var(--text-dim); }
+  @container (max-width: 11rem) { .ws { font-family: var(--font); letter-spacing: -0.03em; } }
+  @container (min-height: 3.71rem) { .wev { display: flex; flex-direction: column; justify-content: flex-start; padding: 0.4rem 0.4rem 0.2rem 0.7rem; } }
   /* Deadlines and exams are hatched, as on a drawing: they read apart from classes without their colour. */
-  .wev:is(.r, .y, .gn, .n), .cal-panel .ev:is(.r, .y, .gn, .n) { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, currentColor 13%, transparent) 0 1px, transparent 1px 6px); }
-  .cal-panel .evt[data-sel] { background: var(--raised); }
-  .wev[data-sel], .cal-panel .ev[data-sel] { box-shadow: 0 0 0 1.5px var(--text); }
-  .mo-grid { gap: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .day { background: none; border-radius: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-  .day.today { background: color-mix(in srgb, var(--accent) 5%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .cal-panel :is(.wev, .ev):is(.r, .y, .gn, .n) { border: 1px solid color-mix(in srgb, currentColor 45%, transparent); background-image: repeating-linear-gradient(135deg, color-mix(in srgb, currentColor 13%, transparent) 0 1px, transparent 1px 6px); }
+  .cal-panel .evt[data-sel] { --c: var(--accent); background-color: var(--raised); }
+  .wev[data-sel], .cal-panel .ev[data-sel] { box-shadow: 0 0 0 1px var(--accent); }
+  .wev.rest { border: 1px solid var(--line-3); background: var(--surface); }
+
+  .mo-grid { gap: 0; clip-path: inset(0 0 0 1px); } /* the first column's line would double the frame's */
+  .mo-grid .dow { padding: 0.8rem 1rem; }
+  .day, .mo-grid > div:not([class]) { background: none; border-radius: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+  .day.today { background: color-mix(in srgb, var(--accent) 4%, transparent); box-shadow: inset 0 2px 0 var(--accent); }
+  .dn { font: 1.2rem/1.4 var(--mono); }
   .mo-grid .ev { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } /* a long name must not push out the rest of its day */
-  .mini-n, .mini .gb.ic { border-radius: 0.6rem; }
+  .dv { gap: 0; } .wk.one { flex: 1; border-right: 1px solid var(--line); }
+  .mini { flex-basis: 30rem; padding: 1.4rem 2rem; }
+  .mini-n, .mini .gb.ic { border-radius: 0.4rem; }
+  .mini .gb.ic { border-color: transparent; }
   .mini-d.out { opacity: 1; }
   .mini-d.out .mini-n { opacity: 1; color: var(--text-dim); }
   .mini-d.sel.today .mini-n { color: var(--accent-ink); }
@@ -274,10 +307,12 @@ html[data-theme="blueprint"] {
   .cal-toast-live { inset-inline: 0; bottom: calc(var(--gutter) + 1rem); width: fit-content; max-width: calc(100vw - 2.4rem); margin-inline: auto; }
 
   /* The calendars button is its own pane (CalendarsMenu.tsx): flat when shut, frosted when open. */
-  .cm-pop, .cm-shadow { --radius-panel: 1.4rem; }
+  .cm-pop, .cm-shadow { --radius-panel: 2rem; --radius-control: 0px; }
+  .cm-pop .cm-btn { border-radius: 0.6rem; } .cm-pop.shut .cm-btn { border: 0; background: none; }
   .cm-shadow { box-shadow: none; }
-  .gl.cm-pop.shut { background: var(--glass-2); border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .gl.cm-pop.shut:hover { background: var(--glass-4); }
+  .gl.cm-pop.shut { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .gl.cm-pop.shut .cm-btn { top: 0; right: 0; }
+  .gl.cm-pop.shut:hover { background: var(--glass-2); }
   .gl.cm-pop.shut .cm-btn:hover { background: transparent; }
 
   .bp-dialog { width: 62rem; max-width: calc(100vw - 3.2rem); height: 50rem; max-height: calc(100dvh - 3.2rem); padding: 0; border-radius: 1.6rem; overflow: hidden;
@@ -342,6 +377,7 @@ html[data-theme="blueprint"] {
     .bp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-inline: -0.4rem; padding: 0; > .data-note { flex: 1 0 100%; } }
     .bp-brand { padding-top: 0; }
     :is(.pn-c, .pn-pane) > .gl { padding: 1.6rem 1.4rem 1.2rem; }
+    .cal-panel { --px: 1.4rem; --py: 1.6rem; } .cal-wrap { margin-bottom: -1.2rem; }
     /* Seven days don't fit a phone: the grid keeps a readable width and scrolls sideways. */
     .cal-body { overflow-x: auto; }
     .cal-body > .wk, .cal-body > .mo-grid { min-width: 74rem; }
@@ -351,8 +387,8 @@ html[data-theme="blueprint"] {
     .gi { font-size: 1.6rem; } /* under 16px, iOS zooms the page on focus */
     /* The calendars button goes at the end of the title row: its list opens to the left. */
     .cal-head { position: relative; }
-    .cal-title { line-height: 3.8rem; }
     .calsel { position: absolute; top: 0; right: 0; }
+    .cal-ctl > .seg { border-left: 0; }
     .bp-dialog { height: fit-content; }
     .bp-dialog .pop-cols { display: flex; flex-direction: column; gap: 1.2rem; }
     .bp-dialog .pop-nav { flex-flow: row wrap; padding: 0 0 1rem; border-right: 0; border-bottom: 1px solid var(--frost-line); }
