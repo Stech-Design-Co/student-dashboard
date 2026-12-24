@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
+    <!-- Before the first paint: until the app runs, the page would show Atrium's backdrop, or dark while you use light. The app checks the saved settings and sets the rest. -->
+    <script>
+      (function () {
+        var ui = {}, all, root = document.documentElement
+        try { ui = JSON.parse(localStorage.getItem('sd.ui.v2')) || {}; all = localStorage.getItem('sd.themes') === '1' } catch (e) { /* no storage: the default */ }
+        root.dataset.theme = all && (ui.theme === 'atrium' || ui.theme === 'liquid') ? ui.theme : 'blueprint'
+        if (root.dataset.theme === 'blueprint') root.dataset.mode = ui.themes && ui.themes.blueprint && ui.themes.blueprint.mode === 'light' ? 'light' : 'dark'
+        if (root.dataset.mode === 'light') document.querySelector('meta[name="color-scheme"]').content = 'light'
+      })()
+    </script>
     <title>Student Dashboard</title>
     <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

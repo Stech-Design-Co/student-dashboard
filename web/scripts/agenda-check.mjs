@@ -137,6 +137,14 @@ const CHECKS = {
     await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'custom' && await me.locator('.bp-recent button').count() === 5, 'there after a reload')
     for (const bad of ['"accent":"#12"', '"accent":7,"recentAccents":"x"', '"accent":"url(x)","recentAccents":[1,null,"#zzzzzz"]']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{${v}}}}`), bad); await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'orange' && await p.locator('.bp-recent').count() === 0, `damaged: ${bad}`) }
   },
+  /** What a reload paints before the app has run: the saved theme's plain ground, never Atrium's backdrop. */
+  async first(p, ok) {
+    await p.route('**/*.js', r => r.abort())
+    for (const [saved, ground] of [[null, 'rgb(10, 10, 10)'], ['{"theme":"blueprint","themes":{"blueprint":{"mode":"dark"}}}', 'rgb(10, 10, 10)'], ['{"theme":"blueprint","themes":{"blueprint":{"mode":"light"}}}', 'rgb(249, 249, 249)'], ['{"theme":"atrium"}', 'rgb(10, 10, 10)'], ['{damaged', 'rgb(10, 10, 10)']]) {
+      await p.evaluate(v => (v ? localStorage.setItem('sd.ui.v2', v) : localStorage.removeItem('sd.ui.v2')), saved); await p.reload({ waitUntil: 'load' })
+      const got = await p.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body, '::before').display, document.querySelector('#root').childElementCount].join()); ok(got === `${ground},none,0`, `${saved}: ${got}`)
+    }
+  },
   async hover(p, ok) {
     for (const s of ['.todo .tr', '.ag', '.assignments .row', '.exams .row', '.em']) {
       await p.locator(s).nth(1).hover(); await p.waitForTimeout(350)
