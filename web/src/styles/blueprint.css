@@ -4,7 +4,7 @@
 
 html[data-theme="blueprint"] {
   color-scheme: dark;
-  --bg: #0a0a0a; --surface: #171717; --raised: #2b2b2b;
+  --bg: #0a0a0a; --surface: #171717; --solid: #171717; --raised: #2b2b2b;
   --text: #f5f5f5; --text-2: #a8a8a8; --text-dim: #8a8a8a;
   --line: #2a2a2a; --line-2: #2a2a2a; --line-3: #404040; --tick: #5a5a5a; --drift: #525252;
   --glass: rgba(255, 255, 255, 0.04); --glass-2: rgba(255, 255, 255, 0.06); --glass-3: rgba(255, 255, 255, 0.1); --glass-4: rgba(255, 255, 255, 0.12);
@@ -14,9 +14,9 @@ html[data-theme="blueprint"] {
   --red: #ff5c77; --yellow: #f4dc4e; --green: #4fd483;
   --red-tint: #361a1e; --yellow-tint: #343017; --green-tint: #162e20;
   --usage-track: rgba(255, 255, 255, 0.14);
-  --frost: rgba(28, 28, 28, 0.72); --frost-line: rgba(255, 255, 255, 0.14);
-  --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.36), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.2);
-  --radius-panel: 0; --radius-control: 0.6rem; --radius-cell: 0.4rem; --radius-pop: 1.6rem;
+  --frost: rgba(16, 16, 16, 0.34); --frost-line: rgba(255, 255, 255, 0.18);
+  --frost-lip: rgba(255, 255, 255, 0.1); --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.36), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.2);
+  --radius-panel: 0; --radius-control: 0.6rem; --radius-cell: 0.4rem; --radius-pop: 2rem;
   --font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
   --gutter: 3.2rem; --side: 20rem;
@@ -27,7 +27,7 @@ html[data-theme="blueprint"] {
 
   &[data-mode="light"] {
     color-scheme: light;
-    --bg: #f9f9f9; --surface: #ffffff; --raised: #ffffff;
+    --bg: #f9f9f9; --surface: #ffffff; --solid: #ffffff; --raised: #ffffff;
     --text: #262626; --text-2: #5c5c5c; --text-dim: #6e6e6e;
     --line: #dedede; --line-2: #dedede; --line-3: #c4c4c4; --tick: #a8a8a8; --drift: #b4b4b4;
     --glass: rgba(0, 0, 0, 0.03); --glass-2: rgba(0, 0, 0, 0.05); --glass-3: rgba(0, 0, 0, 0.08); --glass-4: rgba(0, 0, 0, 0.1);
@@ -35,8 +35,8 @@ html[data-theme="blueprint"] {
     --red: #b81035; --yellow: #665200; --green: #116337;
     --red-tint: #fbe3e8; --yellow-tint: #fbf0b4; --green-tint: #dcf3e4;
     --usage-track: rgba(0, 0, 0, 0.12);
-    --frost: rgba(255, 255, 255, 0.74); --frost-line: rgba(0, 0, 0, 0.12);
-    --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.1), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.05);
+    --frost: rgba(255, 255, 255, 0.46); --frost-line: rgba(0, 0, 0, 0.14);
+    --frost-lip: rgba(255, 255, 255, 0.8); --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.1), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.05);
   }
 
   /* The other accents. Measured: text and ink 4.5:1 or more, fills 3:1 or more, in both modes (blueprint:check accents). */
@@ -156,7 +156,7 @@ html[data-theme="blueprint"] {
   .pg-search { padding-left: 3.6rem; background: var(--surface) 1.1rem 50% / 1.6rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='1.8' stroke-linecap='square'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m16.5 16.5 4 4'/%3E%3C/svg%3E"); }
   .gi:hover { border-color: var(--line-3); }
   .gi:focus { outline-width: 2px; }
-  select.gi option { background: var(--surface); color: var(--text); }
+  select.gi option { background: var(--solid); color: var(--text); }
   .seg, .seg.sm { padding: 0; gap: 0; border: 0; background: none; }
   .sg { font: 450 1.2rem/1 var(--mono); text-transform: uppercase; }
   .sg, .tgl { color: var(--text-2); }
@@ -293,33 +293,36 @@ html[data-theme="blueprint"] {
   /* ---- Pop-ups: the only frosted surfaces -------------------------------------------------- */
   .bp-dialog, .cal-float.gl, .gl.cm-pop.open, .gl.cal-toast, .bp-tip {
     --pane: var(--frost); background: var(--frost); border: 1px solid var(--frost-line); color: var(--text);
-    -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); box-shadow: var(--frost-shadow);
+    -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7); box-shadow: inset 0 1px 0 var(--frost-lip), var(--frost-shadow);
+    /* Almost no tint, so what is behind glows through. The quieter texts step up instead. */
+    --text-2: #c9c9c9; --text-dim: #b4b4b4; --surface: rgba(255, 255, 255, 0.07); --line: var(--frost-line); --line-2: var(--frost-line);
   }
+  &[data-mode="light"] :is(.bp-dialog, .cal-float.gl, .gl.cm-pop.open, .gl.cal-toast, .bp-tip) { --text-2: #454545; --text-dim: #525252; --surface: rgba(255, 255, 255, 0.5); }
   .cal-float.gl { border-radius: var(--radius-pop); }
   .cmenu.gl { border-radius: 1rem; }
   .cp-title { font-weight: 500; }
   .cp-callist { background: var(--glass); }
   .cm-item { border-radius: 0.6rem; }
   .cm-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .gl.cal-toast { border-radius: 1.2rem; }
+  .gl.cal-toast { border-radius: 1.4rem; }
   .cal-toast button { border-radius: 0.8rem; }
   /* Centred at the bottom: on the left it would cover the new-task field. */
   .cal-toast-live { inset-inline: 0; bottom: calc(var(--gutter) + 1rem); width: fit-content; max-width: calc(100vw - 2.4rem); margin-inline: auto; }
 
   /* The calendars button is its own pane (CalendarsMenu.tsx): flat when shut, frosted when open. */
   .cm-pop, .cm-shadow { --radius-panel: 2rem; --radius-control: 0px; }
-  .cm-pop .cm-btn { border-radius: 0.6rem; } .cm-pop.shut .cm-btn { border: 0; background: none; }
+  .cm-pop .cm-btn { border-radius: 0.6rem; } .cm-pop.shut .cm-btn { border: 0; background: none; } .cm-pop.open .cm-btn { width: 3.6rem; height: 3.6rem; background: none; }
   .cm-shadow { box-shadow: none; }
   .gl.cm-pop.shut { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .gl.cm-pop.shut .cm-btn { top: 0; right: 0; }
   .gl.cm-pop.shut:hover { background: var(--glass-2); }
   .gl.cm-pop.shut .cm-btn:hover { background: transparent; }
 
-  .bp-dialog { width: 62rem; max-width: calc(100vw - 3.2rem); height: 50rem; max-height: calc(100dvh - 3.2rem); padding: 0; border-radius: 1.6rem; overflow: hidden;
+  .bp-dialog { width: 62rem; max-width: calc(100vw - 3.2rem); height: 50rem; max-height: calc(100dvh - 3.2rem); padding: 0; border-radius: var(--radius-pop); overflow: hidden;
     opacity: 0; transform: translateY(0.4rem); transition: opacity 0.16s ease-out, transform 0.16s ease-out, display 0.16s allow-discrete, overlay 0.16s allow-discrete; }
   .bp-dialog[open] { opacity: 1; transform: none; }
   @starting-style { .bp-dialog[open] { opacity: 0; transform: translateY(0.4rem); } }
-  .bp-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
+  .bp-dialog::backdrop { background: rgba(0, 0, 0, 0.2); }
   &[data-mode="light"] .bp-dialog::backdrop { background: rgba(0, 0, 0, 0.15); }
   .bp-dialog-in { height: 100%; display: flex; flex-direction: column; padding: 1.8rem 2rem 2rem; }
   .bp-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.6rem; }
@@ -333,7 +336,7 @@ html[data-theme="blueprint"] {
   .bp-tip.below { transform: translate(-50%, 0); }
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    &, &[data-mode] { --frost: var(--surface); }
+    &, &[data-mode] { --frost: var(--solid); :is(.bp-dialog, .cal-float.gl, .gl.cm-pop.open, .gl.cal-toast, .bp-tip) { --surface: var(--solid); } }
   }
   @media (prefers-contrast: more) { &, &[data-mode] { --text-2: var(--text); --text-dim: var(--text); --line: var(--line-3); --frost-line: var(--text-2); } }
 
