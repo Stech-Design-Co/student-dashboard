@@ -134,6 +134,7 @@ html[data-theme="blueprint"] {
   .bp-hello { mask: linear-gradient(90deg, #000 calc(100% - clamp(0rem, (14 - var(--w)) * 0.6rem, 1.2rem)), transparent); } /* at every width it can rest at, the date fits */
   .bp-fold { margin-right: calc((1 - var(--show)) * 0.4rem); }
   .bp-fold, .bp-alert { flex: none; width: 2.8rem; height: 2.8rem; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; transition: color 0.15s, background 0.15s; }
+  .bp-fold { border: 1px solid var(--line-3); border-radius: 50%; corner-shape: round; }
   .bp-fold:hover { color: var(--text); background: var(--glass-2); }
   :is(.bp-fold, .bp-alert):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .bp-alert { margin: auto auto 0; font-family: var(--mono); font-size: 1.4rem; font-weight: 600; color: var(--text); box-shadow: inset 0 0 0 1px var(--text-dim); }
