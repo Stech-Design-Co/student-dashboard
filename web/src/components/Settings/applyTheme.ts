@@ -9,6 +9,7 @@ export function applyTheme(ui: UiPrefs) {
   if (ui.theme === 'blueprint') { applyBlueprint(ui.themes.blueprint); return }
   root.dataset.theme = ui.theme
   delete root.dataset.mode; delete root.dataset.accent
+  for (const p of ['--texture', '--glass-level']) root.style.removeProperty(p)
   if (ui.theme === 'liquid') {
     const surface = surfaceOf(lq.surface), accent = liquidAccentOf(lq.accent)
     delete root.dataset.backdrop

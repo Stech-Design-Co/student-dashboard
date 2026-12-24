@@ -181,7 +181,7 @@ html[data-theme="blueprint"] {
   .sg-pill::after { left: auto; right: 0; border: 1.5px solid var(--accent); border-left: 0; }
 
   /* ---- Lists ---------------------------------------------------------------------------- */
-  .ag-from { font: max(1.15rem, 9px)/1 var(--mono); letter-spacing: -0.02em; text-transform: uppercase; }
+  .ag-from { color: var(--text-2); font: max(1.15rem, 9px)/1 var(--mono); letter-spacing: -0.02em; text-transform: uppercase; }
   .ag .mark { font-weight: 450; color: var(--text-2); }
   .cb:hover .mark { color: var(--text); }
   .cb .tx { font-weight: 450; }

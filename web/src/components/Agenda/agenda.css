@@ -2,7 +2,8 @@
 .ag-none { margin: 0; padding: 0.8rem 0; font-size: 1.4rem; color: var(--text-2); }
 .ag .ri { align-items: center; }
 .ag .grip { margin-top: 0; }
-.ag-from { flex: none; font-size: var(--fs-xs); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.mark { font-size: var(--fs-xs); font-weight: 450; color: var(--text); font-variant-numeric: tabular-nums; }
+.ag-from { flex: none; font-size: var(--fs-xs); color: var(--text); font-variant-numeric: tabular-nums; }
 /* There when the mouse or the keyboard is on the row. */
 .ag-out { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; padding: 0; border: 0; border-radius: var(--radius-cell); background: none; color: var(--text-dim); cursor: pointer; opacity: 0; transition: opacity 0.12s, color 0.12s; }
 .ag:hover .ag-out, .ag-out:focus-visible { opacity: 1; }

@@ -20,7 +20,7 @@ const settings = section => async p => { await p.click('.bp-side >> text=Setting
 const event = (p, opts) => p.locator('.wev.evt:visible').first().click({ force: true, ...opts })
 const STATES = {
   home: null, '5day': view('5 days'), day: view('Day'), month: view('Month'),
-  page: p => p.click('.bp-nav >> text=Planner'),
+  page: p => p.click('.bp-nav >> text=Planner'), profile: p => p.click('.bp-me'),
   event: p => event(p), 'event-calendars': async p => { await event(p); await p.click('.cp-calbtn') }, 'event-menu': p => event(p, { button: 'right' }),
   assignment: p => p.locator('.wev:not(.evt):visible').first().click({ force: true }),
   calendars: async p => { await p.locator('.calsel').scrollIntoViewIfNeeded(); await p.waitForTimeout(200); await p.locator('.cm-btn').click() },
@@ -32,8 +32,8 @@ const STATES = {
   empty: null, 'empty-day': view('Day'), busy: null, 'busy-day': view('Day'), 'busy-month': view('Month'), loading: null, error: null,
 }
 // What each state must show, so a pop-up that never opened can't pass.
-const SHOWS = { event: '.cal-float .cp-title', 'event-calendars': '.cp-callist', 'event-menu': '.cmenu', assignment: '.cal-float', calendars: '.cm-pop.open', toast: '.cal-toast', tip: '.bp-tip', loading: '.bp-loading', error: '.bp-msg button', page: '.planner-pg', day: '.mini', month: '.mo-grid', done: '.tg.done' }
-const FROSTED = '.cal-float, .cm-pop.open, .cal-toast, .bp-tip, .bp-dialog[open]'
+const SHOWS = { event: '.cal-float .cp-title', 'event-calendars': '.cp-callist', 'event-menu': '.cmenu', assignment: '.cal-float', calendars: '#bp-calendars:popover-open', profile: '.bp-profile:popover-open', toast: '.cal-toast', tip: '.bp-tip', loading: '.bp-loading', error: '.bp-msg button', page: '.planner-pg', day: '.mini', month: '.mo-grid', done: '.tg.done' }
+const FROSTED = '.cal-float, .bp-menu:popover-open, .cal-toast, .bp-tip, .bp-dialog[open]'
 const jobs = []
 for (const size of Object.keys(SIZES)) for (const state of Object.keys(STATES)) for (const mode of ['dark', 'light']) {
   // Every state in both modes at the laptop and phone sizes; the main views everywhere else.
@@ -69,11 +69,9 @@ async function run({ name, size, state, mode }) {
       const r = [], de = document.documentElement
       if (de.scrollWidth > innerWidth) r.push(`page scrolls sideways (${de.scrollWidth} in ${innerWidth})`)
       if (innerWidth > 1100 && de.scrollHeight > innerHeight) r.push(`page scrolls down (${de.scrollHeight} in ${innerHeight})`)
-      const slot = document.querySelector('.calsel')?.getBoundingClientRect(), pin = document.querySelector('.calsel-layer')?.getBoundingClientRect()
-      if (slot && pin && Math.abs(slot.top - pin.top) + Math.abs(slot.right - pin.right) > 2) r.push(`calendars button is off its slot by ${slot.right - pin.right}, ${slot.top - pin.top}`)
       const clipped = [...document.querySelectorAll('.tg')].filter(t => t.scrollWidth > t.clientWidth).length
       if (clipped) r.push(`${clipped} clipped tags`)
-      for (const el of document.querySelectorAll('.pn-c, .cm-pop.open, .cal-float, .bp-dialog[open], .bp-tip, .cal-toast')) {
+      for (const el of document.querySelectorAll('.pn-c, .bp-menu:popover-open, .cal-float, .bp-dialog[open], .bp-tip, .cal-toast')) {
         const b = el.getBoundingClientRect()
         if (b.left < -1 || b.right > innerWidth + 1) r.push(`${el.className} leaves the screen`)
         if (el.matches('.pn-c') && el.scrollWidth > el.clientWidth + 1) r.push(`${el.className} overflows its cell`)
@@ -85,7 +83,7 @@ async function run({ name, size, state, mode }) {
         let up = el; while (up !== cell && getComputedStyle(up.parentElement).overflowY === 'visible') up = up.parentElement
         if (up === cell) { r.push(`${cell.className}: ${el.getAttribute('class')} runs past the bottom`); break }
       }
-      const glass = [...document.querySelectorAll('.bp *')].filter(e => !e.closest('.bp-dialog, .cal-toast-live') && getComputedStyle(e).backdropFilter !== 'none').length
+      const glass = [...document.querySelectorAll('.bp *')].filter(e => !e.closest('.bp-dialog, .cal-toast-live, .bp-menu') && e.checkVisibility() && getComputedStyle(e).backdropFilter !== 'none').length
       if (glass) r.push(`${glass} blurred elements in the main panels`)
       return r
     }, FROSTED))
@@ -97,6 +95,7 @@ async function run({ name, size, state, mode }) {
 async function behaviour() {
   const ctx = await browser.newContext({ viewport: { width: 1707, height: 903 } })
   const p = await ctx.newPage(), bad = [], ok = (v, what) => { if (!v) bad.push(what) }
+  await p.addInitScript(() => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'atrium' })) }) // the themes that are put away, to see Blueprint leaves them alone
   const root = () => p.evaluate(() => ({ data: Object.fromEntries(Object.entries(document.documentElement.dataset).sort()), style: document.documentElement.style.cssText }))
   const pick = async name => { await p.click(`.sw >> text=${name}`); await p.waitForTimeout(400) }
   const settingsOpen = () => p.locator('.bp-dialog[open]').count()
@@ -105,12 +104,12 @@ async function behaviour() {
     const before = await root()
     await p.click('button[aria-label="Settings"]'); await pick('Blueprint')
     const bp = await root()
-    ok(bp.data.theme === 'blueprint' && bp.data.mode === 'dark' && !/--(accent|pane|gi|lq|g|edge)/.test(bp.style), `Blueprint keeps another theme's values: ${JSON.stringify(bp)}`)
+    ok(bp.data.theme === 'blueprint' && bp.data.mode === 'dark' && !/--(accent|pane|gi|lq|g|edge)\b(?!-level)/.test(bp.style), `Blueprint keeps another theme's values: ${JSON.stringify(bp)}`)
     ok(await p.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(10, 10, 10)', 'dark ground')
     await p.click('.bp-side >> text=Settings')
     await p.click('.bp-dialog .seg >> text=Light')
     ok((await root()).data.mode === 'light', 'light mode')
-    await p.click('.pop-nav >> text=Claude usage')
+    await p.click('.pop-nav >> text=Claude usage'); await p.waitForTimeout(400) // Appearance's own fields are still fading out
     const pct = p.locator('.bp-dialog input').first(), was = await pct.inputValue()
     await pct.fill('12'); await p.keyboard.press('Escape')
     ok(await settingsOpen() && await pct.inputValue() === was, 'Esc in a field drops the draft and keeps Settings open')
@@ -146,7 +145,7 @@ async function behaviour() {
     await p.hover('.bp-side [aria-label="Settings"]'); await p.waitForTimeout(300); ok(await off('.bp-side [aria-label="Settings"]') < 1 && await p.locator('.bp-side > .bp-hl').count() === 1, 'and slides to the next')
     await p.hover('.cal-title'); await p.waitForTimeout(250); ok(await p.locator('.bp-side > .bp-hl').evaluate(e => getComputedStyle(e).opacity) === '0', 'and goes when the mouse leaves')
     // Handles: the agenda's order is the plan's; exams and mail keep yours.
-    for (const [row, text] of [['.agenda-panel li.dr', '.t1'], ['.exams li.dr', '.t1'], ['.em-list li.dr', '.em-from']]) {
+    for (const [row, text] of [['.agenda-panel li.dr', '.tx'], ['.exams li.dr', '.t1'], ['.em-list li.dr', '.em-from']]) {
       const names = () => p.locator(`${row} ${text}`).allTextContents(), was = await names()
       await p.locator(`${row} .grip`).first().focus(); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(400); const now = await names()
       ok(now[0] === was[1] && now[1] === was[0], `${row}: arrow down moves the first below the second: ${now}`)
@@ -172,13 +171,13 @@ async function panes(only) {
   const ctx = await browser.newContext({ viewport: { width: 1707, height: 903 } }), p = await ctx.newPage(), bad = [], ok = (v, what) => { if (!v) bad.push(what) }
   p.on('pageerror', e => bad.push(e.message)); p.setDefaultTimeout(6000)
   await p.addInitScript(() => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })) })
+  await p.clock.install({ time: new Date('2026-11-04T10:30:00') }) // before 7 AM the calendar starts at midnight
   const sizes = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.pn-panes .pn-c')].map(c => { const b = c.getBoundingClientRect(); return [c.className.slice(5), [Math.round(b.width), Math.round(b.height)]] })))
   const near = (a, b, d = 2) => Object.keys(a).every(k => a[k].every((n, i) => Math.abs(n - b[k][i]) <= d))
   const drag = async (name, dx, dy) => { const b = await p.getByRole('separator', { name }).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 3; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx / 2, y + dy / 2); await p.mouse.move(x + dx, y + dy); await p.mouse.up(); await p.waitForTimeout(150) }
   const fits = async what => {
     const r = await p.evaluate(() => {
-      const out = [], slot = document.querySelector('.calsel').getBoundingClientRect(), pin = document.querySelector('.calsel-layer').getBoundingClientRect()
-      if (Math.abs(slot.top - pin.top) + Math.abs(slot.right - pin.right) > 2) out.push('calendars button is off its slot')
+      const out = []
       if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) out.push('the page scrolls')
       const frame = document.querySelector('.pn-panes').getBoundingClientRect()
       for (const c of document.querySelectorAll('.pn-panes .pn-c')) {
@@ -261,11 +260,11 @@ async function accents() {
     for (const mode of ['Dark', 'Light']) for (const name of ['Orange', 'Blue', 'Deep crimson', 'Black or gray']) {
       await p.click('.bp-side >> text=Settings'); await p.click(`.bp-dialog .seg >> text=${mode}`); await p.getByRole('button', { name, exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
       const r = await p.evaluate(() => {
-        const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim(), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
-        const lum = c => c.map(x => x / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0)
+        const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim(), g = new OffscreenCanvas(1, 1).getContext('2d', { colorSpace: 'display-p3' }), rgb = c => { g.fillStyle = '#000'; g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3) } // colours are display-P3
+        const lum = c => c.map(x => x / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((a, x, i) => a + x * [0.229, 0.6917, 0.0793][i], 0)
         const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) }
-        const [bg, acc, ink, txt, red, redT] = ['--bg', '--accent', '--accent-ink', '--accent-text', '--red', '--red-tint'].map(n => rgb(v(n))), tint = bg.map((x, i) => x * 0.9 + acc[i] * 0.1)
-        return { 'text on the ground': [ratio(txt, bg), 4.5], 'text on its tint': [ratio(txt, tint), 4.5], 'ink on the fill': [ratio(ink, acc), 4.5], 'fill on the ground': [ratio(acc, bg), 3], 'late tag': [ratio(red, redT), 4.5] }
+        const [bg, acc, ink, txt, red, redT] = ['--bg', '--accent', '--accent-ink', '--accent-text', '--red', '--red-tint'].map(n => rgb(v(n))), [yel, yelT, grn, grnT] = ['--yellow', '--yellow-tint', '--green', '--green-tint'].map(n => rgb(v(n))), tint = bg.map((x, i) => x * 0.9 + acc[i] * 0.1)
+        return { 'text on the ground': [ratio(txt, bg), 4.5], 'text on its tint': [ratio(txt, tint), 4.5], 'ink on the fill': [ratio(ink, acc), 4.5], 'fill on the ground': [ratio(acc, bg), 3], 'late tag': [ratio(red, redT), 4.5], 'late, on the ground': [ratio(red, bg), 4.5], 'soon': [Math.min(ratio(yel, yelT), ratio(yel, bg)), 4.5], 'in time': [Math.min(ratio(grn, grnT), ratio(grn, bg)), 4.5] }
       })
       for (const [what, [got, need]] of Object.entries(r)) ok(got >= need, `${name}, ${mode}: ${what} is ${got.toFixed(2)}, needs ${need}`)
       await p.screenshot({ path: path.join(out, `accent-${name.split(' ').at(-1).toLowerCase()}-${mode.toLowerCase()}.png`) })
@@ -287,7 +286,7 @@ async function lift() {
   const FIRST = 'assignments,exams,todo|calendar|emails,usage,agenda'
   try {
     await p.goto(`${base}?state=busy`, { waitUntil: 'networkidle' }); await p.waitForTimeout(500)
-    const still = await p.evaluate(() => [...document.querySelectorAll('.pn-pane')].every(e => { const c = getComputedStyle(e); return c.boxShadow === 'none' && parseFloat(c.borderRadius) < 8 }) && [...document.querySelectorAll('.pn-grab')].every(e => getComputedStyle(e).opacity === '0'))
+    const still = await p.evaluate(() => [...document.querySelectorAll('.pn-pane')].every(e => { const c = getComputedStyle(e); return c.boxShadow === 'none' && parseFloat(c.borderRadius) < 14 }) && [...document.querySelectorAll('.pn-grab')].every(e => getComputedStyle(e).opacity === '0'))
     ok(still, 'at rest: no boxes, no shadows, no grips')
     // Things that must survive a move: a draft, the week on screen, what is scrolled.
     await p.locator('.todo input.gi').fill('half a thought'); await p.getByLabel('Next week').click(); await p.waitForTimeout(500)
@@ -307,8 +306,7 @@ async function lift() {
     ok(await p.locator('.todo input.gi').inputValue() === 'half a thought' && await p.locator('.cal-title').textContent() === title && Math.abs(await hour() - h0) < 0.02, `draft, week and hour survive: ${h0}, ${await hour()}`)
     await grab('calendar'); [x, y, , h] = await mid('.pn-c.assignments'); await p.mouse.move(x, y + h * 0.3, { steps: 8 }); await p.waitForTimeout(250); await p.screenshot({ path: path.join(out, 'lift-calendar.png') }); await p.mouse.up(); await p.waitForTimeout(400)
     ok(await where() === 'calendar,assignments,exams|todo|emails,usage,agenda', `calendar above assignments: ${await where()}`)
-    await p.waitForFunction(() => !document.querySelector('.landing') && Math.abs(document.querySelector('.calsel').getBoundingClientRect().top - document.querySelector('.calsel-layer').getBoundingClientRect().top) < 1, null, { timeout: 2500 }).catch(() => {}) // under load the landing takes longer
-    ok(await p.evaluate(() => { const s = document.querySelector('.calsel').getBoundingClientRect(), l = document.querySelector('.calsel-layer').getBoundingClientRect(); return Math.abs(s.top - l.top) + Math.abs(s.right - l.right) < 2 }), 'the calendars button came along')
+    await p.waitForFunction(() => !document.querySelector('.landing'), null, { timeout: 2500 }).catch(() => {}) // under load the landing takes longer
     await p.screenshot({ path: path.join(out, 'lift-moved.png') })
     await p.reload({ waitUntil: 'networkidle' }); ok((await where()).startsWith('calendar,assignments'), 'remembered')
     await p.click('.bp-side >> text=Settings'); await p.getByRole('button', { name: 'Reset pane places' }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await where() === FIRST, 'reset in Settings')

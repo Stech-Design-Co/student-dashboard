@@ -93,22 +93,22 @@ const CHECKS = {
   },
   async agenda(theme, ok) {
     const { ctx, p, errors, go, text } = await open(theme, 'planner'), home = async () => { await p.locator('nav[aria-label="Pages"] button, [aria-label="Page"] button').first().click(); await p.locator('.agenda-panel').waitFor(); await p.waitForTimeout(500) }
-    const same = async when => { const plan = await text('.pl-zone:not(.later) .t1'); await home(); const agenda = await text('.agenda-panel .ag-title'); ok(plan.length > 0 && String(plan) === String(agenda), `${when}: planner ${plan}, agenda ${agenda}`) }
+    const same = async when => { const plan = await text('.pl-zone:not(.later) .t1'); await home(); const agenda = await text('.agenda-panel .ag .tx'); ok(plan.length > 0 && String(plan) === String(agenda), `${when}: planner ${plan}, agenda ${agenda}`) }
     await same('as it opens'); await go('planner')
     await p.getByLabel('Plan Laundry for today').click(); await p.getByLabel(/^Move Lab report, use/).focus(); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(500); await same('added and moved')
-    const n = await p.locator('.ag').count(); await p.locator('.cb', { hasText: 'Laundry' }).click(); await p.waitForTimeout(900); ok(await p.locator('.ag').count() === n - 1, 'ticked on Home, gone from the agenda')
+    const n = await p.locator('.ag').count(); await p.locator('.todo .cb-box', { has: p.getByLabel('Laundry', { exact: true }) }).click(); await p.waitForTimeout(900); ok(await p.locator('.ag').count() === n - 1, 'ticked on Home, gone from the agenda')
     ok(!errors.length, errors.join()); await ctx.close()
   },
   async type(theme, ok) {
-    const { ctx, p, errors, text, shot } = await open(theme, 'planner'), field = p.getByLabel('Add a to-do for today'), n = (await lists(p)).today.length
+    const { ctx, p, errors, text, shot } = await open(theme, 'planner'), field = p.locator('#plan-task'), n = (await lists(p)).today.length
     const titles = () => text('.pl-zone:not(.later) li .t1'), saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('sd.mutations.v1') ?? '[]').length)
     await field.fill('   '); await field.press('Enter'); ok(await saved() === 0, 'nothing typed, nothing added')
     await field.fill('  Buy graph paper '); await field.press('Enter'); await p.waitForTimeout(400)
     ok((await titles()).at(-1) === 'Buy graph paper' && await field.inputValue() === '' && await field.evaluate(e => e === document.activeElement), `added at the end, ready for the next: ${await titles()}`)
-    await field.fill('Call the lab'); await p.getByRole('button', { name: 'Add to-do for today' }).click(); await p.waitForTimeout(400)
+    await field.fill('Call the lab'); await p.locator('.add:has(#plan-task) .gb').click(); await p.waitForTimeout(400)
     ok((await lists(p)).today.length === n + 2 && (await titles()).at(-1) === 'Call the lab', 'the button adds too'); await shot(`planner-typed-${theme}`)
     await p.reload(); await p.locator('.greeting').waitFor(); await p.waitForTimeout(500)
-    ok(await p.locator('.cb', { hasText: 'Buy graph paper' }).count() === 1 && /Buy graph paper/.test(String(await text('.agenda-panel'))), 'kept, and in Home’s to-dos and agenda')
+    ok(await p.locator('.todo .cb', { hasText: 'Buy graph paper' }).count() === 1 && /Buy graph paper/.test(String(await text('.agenda-panel'))), 'kept, and in Home’s to-dos and agenda')
     ok(!errors.length, errors.join()); await ctx.close()
   },
   async crowd(theme, ok) {
@@ -155,7 +155,7 @@ const CHECKS = {
     ok(!(await p.getByText('Next week', { exact: true }).count()), 'no snooze past the deadline')
     await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok(await p.evaluate(() => document.activeElement.getAttribute('aria-label')) === 'Snooze Send Priya the lab data', 'Esc backs out, focus returns')
     await p.getByLabel('Snooze Send Priya the lab data').click(); await p.getByText('Tomorrow', { exact: true }).click(); await p.waitForTimeout(500)
-    ok((await needs()).length === 3 && /Back tomorrow, 8 AM/.test((await text('.pg-side'))[0]), 'snoozed until tomorrow at 8')
+    ok((await needs()).length === 3 && /Back tomorrow, 8 AM/.test((await text('.pg-side'))[0]), `snoozed until tomorrow at 8: ${await needs()} / ${await text('.pg-side')}`)
     await p.getByLabel('Make RSVP for the internship fair a to-do').click(); await p.waitForTimeout(500); ok((await needs()).length === 2, 'became a to-do')
     await p.locator('.pg-main .tk').first().click(); await p.waitForTimeout(700); ok((await needs()).length === 1, 'done')
     await p.locator('.pg-main .done-head').click(); await p.waitForTimeout(500); ok(/in your to-dos/.test((await text('.pg-main .done-body'))[0]), 'Done says where it went'); await shot(`emails-used-${theme}`)

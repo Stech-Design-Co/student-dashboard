@@ -77,7 +77,7 @@ const CHECKS = {
     const field = p.locator('.add input').first(); await field.fill('half a tho'); const n = asked
     rename('Moved to room 12'); await p.clock.fastForward('02:00'); await p.waitForTimeout(300); ok(asked === n, 'not every minute')
     await p.clock.fastForward('04:30'); ok(await seen('Moved to room 12'), 'newer data comes by itself')
-    ok(await field.inputValue() === 'half a tho' && await field.evaluate(e => e === document.activeElement), 'what I was typing stays'); ok(await p.locator('.cb', { hasText: 'Typed before' }).count() === 1, 'my own change is there once')
+    ok(await field.inputValue() === 'half a tho' && await field.evaluate(e => e === document.activeElement), 'what I was typing stays'); ok(await p.locator('.todo .cb', { hasText: 'Typed before' }).count() === 1, 'my own change is there once')
     // A pop-up that was open during the refresh must not write its old title back.
     await p.locator('.wev', { hasText: 'Moved to room 12' }).first().click(); await p.locator('.cp').waitFor(); rename('Cancelled'); await p.clock.fastForward('06:00'); ok(await seen('Cancelled'), 'also behind an open pop-up')
     await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(title() === 'Cancelled', `closing it writes nothing back: ${title()}`)
