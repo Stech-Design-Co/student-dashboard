@@ -23,6 +23,8 @@ export function isMutation(v: unknown): v is Mutation {
     case 'plan.put': return ref(m.ref) && /^\d{4}-\d\d-\d\d$/.test(m.day) && date(m.day) && (m.before === null || ref(m.before))
     case 'plan.remove': return ref(m.ref)
     case 'plan.length': return ref(m.ref) && (m.minutes === null || Number.isInteger(m.minutes))
+    case 'plan.rename': return ref(m.ref) && (m.title === null || str(m.title))
+    case 'todo.rename': return str(m.targetId) && str(m.text) && m.text.trim() !== ''
     case 'plan.setDone': return ref(m.ref) && typeof m.done === 'boolean'
     default: return false
   }

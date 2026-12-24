@@ -242,6 +242,41 @@
     {
       "properties": {
         "type": {
+          "const": "plan.rename"
+        },
+        "ref": {
+          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/ref"
+        },
+        "title": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": [
+        "ref",
+        "title"
+      ]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "todo.rename"
+        },
+        "targetId": {
+          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "targetId",
+        "text"
+      ]
+    },
+    {
+      "properties": {
+        "type": {
           "const": "plan.setDone"
         },
         "ref": {

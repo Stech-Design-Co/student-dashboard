@@ -14,7 +14,7 @@ fixtures; run `npm run contracts:check` from `web/`. `web/src/data/types.ts` mir
 | CalendarEvent | `id`, `title`, `startsAt`, `endsAt`, `allDay`, `calendarId` (must reference a `Snapshot.calendars` id), `notes?` (string or null), `kind` (`class`/`personal`/`other`), `source` |
 | Todo | `id`, `text`, `status`, `completedAt`, `sortOrder`, `createdAt`, `source` |
 | Email | `id`, `from`, `subject`, `receivedAt`, `need` (what it asks of you; null when it's only news), `dueAt` (nullable), `status`, `completedAt`, `snoozedUntil` (nullable), `source` |
-| PlanItem | `ref` (`assignment:<id>`, `exam:<id>` or `todo:<id>`), `day` (local `YYYY-MM-DD`), `minutes` (rough length or null), `doneAt` (exams only: studied, the exam itself is still to come) |
+| PlanItem | `ref` (`assignment:<id>`, `exam:<id>` or `todo:<id>`), `day` (local `YYYY-MM-DD`), `title?` (what you call it in your plan; null or missing: its own name), `minutes` (rough length or null), `doneAt` (this piece of work is done; the assignment or exam itself is untouched) |
 | Usage | `windows` (exactly one `five_hour` and one `seven_day`, each `percentUsed` 0–100 and `resetsAt`), `updatedAt`, `source` |
 | Snapshot | `generatedAt`, `assignments`, `exams`, `calendars`, `events`, `todos`, `emails`, `plan`, `usage` |
 
@@ -35,8 +35,9 @@ the log via `DataSource.pending()` and applies the same semantics:
 | `event.add` | `event` (client id from `uid()`, `source: manual`, `calendarId` of an existing calendar) | appends; duplicate id ignored |
 | `event.update` | `targetId`, `patch` (`title?`, `startsAt?`, `endsAt?`, `allDay?`, `calendarId?`, `notes?`; at least one key) | merges the patch into the event (any event, mock or manual); `undefined` keys are skipped, `notes: null` clears; unknown `targetId` ignored |
 | `event.delete` | `targetId` | removes the event; unknown `targetId` ignored |
-| `plan.put` | `ref`, `day`, `before` (a ref or null) | plans it, or moves it, right before `before`; at the end when that isn't in the plan. Keeps its length and clears `doneAt`: planning it again means there's more to do |
-| `plan.remove`, `plan.length`, `plan.setDone` | `ref`, and `minutes` or `done` | takes it out, sets its rough length, marks an exam as studied for |
+| `plan.put` | `ref`, `day`, `before` (a ref or null) | plans it, or moves it, right before `before`; at the end when that isn't in the plan. Keeps its length and title and clears `doneAt`: planning it again means there's more to do |
+| `plan.remove`, `plan.length`, `plan.rename`, `plan.setDone` | `ref`, and `minutes`, `title` or `done` | takes it out, sets its rough length, names it (null: its own name again), marks today's piece of it as done |
+| `todo.rename` | `targetId`, `text` | changes the text |
 | `email.setStatus`, `email.snooze` | `targetId`, and `status` or `until` (null brings it back) | nothing is ever sent to a mailbox |
 
 **Duplicating an event is UI-side, not a mutation:** the UI dispatches `event.add` with a copy of the event (new `uid()` id, same times, title unchanged, `source: manual`).

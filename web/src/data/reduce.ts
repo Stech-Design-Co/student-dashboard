@@ -31,11 +31,13 @@ export function applyMutation(s: Snapshot, m: Mutation): Snapshot {
     }
     case 'plan.put': {
       const old = s.plan.find(p => p.ref === m.ref), rest = s.plan.filter(p => p.ref !== m.ref), at = rest.findIndex(p => p.ref === m.before)
-      const item = { ref: m.ref, day: m.day, minutes: old?.minutes ?? null, doneAt: null }
+      const item = { ...old, ref: m.ref, day: m.day, minutes: old?.minutes ?? null, doneAt: null }
       return { ...s, plan: at < 0 ? [...rest, item] : [...rest.slice(0, at), item, ...rest.slice(at)] }
     }
     case 'plan.remove': return { ...s, plan: s.plan.filter(p => p.ref !== m.ref) }
     case 'plan.length': return { ...s, plan: s.plan.map(p => (p.ref === m.ref ? { ...p, minutes: m.minutes } : p)) }
+    case 'plan.rename': return { ...s, plan: s.plan.map(p => (p.ref === m.ref ? { ...p, title: m.title } : p)) }
+    case 'todo.rename': return { ...s, todos: s.todos.map(t => (t.id === m.targetId ? { ...t, text: m.text } : t)) }
     case 'plan.setDone': return { ...s, plan: s.plan.map(p => (p.ref === m.ref ? { ...p, doneAt: m.done ? m.at : null } : p)) }
     case 'email.setStatus': return { ...s, emails: setStatus(s.emails, m.targetId, m.status, m.at) }
     case 'email.snooze': return { ...s, emails: s.emails.map(e => (e.id === m.targetId ? { ...e, snoozedUntil: m.until } : e)) }

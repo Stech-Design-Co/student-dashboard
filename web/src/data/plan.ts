@@ -4,8 +4,8 @@ import { dayDiff } from './derive.ts'
 export type Kind = 'assignment' | 'exam' | 'todo'
 /** One thing you can plan, whichever list it comes from. */
 export interface Task { ref: Ref; kind: Kind; id: string; title: string; course: string | null; date: string | null; status: Status; completedAt: string | null }
-/** daysLeft: how many days ago it was planned for; 0 for today. */
-export interface Planned extends Task { minutes: number | null; daysLeft: number }
+/** name: your own title for it in the plan. daysLeft: how many days ago it was planned for; 0 for today. */
+export interface Planned extends Task { name: string | null; minutes: number | null; daysLeft: number }
 
 export const dayKey = (d: Date, plus = 0): string => {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + plus), p = (n: number) => String(n).padStart(2, '0')
@@ -26,7 +26,8 @@ export function tasks(s: Snapshot): Task[] {
 /**
  * today: everything unfinished planned for today or earlier, in your order. done: finished today.
  * later: planned for tomorrow. pick: what's open and in none of them.
- * Ticking an exam means you studied: it leaves today, and can be picked again tomorrow. An exam that's over leaves by itself.
+ * Ticking an assignment or exam here means today's work on it is done: it leaves today, stays open in its own list, and can be planned again. A to-do is simply done.
+ * An exam that's over leaves by itself.
  */
 export function planView(s: Snapshot, now: Date): { today: Planned[]; later: Planned[]; done: Planned[]; pick: Task[] } {
   const all = new Map(tasks(s).map(t => [t.ref, t])), today = dayKey(now)
@@ -35,7 +36,7 @@ export function planView(s: Snapshot, now: Date): { today: Planned[]; later: Pla
   for (const p of s.plan) {
     const t = all.get(p.ref); if (!t) continue
     const at = t.status === 'completed' ? t.completedAt : p.doneAt
-    const item: Planned = { ...t, status: at ? 'completed' : 'todo', completedAt: at, minutes: p.minutes, daysLeft: Math.max(0, dayDiff(noon(p.day), now)) }
+    const item: Planned = { ...t, status: at ? 'completed' : 'todo', completedAt: at, name: p.title || null, minutes: p.minutes, daysLeft: Math.max(0, dayDiff(noon(p.day), now)) }
     if (at) { if (dayKey(new Date(at)) === today) { out.done.push(item); placed.add(p.ref) } continue }
     if (over.has(p.ref)) continue
     out[p.day > today ? 'later' : 'today'].push(item); placed.add(p.ref)

@@ -150,10 +150,18 @@ def apply_mutation(s: dict, m: dict) -> None:
         old = next((p for p in s["plan"] if p["ref"] == m["ref"]), None)
         rest = [p for p in s["plan"] if p["ref"] != m["ref"]]
         at = next((n for n, p in enumerate(rest) if p["ref"] == m["before"]), len(rest))
-        rest.insert(at, {"ref": m["ref"], "day": m["day"], "minutes": old and old["minutes"], "doneAt": None})
+        rest.insert(at, {**(old or {}), "ref": m["ref"], "day": m["day"], "minutes": old and old["minutes"], "doneAt": None})
         s["plan"] = rest
     elif t == "plan.remove":
         s["plan"] = [p for p in s["plan"] if p["ref"] != m["ref"]]
+    elif t == "plan.rename":
+        for p in s["plan"]:
+            if p["ref"] == m["ref"]:
+                p["title"] = m["title"]
+    elif t == "todo.rename":
+        for x in s["todos"]:
+            if x["id"] == m["targetId"]:
+                x["text"] = m["text"]
     elif t in ("plan.length", "plan.setDone"):
         for p in s["plan"]:
             if p["ref"] == m["ref"]:

@@ -102,3 +102,19 @@ test('exams and mail: your order holds, new ones go where they belong, and the l
   assert.equal(order('c', 'b'), 'acdb'); assert.equal(order('gone', 'b', 'a', 'd', 'c'), 'badc')
   assert.deepEqual(keepOrder(l, ['a', 'b', 'c', 'd']), []); assert.deepEqual(keepOrder(l, ['b', 'a', 'c', 'd']), ['b', 'a', 'c', 'd'])
 })
+
+test('an assignment ticked in the plan stays open in its own list; ticked in its own list it is done in both', () => {
+  const s = run(bare(), put('assignment:as-3'), { type: 'plan.setDone', ref: 'assignment:as-3', done: true })
+  assert.deepEqual([refs(planView(s, NOW).done), s.assignments.find(a => a.id === 'as-3').status], [['assignment:as-3'], 'todo'])
+  assert.deepEqual(refs(planView(run(s, { type: 'plan.setDone', ref: 'assignment:as-3', done: false }), NOW).today), ['assignment:as-3'])
+  assert.ok(planView(s, later(1)).pick.some(t => t.ref === 'assignment:as-3'))
+  assert.deepEqual(refs(planView(run(bare(), put('assignment:as-3'), { type: 'assignment.setStatus', targetId: 'as-3', status: 'completed' }), NOW).done), ['assignment:as-3'])
+})
+
+test('your own name for something in the plan: the thing keeps its own, it survives a move, and null gives it back; a to-do is renamed itself', () => {
+  const s = run(bare(), put('exam:ex-1'), { type: 'plan.rename', ref: 'exam:ex-1', title: 'Chapter 4' }, put('todo:td-1'), put('exam:ex-1', null, 1)), first = l => l.find(x => x.ref === 'exam:ex-1').name
+  assert.equal(first(planView(s, NOW).later), 'Chapter 4'); assert.notEqual(s.exams.find(e => e.id === 'ex-1').title, 'Chapter 4')
+  assert.equal(first(planView(run(s, { type: 'plan.rename', ref: 'exam:ex-1', title: null }), NOW).later), null)
+  assert.equal(run(s, { type: 'todo.rename', targetId: 'td-1', text: 'New' }).todos.find(x => x.id === 'td-1').text, 'New')
+  for (const m of [{ type: 'todo.rename', targetId: 'td-1', text: ' ' }, { type: 'plan.rename', ref: 'exam:ex-1' }]) assert.ok(!isMutation({ mid: 'z', at, ...m }))
+})

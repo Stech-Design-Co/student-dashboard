@@ -34,8 +34,8 @@ export interface Email {
 }
 /** What a planned thing points at, such as `assignment:as-1`. */
 export type Ref = `${'assignment' | 'exam' | 'todo'}:${string}`
-/** Your order is the order of the list. day is local, YYYY-MM-DD. doneAt is only for exams: you studied, the exam itself is still to come. */
-export interface PlanItem { ref: Ref; day: string; minutes: number | null; doneAt: DateTime | null }
+/** Your order is the order of the list. day is local, YYYY-MM-DD. title: your own name for it here. doneAt: this piece of work is done, the assignment or exam itself is untouched. A to-do is simply done. */
+export interface PlanItem { ref: Ref; day: string; title?: string | null; minutes: number | null; doneAt: DateTime | null }
 export interface UsageWindow { kind: 'five_hour' | 'seven_day'; percentUsed: number; resetsAt: DateTime }
 export interface Usage { windows: UsageWindow[]; updatedAt: DateTime; source: Source }
 export interface Snapshot {
@@ -57,6 +57,8 @@ export type Mutation = MutationBase & (
   | { type: 'plan.put'; ref: Ref; day: string; before: Ref | null }
   | { type: 'plan.remove'; ref: Ref }
   | { type: 'plan.length'; ref: Ref; minutes: number | null }
+  | { type: 'plan.rename'; ref: Ref; title: string | null }
+  | { type: 'todo.rename'; targetId: Id; text: string }
   | { type: 'plan.setDone'; ref: Ref; done: boolean }
   | { type: 'email.setStatus'; targetId: Id; status: Status }
   | { type: 'email.snooze'; targetId: Id; until: DateTime | null }

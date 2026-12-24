@@ -15,7 +15,9 @@ export function describe(m: Mutation, s: Snapshot): string {
     case 'plan.put': return `Plan ${planned(m.ref)} for ${new Date(`${m.day}T12:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}`
     case 'plan.remove': return `Take ${planned(m.ref)} out of your plan`
     case 'plan.length': return `Change how long ${planned(m.ref)} takes`
-    case 'plan.setDone': return `Mark studying for ${planned(m.ref)} as ${m.done ? 'done' : 'not done'}`
+    case 'plan.rename': return `Rename ${planned(m.ref)} in your plan`
+    case 'todo.rename': return `Rename ${named(s.todos, m.targetId, 'task')} to “${m.text}”`
+    case 'plan.setDone': return `Mark today’s work on ${planned(m.ref)} as ${m.done ? 'done' : 'not done'}`
     case 'email.setStatus': return `Mark ${mail(m.targetId)} as ${m.status === 'completed' ? 'done' : 'not done'}`
     case 'email.snooze': return m.until ? `Snooze ${mail(m.targetId)}` : `Bring back ${mail(m.targetId)}`
     case 'assignment.setStatus': return `Mark ${named(s.assignments, m.targetId, 'assignment')} as ${m.status === 'completed' ? 'done' : 'not done'}`

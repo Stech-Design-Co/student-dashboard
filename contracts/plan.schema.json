@@ -16,6 +16,9 @@
     "day": {
       "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/day"
     },
+    "title": {
+      "type": ["string", "null"]
+    },
     "minutes": {
       "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/minutes"
     },
