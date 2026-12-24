@@ -233,7 +233,7 @@ html[data-theme="blueprint"] {
   .cal-head { align-items: stretch; gap: 0; margin: 0; min-height: var(--head); border-bottom: 1px solid var(--line); }
   .cal-title { padding-left: var(--px); line-height: var(--head); }
   .cal-ctl { gap: 0; flex-wrap: nowrap; > * { border: 0 solid var(--line); border-left-width: 1px; } }
-  .cal-ctl > .seg { padding: 0 1rem; } .cal-ctl .sg { min-width: 4rem; padding: 0 1.2rem; }
+  .cal-ctl > .seg { padding: 0 1rem; border-radius: 0; } .cal-ctl .sg { min-width: 4rem; padding: 0 1.2rem; }
   .cal-nav { height: auto; border-radius: 0; background: none; }
   .cn { padding: 0 1.6rem; font: 450 1.2rem/1 var(--mono); text-transform: uppercase; color: var(--text-2); } .cn.ic { width: var(--head); }
   .cn:hover { color: var(--text); background: var(--glass-2); } .cn:active { background: var(--glass-3); }
