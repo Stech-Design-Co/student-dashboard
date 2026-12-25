@@ -67,7 +67,7 @@ html[data-theme="blueprint"] {
   .bp {
     --l: linear-gradient(var(--line), var(--line)) no-repeat;
     /* The sidebar's width as a bare number of rem, set by BlueprintNavEdge.tsx. --show: how much of the names is there. */
-    --w: var(--nav); --side: calc(var(--w) * 1rem); --show: clamp(0, (var(--w) - 8) / 5, 1); transition: --nav 0.18s var(--glide);
+    --w: var(--nav); --side: calc(var(--w) * 1rem); --show: clamp(0, (var(--w) - 8) / 5, 1); --fold: 0.32s cubic-bezier(0.4, 0, 0.15, 1); transition: --nav var(--fold);
     position: relative; height: 100dvh; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); gap: 1px; padding: calc(var(--gutter) + 1px);
     background: var(--l) 0 var(--gutter) / 100% 1px, var(--l) 0 calc(100% - var(--gutter)) / 100% 1px,
       var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(var(--gutter) + 1px + var(--side)) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%;
@@ -125,14 +125,14 @@ html[data-theme="blueprint"] {
 
   /* ---- Nav ------------------------------------------------------------------------------ */
   .bp-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 1.8rem 1.2rem; overflow: hidden auto; }
-  /* Nothing jumps while the width changes: the greeting always has its two lines, so its button stands clear of it, and icons keep their place. */
-  .bp-top { display: flex; align-items: flex-start; gap: calc(var(--show) * 0.4rem); height: calc(2.8rem + var(--show) * 3.11rem); margin: 0 0 calc(0.8rem + var(--show) * 2rem); padding-left: calc(var(--show) * 0.8rem); }
+  /* Nothing jumps while the width changes: the greeting always has its two lines, so its button stands clear of it, and the icons keep their place in both directions, folded too. */
+  .bp-top { display: flex; align-items: flex-start; gap: calc(var(--show) * 0.4rem); height: 5.91rem; margin: 0 0 2.8rem; padding-left: calc(var(--show) * 0.8rem); }
   .bp-hello { flex: 1 1 0; min-width: 0; height: 100%; overflow: hidden; }
   .bp-hello, .bp-name, .bp-me svg, .bp-foot > .data-note { opacity: var(--show); }
   .bp-name { flex: 1 1 0; min-width: 0; overflow: hidden; }
   .bp-name { mask: linear-gradient(90deg, #000 calc(100% - clamp(0.3rem, (16.5 - var(--w)) * 0.6rem, 1.2rem)), transparent); }
   .bp-hello { mask: linear-gradient(90deg, #000 calc(100% - clamp(0rem, (14 - var(--w)) * 0.6rem, 1.2rem)), transparent); } /* at every width it can rest at, the date fits */
-  .bp-fold { margin: calc(var(--show) * -0.36rem) calc((1 - var(--show)) * 0.4rem) 0 0; } /* its middle on the greeting's first line */
+  .bp-fold { margin: -0.36rem calc((1 - var(--show)) * 0.4rem) 0 0; } /* its middle on the greeting's first line */
   .bp-fold, .bp-alert { flex: none; width: 2.8rem; height: 2.8rem; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; transition: color 0.15s, background 0.15s; }
   .bp-fold { border: 1px solid var(--line-3); border-radius: 50%; corner-shape: round; }
   .bp-fold:hover { color: var(--text); background: var(--glass-2); }
@@ -402,7 +402,7 @@ html[data-theme="blueprint"] {
   #bp-calendars .cm-row:hover .cm-box::before, #bp-calendars .cm-row:hover .cm-box::after { opacity: 1; }
 
   /* The profile at the foot of the sidebar. */
-  .bp-me { justify-content: space-between; .bp-brand { display: flex; min-width: 0; margin: 0; padding: 0; gap: 0.7ch; > span { min-width: 1ch; overflow: hidden; text-overflow: ellipsis; } i { font-style: normal; } } svg { flex: none; color: var(--text-dim); transition: rotate 0.2s var(--glide); } }
+  .bp-me { justify-content: space-between; padding-left: calc(0.15rem + var(--show) * 0.75rem); .bp-brand { display: flex; min-width: 0; margin: 0; padding: 0; gap: 0.7ch; > span { min-width: 1ch; overflow: hidden; text-overflow: ellipsis; } i { font-style: normal; } } svg { flex: none; color: var(--text-dim); transition: rotate 0.2s var(--glide); } }
   .bp-foot:has(.bp-profile:popover-open) .bp-me { background: var(--glass-2); svg { rotate: 180deg; } }
   .bp-profile { position-area: top span-right; position-try-fallbacks: flip-block; /* on a phone there is no room above */ width: 28rem; transform: translateY(0.5rem); .h { padding: 0; } }
   @starting-style { .bp-profile:popover-open { transform: translateY(0.5rem); } }
@@ -463,8 +463,8 @@ html[data-theme="blueprint"] {
   /* ---- Collapsed nav: icons only. Not on a phone, where the nav is a strip on top. --------- */
   @media (min-width: 721px) {
     .shut :is(.bp-me svg, .bp-foot > :not(.bp-item, .bp-menu)) { display: none; }
-    .shut:not(.sizing) :is(.bp-name, .bp-hello) { visibility: hidden; transition: visibility 0s 0.18s; } /* once they have faded */
-    .shut .bp-me { justify-content: flex-start; padding: 0 0 0 0.15rem; }
+    .shut:not(.sizing) :is(.bp-name, .bp-hello) { visibility: hidden; transition: visibility 0s 0.32s; } /* once they have faded */
+    .shut .bp-me { justify-content: flex-start; padding-right: 0; }
   }
 
   /* ---- Tablet and phone: one column, page scrolls ------------------------------------------ */

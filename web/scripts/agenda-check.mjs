@@ -86,14 +86,14 @@ const CHECKS = {
     const edge = p.getByRole('separator', { name: 'Resize sidebar' }), wide = async () => (await p.locator('.bp-side').boundingBox()).width / rem
     const rem = await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)), saved = () => p.evaluate(() => { const { navOpen, navWidth } = JSON.parse(localStorage.getItem('sd.ui.v2')).themes.blueprint; return `${navOpen} ${navWidth}` })
     const at = () => p.evaluate(() => ({ icons: [...document.querySelectorAll('.bp-side .bp-ic svg')].map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2) }), nav: document.querySelector('.bp-nav').getBoundingClientRect().top, seen: +getComputedStyle(document.querySelector('.bp-name')).opacity }))
-    const near = (a, b) => Math.abs(a - b) < 0.15, sized = async w => { await p.waitForTimeout(350); const got = await wide(); ok(near(got, w), `is ${got.toFixed(2)}rem, should be ${w}`) }
+    const near = (a, b) => Math.abs(a - b) < 0.15, sized = async w => { await p.waitForTimeout(500); const got = await wide(); ok(near(got, w), `is ${got.toFixed(2)}rem, should be ${w}`) }
     const hold = async () => { const b = await edge.boundingBox(); await p.mouse.move(b.x + b.width / 2, 400); await p.mouse.down(); return b.x + b.width / 2 }
     await sized(17); await edge.focus(); for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight'); await sized(19.5); const first = await at()
     // All the way in, step by step: icons stay, and neither the pages nor the names jump.
     let x = await hold(), last = first
     for (let w = 19.5; w >= 6; w -= 0.25) {
       await p.mouse.move(x + (w - 19.5) * rem, 400); const now = await at()
-      ok(now.icons.every((v, i) => Math.abs(v - first.icons[i]) <= 1), `icons moved at ${w}rem: ${now.icons}`); ok(Math.abs(now.nav - last.nav) < 0.8 * rem, `pages jump ${now.nav - last.nav}px at ${w}rem`); ok(Math.abs(now.seen - last.seen) < 0.12, `names jump at ${w}rem`)
+      ok(now.icons.every((v, i) => Math.abs(v - first.icons[i]) <= 1), `icons moved at ${w}rem: ${now.icons}`); ok(Math.abs(now.nav - first.nav) < 0.5, `pages move ${now.nav - first.nav}px at ${w}rem`); ok(Math.abs(now.seen - last.seen) < 0.12, `names jump at ${w}rem`)
       last = now
     }
     ok(last.seen === 0, 'no names left'); await p.mouse.up(); await sized(6.2); ok(await saved() === 'false 19.5', `folds, and keeps its width: ${await saved()}`)
@@ -102,7 +102,7 @@ const CHECKS = {
     x = await hold(); await p.mouse.move(x - 3 * rem, 400, { steps: 4 }); await p.mouse.up(); await sized(14)
     const fit = await p.evaluate(() => [...document.querySelectorAll('.bp-name')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)); ok(fit.every(n => n === 'Assignments'), `cut at the slimmest: ${fit}`)
     await p.reload({ waitUntil: 'networkidle' }); await sized(14); ok(await saved() === 'true 14', 'remembered')
-    const late = await p.evaluate(() => { document.querySelector('.bp-fold').click(); return new Promise(r => requestAnimationFrame(() => { const s = getComputedStyle(document.querySelector('.shut .bp-name')); r(`${s.transitionProperty} ${s.transitionDelay}`) })) }); ok(late === 'visibility 0.18s', `names are hidden only once they have faded: ${late}`); await sized(6.2); ok(!await p.locator('.bp-name').first().isVisible(), 'and are gone after'); await p.getByRole('button', { name: 'Expand sidebar' }).click(); await sized(14)
+    const late = await p.evaluate(() => { document.querySelector('.bp-fold').click(); return new Promise(r => requestAnimationFrame(() => { const s = getComputedStyle(document.querySelector('.shut .bp-name')); r(`${s.transitionProperty} ${s.transitionDelay}`) })) }); ok(late === 'visibility 0.32s', `names are hidden only once they have faded: ${late}`); await sized(6.2); ok(!await p.locator('.bp-name').first().isVisible(), 'and are gone after'); await p.getByRole('button', { name: 'Expand sidebar' }).click(); await sized(14)
     await edge.focus(); await p.keyboard.press('ArrowRight'); await sized(15); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await sized(6.2); ok(await edge.getAttribute('aria-valuetext') === 'Icons only', 'says icons only')
     await p.keyboard.press('ArrowRight'); await sized(14); const b = await edge.boundingBox(); await p.mouse.dblclick(b.x + 4, 400); await sized(17)
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sideways')
