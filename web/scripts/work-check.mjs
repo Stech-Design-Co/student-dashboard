@@ -55,7 +55,7 @@ async function run({ width, height, scale }, mode, ok) {
   await fill({ 'Due date': '2027-03-14', 'Due time': '02:30' }); await press('Add'); ok((await error()).includes('clocks skip'), `a time that isn't there: ${await error()}`)
   await shot('error')
   await fill({ 'Due date': '2026-11-06', 'Due time': '17:00' }); await press('Add'); await wait()
-  ok(await box.count() === 0 && (await work()).at(-1) === 'Optics worksheet', `added, at the end of an order of your own: ${await work()}`)
+  ok(await box.count() === 0 && (await work()).join() === 'Lab report,Problem set 7,Optics worksheet,Essay draft,Project milestone,Reading response', `added, where its due date puts it: ${await work()}`)
   ok(await details('.assignments', 'Optics') === 'Physics · Nov 6' && await focused() === 'Add assignment', `with its class and date: ${await details('.assignments', 'Optics')}, focus on ${await focused()}`)
 
   // Change it. Nothing changed saves nothing.
