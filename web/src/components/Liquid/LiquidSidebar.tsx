@@ -47,13 +47,13 @@ export function LiquidSidebar<T extends string>({ pages, page, go, open }: { pag
   const { ui, setLiquid } = useUi()
   const { exams, calendars } = useSnapshot()
   const now = useNow()
-  const { session, weekly } = useUsageViews()
+  const { session, weekly, connected } = useUsageViews()
   const pill = usePillMotion('glide', 'y')
   const lq = ui.themes.liquid
   const nextExam = exams.filter(e => e.status === 'todo').sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
   const examMeta = nextExam ? `${dueDays(nextExam.startsAt, now)}d` : ''
   const shownCals = calendars.filter(c => !ui.hiddenCalendars.includes(c.id)).length
-  const usage = ui.usageStyle === 'gauge' ? <UsageGauges session={session} weekly={weekly} /> : <UsageBars session={session} weekly={weekly} />
+  const usage = !connected ? <p className="uz-off">Not connected</p> : ui.usageStyle === 'gauge' ? <UsageGauges session={session} weekly={weekly} /> : <UsageBars session={session} weekly={weekly} />
   const fold = open ? 'Collapse sidebar' : 'Expand sidebar'
 
   return (
@@ -83,8 +83,8 @@ export function LiquidSidebar<T extends string>({ pages, page, go, open }: { pag
             <RailFly label={`Upcoming exams${examMeta ? `, next in ${examMeta}` : ''}`} title="Upcoming exams"
               icon={<><CapIcon size={21} />{examMeta && <small>{examMeta}</small>}</>}><ExamsList /></RailFly>
             <RailFly label="Calendars" title="Calendars" icon={<CalendarIcon size={21} weight="regular" day={now.getDate()} />}><CalendarToggles /></RailFly>
-            <RailFly className="lq-ri-usage" label={`Claude usage: session ${session.pct}% ${session.word}, weekly ${weekly.pct}% ${weekly.word}`} title="Claude usage"
-              icon={<UsageMini form={lq.railUsage} session={session} weekly={weekly} />}>{usage}</RailFly>
+            <RailFly className="lq-ri-usage" label={connected ? `Claude usage: session ${session.pct}% ${session.word}, weekly ${weekly.pct}% ${weekly.word}` : 'Claude usage: not connected'} title="Claude usage"
+              icon={<UsageMini form={lq.railUsage} session={session} weekly={weekly} connected={connected} />}>{usage}</RailFly>
           </div>
         )}
       </div>

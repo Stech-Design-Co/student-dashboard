@@ -30,6 +30,8 @@ export function useUsageViews() {
   const now = useNow()
   const { ui } = useUi()
   return {
+    /** False until something reports usage: then no view shows a percentage. */
+    connected: usage.windows.length > 0,
     session: view(usage.windows.find(w => w.kind === 'five_hour'), now, ui.usageMode, ui.usageWarn, ui.usageCrit),
     weekly: view(usage.windows.find(w => w.kind === 'seven_day'), now, ui.usageMode, ui.usageWarn, ui.usageCrit),
   }
@@ -38,7 +40,7 @@ export function useUsageViews() {
 export function UsagePanel() {
   const m = useMotion()
   const { ui, setUsageStyle, setUsageMode } = useUi()
-  const { session, weekly } = useUsageViews()
+  const { session, weekly, connected } = useUsageViews()
   const style = ui.usageStyle
   const right = (
     <div className="usage-ctl">
@@ -53,13 +55,13 @@ export function UsagePanel() {
   return (
     <Panel title="Claude usage" right={right}>
       <div className="uz">
-        <AnimatePresence mode="wait">
+        {!connected ? <p className="uz-off">Not connected</p> : <AnimatePresence mode="wait">
           <motion.div key={`${style}-${ui.usageMode}`} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0, transition: m.swap.enter }} exit={{ opacity: 0, transition: m.swap.exit }}>
             {style === 'bars' && <UsageBars session={session} weekly={weekly} />}
             {style === 'gauge' && <UsageGauges session={session} weekly={weekly} />}
             {style === 'rings' && <UsageRings session={session} weekly={weekly} />}
           </motion.div>
-        </AnimatePresence>
+        </AnimatePresence>}
         <Drift />
       </div>
     </Panel>

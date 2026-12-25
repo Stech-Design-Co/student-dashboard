@@ -16,7 +16,8 @@ const Bar = ({ v, tag }: { v: UsageView; tag: string }) => (
 )
 
 /** Claude usage at collapsed-sidebar size, in the form chosen in Settings. */
-export function UsageMini({ form, session, weekly }: { form: RailUsage; session: UsageView; weekly: UsageView }) {
+export function UsageMini({ form, session, weekly, connected }: { form: RailUsage; session: UsageView; weekly: UsageView; connected: boolean }) {
+  if (!connected) return <span className="um-off">Not<br />connected</span>
   if (form === 'bars') return <span className="um-bars"><Bar v={session} tag="S" /><Bar v={weekly} tag="W" /></span>
   if (form === 'nums') return <span className="um-nums"><span><small>S</small>{session.pct}</span><span><small>W</small>{weekly.pct}</span></span>
   return (
