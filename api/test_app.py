@@ -34,6 +34,12 @@ class ApiTest(unittest.TestCase):
     def texts(self):
         return [t["text"] for t in self.http.get("/snapshot").json()["todos"]]
 
+    def test_a_fresh_start_is_empty(self):
+        snap = self.http.get("/snapshot").json()
+        self.assertEqual([len(snap[k]) for k in store.LISTS], [0, 0, 0, 1, 0, 0])
+        self.assertEqual((snap["calendars"][0]["id"], snap["plan"], snap["usage"]["windows"]), ("cal-personal", [], []))
+        self.assertEqual(list(api.validator(api.ref("snapshot")).iter_errors(snap)), [])
+
     def test_resending_applies_once(self):
         start = len(self.texts())
         for _ in range(2):
@@ -314,8 +320,9 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(self.order(), ["a2", "a1", "b:a1", "b:a5"])
 
     def test_cal_personal_is_never_the_feeds(self):
-        mine = {"id": "cal-personal", "name": "Personal", "color": "#112233", "source": "manual"}
-        self.send("calendars", [*self.get("calendars").values(), mine])
+        self.send("calendars", list(self.get("calendars").values()))
+        self.send("calendars", [c for c in self.get("calendars").values() if c["id"] == "c1"])
+        self.assertIn("cal-personal", self.get("calendars"))
         self.assertNotIn("cal-personal", self.stored()["feed"]["import"]["calendars"])
 
     def test_an_empty_first_import_is_fine(self):
@@ -360,9 +367,9 @@ class ImportTest(unittest.TestCase):
         self.send("events", [ev(1, calendarId="c2"), ev(2)])
         self.send("events", [ev(2)])
         self.send("calendars", [c for c in self.get("calendars").values() if c["id"] == "c1"])
-        self.assertEqual(set(self.get("calendars")), {"c1"})
+        self.assertEqual(set(self.get("calendars")), {"c1", "cal-personal"})
         self.edit(1, title="Mine")
-        self.assertEqual(set(self.get("calendars")), {"c1", "c2"})
+        self.assertEqual(set(self.get("calendars")), {"c1", "c2", "cal-personal"})
 
     def test_done_and_when_go_together(self):
         self.send("assignments", [hw(1)])
@@ -376,7 +383,7 @@ class ImportTest(unittest.TestCase):
         self.send("events", [ev(1)])
         self.edit(1, notes="mine")
         self.send("calendars", [{"id": "c2", "name": "Work", "color": "#445566", "source": "icloud"}])
-        self.assertEqual(set(self.get("calendars")), {"c1", "c2"})
+        self.assertEqual(set(self.get("calendars")), {"c1", "c2", "cal-personal"})
 
     def test_planned_stays_until_it_leaves_the_plan(self):
         self.send("assignments", [hw(n) for n in range(6)])

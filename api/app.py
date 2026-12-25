@@ -237,13 +237,7 @@ def damaged(_request: Request, e: store.Damaged):
 def current_user() -> int:
     """Whose data a request gets. Every route asks here and nowhere else; login will change only this."""
     with lock:
-        user = store.first_user()
-        if user is None:
-            st = store.empty()
-            st["snapshot"] = json.loads((CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
-            st["feed"] = {"import": {k: {x["id"]: {"item": x} for x in st["snapshot"][k]} for k in FED}}
-            user = store.add_user(st)
-        return user
+        return store.first_user() or store.add_user()
 
 
 def explain(e):

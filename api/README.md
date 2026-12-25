@@ -30,7 +30,7 @@ If PowerShell refuses to run the activate script, run `Set-ExecutionPolicy -Scop
 
 Needs Python 3.11+. Pinned versions are in `requirements.txt`.
 
-First run seeds from the small `contracts/examples/snapshot.json`. For the full mock data dated from today, run `npm run api:seed` from `web/`. Point the web app at the API with `VITE_DATA_SOURCE=http` (see `docs/dev.md`).
+A fresh start is empty: one calendar, `cal-personal`, and no usage. For sample data dated from today, run `npm run api:seed` from `web/`. Point the web app at the API with `VITE_DATA_SOURCE=http` (see `docs/dev.md`).
 
 ## Endpoints
 

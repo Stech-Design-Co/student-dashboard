@@ -81,9 +81,15 @@ def memory(feed: dict, source: str) -> dict:
     return feed.setdefault(source, {k: {} for k in FED})
 
 
+def personal() -> dict:
+    """The one calendar everyone starts with: an event needs one. It is yours, in no source's memory."""
+    return {"id": "cal-personal", "name": "Personal", "color": "#c084fc", "source": "manual"}
+
+
 def empty() -> dict:
     """What a new person has."""
     snap = {"generatedAt": now(), **{k: [] for k in LISTS}, "plan": [], "usage": {"windows": [], "updatedAt": now(), "source": "manual"}}
+    snap["calendars"] = [personal()]
     return {"snapshot": snap, "applied": [], "feed": {}, "ordered": False}
 
 
@@ -167,6 +173,8 @@ def seed(snapshot: dict, force: bool = False) -> None:
     if touched and not force:
         raise SystemExit(f"{path()} holds real changes; nothing was written. `npm run api:seed -- --force` replaces them.")
     feed = {"import": {k: {x["id"]: {"item": x} for x in snapshot[k] if x["id"] != "cal-personal"} for k in FED}}
+    if all(c["id"] != "cal-personal" for c in snapshot["calendars"]):
+        snapshot = {**snapshot, "calendars": [*snapshot["calendars"], personal()]}
     save(user, {"snapshot": snapshot, "applied": [], "feed": feed, "ordered": False}, touched=False)
 
 

@@ -38,6 +38,7 @@ Details:
 - Your own order alone doesn't count as changing an item. Otherwise one drag would keep every old assignment forever.
 - A calendar stays while an event you still have is on it.
 - Claude usage isn't yours to edit, so the newest numbers simply replace the old.
+- Nothing is made up: a new database has only your `cal-personal` calendar and no usage.
 - Your version hides the feed's. If you moved a class and it then really moves, you keep seeing your time.
 
 The code is `merge` in `api/app.py`; each row above has a test in `api/test_app.py`.

@@ -6,7 +6,8 @@
   "additionalProperties": false,
   "properties": {
     "windows": {
-      "type": "array", "minItems": 2, "maxItems": 2,
+      "type": "array", "maxItems": 2,
+      "anyOf": [{ "type": "array", "maxItems": 0 }, { "type": "array", "minItems": 2 }],
       "items": {
         "type": "object", "required": ["kind", "percentUsed", "resetsAt"], "additionalProperties": false,
         "properties": {
