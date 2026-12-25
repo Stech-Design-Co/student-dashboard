@@ -1,10 +1,14 @@
-import { motion } from 'motion/react'
-import { useSnapshot, useUi } from '../../data/DataProvider.tsx'
+import { AnimatePresence, motion } from 'motion/react'
+import { useDispatch, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { arrange, keepOrder } from '../../data/derive.ts'
 import { Grip } from '../icons.tsx'
+import { DoneSection } from '../Lists/DoneSection.tsx'
+import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
 import { useReorder } from '../Lists/useReorder.ts'
+import { useHold } from '../Lists/useHold.ts'
 import { Panel } from '../Panel.tsx'
+import '../Lists/lists.css'
 import './email.css'
 
 interface Mail { id: string; from: string; subject: string; reason: string; when: string; accent?: boolean }
@@ -21,18 +25,21 @@ const MAIL: Mail[] = [
 /** "Dr. Okafor" is O, "Priya Nair" is PN: titles don't count. */
 const initials = (name: string) => name.split(' ').filter(w => !w.endsWith('.')).slice(0, 2).map(w => w[0]).join('')
 
-/** Newest first until you move one; that order stays on this device. Only Blueprint has the handles: Liquid's cards stand in columns. */
+/** What's dealt with (its reply ticked in the agenda, or done on the Emails page) folds into Done; unticked there, it is back here and in the agenda.
+ *  Newest first until you move one; that order stays on this device. Only Blueprint has the handles: Liquid's cards stand in columns. */
 export function EmailPanel() {
-  const { ui, setOrder } = useUi(), { row } = useListMotion(), sort = ui.theme === 'blueprint'
-  // Done or snoozed on the Emails page: gone from here too.
+  const { ui, setOrder, setDoneOpen } = useUi(), dispatch = useDispatch(), { row } = useListMotion(), sort = ui.theme === 'blueprint'
   const { emails } = useSnapshot(), away = new Set(emails.filter(e => e.status === 'completed' || (e.snoozedUntil && Date.parse(e.snoozedUntil) > Date.now())).map(e => e.id))
   const newest = MAIL.filter(m => !away.has(m.id)), mail = arrange(newest, ui.order.emails), ids = mail.map(m => m.id), dep = useReorderKey(ids)
   const { rowClass, rowProps, gripProps } = useReorder(ids, to => setOrder('emails', keepOrder(newest, to)), 'email', id => emails.some(e => e.id === id))
+  const hold = useHold(emails, (id, status) => dispatch({ type: 'email.setStatus', targetId: id, status }))
+  const done = MAIL.filter(m => emails.some(e => e.id === m.id && e.status === 'completed'))
   return (
     <Panel title="Email Highlights" grow className="email-panel">
-      <ul className="list-scroll em-list">
+      <div className="list-scroll">
+      <ul className="em-list"><AnimatePresence initial={false}>
         {mail.map((m, i) => (
-          <motion.li key={m.id} layout={sort} layoutDependency={dep} transition={row.transition} className={sort ? `dr ${rowClass(m.id)}` : undefined}>
+          <motion.li key={m.id} layout={sort} layoutDependency={dep} {...(sort ? row : { transition: row.transition })} className={sort ? `dr ${rowClass(m.id)}` : undefined}>
             <div className="ri" {...(sort && rowProps(m.id, i))}>
               {sort && <button type="button" className="grip" {...gripProps(m.id, i, `${m.from}, ${m.subject}`)}><Grip /></button>}
               <button type="button" className="em">
@@ -45,7 +52,17 @@ export function EmailPanel() {
             </div>
           </motion.li>
         ))}
-      </ul>
+      </AnimatePresence></ul>
+      <DoneSection count={done.length} open={ui.doneOpen.highlights} onToggle={() => setDoneOpen('highlights', !ui.doneOpen.highlights)}>
+        <AnimatePresence initial={false}>
+          {done.map(m => (
+            <motion.li key={m.id} className="row" {...row}><span className="gs" aria-hidden="true" />
+              <DueTag days={null} done={hold.shown(m.id, 'completed') === 'completed'} onToggle={() => hold.toggle(m.id)} name={`${m.from}, ${m.subject}`}><span className="tx"><span className="t1">{m.from}</span><span className="t2">{m.subject}</span></span></DueTag>
+            </motion.li>
+          ))}
+        </AnimatePresence>
+      </DoneSection>
+      </div>
     </Panel>
   )
 }

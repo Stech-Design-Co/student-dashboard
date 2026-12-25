@@ -160,7 +160,7 @@ const CHECKS = {
     await p.locator('.pg-main .tk').first().click(); await p.waitForTimeout(700); ok((await needs()).length === 1, 'done')
     await p.locator('.pg-main .done-head').click(); await p.waitForTimeout(500); ok(/in your to-dos/.test((await text('.pg-main .done-body'))[0]), 'Done says where it went'); await shot(`emails-used-${theme}`)
     await p.locator('nav[aria-label="Pages"] button, [aria-label="Page"] button').first().click(); await p.locator('.email-panel').waitFor(); await p.waitForTimeout(500)
-    ok(await p.locator('.email-panel li').count() === 3, `Home drops them too: ${await p.locator('.email-panel li').count()}`)
+    ok(await p.locator('.em-list li').count() === 3, `Home drops them too: ${await p.locator('.em-list li').count()}`)
     ok(await p.locator('.cb', { hasText: 'RSVP for the internship fair (by Nov 7)' }).count() === 1, 'and has the to-do')
     void go; ok(!errors.length, errors.join()); await ctx.close()
   },

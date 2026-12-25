@@ -17,7 +17,7 @@ export type SplitKey = 'leftSplit' | 'centerSplit' | 'rightSplit' | 'trayTopSpli
 export type CalendarView = 'day' | '5day' | 'week' | 'month'
 export type UsageMode = 'used' | 'left'
 export type GroupBy = 'week' | 'class'
-export type DoneList = 'assignments' | 'exams' | 'todos' | 'planner' | 'emails' | 'agenda'
+export type DoneList = 'assignments' | 'exams' | 'todos' | 'planner' | 'emails' | 'agenda' | 'highlights'
 export type BackdropId = 'midnight' | 'graphite' | 'aurora' | 'ember' | 'ocean' | 'dusk' | 'mono' | 'pine' | 'wine' | 'steel'
 export type PaneId = 'clear' | 'frost' | 'smoke' | 'slate' | 'tint'
 export type AccentId = 'steel' | 'silver' | 'teal' | 'amber' | 'brass' | 'ice' | 'copper' | 'sage' | 'lavender' | 'coral'
@@ -65,7 +65,7 @@ const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSet
   art: v?.art === 'clouds' ? 'clouds' : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
   layout: validLayout(v?.layout),
 })
-const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false }, theme: 'blueprint', name: 'Sid', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
+const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false, highlights: false }, theme: 'blueprint', name: 'Sid', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
 /** Atrium and Liquid are put away (Sid, 2026-12-24); their code stays. `= true` here brings them and the theme picker back. For one browser, as the checks do: localStorage.setItem('sd.themes', '1'). */
 export const ALL_THEMES: boolean = readJson<unknown>('sd.themes', null) === 1
 const validTheme = (t: unknown): ThemeId => (ALL_THEMES && (t === 'liquid' || t === 'atrium') ? t : 'blueprint')

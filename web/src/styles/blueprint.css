@@ -251,6 +251,7 @@ html[data-theme="blueprint"] {
 
   /* Email: sender and time, then the subject, then why it was picked. */
   .em { grid-template: "from when" auto "subj subj" auto "chip chip" auto / minmax(0, 1fr) auto; row-gap: 0.3rem; padding: 1.1rem 0.4rem 1.1rem 0.8rem; }
+  .email-panel .tk .tg.done { margin-right: 0; }
   .em-list .grip { align-self: flex-start; margin-top: 0.6rem; }
   .em-from { grid-area: from; font-weight: 500; } .em-when { grid-area: when; } .em-subj { grid-area: subj; font-size: 1.3rem; }
   .em-chip, .em-chip.acc { grid-area: chip; padding: 0; border: 0; background: none; font-size: 1.2rem; font-weight: 400; color: var(--text-dim); }
