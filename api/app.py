@@ -1,24 +1,20 @@
 """Local-only stub API for the student dashboard. No auth: bind to loopback only. See README.md."""
-import copy
 import json
-import os
-import shutil
-import tempfile
 import threading
-from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
+import store
+from store import FED, now
+
 HERE = Path(__file__).resolve().parent
 CONTRACTS = HERE.parent / "contracts"
-STATE = HERE / "data" / "state.json"  # {"snapshot": Snapshot, "applied": [mid, ...], "feed": see merge()}
-BACKUP = HERE / "data" / "state.bak.json"  # the state before the last save
 BASE = "https://sid.local/dashboard/"
 
 registry = Registry().with_resources(
@@ -44,64 +40,10 @@ INGEST = {  # kind -> (validator, snapshot key)
     "usage": (validator(ref("usage")), "usage"),
 }
 
-FED = ("assignments", "exams", "events", "calendars")
 # Fields that only make sense together: change one and the group is yours.
 GROUPS = (("startsAt", "endsAt", "allDay"), ("status", "completedAt"))
 
-lock = threading.Lock()
-now = lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")  # noqa: E731
-
-
-def read_state(path: Path) -> dict:
-    """Raises ValueError or OSError if the file isn't a usable state."""
-    st = json.loads(path.read_text("utf-8"))
-    snap = st.get("snapshot") if isinstance(st, dict) else None
-    lists = ("assignments", "exams", "events", "todos", "calendars")
-    if not isinstance(snap, dict) or not isinstance(st.get("applied"), list) or not all(
-        isinstance(snap.get(k), list) and all(isinstance(x, dict) and "id" in x for x in snap[k]) for k in lists
-    ) or not isinstance(snap.get("usage"), dict):
-        raise ValueError("not a state file")
-    for k in ("emails", "plan"):  # a state from before these existed
-        snap.setdefault(k, [])
-    if "feed" not in st:
-        # A seeded state nobody has changed is all feed. Otherwise nobody knows which parts are yours, so all of it is.
-        st["feed"] = {k: {} if st["applied"] else {x["id"]: {"item": x} for x in copy.deepcopy(snap[k])} for k in FED}
-    feed = st["feed"]
-    if not isinstance(feed, dict) or not all(isinstance(feed.get(k), dict) and all(isinstance(f, dict) and isinstance(f.get("item"), dict) for f in feed[k].values()) for k in FED):
-        raise ValueError("not a state file")
-    return st
-
-
-def load_state() -> dict:
-    if not STATE.exists():
-        snap = json.loads((CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
-        save_state({"snapshot": snap, "applied": []})
-    try:
-        return read_state(STATE)
-    except ValueError as e:
-        # Damaged: go back one save, and keep the damaged file. Never start over on the examples by itself.
-        try:
-            st = read_state(BACKUP)
-        except (ValueError, OSError):
-            raise HTTPException(503, f"{STATE.name} is damaged and there is no usable backup; fix or delete it") from e
-        # Copies only: if this stops halfway, state.json must still exist (missing means "start over") and the backup stay whole.
-        shutil.copyfile(STATE, STATE.with_name(f"state.damaged-{datetime.now():%Y%m%d-%H%M%S}.json"))
-        shutil.copyfile(BACKUP, STATE)
-        print(f"{STATE.name} was damaged; restored the save before it")
-        return st
-
-
-def save_state(st: dict) -> None:
-    """Atomic: write a temp file in the same directory, then rename over the state file."""
-    STATE.parent.mkdir(exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=STATE.parent, suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(st, f, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
-    if STATE.exists():
-        shutil.copyfile(STATE, BACKUP)
-    os.replace(tmp, STATE)
+lock = threading.Lock()  # one load-change-save at a time
 
 
 # --- Python port of web/src/data/reduce.ts (keep in sync) -------------------------------------
@@ -228,18 +170,24 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
     return out, removed
 
 
+def remembered(st: dict, key: str, tid: str | None) -> dict | None:
+    """The entry for this item in whichever source's memory has it."""
+    return next((kinds[key][tid] for kinds in st["feed"].values() if tid in kinds.get(key, {})), None)
+
+
 def revive(st: dict, m: dict) -> None:
     """A change to an item the feed dropped before the change got here: bring the item back first."""
     key = m["type"].split(".")[0] + "s"
     if m["type"] == "assignment.reorder":  # only its place changed, so it stays away, but remembers the new one
         for n, i in enumerate(m["ids"]):
-            if st["feed"][key].get(i, {}).get("gone"):
-                st["feed"][key][i].update(order=n, ordered=True)
+            f = remembered(st, key, i)
+            if f and f.get("gone"):
+                f.update(order=n, ordered=True)
         return
     if m["type"] == "plan.put":
         kind, _, tid = m["ref"].partition(":")
         key, m = kind + "s", {"targetId": tid}
-    old = st["feed"].get(key, {}).get(m.get("targetId") or m.get("event", {}).get("id"))
+    old = remembered(st, key, m.get("targetId") or m.get("event", {}).get("id"))
     if old and old.pop("gone", False):
         order = old.pop("order", None)
         if "targetId" in m:
@@ -255,6 +203,23 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(store.Damaged)
+def damaged(_request: Request, e: store.Damaged):
+    return JSONResponse({"detail": [str(e)]}, status_code=503)
+
+
+def current_user() -> int:
+    """Whose data a request gets. Every route asks here and nowhere else; login will change only this."""
+    with lock:
+        user = store.first_user()
+        if user is None:
+            st = store.empty()
+            st["snapshot"] = json.loads((CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
+            st["feed"] = {"import": {k: {x["id"]: {"item": x} for x in st["snapshot"][k]} for k in FED}}
+            user = store.add_user(st)
+        return user
 
 
 def explain(e):
@@ -279,18 +244,18 @@ async def body_of(request: Request, v: Draft202012Validator):
 
 
 @app.get("/snapshot")
-def get_snapshot():
+def get_snapshot(user: int = Depends(current_user)):
     with lock:
-        return load_state()["snapshot"]
+        return store.load(user)["snapshot"]
 
 
 @app.post("/mutations")
-async def post_mutations(request: Request):
+async def post_mutations(request: Request, user: int = Depends(current_user)):
     body, err = await body_of(request, MUTATIONS_V)
     if err:
         return err
     with lock:
-        st = load_state()
+        st = store.load(user)
         applied = set(st["applied"])
         for m in body:
             if m["mid"] in applied:
@@ -303,12 +268,12 @@ async def post_mutations(request: Request):
             revive(st, {"type": "calendar.use", "targetId": e["calendarId"]})
         if body:
             st["snapshot"]["generatedAt"] = now()
-            save_state(st)
+            store.save(user, st)
     return {"acknowledged": [m["mid"] for m in body]}
 
 
 @app.post("/ingest/{kind}")
-async def ingest(kind: str, request: Request, force: bool = False):
+async def ingest(kind: str, request: Request, force: bool = False, user: int = Depends(current_user)):
     if kind not in INGEST:
         return JSONResponse({"detail": [f"unknown kind {kind!r}; use {', '.join(INGEST)}"]}, status_code=404)
     v, key = INGEST[kind]
@@ -319,7 +284,7 @@ async def ingest(kind: str, request: Request, force: bool = False):
     if key in FED and len({x["id"] for x in body}) < len(body):
         return JSONResponse({"detail": ["the same id appears twice; nothing was changed"]}, status_code=422)
     with lock:
-        st = load_state()
+        st = store.load(user)
         snap = st["snapshot"]
         if key not in FED:
             snap[key] = body
@@ -327,9 +292,9 @@ async def ingest(kind: str, request: Request, force: bool = False):
             if not body and snap[key]:
                 return JSONResponse({"detail": ["an empty list never replaces a full one; nothing was changed"]}, status_code=409)
             in_use = {e["calendarId"] for e in snap["events"]} if key == "calendars" else {i for k, _, i in (p["ref"].partition(":") for p in snap["plan"]) if k + "s" == key}
-            snap[key], removed = merge(snap[key], st["feed"][key], body, in_use)
+            snap[key], removed = merge(snap[key], store.memory(st["feed"], "import")[key], body, in_use)
             if removed > max(3, len(body)) and not force:
                 return JSONResponse({"detail": [f"this would remove {removed} items and bring only {len(body)}, so it is probably cut off; nothing was changed. If it is right, send it again with ?force=true"]}, status_code=409)
         snap["generatedAt"] = now()
-        save_state(st)
+        store.save(user, st)
     return {"imported": kind, "count": len(body) if isinstance(body, list) else 1, "removed": removed}

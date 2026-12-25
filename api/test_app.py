@@ -1,14 +1,17 @@
 """python -m unittest (in api/). Uses a temporary state folder, never data/."""
 import json
+import sqlite3
 import subprocess
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
 from fastapi.testclient import TestClient
 
 import app as api
+import store
 
 AT = "2026-12-22T10:00:00Z"
 
@@ -21,13 +24,12 @@ class ApiTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
-        api.STATE, api.BACKUP = (Path(self.dir.name) / "data" / f for f in ("state.json", "state.bak.json"))
+        store.DATA_DIR = Path(self.dir.name) / "data"
         self.http = TestClient(api.app)
+        self.addCleanup(api.app.dependency_overrides.clear)
 
-    def with_null_event(self):
-        st = json.loads(api.STATE.read_text("utf-8"))
-        st["snapshot"]["events"].append(None)
-        return json.dumps(st)
+    def act_as(self, user):
+        api.app.dependency_overrides[api.current_user] = lambda: user
 
     def texts(self):
         return [t["text"] for t in self.http.get("/snapshot").json()["todos"]]
@@ -50,30 +52,67 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.http.post("/mutations", json=[bad]).json()["detail"], ["0/todo/createdAt: 'soon' is not a 'date-time'"])
         self.assertIn("nope", self.http.post("/mutations", json=[{"mid": "x", "at": AT, "type": "nope"}]).json()["detail"][0])
 
-    def test_damaged_state_goes_back_one_save(self):
+    def test_a_damaged_database_is_an_error_and_is_left_alone(self):
         self.http.post("/mutations", json=[todo(1)])
-        self.http.post("/mutations", json=[todo(2)])
-        for junk in ("", "{oops", "[]", '{"snapshot": {}, "applied": []}', self.with_null_event()):
-            api.STATE.write_text(junk, "utf-8")
-            self.assertIn("Task 1", self.texts())
-            self.assertNotIn(None, self.http.get("/snapshot").json()["events"])
-        self.assertTrue(list(api.STATE.parent.glob("state.damaged-*.json")))
+        copy = store.backups()[0].name
+        for junk in (b"not a database " * 100, b""):
+            store.path().write_bytes(junk)
+            for r in (self.http.get("/snapshot"), self.http.post("/mutations", json=[todo(2)]), self.http.post("/ingest/events", json=[])):
+                self.assertEqual(r.status_code, 503, r.text)
+                self.assertIn(copy, r.json()["detail"][0])
+            self.assertEqual(store.path().read_bytes(), junk)
 
-    def test_failed_restore_never_starts_over(self):
+    def test_a_save_cut_off_halfway_changes_nothing(self):
         self.http.post("/mutations", json=[todo(1)])
+        user = store.first_user()
+        before = store.load(user)
+        st = store.load(user)
+        st["snapshot"]["todos"] = []
+        st["snapshot"]["plan"] = [{"bad": object()}]  # fails after the old rows are deleted
+        with self.assertRaises(TypeError):
+            store.save(user, st)
+        self.assertEqual(store.load(user), before)
+
+    def test_a_copy_a_day_and_fourteen_of_them(self):
+        self.http.post("/mutations", json=[todo(1)])
+        folder, today = store.DATA_DIR / "backups", store.backups()[0]
+        for n in range(1, 21):
+            (folder / f"dashboard-2000-01-{n:02}.db").write_bytes(b"x")
         self.http.post("/mutations", json=[todo(2)])
-        api.STATE.write_text("{oops", "utf-8")
-        http = TestClient(api.app, raise_server_exceptions=False)
-        with mock.patch.object(api.shutil, "copyfile", side_effect=OSError("disk full")), mock.patch.object(api, "save_state", side_effect=OSError("disk full")):
-            self.assertEqual(http.get("/snapshot").status_code, 500)
+        self.assertEqual(len(store.backups()), 21)  # today's copy is there already: one a day
+        today.unlink()
+        self.http.post("/mutations", json=[todo(3)])
+        self.assertEqual(len(store.backups()), 14)
+        with closing(sqlite3.connect(today)) as con:  # a whole database, as it was before that save
+            self.assertEqual(con.execute("SELECT count(*) FROM changes").fetchone(), (2,))
+
+    def test_two_people_never_see_or_change_each_others_data(self):
+        self.http.post("/mutations", json=[todo(1)])
+        first, second = store.first_user(), store.add_user()
+        before = store.load(first)
+        self.act_as(second)
+        self.assertEqual(self.texts(), [])
+        # The same ids as the first person's, on every route.
+        theirs = {**todo(1), "todo": {**todo(1)["todo"], "text": "Theirs"}}
+        self.assertEqual(self.http.post("/mutations", json=[theirs]).json(), {"acknowledged": ["m1"]})
+        for kind, items in (("assignments", [hw(1)]), ("events", [ev(1)])):
+            self.assertEqual(self.http.post(f"/ingest/{kind}", json=items).status_code, 200)
+        self.assertEqual(self.texts(), ["Theirs"])
+        self.assertEqual(store.load(first), before)
+        self.act_as(first)
+        self.assertNotIn("Theirs", self.texts())
+        self.assertNotIn("a1", [a["id"] for a in self.http.get("/snapshot").json()["assignments"]])
+
+    def test_sample_data_never_replaces_real_changes(self):
+        sample = json.loads((api.CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
+        store.seed(sample)
+        store.seed(sample)  # over sample data is fine
+        self.http.post("/mutations", json=[todo(1)])
+        with self.assertRaises(SystemExit):
+            store.seed(sample)
         self.assertIn("Task 1", self.texts())
-
-    def test_damaged_state_without_backup_is_an_error(self):
-        api.STATE.parent.mkdir()
-        api.STATE.write_text("{oops", "utf-8")
-        self.assertEqual(self.http.get("/snapshot").status_code, 503)
-        self.assertEqual(self.http.post("/mutations", json=[todo(1)]).status_code, 503)
-        self.assertEqual(api.STATE.read_text("utf-8"), "{oops")
+        store.seed(sample, force=True)
+        self.assertNotIn("Task 1", self.texts())
 
     def test_reducer_matches_the_web_app(self):
         snap = json.loads((api.CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
@@ -114,11 +153,10 @@ class ImportTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
-        api.STATE, api.BACKUP = (Path(self.dir.name) / "data" / f for f in ("state.json", "state.bak.json"))
+        store.DATA_DIR = Path(self.dir.name) / "data"
         self.http = TestClient(api.app)
         self.mid = 0
-        empty = {"generatedAt": AT, "assignments": [], "exams": [], "calendars": [], "events": [], "todos": [], "usage": {"windows": [], "updatedAt": AT, "source": "mock"}}
-        api.save_state({"snapshot": empty, "applied": []})
+        store.add_user()
         self.send("calendars", [{"id": "c1", "name": "School", "color": "#112233", "source": "icloud"}])
 
     def send(self, kind, items, status=200, query=""):
@@ -133,6 +171,9 @@ class ImportTest(unittest.TestCase):
 
     def edit(self, n, **patch):
         self.do("event.update", targetId=f"e{n}", patch=patch)
+
+    def stored(self):
+        return store.load(store.first_user())
 
     def get(self, kind="events"):
         return {x["id"]: x for x in self.http.get("/snapshot").json()[kind]}
@@ -226,7 +267,7 @@ class ImportTest(unittest.TestCase):
 
     def test_empty_or_broken_changes_nothing(self):
         self.send("events", [ev(n) for n in range(10)])
-        before = api.STATE.read_text("utf-8")
+        before = self.stored()
         self.send("events", [], 409)
         self.send("events", [], 409, "?force=true")
         self.send("events", [ev(1), {"id": "e2"}], 422)
@@ -234,7 +275,7 @@ class ImportTest(unittest.TestCase):
         self.send("events", {"events": []}, 422)
         self.assertEqual(self.http.post("/ingest/events", content='[{"id": "e1", "ti').status_code, 422)
         self.send("events", [ev(1), ev(2)], 409)
-        self.assertEqual(api.STATE.read_text("utf-8"), before)
+        self.assertEqual(self.stored(), before)
         self.send("events", [ev(1), ev(2)], 200, "?force=true")
         self.assertEqual(set(self.get()), {"e1", "e2"})
 
@@ -308,16 +349,6 @@ class ImportTest(unittest.TestCase):
         self.assertNotIn("a5", [a["id"] for a in self.http.get("/snapshot").json()["assignments"]])
         self.do("plan.put", ref="assignment:a5", day="2026-11-03", before=None)  # planned offline, before the feed dropped it
         self.assertIn("a5", [a["id"] for a in self.http.get("/snapshot").json()["assignments"]])
-
-    def test_state_from_before_this_rule(self):
-        self.send("events", [ev(1)])
-        self.edit(1, title="Mine")
-        st = json.loads(api.STATE.read_text("utf-8"))
-        del st["feed"]
-        api.STATE.write_text(json.dumps(st), "utf-8")
-        self.send("events", [ev(2)])
-        self.assertEqual(self.get()["e1"]["title"], "Mine")
-
 
 if __name__ == "__main__":
     unittest.main()

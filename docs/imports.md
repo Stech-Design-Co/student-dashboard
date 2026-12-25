@@ -27,7 +27,6 @@ Details:
 - Your own order alone doesn't count as changing an item. Otherwise one drag would keep every old assignment forever.
 - A calendar stays while an event you still have is on it.
 - Claude usage isn't yours to edit, so the newest numbers simply replace the old.
-- A data file from before this rule doesn't say what came from the feed: everything in it counts as yours, and something you had deleted comes back with the first import.
 - Your version hides the feed's. If you moved a class and it then really moves, you keep seeing your time.
 
 The code is `merge` in `api/app.py`; each row above has a test in `api/test_app.py`.

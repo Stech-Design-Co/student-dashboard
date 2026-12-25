@@ -1,0 +1,177 @@
+"""Where everything is kept: one SQLite file. Every key starts with the person it belongs to.
+
+One person's state in memory, as app.py uses it:
+  {"snapshot": Snapshot, "applied": [mid, ...], "feed": {source: {kind: {id: entry}}}, "ordered": bool}
+`feed` is what each source last sent; see merge() in app.py.
+
+`python -m store seed [--force]` writes the Snapshot on stdin as sample data (npm run api:seed).
+"""
+import json
+import os
+import sqlite3
+import sys
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parent / "data")
+VERSION = 1  # of the layout below (PRAGMA user_version); a later one upgrades from it
+KEEP = 14  # daily copies
+FED = ("assignments", "exams", "events", "calendars")
+LISTS = (*FED, "todos", "emails")
+# email and password_hash stay empty until there is a login. touched: holds more than sample data.
+SCHEMA = """
+CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, time_zone TEXT, school TEXT, ordered INTEGER NOT NULL DEFAULT 0,
+  touched INTEGER NOT NULL DEFAULT 0, generated_at TEXT NOT NULL, email TEXT, password_hash TEXT);
+CREATE TABLE items (user_id INTEGER NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, place INTEGER, source TEXT, shown TEXT, sent TEXT, memo TEXT,
+  PRIMARY KEY (user_id, kind, id));
+CREATE TABLE plan (user_id INTEGER NOT NULL, place INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY (user_id, place));
+CREATE TABLE changes (user_id INTEGER NOT NULL, mid TEXT NOT NULL, PRIMARY KEY (user_id, mid));
+"""
+
+
+class Damaged(Exception):
+    """The database can't be used. It is left exactly as it is."""
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def path() -> Path:
+    return DATA_DIR / "dashboard.db"
+
+
+def backups() -> list[Path]:
+    """Oldest first."""
+    return sorted(DATA_DIR.glob("backups/dashboard-*.db"))
+
+
+def _damaged(why: str) -> Damaged:
+    copies = ", ".join(f"backups/{p.name}" for p in backups()) or "none"
+    return Damaged(f"{path().name} {why}; it was left as it is. Copies you can put in its place, newest last: {copies}")
+
+
+@contextmanager
+def db():
+    """A connection of its own each time, so none is shared between threads, and one transaction: all or nothing."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        # SQLite would treat an emptied file as a new database: never start over like that.
+        if path().exists() and not path().stat().st_size and backups():
+            raise _damaged("is empty")
+        with closing(sqlite3.connect(path())) as con:
+            version = con.execute("PRAGMA user_version").fetchone()[0]
+            if version > VERSION:
+                raise _damaged("was made by a newer version")
+            if not version:
+                if con.execute("SELECT 1 FROM sqlite_master").fetchone():
+                    raise _damaged("is not a dashboard database")
+                con.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {VERSION}; COMMIT;")
+            with con:
+                yield con
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.ProgrammingError):
+        raise  # busy, no rights or a bug: not damage
+    except (sqlite3.DatabaseError, ValueError) as e:
+        raise _damaged("is damaged") from e
+
+
+def memory(feed: dict, source: str) -> dict:
+    """One source's memory: {kind: {id: entry}}."""
+    return feed.setdefault(source, {k: {} for k in FED})
+
+
+def empty() -> dict:
+    """What a new person has."""
+    snap = {"generatedAt": now(), **{k: [] for k in LISTS}, "plan": [], "usage": {"windows": [], "updatedAt": now(), "source": "manual"}}
+    return {"snapshot": snap, "applied": [], "feed": {}, "ordered": False}
+
+
+def first_user() -> int | None:
+    with db() as con:
+        return con.execute("SELECT min(id) FROM users").fetchone()[0]
+
+
+def add_user(st: dict | None = None) -> int:
+    with db() as con:
+        user = con.execute("INSERT INTO users (generated_at) VALUES (?)", (now(),)).lastrowid
+        _write(con, user, st or empty(), touched=False)
+    return user
+
+
+def load(user: int) -> dict:
+    with db() as con:
+        if con.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            raise _damaged("is damaged")
+        generated, ordered = con.execute("SELECT generated_at, ordered FROM users WHERE id = ?", (user,)).fetchone()
+        plan = [json.loads(p) for (p,) in con.execute("SELECT item FROM plan WHERE user_id = ? ORDER BY place", (user,))]
+        snap = {"generatedAt": generated, **{k: [] for k in LISTS}, "plan": plan}
+        feed: dict = {}
+        for kind, tid, source, shown, sent, memo in con.execute("SELECT kind, id, source, shown, sent, memo FROM items WHERE user_id = ? ORDER BY place", (user,)):
+            if kind == "usage":
+                snap["usage"] = json.loads(shown)
+                continue
+            if shown:
+                snap[kind].append(json.loads(shown))
+            if sent:
+                memory(feed, source)[kind][tid] = {"item": json.loads(sent), **json.loads(memo)}
+        applied = [m for (m,) in con.execute("SELECT mid FROM changes WHERE user_id = ?", (user,))]
+    return {"snapshot": snap, "applied": applied, "feed": feed, "ordered": bool(ordered)}
+
+
+def save(user: int, st: dict, touched: bool = True) -> None:
+    _copy()
+    with db() as con:
+        _write(con, user, st, touched)
+
+
+def _write(con: sqlite3.Connection, user: int, st: dict, touched: bool) -> None:
+    """Replaces everything this person has, except that change ids are only ever added."""
+    snap = st["snapshot"]
+    rows: dict = {("usage", "usage"): [0, None, json.dumps(snap["usage"]), None, None]}  # place, source, shown, sent, memo
+    for kind in LISTS:
+        for n, x in enumerate(snap[kind]):
+            rows[kind, x["id"]] = [n, None, json.dumps(x), None, None]
+    for source, kinds in st["feed"].items():
+        for kind, entries in kinds.items():
+            for tid, f in entries.items():
+                row = rows.setdefault((kind, tid), [None] * 5)
+                row[1], row[3], row[4] = source, json.dumps(f["item"]), json.dumps({k: v for k, v in f.items() if k != "item"})
+    con.execute("UPDATE users SET generated_at = ?, ordered = ?, touched = ? WHERE id = ?", (snap["generatedAt"], st["ordered"], touched, user))
+    for table in ("items", "plan"):
+        con.execute(f"DELETE FROM {table} WHERE user_id = ?", (user,))
+    con.executemany("INSERT INTO items (user_id, kind, id, place, source, shown, sent, memo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [(user, *k, *v) for k, v in rows.items()])
+    con.executemany("INSERT INTO plan VALUES (?, ?, ?)", [(user, n, json.dumps(p)) for n, p in enumerate(snap["plan"])])
+    con.executemany("INSERT OR IGNORE INTO changes VALUES (?, ?)", [(user, m) for m in st["applied"]])
+
+
+def _copy() -> None:
+    """The day's first save keeps a copy of the database as it was before it, made with SQLite's own backup."""
+    f = DATA_DIR / "backups" / f"dashboard-{datetime.now():%Y-%m-%d}.db"
+    if f.exists() or not path().exists():
+        return
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")  # a half-made copy must never count as one
+    with closing(sqlite3.connect(path())) as src, closing(sqlite3.connect(tmp)) as dst:
+        src.backup(dst)
+    os.replace(tmp, f)
+    for old in backups()[:-KEEP]:
+        old.unlink()
+
+
+def seed(snapshot: dict, force: bool = False) -> None:
+    """Sample data for the first person. It counts as the `import` source's, so a real import replaces it."""
+    user = first_user() or add_user()
+    with db() as con:
+        touched = con.execute("SELECT touched FROM users WHERE id = ?", (user,)).fetchone()[0]
+    if touched and not force:
+        raise SystemExit(f"{path()} holds real changes; nothing was written. `npm run api:seed -- --force` replaces them.")
+    feed = {"import": {k: {x["id"]: {"item": x} for x in snapshot[k] if x["id"] != "cal-personal"} for k in FED}}
+    save(user, {"snapshot": snapshot, "applied": [], "feed": feed, "ordered": False}, touched=False)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] != ["seed"]:
+        raise SystemExit(__doc__)
+    seed(json.loads(sys.stdin.buffer.read()), "--force" in sys.argv)
+    print(f"seeded {path()}")

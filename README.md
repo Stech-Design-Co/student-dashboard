@@ -30,7 +30,7 @@ Other scripts, all from `web/`:
 | `npm run daily:check` | offline, refused changes, load errors and event times against a made-up API, in all three themes. Optional arguments: folder, name filter |
 | `npm run pages:check` | uses Planner, Assignments and Emails like a person in all three themes, and takes pictures of every state into `web/.shots/`. Optional arguments: folder, name filter |
 | `npm run speed:check` | how long the heavy semester takes to open, switch pages, filter and drag |
-| `npm run api:seed` | fills the local API (`api/data/state.json`) with the full mock snapshot dated from today; run with the API stopped |
+| `npm run api:seed` | fills the local API's database (`api/data/dashboard.db`) with the full mock snapshot dated from today; `-- --force` to replace real changes |
 
 Dev aid: `?session=95&weekly=80` on the URL overrides the mock usage percentages to check the color thresholds. `?state=empty`, `busy` (60 assignments, very long names, overlapping events), `heavy` (80 assignments, 12 exams, 400 events), `loading` or `error` shows that state.
 
