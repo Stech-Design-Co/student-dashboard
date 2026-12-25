@@ -193,6 +193,8 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
         old = feed.get(x["id"])
         if x["id"] not in have and (old is None or old.get("gone")):
             x = dict(x)
+            if old and old.get("course") and x["course"] == old["item"]["course"]:  # renamed while it was away
+                x["course"] = old["course"]
             if ordered and "sortOrder" in x:
                 place = old and old.get("order")
                 x["sortOrder"] = max((y["sortOrder"] for y in out), default=-1) + 1 if place is None else place

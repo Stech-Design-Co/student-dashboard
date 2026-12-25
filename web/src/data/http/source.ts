@@ -69,6 +69,9 @@ export class HttpSource implements DataSource {
   private held = false
 
   constructor() {
+    // This browser's copy lost or unreadable: the server's last known one, not the defaults, or those would be sent as your choice.
+    const kept = readJson<{ base?: unknown } | null>(PREFS_KEY, null)?.base
+    if (isObject(kept) && !isObject(readJson<unknown>(UI_KEY, null))) writeJson(UI_KEY, kept)
     setInterval(() => { if (navigator.onLine) { void this.flush(); void this.sync() } }, RETRY_MS)
     addEventListener('online', () => { void this.flush(); void this.sync() })
     addEventListener('pointerdown', () => { this.held = true }, true)
@@ -178,9 +181,9 @@ export class HttpSource implements DataSource {
       const got = await this.askPrefs(patch, leaving)
       // Not in the middle of a click or a drag: the screen would move under the pointer.
       while (this.held) await new Promise<void>(done => addEventListener('pointerup', () => setTimeout(done), { once: true, capture: true }))
-      // The server's, plus what was changed here while it answered. A server with none gets all of this browser's.
-      const theirs = clean(got), since = !Object.keys(got).length ? clean({}) : patch ? sent : kept.base
-      const now = this.mine(clean), mine = clean(overlay(theirs, diff(since, now) ?? {}))
+      // The server's, plus what was changed here while it answered. What the server was never told stays as it is here, and is sent.
+      const theirs = clean(got), now = this.mine(clean), since = patch ? sent : kept.base
+      const mine = clean(overlay(overlay(now, got), diff(since, now) ?? {}))
       writeJson(PREFS_KEY, { base: theirs, synced: true })
       if (!same(mine, now)) { writeJson(UI_KEY, { ...readJson<Prefs>(UI_KEY, {}), ...mine }); this.changed() }
       if (diff(theirs, mine)) this.savePrefs()

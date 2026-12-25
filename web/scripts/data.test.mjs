@@ -359,10 +359,28 @@ test('prefs, first visit: an empty server gets this browser’s, without the nam
   const again = page(); await pause(); assert.equal(server.sent.length, 1); assert.equal(again.told, 0)
 })
 
-test('prefs, first visit: the server’s win, and other keys are the default', async () => {
+test('prefs, first visit: the server’s win, and what it was never told stays and is sent', async () => {
   disk.set(UI, JSON.stringify({ name: 'Ada', ...DEFAULT, accent: 'teal', usageWarn: 10 }))
   const server = prefsApi({ accent: 'amber' }), p = page(); await settle()
-  assert.equal(p.told, 1); assert.deepEqual(saved(), { name: 'Ada', ...DEFAULT, accent: 'amber' }); assert.deepEqual(server.sent, [])
+  assert.equal(p.told, 1); assert.deepEqual(saved(), { name: 'Ada', ...DEFAULT, accent: 'amber', usageWarn: 10 })
+  await pause(); assert.deepEqual(server.sent, [{ usageWarn: 10, usageCrit: 80 }])
+})
+
+test('prefs: your arrangement outlives a server that was reset and told something else first', async () => {
+  const mine = { themes: { blueprint: { layout: [{ w: 1 }] } } }
+  const server = prefsApi({ accent: 'amber' }), a = page(); await settle(); a.change(mine); await pause()
+  server.prefs = { themes: { blueprint: { mode: 'light' } } }; page(); await settle(); await pause()
+  assert.deepEqual(saved().themes.blueprint, { mode: 'light', layout: [{ w: 1 }] })
+  assert.deepEqual(server.prefs, { accent: 'amber', themes: { blueprint: { mode: 'light', layout: [{ w: 1 }] } } })
+})
+
+test('prefs: a lost or unreadable copy here takes the server’s, and sends no defaults', async () => {
+  for (const broken of [null, '{"themes":', '[]']) {
+    disk.clear(); const server = prefsApi({ accent: 'amber', usageWarn: 30 }); page(); await settle()
+    if (broken === null) disk.delete(UI); else disk.set(UI, broken)
+    page(); await settle(); await pause()
+    assert.deepEqual([saved().accent, saved().usageWarn, server.sent], ['amber', 30, []])
+  }
 })
 
 test('prefs: a change made while the answer was under way wins, the rest is taken', async () => {

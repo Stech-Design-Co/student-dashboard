@@ -74,7 +74,7 @@ One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git
 | `changes` | per person: the `mid`s already applied |
 
 - **Saving** replaces one person's rows in a single transaction: all or nothing.
-- **Copies:** the first save of a day first copies the database to `backups/dashboard-<date>.db`; the last 14 are kept. They cover a bad import, not a dead disk.
+- **Copies:** the first save of a day first copies the database to `backups/dashboard-<date>.db`; the last 14 are kept. An upgrade of the layout makes one of its own, `dashboard-<date>-layout<old version>.db`. They cover a bad import, not a dead disk.
 - **Damaged:** the API answers 503, names the copies and leaves the file alone. To go back, stop the API and put a copy in place of `dashboard.db`.
 - **Reset:** stop the API and delete `dashboard.db`.
 - **Layout version:** `PRAGMA user_version`; a later layout upgrades from it.

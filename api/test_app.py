@@ -163,8 +163,7 @@ class ApiTest(unittest.TestCase):
                 me = {"name": "Alex", "school": "Example University", "timeZone": "UTC"}
                 older.set_profile(older.add_user(st), me)
                 older.add_user()
-                for f in older.backups():
-                    f.unlink()
+                self.assertEqual(len(older.backups()), 1)  # today's, from before most of this
                 if version == 1:
                     del st["snapshot"]["classes"]  # it had no such list
                 with closing(sqlite3.connect(store.path())) as con:
@@ -175,8 +174,8 @@ class ApiTest(unittest.TestCase):
                 self.assertEqual(got, {**st, "snapshot": {"classes": [], **st["snapshot"]}})
                 self.assertEqual((store.profile(first), store.prefs(first)), (me, {}))
                 self.assertEqual(len(store.load(first + 1)["snapshot"]["calendars"]), 1)
-                with closing(sqlite3.connect(store.backups()[0])) as con:  # kept as it was, for the older app
-                    self.assertEqual(con.execute("PRAGMA user_version").fetchone(), (version,))
+                with closing(sqlite3.connect(next(f for f in store.backups() if "layout" in f.name))) as con:  # kept as it was, for the older app
+                    self.assertEqual((con.execute("PRAGMA user_version").fetchone(), con.execute("SELECT name FROM users").fetchone()), ((version,), ("Alex",)))
                 with closing(sqlite3.connect(store.path())) as con:
                     self.assertEqual(con.execute("PRAGMA user_version").fetchone(), (store.VERSION,))
                 self.assertEqual(self.http.patch("/api/prefs", json={"accent": "teal"}).json(), {"prefs": {"accent": "teal"}})
@@ -364,7 +363,9 @@ class ImportTest(unittest.TestCase):
         self.do("assignment.setStatus", targetId="a1", status="completed")  # queued after it
         self.assertEqual(self.courses()["a1"], "Thermo")
         self.send("assignments", [hw(1), hw(2), hw(3)])
-        self.assertEqual(self.courses(), {"a1": "Thermo", "a2": "ME 200", "a3": "Thermo"})  # a2 is the feed's again
+        self.assertEqual(self.courses(), {"a1": "Thermo", "a2": "Thermo", "a3": "Thermo"})
+        self.send("assignments", [hw(1), hw(2), hw(3)])
+        self.assertEqual(self.courses()["a2"], "Thermo")
 
     def test_an_unknown_or_blank_class(self):
         self.send("assignments", [hw(1)])

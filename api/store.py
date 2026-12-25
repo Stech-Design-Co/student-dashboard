@@ -70,7 +70,7 @@ def db():
                     raise _damaged("is not a dashboard database")
                 con.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {VERSION}; COMMIT;")
             elif version < VERSION:  # 1: before the class list; 2: before the display settings
-                _copy()  # as it was, for the older app, which won't open the new layout
+                _copy(version)  # as it was, for the older app, which won't open the new layout
                 classes = "ALTER TABLE users ADD COLUMN classes TEXT NOT NULL DEFAULT '[]';" if version == 1 else ""
                 con.executescript(f"BEGIN; {classes} ALTER TABLE users ADD COLUMN prefs TEXT; PRAGMA user_version = {VERSION}; COMMIT;")
             with con:
@@ -184,10 +184,11 @@ def _write(con: sqlite3.Connection, user: int, st: dict, touched: bool) -> None:
     con.executemany("INSERT OR IGNORE INTO changes VALUES (?, ?)", [(user, m) for m in st["applied"]])
 
 
-def _copy() -> None:
-    """The day's first save keeps a copy of the database as it was before it, made with SQLite's own backup."""
-    f = DATA_DIR / "backups" / f"dashboard-{datetime.now():%Y-%m-%d}.db"
-    if f.exists() or not path().exists():
+def _copy(version: int = 0) -> None:
+    """The day's first save keeps a copy of the database as it was before it, made with SQLite's own backup.
+    version: of the layout an upgrade is about to replace; it gets a copy of its own, whatever the day already has."""
+    f = DATA_DIR / "backups" / f"dashboard-{datetime.now():%Y-%m-%d}{f'-layout{version}' if version else ''}.db"
+    if (f.exists() and not version) or not path().exists():
         return
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp")  # a half-made copy must never count as one
