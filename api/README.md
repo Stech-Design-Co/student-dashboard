@@ -76,7 +76,7 @@ One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git
 - **Damaged:** the API answers 503, names the copies and leaves the file alone. To go back, stop the API and put a copy in place of `dashboard.db`.
 - **Reset:** stop the API and delete `dashboard.db`.
 - **Layout version:** `PRAGMA user_version`; a later layout upgrades from it.
-- **Sample data:** `npm run api:seed` (`python -m store seed`) refuses a database that holds real changes unless given `--force`.
+- **Sample data:** `npm run api:seed` (`python -m store seed`) refuses a database that holds real changes unless given `--force`. It leaves with the first real import.
 
 ## Not built
 

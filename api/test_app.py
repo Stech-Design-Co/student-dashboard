@@ -139,6 +139,31 @@ class ApiTest(unittest.TestCase):
         self.assertNotIn("Theirs", self.texts())
         self.assertNotIn("a1", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
 
+    def test_sample_data_leaves_with_the_first_import(self):
+        store.seed(json.loads((api.CONTRACTS / "examples" / "snapshot.json").read_text("utf-8")))
+        self.http.post("/api/mutations", json=[todo(1)])
+        r = self.http.post("/api/ingest/assignments?source=canvas", json=[hw(1)])
+        self.assertEqual((r.status_code, r.json()["added"]), (200, 1))
+        s = self.http.get("/api/snapshot").json()
+        self.assertEqual([[x["id"] for x in s[k]] for k in ("assignments", "exams", "events", "todos", "emails", "calendars", "plan")], [["canvas:a1"], [], [], ["t1"], [], ["cal-personal"], []])
+        self.assertEqual(s["usage"]["windows"], [])
+
+    def test_a_lost_database_never_starts_over(self):
+        self.http.post("/api/mutations", json=[todo(1)])
+        store.path().unlink()
+        self.assertEqual(self.http.get("/api/snapshot").status_code, 503)
+        self.assertFalse(store.path().exists())
+
+    def test_a_damaged_database_never_becomes_a_copy(self):
+        self.http.post("/api/mutations", json=[todo(n) for n in range(300)])
+        for f in store.backups():
+            f.unlink()
+        raw = bytearray(store.path().read_bytes())
+        raw[4096 * 3:4096 * 6] = b"\xff" * 4096 * 3
+        store.path().write_bytes(raw)
+        self.assertEqual(self.http.patch("/api/profile", json={"name": "Alex"}).status_code, 503)
+        self.assertEqual(list((store.DATA_DIR / "backups").iterdir()), [])
+
     def test_sample_data_never_replaces_real_changes(self):
         sample = json.loads((api.CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
         store.seed(sample)
@@ -295,8 +320,36 @@ class ImportTest(unittest.TestCase):
         self.do("exam.add", exam=ex(1))
         self.assertNotIn("gone", store.load(store.first_user())["feed"]["import"]["exams"]["e1"])
 
+    def test_undo_of_something_without_a_class(self):
+        self.send("assignments", [hw(1, course="", sortOrder=0), hw(2)])
+        self.do("assignment.delete", targetId="a1")
+        self.do("assignment.add", assignment=hw(1, course="", sortOrder=0))
+        self.assertIn("a1", self.get("assignments"))
+
+    def test_the_same_moment_written_differently_is_no_edit(self):
+        self.send("assignments", [hw(1, dueAt="2027-01-10T23:59:00-05:00")])
+        self.do("assignment.update", targetId="a1", patch={"dueAt": "2027-01-12T23:59:00-05:00"})
+        self.do("assignment.update", targetId="a1", patch={"dueAt": "2027-01-11T04:59:00.000Z"})
+        self.send("assignments", [hw(1, dueAt="2027-01-20T23:59:00-05:00")])
+        self.assertEqual(self.get("assignments")["a1"]["dueAt"], "2027-01-20T23:59:00-05:00")
+
+    def test_a_feed_using_my_id_changes_nothing_of_mine(self):
+        mine = hw(1, title="My own", source="manual", sortOrder=0)
+        self.do("assignment.add", assignment=mine)
+        for course in ("ME 200", "ME 300"):
+            self.send("assignments", [hw(1, course=course), hw(2)])
+        self.assertEqual(self.get("assignments")["a1"], mine)
+
+    def test_what_could_never_be_loaded_again_is_refused(self):
+        post = lambda url, raw: self.http.post(url, content=raw, headers={"content-type": "application/json"}).status_code
+        half = json.dumps([{**hw(1), "title": "Essay \ud83d"}])
+        self.assertEqual(post("/api/ingest/assignments", half), 422)
+        self.assertEqual(post("/api/ingest/usage", '{"windows":[{"kind":"five_hour","percentUsed":NaN,"resetsAt":"%s"}],"updatedAt":"%s","source":"mock"}' % (AT, AT)), 422)
+        self.assertEqual(post("/api/mutations", "[" * 100_000), 422)
+        self.assertEqual(self.http.get("/api/snapshot").status_code, 200)
+
     def test_no_empty_title_or_course_from_me(self):
-        for type_, payload in (("assignment.add", {"assignment": hw(1, title="")}), ("exam.add", {"exam": ex(1, course="")}), ("assignment.update", {"targetId": "a1", "patch": {"course": ""}}), ("exam.update", {"targetId": "e1", "patch": {}}), ("exam.update", {"targetId": "e1", "patch": {"status": "completed"}})):
+        for type_, payload in (("assignment.update", {"targetId": "a1", "patch": {"title": ""}}), ("assignment.update", {"targetId": "a1", "patch": {"course": ""}}), ("exam.update", {"targetId": "e1", "patch": {}}), ("exam.update", {"targetId": "e1", "patch": {"status": "completed"}})):
             r = self.http.post("/api/mutations", json=[{"mid": "bad", "at": AT, "type": type_, **payload}])
             self.assertEqual(r.status_code, 422, type_)
 

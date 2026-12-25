@@ -83,6 +83,6 @@ npm run dev
 | Tab left open | fetches again every 5 minutes while it's on screen, and at once when you come back to it after longer |
 | API stopped | the app shows the last data it got and says how old it is (with nothing saved yet, it says it can’t load), and reloads by itself when the API is back; your changes queue in `sd.outbox.v1` and send when the API is back (retry every 30 s) |
 | Sample data in the API | `npm run api:seed` from `web`; without it the API starts empty |
-| Reset API data | stop the API, delete `api\data\dashboard.db` (or the one in `DATA_DIR`) |
+| Reset API data | stop the API, empty the folder `api\data` except `.gitignore` (or the one in `DATA_DIR`). With only `dashboard.db` gone and copies still in `backups`, the API refuses to start over |
 | Reset queued changes | delete the `sd.outbox.v1` key in Local Storage |
 | Reset the saved copy, or the refused changes | delete `sd.last.v1`, or `sd.refused.v1` |

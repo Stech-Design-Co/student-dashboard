@@ -17,6 +17,7 @@ from pathlib import Path
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parent / "data")
 VERSION = 1  # of the layout below (PRAGMA user_version); a later one upgrades from it
 KEEP = 14  # daily copies
+SAMPLE = ".sample"  # the source of made-up data; no real source can have this name
 FED = ("assignments", "exams", "events", "calendars")
 LISTS = (*FED, "todos", "emails")
 # email and password_hash stay empty until there is a login. touched: holds more than sample data.
@@ -57,9 +58,9 @@ def db():
     """A connection of its own each time, so none is shared between threads, and one transaction: all or nothing."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     try:
-        # SQLite would treat an emptied file as a new database: never start over like that.
-        if path().exists() and not path().stat().st_size and backups():
-            raise _damaged("is empty")
+        # SQLite would make a new database of a lost or emptied file: never start over like that.
+        if backups() and not (path().exists() and path().stat().st_size):
+            raise _damaged("is empty or missing")
         with closing(sqlite3.connect(path())) as con:
             version = con.execute("PRAGMA user_version").fetchone()[0]
             if version > VERSION:
@@ -170,21 +171,30 @@ def _copy() -> None:
         return
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp")  # a half-made copy must never count as one
-    with closing(sqlite3.connect(path())) as src, closing(sqlite3.connect(tmp)) as dst:
-        src.backup(dst)
+    try:
+        with closing(sqlite3.connect(path())) as src, closing(sqlite3.connect(tmp)) as dst:
+            src.backup(dst)
+            sound = dst.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+    except sqlite3.OperationalError:
+        raise  # busy or no rights: not damage
+    except sqlite3.DatabaseError:
+        sound = False
+    if not sound:  # a damaged copy must not push out a good one
+        tmp.unlink()
+        raise _damaged("is damaged")
     os.replace(tmp, f)
     for old in backups()[:-KEEP]:
         old.unlink()
 
 
 def seed(snapshot: dict, force: bool = False) -> None:
-    """Sample data for the first person. It counts as the `import` source's, so a real import replaces it."""
+    """Sample data for the first person. The first real import removes it (drop_sample in app.py)."""
     user = first_user() or add_user()
     with db() as con:
         touched = con.execute("SELECT touched FROM users WHERE id = ?", (user,)).fetchone()[0]
     if touched and not force:
         raise SystemExit(f"{path()} holds real changes; nothing was written. `npm run api:seed -- --force` replaces them.")
-    feed = {"import": {k: {x["id"]: {"item": x} for x in snapshot[k] if x["id"] != "cal-personal"} for k in FED}}
+    feed = {SAMPLE: {k: {x["id"]: {"item": x} for x in snapshot[k] if x["id"] != "cal-personal"} for k in FED}}
     if all(c["id"] != "cal-personal" for c in snapshot["calendars"]):
         snapshot = {**snapshot, "calendars": [*snapshot["calendars"], personal()]}
     save(user, {"snapshot": snapshot, "applied": [], "feed": feed, "ordered": False}, touched=False)

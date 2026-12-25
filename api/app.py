@@ -4,6 +4,7 @@ import os
 import re
 import threading
 import zoneinfo
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -135,8 +136,13 @@ def _groups(*items: dict):
     return [g for g in GROUPS if fields.keys() & set(g)] + [(f,) for f in fields if not any(f in g for g in GROUPS)]
 
 
+def _moment(field: str, v):
+    """The same moment can be written with another offset: that isn't an edit."""
+    return datetime.fromisoformat(v) if field.endswith("At") and isinstance(v, str) else v
+
+
 def _mine(old: dict, x: dict, group: tuple) -> bool:
-    return any(old.get(f) != x.get(f) for f in group)
+    return any(old.get(f) != x.get(f) and _moment(f, old.get(f)) != _moment(f, x.get(f)) for f in group)
 
 
 def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozenset(), ordered: bool = False) -> tuple[list, int]:
@@ -148,7 +154,7 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
     An id in feed that is neither shown nor gone is one you deleted.
     """
     sent = {x["id"]: x if ordered or "sortOrder" not in x else {**x, "sortOrder": 0} for x in new}
-    out, removed = [], 0
+    out, removed, not_its = [], 0, {x["id"] for x in shown if x["id"] not in feed}  # not_its: yours, even if the feed uses the same id
     for x in shown:
         old, now_ = feed.get(x["id"], {}).get("item"), sent.get(x["id"])
         if old is None or now_ is None:
@@ -179,13 +185,38 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
             out.append(x)
     # Of something you deleted, keep the version you deleted: Undo brings that one back, and it must not look like your edit.
     have = {x["id"] for x in out}
-    feed.update((i, {"item": x}) for i, x in sent.items() if i in have or i not in feed)
+    feed.update((i, {"item": x}) for i, x in sent.items() if i not in not_its and (i in have or i not in feed))
     return out, removed
 
 
 def remembered(st: dict, key: str, tid: str | None) -> dict | None:
     """The entry for this item in whichever source's memory has it."""
     return next((kinds[key][tid] for kinds in st["feed"].values() if tid in kinds.get(key, {})), None)
+
+
+def drop_sample(st: dict) -> None:
+    """Sample data (npm run api:seed) leaves with the first real import, so it never stands among your own."""
+    if not st["feed"].pop(store.SAMPLE, None):
+        return
+    snap = st["snapshot"]
+    for k in store.LISTS:
+        snap[k] = [x for x in snap[k] if x["source"] != "mock"]
+    if not any(c["id"] == OWN_CALENDAR for c in snap["calendars"]):
+        snap["calendars"].append(store.personal())
+    known = {c["id"] for c in snap["calendars"]}
+    for e in snap["events"]:  # yours, put on a sample calendar
+        if e["calendarId"] not in known:
+            e["calendarId"] = OWN_CALENDAR
+    if snap["usage"]["source"] == "mock":
+        snap["usage"] = store.empty()["snapshot"]["usage"]
+    left = {f"{k[:-1]}:{x['id']}" for k in ("assignments", "exams", "todos", "emails") for x in snap[k]}
+    snap["plan"] = [p for p in snap["plan"] if p["ref"] in left]
+
+
+def bring_calendars(st: dict) -> None:
+    """An event needs its calendar, also one its source dropped since."""
+    for e in st["snapshot"]["events"]:
+        revive(st, {"type": "calendar.use", "targetId": e["calendarId"]})
 
 
 def prefixed(body: list, key: str, source: str) -> list:
@@ -267,7 +298,8 @@ async def body_of(request: Request, v: Draft202012Validator):
     """Parsed JSON body, or a 422 JSONResponse listing schema errors."""
     try:
         body = await request.json()
-    except ValueError:
+        json.dumps(body, ensure_ascii=False, allow_nan=False).encode()  # NaN or half an emoji would be saved, and then never load again
+    except (ValueError, RecursionError):
         return None, JSONResponse({"detail": ["body is not valid JSON"]}, status_code=422)
     errs = sorted(f"{'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}"[:300] for top in v.iter_errors(body) for e in explain(top))
     if errs:
@@ -323,8 +355,7 @@ async def post_mutations(request: Request, user: int = Depends(current_user)):
             apply_mutation(st["snapshot"], m)
             applied.add(m["mid"])
             st["applied"].append(m["mid"])
-        for e in st["snapshot"]["events"]:  # an event that came back needs its calendar
-            revive(st, {"type": "calendar.use", "targetId": e["calendarId"]})
+        bring_calendars(st)
         if body:
             st["snapshot"]["generatedAt"] = now()
             store.save(user, st)
@@ -346,6 +377,7 @@ async def ingest(kind: str, request: Request, force: bool = False, source: str =
         return JSONResponse({"detail": ["the same id appears twice; nothing was changed"]}, status_code=422)
     with lock:
         st = store.load(user)
+        drop_sample(st)
         snap = st["snapshot"]
         if key not in FED:
             snap[key] = body
@@ -364,6 +396,7 @@ async def ingest(kind: str, request: Request, force: bool = False, source: str =
             added = sum(x["id"] not in had for x in snap[key])
             if removed > max(3, len(items)) and not force:
                 return JSONResponse({"detail": [f"this would remove {removed} items and bring only {len(items)}, so it is probably cut off; nothing was changed. If it is right, send it again with ?force=true"]}, status_code=409)
+        bring_calendars(st)
         snap["generatedAt"] = now()
         store.save(user, st)
     return {"imported": kind, "count": len(body) if isinstance(body, list) else 1, "added": added, "removed": removed}
