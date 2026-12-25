@@ -1,5 +1,6 @@
 """Local-only stub API for the student dashboard. No auth: bind to loopback only. See README.md."""
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -40,6 +41,9 @@ INGEST = {  # kind -> (validator, snapshot key)
     "usage": (validator(ref("usage")), "usage"),
 }
 
+SOURCE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")  # a source's name; its ids become "<name>:<id>"
+DEFAULT_SOURCE = "import"  # its ids stay as they are
+OWN_CALENDAR = "cal-personal"  # yours: no source can take it, and any source's event may name it
 # Fields that only make sense together: change one and the group is yours.
 GROUPS = (("startsAt", "endsAt", "allDay"), ("status", "completedAt"))
 
@@ -127,15 +131,17 @@ def _mine(old: dict, x: dict, group: tuple) -> bool:
     return any(old.get(f) != x.get(f) for f in group)
 
 
-def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozenset()) -> tuple[list, int]:
+def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozenset(), ordered: bool = False) -> tuple[list, int]:
     """What to show after an import, and how many items it removed. Updates `feed` in place.
+
+    feed: one source's memory; whatever isn't in it is left alone. ordered: the list is in your own order, as another source's memory shows.
 
     feed: id -> {"item": as the feed last sent it, "gone": the feed dropped it and so did we, "order": its place then,
     "ordered": the list was in your own order then}.
     An id in feed that is neither shown nor gone is one you deleted.
     """
     sent = {x["id"]: x for x in new}
-    reordered = any("sortOrder" in x and x["id"] in feed and x["sortOrder"] != feed[x["id"]]["item"]["sortOrder"] for x in shown) or any(f.get("ordered") for f in feed.values())
+    reordered = ordered or any("sortOrder" in x and x["id"] in feed and x["sortOrder"] != feed[x["id"]]["item"]["sortOrder"] for x in shown) or any(f.get("ordered") for f in feed.values())
     out, removed = [], 0
     for x in shown:
         old, now_ = feed.get(x["id"], {}).get("item"), sent.get(x["id"])
@@ -173,6 +179,24 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
 def remembered(st: dict, key: str, tid: str | None) -> dict | None:
     """The entry for this item in whichever source's memory has it."""
     return next((kinds[key][tid] for kinds in st["feed"].values() if tid in kinds.get(key, {})), None)
+
+
+def in_own_order(shown: list, memories, key: str) -> bool:
+    """Whether you have moved something in this list, going by every source's memory."""
+    known = {i: f for kinds in memories for i, f in kinds.get(key, {}).items()}
+    return any(f.get("ordered") for f in known.values()) or any("sortOrder" in x and x["id"] in known and x["sortOrder"] != known[x["id"]]["item"]["sortOrder"] for x in shown)
+
+
+def prefixed(body: list, key: str, source: str) -> list:
+    """A named source's items under ids of its own, so two sources can't clash."""
+    if source == DEFAULT_SOURCE:
+        return [x for x in body if not (key == "calendars" and x["id"] == OWN_CALENDAR)]
+    out = [{**x, "id": f"{source}:{x['id']}"} for x in body]
+    if key == "events":
+        for x in out:
+            if x["calendarId"] != OWN_CALENDAR:
+                x["calendarId"] = f"{source}:{x['calendarId']}"
+    return out
 
 
 def revive(st: dict, m: dict) -> None:
@@ -273,14 +297,16 @@ async def post_mutations(request: Request, user: int = Depends(current_user)):
 
 
 @app.post("/ingest/{kind}")
-async def ingest(kind: str, request: Request, force: bool = False, user: int = Depends(current_user)):
+async def ingest(kind: str, request: Request, force: bool = False, source: str = DEFAULT_SOURCE, user: int = Depends(current_user)):
+    if not SOURCE.fullmatch(source):
+        return JSONResponse({"detail": ["source: use up to 32 of a-z, 0-9 and -, not starting with -; nothing was changed"]}, status_code=422)
     if kind not in INGEST:
         return JSONResponse({"detail": [f"unknown kind {kind!r}; use {', '.join(INGEST)}"]}, status_code=404)
     v, key = INGEST[kind]
     body, err = await body_of(request, v)
     if err:
         return err
-    removed = 0
+    removed = added = 0
     if key in FED and len({x["id"] for x in body}) < len(body):
         return JSONResponse({"detail": ["the same id appears twice; nothing was changed"]}, status_code=422)
     with lock:
@@ -289,12 +315,20 @@ async def ingest(kind: str, request: Request, force: bool = False, user: int = D
         if key not in FED:
             snap[key] = body
         else:
-            if not body and snap[key]:
+            items = prefixed(body, key, source)
+            feed = store.memory(st["feed"], source)
+            others = [kinds for name, kinds in st["feed"].items() if name != source]
+            # Only a default-source id that itself holds a ":" can land here.
+            if any(x["id"] in kinds.get(key, {}) for kinds in others for x in items):
+                return JSONResponse({"detail": ["an id belongs to another source already; nothing was changed"]}, status_code=409)
+            if not items and any(x["id"] in feed[key] for x in snap[key]):
                 return JSONResponse({"detail": ["an empty list never replaces a full one; nothing was changed"]}, status_code=409)
             in_use = {e["calendarId"] for e in snap["events"]} if key == "calendars" else {i for k, _, i in (p["ref"].partition(":") for p in snap["plan"]) if k + "s" == key}
-            snap[key], removed = merge(snap[key], store.memory(st["feed"], "import")[key], body, in_use)
-            if removed > max(3, len(body)) and not force:
-                return JSONResponse({"detail": [f"this would remove {removed} items and bring only {len(body)}, so it is probably cut off; nothing was changed. If it is right, send it again with ?force=true"]}, status_code=409)
+            had = {x["id"] for x in snap[key]}
+            snap[key], removed = merge(snap[key], feed[key], items, in_use, in_own_order(snap[key], others, key))
+            added = sum(x["id"] not in had for x in snap[key])
+            if removed > max(3, len(items)) and not force:
+                return JSONResponse({"detail": [f"this would remove {removed} items and bring only {len(items)}, so it is probably cut off; nothing was changed. If it is right, send it again with ?force=true"]}, status_code=409)
         snap["generatedAt"] = now()
         store.save(user, st)
-    return {"imported": kind, "count": len(body) if isinstance(body, list) else 1, "removed": removed}
+    return {"imported": kind, "count": len(body) if isinstance(body, list) else 1, "added": added, "removed": removed}

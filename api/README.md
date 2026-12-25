@@ -38,7 +38,7 @@ First run seeds from the small `contracts/examples/snapshot.json`. For the full 
 |---|---|---|
 | `GET /snapshot` | none | current `Snapshot` |
 | `POST /mutations` | JSON array of `Mutation` | applies each (port of `web/src/data/reduce.ts`); returns `{"acknowledged": [mid, ...]}` |
-| `POST /ingest/{kind}` | see below | merges a feed's newest list, keeping your own changes; returns `{"imported": kind, "count": n, "removed": n}` |
+| `POST /ingest/{kind}` | see below | merges a feed's newest list, keeping your own changes; returns `{"imported": kind, "count": n, "added": n, "removed": n}`. `?source=name` says which source sends (`docs/imports.md`) |
 
 `kind` is `assignments`, `exams`, `events`, `calendars` (bodies are arrays of the matching record) or `usage` (body is one `Usage` object). Unknown kind: 404. Invalid body: 422 with up to 10 messages. Bodies are validated against `contracts/*.schema.json`.
 

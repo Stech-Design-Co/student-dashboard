@@ -21,6 +21,17 @@ An import is a feed (calendar, assignments) sending its newest list to the API. 
 | Unreadable, or with one bad item, or with the same id twice | All of it is refused. Nothing changes |
 | It would remove more than three items, and more than it brings | Refused as probably cut off. Send it again with `?force=true` if it's right, for example at the start of a new semester |
 
+## Sources
+
+`POST /api/ingest/{kind}?source=name` says who is sending. Each source has a memory of its own, so the table above is about that source's items only: one can't remove or change another's, and the "empty list" and "cut off" checks count only its own.
+
+- A name is up to 32 of `a-z`, `0-9` and `-`, not starting with `-`. Without one it's `import`.
+- The server puts the name in front of every id (`canvas:123`), and of an event's `calendarId`, so a source sends its own calendar ids. `import`'s ids stay as they are.
+- `cal-personal` is your own calendar: an event of any source may name it, and no import removes it.
+- An id another source already holds is refused (only possible with a `:` in an `import` id).
+- The answer is `{"imported", "count", "added", "removed"}`.
+- Usage has no sources: the newest numbers win.
+
 Details:
 
 - Some fields only make sense together, so changing one makes the group yours: start, end and all-day; done and when it was done.

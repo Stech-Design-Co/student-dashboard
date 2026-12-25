@@ -279,6 +279,45 @@ class ImportTest(unittest.TestCase):
         self.send("events", [ev(1), ev(2)], 200, "?force=true")
         self.assertEqual(set(self.get()), {"e1", "e2"})
 
+    def test_sources_never_touch_each_others_items(self):
+        self.send("events", [ev(1), ev(2)])
+        work = {"id": "c1", "name": "Work", "color": "#445566", "source": "icloud"}
+        self.send("calendars", [work], query="?source=work")
+        self.assertEqual(self.send("events", [ev(1, title="Shift"), ev(2, calendarId="cal-personal")], query="?source=work"), {"imported": "events", "count": 2, "added": 2, "removed": 0})
+        got = self.get()
+        self.assertEqual((got["work:e1"]["title"], got["work:e1"]["calendarId"], got["work:e2"]["calendarId"], got["e1"]["title"]), ("Shift", "work:c1", "cal-personal", "Class 1"))
+        self.assertEqual(self.send("events", [ev(3)], query="?source=work")["removed"], 2)
+        self.send("events", [ev(2)])
+        self.assertEqual(set(self.get()), {"e2", "work:e3"})
+        self.send("calendars", [work])
+        self.assertIn("work:c1", self.get("calendars"))
+
+    def test_the_guards_count_one_source(self):
+        self.send("exams", [], query="?source=work")
+        self.send("assignments", [hw(n) for n in range(9)])
+        self.send("assignments", [], query="?source=work")  # nothing of its own there yet
+        self.send("assignments", [hw(1)], query="?source=work")
+        self.send("assignments", [], 409, "?source=work")
+        self.send("assignments", [hw(2)], query="?source=work")  # one gone, not nine
+
+    def test_a_source_name_and_a_taken_id(self):
+        for bad in ("-x", "Work", "a:b", "a" * 33, ""):
+            self.send("events", [ev(1)], 422, f"?source={bad}")
+        self.send("events", [ev(1)], query="?source=work")
+        self.send("events", [ev(1, id="work:e1")], 409)
+
+    def test_my_order_holds_for_every_source(self):
+        self.send("assignments", [hw(1), hw(2)])
+        self.send("assignments", [hw(1, sortOrder=3)], query="?source=b")
+        self.do("assignment.reorder", ids=["a2", "a1", "b:a1"])
+        self.send("assignments", [hw(1, sortOrder=3), hw(5, sortOrder=0)], query="?source=b")
+        self.assertEqual(self.order(), ["a2", "a1", "b:a1", "b:a5"])
+
+    def test_cal_personal_is_never_the_feeds(self):
+        mine = {"id": "cal-personal", "name": "Personal", "color": "#112233", "source": "manual"}
+        self.send("calendars", [*self.get("calendars").values(), mine])
+        self.assertNotIn("cal-personal", self.stored()["feed"]["import"]["calendars"])
+
     def test_an_empty_first_import_is_fine(self):
         self.send("events", [])
 
