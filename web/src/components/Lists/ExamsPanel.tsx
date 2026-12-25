@@ -14,7 +14,7 @@ import { AddWork, EditWork, useWork } from './WorkForm.tsx'
 import './lists.css'
 
 
-/** Exams that aren't over yet, by date until you move one; that order stays on this device. Ticked or over, they are in Done, latest exam first.
+/** Exams that aren't over yet, by date until you move one; that order is kept with your settings. Ticked or over, they are in Done, latest exam first.
  *  The list and its Done section, without a panel around them. */
 export function ExamsList() {
   const { row: rowMotion } = useListMotion()

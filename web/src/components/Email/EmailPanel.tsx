@@ -27,7 +27,7 @@ const SAMPLE: Mail[] = [
 const initials = (name: string) => name.split(' ').filter(w => !w.endsWith('.')).slice(0, 2).map(w => w[0]).join('')
 
 /** What's dealt with (its reply ticked in the agenda, or done on the Emails page) folds into Done; unticked there, it is back here and in the agenda.
- *  Newest first until you move one; that order stays on this device. Only Blueprint has the handles: Liquid's cards stand in columns. */
+ *  Newest first until you move one; that order is kept with your settings. Only Blueprint has the handles: Liquid's cards stand in columns. */
 export function EmailPanel() {
   const { ui, setOrder, setDoneOpen } = useUi(), dispatch = useDispatch(), { row } = useListMotion(), sort = ui.theme === 'blueprint'
   const { emails } = useSnapshot(), away = new Set(emails.filter(e => e.status === 'completed' || (e.snoozedUntil && Date.parse(e.snoozedUntil) > Date.now())).map(e => e.id)), all = emails.length ? SAMPLE : []
