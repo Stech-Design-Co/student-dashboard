@@ -149,7 +149,7 @@ const CHECKS = {
     ok(!errors.length, errors.join()); await ctx.close()
   },
   async emails(theme, ok) {
-    const { ctx, p, errors, go, text, shot } = await open(theme, 'emails'), needs = () => text('.pg-main .list-scroll > ul .t1')
+    const { ctx, p, errors, go, text, shot } = await open(theme, 'emails'), needs = () => p.locator('.pg-main .list-scroll > ul > li').evaluateAll(l => l.filter(e => e.offsetHeight > 2).map(e => e.querySelector('.t1').innerText)) /* not a row that has closed but isn't cleared away yet */
     ok((await needs())[0] === 'Send Priya the lab data' && (await needs()).length === 4, `needs: ${await needs()}`)
     await p.getByLabel('Snooze Send Priya the lab data').click(); await p.waitForTimeout(200); await shot(`emails-snooze-${theme}`)
     ok(!(await p.getByText('Next week', { exact: true }).count()), 'no snooze past the deadline')
