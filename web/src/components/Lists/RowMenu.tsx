@@ -9,7 +9,7 @@ import { ContextMenu, type MenuItem } from '../Calendar/EventPopover.tsx'
 import { useDeleteWork, useWork, type Kind } from './WorkForm.tsx'
 
 /** from: what had the focus. row: stays lit while the menu is up. */
-interface Open { n: number; x: number; y: number; label: string; items: MenuItem[]; from: HTMLElement; row: HTMLElement | null }
+interface Open { n: number; /** Opened from the keyboard: the first item gets the focus. */ keys: boolean; x: number; y: number; label: string; items: MenuItem[]; from: HTMLElement; row: HTMLElement | null }
 type OnRow = (e: MouseEvent<HTMLElement>) => void
 interface Menus {
   work: (kind: Kind, id: string) => OnRow
@@ -32,12 +32,17 @@ export function MenuProvider({ children }: { children: ReactNode }) {
   const snapshot = useSnapshot(), dispatch = useDispatch(), now = useNow(), { ui } = useUi()
   const { openWork, offerUndo } = useWork(), removeWork = useDeleteWork()
   const [open, setOpen] = useState<Open | null>(null)
-  const count = useRef(0)
+  const count = useRef(0), keys = useRef(false)
+  useEffect(() => {
+    const on = (e: Event) => { keys.current = e.type === 'keydown' }
+    document.addEventListener('keydown', on, true); document.addEventListener('pointerdown', on, true)
+    return () => { document.removeEventListener('keydown', on, true); document.removeEventListener('pointerdown', on, true) }
+  }, [])
 
   // Rows are handed their handlers once; what a menu offers is worked out from how things stand when it opens.
   const make = () => {
     const show = (label: string, items: MenuItem[], x: number, y: number, row: HTMLElement | null, from = document.activeElement as HTMLElement) => {
-      if (items.length) setOpen({ n: ++count.current, x, y, label: `Actions for ${label}`, items, row, from })
+      if (items.length) setOpen({ n: ++count.current, keys: keys.current, x, y, label: `Actions for ${label}`, items, row, from })
     }
     const onRow = (get: (row: HTMLElement) => [string, MenuItem[]] | null): OnRow => e => {
       const t = e.target as HTMLElement, row = e.currentTarget
@@ -170,7 +175,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
   return (
     <MenuCtx.Provider value={menus}>
       {children}
-      <AnimatePresence>{open && <ContextMenu key={open.n} x={open.x} y={open.y} label={open.label} items={open.items} onPick={pick} />}</AnimatePresence>
+      <AnimatePresence>{open && <ContextMenu key={open.n} keys={open.keys} x={open.x} y={open.y} label={open.label} items={open.items} onPick={pick} />}</AnimatePresence>
     </MenuCtx.Provider>
   )
 }

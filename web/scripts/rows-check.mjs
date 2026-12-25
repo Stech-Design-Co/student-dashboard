@@ -61,7 +61,7 @@ async function run({ width, height, scale }, mode, ok) {
   await right(p.locator('.cal-panel .wev.evt').first()); ok(await items() === 'Duplicate,Delete', `event: ${await items()}`); await p.keyboard.press('Escape'); await wait(300)
   await right(lab.locator('.t1'))
   ok(await items() === 'Edit,Mark done,Add to today’s agenda,Duplicate,Delete' || await items() === 'Edit,Mark done,Take out of the agenda,Duplicate,Delete', `assignment: ${await items()}`)
-  ok(await onScreen() && await lab.getAttribute('data-lit') === '', 'on screen, its row lit'); await shot('menu-work', p.locator('.assignments')); await shot('full')
+  ok(await onScreen() && await lab.getAttribute('data-lit') === '', 'on screen, its row lit'); ok(await menu.locator(':focus-visible').count() === 0, 'no focus ring after a right click'); await shot('menu-work', p.locator('.assignments')); await shot('full')
   await right(row('.todo', 'Laundry').locator('.tx')); ok(await menu.count() === 1 && /^Rename,Mark done,(Add to today’s agenda|Take out of the agenda),Delete$/.test(await items()), `one menu, the to-do's: ${await items()}`)
   await shot('menu-todo', p.locator('.todo'))
   ok(await lab.getAttribute('data-lit') === null, 'the other row is no longer lit')
@@ -72,7 +72,7 @@ async function run({ width, height, scale }, mode, ok) {
   // Keyboard alone.
   const box = lab.locator('input[type=checkbox]')
   await box.focus(); await p.keyboard.press('Shift+F10'); await wait(300)
-  ok(await menu.count() === 1 && await focused() === 'Edit' && await onScreen(), `Shift+F10: ${await focused()}`); await shot('menu-keys', p.locator('.assignments'))
+  ok(await menu.count() === 1 && await focused() === 'Edit' && await menu.locator(':focus-visible').count() === 1 && await onScreen(), `Shift+F10: ${await focused()}`); await shot('menu-keys', p.locator('.assignments'))
   await p.keyboard.press('ArrowUp'); ok(await focused() === 'Delete', 'arrows wrap'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); ok(await focused() === 'Mark done', 'and move')
   await p.keyboard.press('Escape'); await wait(300); ok(await menu.count() === 0 && await focused() === 'Mark Lab report done', `Esc: focus back, ${await focused()}`)
   await p.keyboard.press('ContextMenu'); await wait(300); ok(await menu.count() === 1, 'the menu key too'); await p.keyboard.press('Enter'); await wait()

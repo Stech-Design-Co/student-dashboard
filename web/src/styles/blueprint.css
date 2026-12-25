@@ -149,6 +149,9 @@ html[data-theme="blueprint"] {
   .bp-side, .pop-nav, .cp-callist { position: relative; }
   .bp-hl { position: absolute; z-index: -1; opacity: 0; background: var(--glass-2); pointer-events: none; transition: opacity 0.13s, left 0.2s var(--glide), top 0.2s var(--glide), width 0.2s var(--glide), height 0.2s var(--glide); }
   .bp-hl.in { opacity: 1; }
+  /* A row whose menu is open: lit as the highlight would, and that one steps aside. */
+  .list-scroll [data-lit] { position: relative; background: none; overflow: visible !important; /* a row that came in moving still clips */ &::before { content: ''; position: absolute; inset: 0 -0.8rem; z-index: -1; border-radius: var(--radius-control); background: var(--glass-2); } }
+  .list-scroll:has([data-lit]) > .bp-hl { opacity: 0; }
   @media (hover: hover) { .pop-nav .nav:hover, .cm-item:hover, .cm-row:hover, .cp-calopt:hover { background: none; } }
   .bp-item.on { position: relative; color: var(--accent-text); font-weight: 500; }
   .bp-cur { position: absolute; z-index: -1; inset: 0; border-radius: calc(1rem * var(--rk)); background: color-mix(in srgb, var(--accent) 9%, transparent); } /* slides to the page you go to */

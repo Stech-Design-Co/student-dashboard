@@ -232,11 +232,11 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
 export interface MenuItem { label: string; run: () => void; danger?: boolean; /** The row it was opened from goes away. */ leaves?: boolean }
 
 /** The right-click menu, of the calendar and the lists alike. Opening, closing and the focus are RowMenu.tsx's job. */
-export function ContextMenu({ x, y, label, items, onPick }: { x: number; y: number; label: string; items: MenuItem[]; onPick: (item: MenuItem) => void }) {
+export function ContextMenu({ keys, x, y, label, items, onPick }: { keys: boolean; x: number; y: number; label: string; items: MenuItem[]; onPick: (item: MenuItem) => void }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const point = useRef({ x, y }).current
   useFloating(boxRef, null, point)
-  useEffect(() => { boxRef.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }) }, [boxRef])
+  useEffect(() => { (keys ? boxRef.current?.querySelector<HTMLElement>('button') : boxRef.current)?.focus({ preventScroll: true }) }, [boxRef, keys]) // no focus ring after a click
   const onKeyDown = (e: React.KeyboardEvent) => {
     const bs = [...(boxRef.current?.querySelectorAll<HTMLElement>('button') ?? [])], i = bs.indexOf(document.activeElement as HTMLElement)
     const to = e.key === 'ArrowDown' ? (i + 1) % bs.length : e.key === 'ArrowUp' ? (i < 1 ? bs.length : i) - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1
