@@ -8,6 +8,7 @@ Sid's desktop dashboard: week-first calendar, assignments, exams, to-dos and Cla
 ## Status and running
 
 `.claude/project/state.md` shows the phase we are in. `docs/dev.md` is the step-by-step for a local dev server.
+To host it on your own server (no login yet): [docs/self-hosting.md](docs/self-hosting.md).
 
 ## Run
 
