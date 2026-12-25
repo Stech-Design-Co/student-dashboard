@@ -32,7 +32,7 @@ To build for A: the API refuses any request whose login isn't yours, and the fee
 | B. The Canvas API with a token | Also knows what's submitted and graded | A token that can do everything you can; your school may not allow one (*unverified*) |
 | C. Your iCloud calendar first | The calendar you look at most | Needs an app password, and repeating events are the hard part |
 
-How A would work: a small script runs every 30 minutes, reads the link, turns it into the shapes in `contracts/`, and sends it to `/ingest/assignments` and `/ingest/events`. The import rule in `docs/imports.md` protects your changes. Things to get right:
+How A would work: a small script runs every 30 minutes, reads the link, turns it into the shapes in `contracts/`, and sends it to `/api/ingest/assignments` and `/api/ingest/events`. The import rule in `docs/imports.md` protects your changes. Things to get right:
 
 - Ids must stay the same between runs, or your edits won't find their item again.
 - Something older than 30 days leaves the feed. If you never touched it, it leaves the dashboard too.

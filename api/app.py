@@ -1,12 +1,14 @@
-"""Local-only stub API for the student dashboard. No auth: bind to loopback only. See README.md."""
+"""The student dashboard's API. No login yet: bind to loopback only. See README.md."""
 import json
+import os
 import re
 import threading
 import zoneinfo
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
@@ -223,13 +225,21 @@ def revive(st: dict, m: dict) -> None:
 
 # --- HTTP -------------------------------------------------------------------------------------
 
-app = FastAPI(title="student-dashboard stub API")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",  # Vite dev/preview
-    allow_methods=["GET", "POST"],
-    allow_headers=["*"],
-)
+app = FastAPI(title="student-dashboard API")
+
+
+@app.middleware("http")
+async def own_page_only(request: Request, call_next):
+    """A browser may change things only from the app's own page, or any website you visit could. Tools send neither header."""
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        site, origin = request.headers.get("sec-fetch-site"), request.headers.get("origin")
+        if site != "same-origin" if site else origin is not None and urlsplit(origin).netloc != request.headers.get("host"):
+            return JSONResponse({"detail": ["changes are only taken from the dashboard's own page"]}, status_code=403)
+    return await call_next(request)
+
+
+# The names it answers to, without ports: a website can't point a name of its own at this machine and be let in.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=[h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()])
 
 
 @app.exception_handler(store.Damaged)
@@ -264,7 +274,7 @@ async def body_of(request: Request, v: Draft202012Validator):
     return body, None
 
 
-@app.get("/snapshot")
+@app.get("/api/snapshot")
 def get_snapshot(user: int = Depends(current_user)):
     with lock:
         return store.load(user)["snapshot"]
@@ -276,13 +286,13 @@ def real_zone(name: str) -> bool:
     return name in known if known else bool(re.fullmatch(r"UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2}", name))
 
 
-@app.get("/profile")
+@app.get("/api/profile")
 def get_profile(user: int = Depends(current_user)):
     with lock:
         return store.profile(user)
 
 
-@app.patch("/profile")
+@app.patch("/api/profile")
 async def patch_profile(request: Request, user: int = Depends(current_user)):
     body, err = await body_of(request, PROFILE_V)
     if err:
@@ -297,7 +307,7 @@ async def patch_profile(request: Request, user: int = Depends(current_user)):
     return p
 
 
-@app.post("/mutations")
+@app.post("/api/mutations")
 async def post_mutations(request: Request, user: int = Depends(current_user)):
     body, err = await body_of(request, MUTATIONS_V)
     if err:
@@ -320,7 +330,7 @@ async def post_mutations(request: Request, user: int = Depends(current_user)):
     return {"acknowledged": [m["mid"] for m in body]}
 
 
-@app.post("/ingest/{kind}")
+@app.post("/api/ingest/{kind}")
 async def ingest(kind: str, request: Request, force: bool = False, source: str = DEFAULT_SOURCE, user: int = Depends(current_user)):
     if not SOURCE.fullmatch(source):
         return JSONResponse({"detail": ["source: use up to 32 of a-z, 0-9 and -, not starting with -; nothing was changed"]}, status_code=422)

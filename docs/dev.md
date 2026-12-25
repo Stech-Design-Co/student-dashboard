@@ -46,7 +46,7 @@ Then refresh the browser. Run `npm install` again only if `package.json` changed
 | Test the usage color thresholds | add `?session=95&weekly=80` to the URL |
 | See an empty, crowded, loading or failed dashboard | add `?state=empty`, `busy`, `heavy` (a full semester), `loading` or `error` to the URL |
 | Reset saved checks, order, tasks and settings | browser dev tools → Application → Local Storage → delete the `sd.*` keys |
-| Open it on your phone | `npm run dev -- --host`, then open the `Network:` address it prints. Everyone on that network can reach it, so only at home, and stop it after |
+| Open it on your phone | `npm run dev -- --host`, then open the `Network:` address it prints. Everyone on that network can reach it, so only at home, and stop it after. With the local API, start that with `ALLOWED_HOSTS` set to `localhost,127.0.0.1,<that address without the port>` (PowerShell: `$env:ALLOWED_HOSTS = "..."`) |
 | Production build in a folder | `npm run build` → `web/dist/` |
 | The screenshot and layout checks | `npm run screenshots`; for Blueprint `npm run blueprint:check`; for its agenda, renaming, menus and hover `npm run agenda:check`; for the three pages `npm run pages:check`; for speed `npm run speed:check`; for Atrium's and Liquid's Home `npm run home:check`; for the movable panes in all three `npm run panes:check`; for Liquid's glass `npm run glass:check`; frame times while dragging, on the real graphics card, `node scripts/smooth-check.mjs` (needs a preview running; default address port 5181) |
 
@@ -76,7 +76,7 @@ $env:VITE_DATA_SOURCE = "http"
 npm run dev
 ```
 
-(macOS/Linux: `VITE_DATA_SOURCE=http npm run dev`.) Vite proxies `/api` to `http://127.0.0.1:8787`. To make it permanent, copy `web/.env.example` to `web/.env.local` and set `VITE_DATA_SOURCE=http`.
+(macOS/Linux: `VITE_DATA_SOURCE=http npm run dev`.) Vite proxies `/api` to `http://127.0.0.1:8787`, where the routes are under `/api` too. To make it permanent, copy `web/.env.example` to `web/.env.local` and set `VITE_DATA_SOURCE=http`.
 
 | Behavior | Detail |
 |---|---|

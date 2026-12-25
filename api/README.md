@@ -1,6 +1,6 @@
 # api
 
-Local-only FastAPI stub that mirrors `contracts/`. The web app uses it when built with `VITE_DATA_SOURCE=http`; by default the app still uses the mock source and never calls this.
+Local-only FastAPI app that mirrors `contracts/`. The web app uses it when built with `VITE_DATA_SOURCE=http`; by default the app still uses the mock source and never calls this.
 
 **No auth.** It binds to `127.0.0.1` and must stay that way until there is a login. Do not expose it.
 
@@ -32,15 +32,25 @@ Needs Python 3.11+. Pinned versions are in `requirements.txt`.
 
 A fresh start is empty: one calendar, `cal-personal`, and no usage. For sample data dated from today, run `npm run api:seed` from `web/`. Point the web app at the API with `VITE_DATA_SOURCE=http` (see `docs/dev.md`).
 
+## Who may ask
+
+| Check | Rule |
+|---|---|
+| Host name | only those in `ALLOWED_HOSTS` (comma separated; default `localhost,127.0.0.1`), otherwise 400 |
+| Changes (all but GET, HEAD, OPTIONS) | a browser only from the app's own page: `Sec-Fetch-Site: same-origin`, or without that header an `Origin` matching `Host`; otherwise 403. Tools send neither and pass |
+| Other websites reading | no CORS, so they can't |
+
+This is not a login: anyone who can reach the address can use it.
+
 ## Endpoints
 
 | Endpoint | Body | Effect |
 |---|---|---|
-| `GET /snapshot` | none | current `Snapshot` |
-| `GET /profile` | none | `{"name", "school", "timeZone"}`, null when never set |
-| `PATCH /profile` | any of those keys (null clears) | the full profile; 422 `{"detail": [...]}` if too long, unknown, or not a time zone (on Windows, which has no time zone data, only its shape is checked) |
-| `POST /mutations` | JSON array of `Mutation` | applies each (port of `web/src/data/reduce.ts`); returns `{"acknowledged": [mid, ...]}` |
-| `POST /ingest/{kind}` | see below | merges a feed's newest list, keeping your own changes; returns `{"imported": kind, "count": n, "added": n, "removed": n}`. `?source=name` says which source sends (`docs/imports.md`) |
+| `GET /api/snapshot` | none | current `Snapshot` |
+| `GET /api/profile` | none | `{"name", "school", "timeZone"}`, null when never set |
+| `PATCH /api/profile` | any of those keys (null clears) | the full profile; 422 `{"detail": [...]}` if too long, unknown, or not a time zone (on Windows, which has no time zone data, only its shape is checked) |
+| `POST /api/mutations` | JSON array of `Mutation` | applies each (port of `web/src/data/reduce.ts`); returns `{"acknowledged": [mid, ...]}` |
+| `POST /api/ingest/{kind}` | see below | merges a feed's newest list, keeping your own changes; returns `{"imported": kind, "count": n, "added": n, "removed": n}`. `?source=name` says which source sends (`docs/imports.md`) |
 
 `kind` is `assignments`, `exams`, `events`, `calendars` (bodies are arrays of the matching record) or `usage` (body is one `Usage` object). Unknown kind: 404. Invalid body: 422 with up to 10 messages. Bodies are validated against `contracts/*.schema.json`.
 

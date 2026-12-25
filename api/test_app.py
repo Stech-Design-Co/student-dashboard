@@ -25,67 +25,81 @@ class ApiTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
-        self.http = TestClient(api.app)
+        self.http = TestClient(api.app, base_url="http://localhost")
         self.addCleanup(api.app.dependency_overrides.clear)
 
     def act_as(self, user):
         api.app.dependency_overrides[api.current_user] = lambda: user
 
     def texts(self):
-        return [t["text"] for t in self.http.get("/snapshot").json()["todos"]]
+        return [t["text"] for t in self.http.get("/api/snapshot").json()["todos"]]
 
     def test_a_fresh_start_is_empty(self):
-        snap = self.http.get("/snapshot").json()
+        snap = self.http.get("/api/snapshot").json()
         self.assertEqual([len(snap[k]) for k in store.LISTS], [0, 0, 0, 1, 0, 0])
         self.assertEqual((snap["calendars"][0]["id"], snap["plan"], snap["usage"]["windows"]), ("cal-personal", [], []))
         self.assertEqual(list(api.validator(api.ref("snapshot")).iter_errors(snap)), [])
 
+    def test_only_the_apps_own_page_and_known_hosts(self):
+        def status(**headers):
+            return self.http.post("/api/mutations", json=[], headers={k.replace("_", "-"): v for k, v in headers.items()}).status_code
+
+        for ok in ({}, {"sec_fetch_site": "same-origin"}, {"origin": "http://localhost"}, {"host": "127.0.0.1:8787"}, {"host": "localhost:5173", "origin": "http://localhost:5173"}):
+            self.assertEqual(status(**ok), 200, ok)
+        for foreign in ({"sec_fetch_site": "cross-site"}, {"sec_fetch_site": "same-site"}, {"sec_fetch_site": "none"}, {"origin": "https://example.com"}, {"origin": "null"}, {"origin": "http://localhost:9999"}):
+            self.assertEqual(status(**foreign), 403, foreign)
+        for method, url in (("patch", "/api/profile"), ("post", "/api/ingest/events")):
+            self.assertEqual(self.http.request(method, url, json={}, headers={"origin": "https://example.com"}).status_code, 403)
+        self.assertEqual(self.http.get("/api/snapshot", headers={"host": "example.com"}).status_code, 400)
+        r = self.http.get("/api/snapshot", headers={"origin": "https://example.com"})  # readable by nobody else: no CORS
+        self.assertNotIn("access-control-allow-origin", r.headers)
+
     def test_the_profile(self):
         nobody = {"name": None, "school": None, "timeZone": None}
-        self.assertEqual(self.http.get("/profile").json(), nobody)
+        self.assertEqual(self.http.get("/api/profile").json(), nobody)
         me = {"name": "Alex", "school": "Example University", "timeZone": "America/New_York"}
-        self.assertEqual(self.http.patch("/profile", json=me).json(), me)
-        self.assertEqual(self.http.patch("/profile", json={"school": None, "name": "  "}).json(), {**me, "school": None, "name": None})
+        self.assertEqual(self.http.patch("/api/profile", json=me).json(), me)
+        self.assertEqual(self.http.patch("/api/profile", json={"school": None, "name": "  "}).json(), {**me, "school": None, "name": None})
         for bad in ({"name": "x" * 25}, {"school": "x" * 81}, {"timeZone": "not a zone"}, {"age": 1}, {"name": 3}, []):
-            r = self.http.patch("/profile", json=bad)
+            r = self.http.patch("/api/profile", json=bad)
             self.assertEqual(r.status_code, 422, r.text)
             self.assertIsInstance(r.json()["detail"], list)
         self.act_as(store.add_user())
-        self.assertEqual(self.http.get("/profile").json(), nobody)
-        self.http.patch("/profile", json={"name": "Sam"})
+        self.assertEqual(self.http.get("/api/profile").json(), nobody)
+        self.http.patch("/api/profile", json={"name": "Sam"})
         self.act_as(store.first_user())
-        self.assertEqual(self.http.get("/profile").json()["timeZone"], "America/New_York")
+        self.assertEqual(self.http.get("/api/profile").json()["timeZone"], "America/New_York")
 
     def test_resending_applies_once(self):
         start = len(self.texts())
         for _ in range(2):
-            self.assertEqual(self.http.post("/mutations", json=[todo(1)]).json(), {"acknowledged": ["m1"]})
+            self.assertEqual(self.http.post("/api/mutations", json=[todo(1)]).json(), {"acknowledged": ["m1"]})
         self.assertEqual(len(self.texts()), start + 1)
 
     def test_bad_change_saves_nothing(self):
         before = self.texts()
-        self.assertEqual(self.http.post("/mutations", json=[todo(1), {"mid": "x"}]).status_code, 422)
-        self.assertEqual(self.http.post("/mutations", content="{oops").status_code, 422)
+        self.assertEqual(self.http.post("/api/mutations", json=[todo(1), {"mid": "x"}]).status_code, 422)
+        self.assertEqual(self.http.post("/api/mutations", content="{oops").status_code, 422)
         self.assertEqual(self.texts(), before)
 
     def test_a_refusal_names_the_field(self):
         bad = todo(1)
         bad["todo"]["createdAt"] = "soon"
-        self.assertEqual(self.http.post("/mutations", json=[bad]).json()["detail"], ["0/todo/createdAt: 'soon' is not a 'date-time'"])
-        self.assertIn("nope", self.http.post("/mutations", json=[{"mid": "x", "at": AT, "type": "nope"}]).json()["detail"][0])
+        self.assertEqual(self.http.post("/api/mutations", json=[bad]).json()["detail"], ["0/todo/createdAt: 'soon' is not a 'date-time'"])
+        self.assertIn("nope", self.http.post("/api/mutations", json=[{"mid": "x", "at": AT, "type": "nope"}]).json()["detail"][0])
 
     def test_a_damaged_database_is_an_error_and_is_left_alone(self):
-        self.http.post("/mutations", json=[todo(1)])
+        self.http.post("/api/mutations", json=[todo(1)])
         copy = store.backups()[0].name
         for junk in (b"not a database " * 100, b""):
             store.path().write_bytes(junk)
-            for r in (self.http.get("/snapshot"), self.http.post("/mutations", json=[todo(2)]), self.http.post("/ingest/events", json=[])):
+            for r in (self.http.get("/api/snapshot"), self.http.post("/api/mutations", json=[todo(2)]), self.http.post("/api/ingest/events", json=[])):
                 self.assertEqual(r.status_code, 503, r.text)
                 self.assertIn(copy, r.json()["detail"][0])
             self.assertEqual(store.path().read_bytes(), junk)
 
     def test_a_save_cut_off_halfway_changes_nothing(self):
-        self.http.post("/mutations", json=[todo(1)])
+        self.http.post("/api/mutations", json=[todo(1)])
         user = store.first_user()
         before = store.load(user)
         st = store.load(user)
@@ -96,40 +110,40 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(store.load(user), before)
 
     def test_a_copy_a_day_and_fourteen_of_them(self):
-        self.http.post("/mutations", json=[todo(1)])
+        self.http.post("/api/mutations", json=[todo(1)])
         folder, today = store.DATA_DIR / "backups", store.backups()[0]
         for n in range(1, 21):
             (folder / f"dashboard-2000-01-{n:02}.db").write_bytes(b"x")
-        self.http.post("/mutations", json=[todo(2)])
+        self.http.post("/api/mutations", json=[todo(2)])
         self.assertEqual(len(store.backups()), 21)  # today's copy is there already: one a day
         today.unlink()
-        self.http.post("/mutations", json=[todo(3)])
+        self.http.post("/api/mutations", json=[todo(3)])
         self.assertEqual(len(store.backups()), 14)
         with closing(sqlite3.connect(today)) as con:  # a whole database, as it was before that save
             self.assertEqual(con.execute("SELECT count(*) FROM changes").fetchone(), (2,))
 
     def test_two_people_never_see_or_change_each_others_data(self):
-        self.http.post("/mutations", json=[todo(1)])
+        self.http.post("/api/mutations", json=[todo(1)])
         first, second = store.first_user(), store.add_user()
         before = store.load(first)
         self.act_as(second)
         self.assertEqual(self.texts(), [])
         # The same ids as the first person's, on every route.
         theirs = {**todo(1), "todo": {**todo(1)["todo"], "text": "Theirs"}}
-        self.assertEqual(self.http.post("/mutations", json=[theirs]).json(), {"acknowledged": ["m1"]})
+        self.assertEqual(self.http.post("/api/mutations", json=[theirs]).json(), {"acknowledged": ["m1"]})
         for kind, items in (("assignments", [hw(1)]), ("events", [ev(1)])):
-            self.assertEqual(self.http.post(f"/ingest/{kind}", json=items).status_code, 200)
+            self.assertEqual(self.http.post(f"/api/ingest/{kind}", json=items).status_code, 200)
         self.assertEqual(self.texts(), ["Theirs"])
         self.assertEqual(store.load(first), before)
         self.act_as(first)
         self.assertNotIn("Theirs", self.texts())
-        self.assertNotIn("a1", [a["id"] for a in self.http.get("/snapshot").json()["assignments"]])
+        self.assertNotIn("a1", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
 
     def test_sample_data_never_replaces_real_changes(self):
         sample = json.loads((api.CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
         store.seed(sample)
         store.seed(sample)  # over sample data is fine
-        self.http.post("/mutations", json=[todo(1)])
+        self.http.post("/api/mutations", json=[todo(1)])
         with self.assertRaises(SystemExit):
             store.seed(sample)
         self.assertIn("Task 1", self.texts())
@@ -176,19 +190,19 @@ class ImportTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
-        self.http = TestClient(api.app)
+        self.http = TestClient(api.app, base_url="http://localhost")
         self.mid = 0
         store.add_user()
         self.send("calendars", [{"id": "c1", "name": "School", "color": "#112233", "source": "icloud"}])
 
     def send(self, kind, items, status=200, query=""):
-        r = self.http.post(f"/ingest/{kind}{query}", json=items)
+        r = self.http.post(f"/api/ingest/{kind}{query}", json=items)
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
     def do(self, type_, **payload):
         self.mid += 1
-        r = self.http.post("/mutations", json=[{"mid": f"x{self.mid}", "at": AT, "type": type_, **payload}])
+        r = self.http.post("/api/mutations", json=[{"mid": f"x{self.mid}", "at": AT, "type": type_, **payload}])
         self.assertEqual(r.status_code, 200, r.text)
 
     def edit(self, n, **patch):
@@ -198,7 +212,7 @@ class ImportTest(unittest.TestCase):
         return store.load(store.first_user())
 
     def get(self, kind="events"):
-        return {x["id"]: x for x in self.http.get("/snapshot").json()[kind]}
+        return {x["id"]: x for x in self.http.get("/api/snapshot").json()[kind]}
 
     def order(self):
         return [x["id"] for x in sorted(self.get("assignments").values(), key=lambda x: x["sortOrder"])]
@@ -295,7 +309,7 @@ class ImportTest(unittest.TestCase):
         self.send("events", [ev(1), {"id": "e2"}], 422)
         self.send("events", [ev(1), ev(1, title="twice")], 422)
         self.send("events", {"events": []}, 422)
-        self.assertEqual(self.http.post("/ingest/events", content='[{"id": "e1", "ti').status_code, 422)
+        self.assertEqual(self.http.post("/api/ingest/events", content='[{"id": "e1", "ti').status_code, 422)
         self.send("events", [ev(1), ev(2)], 409)
         self.assertEqual(self.stored(), before)
         self.send("events", [ev(1), ev(2)], 200, "?force=true")
@@ -405,12 +419,12 @@ class ImportTest(unittest.TestCase):
         self.send("assignments", [hw(n) for n in range(6)])
         self.do("plan.put", ref="assignment:a5", day="2026-11-03", before=None)
         self.send("assignments", [hw(n) for n in range(5)])
-        self.assertIn("a5", [a["id"] for a in self.http.get("/snapshot").json()["assignments"]])
+        self.assertIn("a5", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
         self.do("plan.remove", ref="assignment:a5")
         self.send("assignments", [hw(n) for n in range(5)])
-        self.assertNotIn("a5", [a["id"] for a in self.http.get("/snapshot").json()["assignments"]])
+        self.assertNotIn("a5", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
         self.do("plan.put", ref="assignment:a5", day="2026-11-03", before=None)  # planned offline, before the feed dropped it
-        self.assertIn("a5", [a["id"] for a in self.http.get("/snapshot").json()["assignments"]])
+        self.assertIn("a5", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,7 +43,7 @@ web/            Vite + React + TypeScript app
   src/data/http/ HttpSource (talks to api/)
   src/components/{Lists,Usage,Calendar,Settings}/
   src/styles/   tokens, base, liquid.css and blueprint.css (themes)
-api/            local FastAPI stub: snapshot, mutations, /ingest/* (loopback, no auth)
+api/            local FastAPI app: /api/snapshot, mutations, profile, ingest (SQLite; loopback, no login)
 design/         wireframe sources, screenshots, reviews/ (interface and motion reviews)
 docs/           running it locally, what an import may change, the plan for going live
 project-data/   research
