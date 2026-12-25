@@ -43,6 +43,8 @@ export interface Usage { windows: UsageWindow[]; updatedAt: DateTime; source: So
 export interface Snapshot {
   generatedAt: DateTime; assignments: Assignment[]; exams: Exam[]
   calendars: Calendar[]; events: CalendarEvent[]; todos: Todo[]; emails: Email[]; plan: PlanItem[]; usage: Usage
+  /** Classes you keep in the list yourself, with or without work in them. classNames() adds the ones your work names. */
+  classes: string[]
 }
 
 interface MutationBase { mid: string; at: DateTime }
@@ -59,6 +61,10 @@ export type Mutation = MutationBase & (
   | { type: 'todo.add'; todo: Todo }
   | { type: 'todo.setStatus'; targetId: Id; status: Status }
   | { type: 'todo.reorder'; ids: Id[] }
+  | { type: 'todo.delete'; targetId: Id }
+  | { type: 'class.add'; name: string }
+  | { type: 'class.rename'; from: string; to: string }
+  | { type: 'class.remove'; name: string }
   | { type: 'event.add'; event: CalendarEvent }
   | { type: 'event.update'; targetId: Id; patch: EventPatch }
   | { type: 'event.delete'; targetId: Id }

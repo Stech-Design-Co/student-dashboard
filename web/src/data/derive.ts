@@ -115,3 +115,7 @@ export function arrange<T extends { id: string }>(list: T[], order: readonly str
 }
 /** What to keep of a new order: nothing if it's the list's own, so it goes on sorting itself. */
 export const keepOrder = (own: { id: string }[], ids: string[]): string[] => (own.every((x, i) => x.id === ids[i]) ? [] : ids)
+
+/** Every class there is, by name: the ones you keep and the ones your work names. */
+export const classNames = (s: Pick<Snapshot, 'assignments' | 'exams' | 'classes'>): string[] =>
+  [...new Set([...s.classes, ...s.assignments.map(a => a.course), ...s.exams.map(e => e.course)])].filter(Boolean).sort((a, b) => a.localeCompare(b))

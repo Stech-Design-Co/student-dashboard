@@ -21,13 +21,15 @@ export function isMutation(v: unknown): v is Mutation {
     case 'todo.add': return str(m.todo?.id) && str(m.todo.text)
     case 'event.add': return str(m.event?.id) && str(m.event.title) && date(m.event.startsAt) && date(m.event.endsAt)
     case 'event.update': return str(m.targetId) && !!m.patch && typeof m.patch === 'object' && ['startsAt', 'endsAt'].every(k => m.patch[k] === undefined || date(m.patch[k])) && (m.patch.title === undefined || str(m.patch.title))
-    case 'event.delete': case 'assignment.delete': case 'exam.delete': return str(m.targetId)
+    case 'event.delete': case 'assignment.delete': case 'exam.delete': case 'todo.delete': return str(m.targetId)
     case 'email.snooze': return str(m.targetId) && (m.until === null || date(m.until))
     case 'plan.put': return ref(m.ref) && /^\d{4}-\d\d-\d\d$/.test(m.day) && date(m.day) && (m.before === null || ref(m.before))
     case 'plan.remove': return ref(m.ref)
     case 'plan.length': return ref(m.ref) && (m.minutes === null || Number.isInteger(m.minutes))
     case 'plan.rename': return ref(m.ref) && (m.title === null || str(m.title))
     case 'todo.rename': return str(m.targetId) && str(m.text) && m.text.trim() !== ''
+    case 'class.add': case 'class.remove': return str(m.name) && m.name.trim() !== ''
+    case 'class.rename': return str(m.from) && str(m.to) && m.to.trim() !== ''
     case 'plan.setDone': return ref(m.ref) && typeof m.done === 'boolean'
     default: return false
   }

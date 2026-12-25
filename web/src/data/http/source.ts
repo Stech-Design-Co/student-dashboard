@@ -25,7 +25,7 @@ const isSnapshot = (v: unknown): v is Snapshot => {
 const isProfile = (v: unknown): v is Profile => !!v && (['name', 'school', 'timeZone'] as const).every(k => { const x = (v as Profile)[k]; return x === null || typeof x === 'string' })
 
 /** An API or a saved copy from before these lists existed. */
-const filled = (s: Snapshot): Snapshot => ({ ...s, emails: Array.isArray(s.emails) ? s.emails : [], plan: Array.isArray(s.plan) ? s.plan : [] })
+const filled = (s: Snapshot): Snapshot => ({ ...s, emails: Array.isArray(s.emails) ? s.emails : [], plan: Array.isArray(s.plan) ? s.plan : [], classes: Array.isArray(s.classes) ? s.classes : [] })
 
 /**
  * Talks to api/app.py. The server applies mutations itself, so:

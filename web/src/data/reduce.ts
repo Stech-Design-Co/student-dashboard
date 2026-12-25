@@ -46,6 +46,13 @@ export function applyMutation(s: Snapshot, m: Mutation): Snapshot {
     case 'plan.remove': return { ...s, plan: s.plan.filter(p => p.ref !== m.ref) }
     case 'plan.length': return { ...s, plan: s.plan.map(p => (p.ref === m.ref ? { ...p, minutes: m.minutes } : p)) }
     case 'plan.rename': return { ...s, plan: s.plan.map(p => (p.ref === m.ref ? { ...p, title: m.title } : p)) }
+    case 'todo.delete': return { ...s, todos: drop(s.todos, m.targetId) }
+    case 'class.add': return s.classes.includes(m.name) ? s : { ...s, classes: [...s.classes, m.name] }
+    case 'class.rename': { // onto a name you already have: the two become one
+      const to = <T extends { course: string }>(list: T[]): T[] => list.map(x => (x.course === m.from ? { ...x, course: m.to } : x))
+      return { ...s, assignments: to(s.assignments), exams: to(s.exams), classes: [...new Set(s.classes.map(c => (c === m.from ? m.to : c)))] }
+    }
+    case 'class.remove': return { ...s, classes: s.classes.filter(c => c !== m.name) } // work keeps its class
     case 'todo.rename': return { ...s, todos: s.todos.map(t => (t.id === m.targetId ? { ...t, text: m.text } : t)) }
     case 'plan.setDone': return { ...s, plan: s.plan.map(p => (p.ref === m.ref ? { ...p, doneAt: m.done ? m.at : null } : p)) }
     case 'email.setStatus': return { ...s, emails: setStatus(s.emails, m.targetId, m.status, m.at) }

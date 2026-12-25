@@ -93,7 +93,7 @@ export function makeSnapshot(now: Date): Snapshot {
   const weeklyReset = D(daysToFri, 9)
 
   return {
-    generatedAt: iso(now), assignments, exams, calendars, events, todos, emails, plan,
+    generatedAt: iso(now), assignments, exams, calendars, events, todos, emails, plan, classes: [],
     usage: {
       windows: [
         { kind: 'five_hour', percentUsed: 42, resetsAt: iso(sessionReset) },

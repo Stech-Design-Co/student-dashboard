@@ -33,6 +33,10 @@ export function describe(m: Mutation, s: Snapshot): string {
     case 'assignment.delete': return `Delete ${named(s.assignments, m.targetId, 'assignment')}`
     case 'exam.delete': return `Delete ${named(s.exams, m.targetId, 'exam')}`
     case 'todo.add': return `Add the task “${m.todo.text}”`
+    case 'todo.delete': return `Delete ${named(s.todos, m.targetId, 'task')}`
+    case 'class.add': return `Add the class “${m.name}”`
+    case 'class.rename': return `Rename the class “${m.from}” to “${m.to}”`
+    case 'class.remove': return `Take the class “${m.name}” out of your list`
     case 'event.add': return `Add the event “${m.event.title}”`
     case 'event.delete': return `Delete ${named(s.events, m.targetId, 'event')}`
     case 'event.update': {
