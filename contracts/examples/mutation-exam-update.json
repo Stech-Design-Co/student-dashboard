@@ -1,0 +1,9 @@
+{
+  "mid": "mut-exam-update",
+  "at": "2026-11-02T09:00:00-05:00",
+  "type": "exam.update",
+  "targetId": "ex-1",
+  "patch": {
+    "location": "Room 204"
+  }
+}

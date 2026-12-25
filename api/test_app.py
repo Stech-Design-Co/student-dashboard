@@ -164,6 +164,10 @@ class ApiTest(unittest.TestCase):
             {"type": "plan.length", "ref": f"exam:{x}", "minutes": 45}, {"type": "plan.setDone", "ref": f"exam:{x}", "done": True}, {"type": "plan.put", "ref": f"exam:{x}", "day": "2026-11-01", "before": "todo:t1"},
             {"type": "plan.setDone", "ref": "todo:t1", "done": True}, {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-02", "before": None}, {"type": "plan.put", "ref": "todo:t2", "day": "2026-11-02", "before": "todo:t2"},
             {"type": "plan.rename", "ref": f"exam:{x}", "title": "Chapter 4"}, {"type": "plan.put", "ref": f"exam:{x}", "day": "2026-11-03", "before": None}, {"type": "plan.rename", "ref": "todo:unknown", "title": None}, {"type": "todo.rename", "targetId": "t2", "text": "New"},
+            {"type": "assignment.add", "assignment": hw(9)}, {"type": "assignment.add", "assignment": hw(9, title="twice")}, {"type": "assignment.update", "targetId": a, "patch": {"title": "New", "url": None}}, {"type": "assignment.update", "targetId": "unknown", "patch": {"title": "New"}},
+            {"type": "assignment.delete", "targetId": "a9"}, {"type": "assignment.delete", "targetId": "unknown"},
+            {"type": "exam.add", "exam": ex(9)}, {"type": "exam.add", "exam": ex(9, title="twice")}, {"type": "exam.update", "targetId": x, "patch": {"location": None, "course": "New"}}, {"type": "exam.update", "targetId": "unknown", "patch": {"title": "New"}},
+            {"type": "exam.delete", "targetId": "e9"}, {"type": "exam.delete", "targetId": "unknown"},
             {"type": "plan.remove", "ref": f"assignment:{a}"}, {"type": "plan.length", "ref": "todo:unknown", "minutes": None},
             {"type": "plan.put", "ref": "email:m3", "day": "2026-11-01", "before": None}, {"type": "email.setStatus", "targetId": "m3", "status": "completed"}, {"type": "email.snooze", "targetId": "m3", "until": AT}, {"type": "email.snooze", "targetId": "unknown", "until": None},
         ]
@@ -181,6 +185,10 @@ def ev(n, **over):
 
 def hw(n, **over):
     return {"id": f"a{n}", "title": f"Homework {n}", "course": "ME 200", "dueAt": "2026-11-05T23:59:00-05:00", "status": "todo", "completedAt": None, "sortOrder": n, "source": "canvas", **over}
+
+
+def ex(n, **over):
+    return {"id": f"e{n}", "title": f"Exam {n}", "course": "ME 200", "startsAt": "2026-11-12T14:00:00-05:00", "endsAt": "2026-11-12T15:00:00-05:00", "location": "Hall", "status": "todo", "completedAt": None, "source": "canvas", **over}
 
 
 class ImportTest(unittest.TestCase):
@@ -263,6 +271,34 @@ class ImportTest(unittest.TestCase):
         self.do("event.add", event=ev(1))
         self.send("events", [ev(1, title="Later"), ev(2)])
         self.assertEqual(self.get()["e1"]["title"], "Later")
+
+    def test_assignments_and_exams_edit_delete_and_undo(self):
+        for kind, make, patch in (("assignment", hw, {"title": "Mine"}), ("exam", ex, {"location": "Lab"})):
+            kinds, one, two = kind + "s", make(1, sortOrder=0) if make is hw else make(1), make(2)
+            key = one["id"]
+            self.send(kinds, [one, two])
+            self.do(f"{kind}.update", targetId=key, patch=patch)
+            self.send(kinds, [{**one, "title": "Theirs", "course": "ME 300"}, two])
+            mine = self.get(kinds)[key]
+            self.assertEqual(mine, {**one, "title": "Theirs", "course": "ME 300", **patch})
+            self.do(f"{kind}.delete", targetId=key)
+            self.send(kinds, [{**one, "course": "ME 300", "title": "Theirs"}, two])
+            self.assertNotIn(key, self.get(kinds))
+            self.do(f"{kind}.add", **{kind: mine})
+            self.assertEqual(self.get(kinds)[key], mine)
+            self.send(kinds, [{**one, "course": "ME 400"}, two])
+            self.assertEqual(self.get(kinds)[key], {**one, "course": "ME 400", **patch})
+
+    def test_undo_of_something_the_feed_dropped(self):
+        self.send("exams", [ex(1), ex(2)])
+        self.send("exams", [ex(2)])
+        self.do("exam.add", exam=ex(1))
+        self.assertNotIn("gone", json.loads(api.STATE.read_text("utf-8"))["feed"]["exams"]["e1"])
+
+    def test_no_empty_title_or_course_from_me(self):
+        for type_, payload in (("assignment.add", {"assignment": hw(1, title="")}), ("exam.add", {"exam": ex(1, course="")}), ("assignment.update", {"targetId": "a1", "patch": {"course": ""}}), ("exam.update", {"targetId": "e1", "patch": {}}), ("exam.update", {"targetId": "e1", "patch": {"status": "completed"}})):
+            r = self.http.post("/mutations", json=[{"mid": "bad", "at": AT, "type": type_, **payload}])
+            self.assertEqual(r.status_code, 422, type_)
 
     def test_dropped_untouched_goes_and_can_return(self):
         self.send("events", [ev(1), ev(2)])

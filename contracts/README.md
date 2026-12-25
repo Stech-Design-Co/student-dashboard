@@ -31,6 +31,9 @@ the log via `DataSource.pending()` and applies the same semantics:
 | type | payload | effect |
 |---|---|---|
 | `assignment.setStatus`, `exam.setStatus`, `todo.setStatus` | `targetId`, `status` | sets status; `completedAt = at` when completed, `null` when reopened |
+| `assignment.add`, `exam.add` | `assignment` or `exam` (client id, `source: manual`; `title` and `course` not empty) | appends it as sent; duplicate id ignored. Also how a delete is undone |
+| `assignment.update`, `exam.update` | `targetId`, `patch` (assignment: `title?`, `course?`, `dueAt?`, `url?`; exam: `title?`, `course?`, `startsAt?`, `endsAt?`, `location?`; at least one key, `title` and `course` not empty) | merges the patch; `url: null` and `location: null` clear; unknown `targetId` ignored |
+| `assignment.delete`, `exam.delete` | `targetId` | removes it; unknown `targetId` ignored |
 | `assignment.reorder`, `todo.reorder` | `ids` (open items in new order) | `sortOrder = index` for those ids |
 | `todo.add` | `todo` (client id, `source: manual`) | appends; `sortOrder = max + 1`; duplicate id ignored |
 | `event.add` | `event` (client id from `uid()`, `source: manual`, `calendarId` of an existing calendar) | appends; duplicate id ignored |
@@ -43,7 +46,7 @@ the log via `DataSource.pending()` and applies the same semantics:
 
 **Duplicating an event is UI-side, not a mutation:** the UI dispatches `event.add` with a copy of the event (new `uid()` id, same times, title unchanged, `source: manual`).
 
-Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mutation-event-delete.json` (the checker maps `mutation-*.json` to the mutation schema).
+Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mutation-event-delete.json`, `mutation-assignment-add.json`, `mutation-assignment-update.json`, `mutation-exam-add.json`, `mutation-exam-update.json` (the checker maps `mutation-*.json` to the mutation schema).
 
 ## Display rules (implemented in `web/src/data/derive.ts`)
 

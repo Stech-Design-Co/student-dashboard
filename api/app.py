@@ -88,15 +88,17 @@ def apply_mutation(s: dict, m: dict) -> None:
         _set_status(s["todos"], m["targetId"], m["status"], m["at"])
     elif t == "todo.reorder":
         _reorder(s["todos"], m["ids"])
-    elif t == "event.add":
-        if not any(x["id"] == m["event"]["id"] for x in s["events"]):
-            s["events"].append(m["event"])
-    elif t == "event.update":
-        for e in s["events"]:
+    elif t in ("event.add", "assignment.add", "exam.add"):
+        k = t.split(".")[0]
+        if not any(x["id"] == m[k]["id"] for x in s[k + "s"]):
+            s[k + "s"].append(m[k])
+    elif t in ("event.update", "assignment.update", "exam.update"):
+        for e in s[t.split(".")[0] + "s"]:
             if e["id"] == m["targetId"]:
                 e.update(m["patch"])  # JSON has no undefined; null clears notes
-    elif t == "event.delete":
-        s["events"] = [e for e in s["events"] if e["id"] != m["targetId"]]
+    elif t in ("event.delete", "assignment.delete", "exam.delete"):
+        k = t.split(".")[0] + "s"
+        s[k] = [e for e in s[k] if e["id"] != m["targetId"]]
     elif t == "plan.put":
         old = next((p for p in s["plan"] if p["ref"] == m["ref"]), None)
         rest = [p for p in s["plan"] if p["ref"] != m["ref"]]
@@ -216,7 +218,7 @@ def revive(st: dict, m: dict) -> None:
     if m["type"] == "plan.put":
         kind, _, tid = m["ref"].partition(":")
         key, m = kind + "s", {"targetId": tid}
-    old = remembered(st, key, m.get("targetId") or m.get("event", {}).get("id"))
+    old = remembered(st, key, m.get("targetId") or m.get(key[:-1], {}).get("id"))
     if old and old.pop("gone", False):
         order = old.pop("order", None)
         if "targetId" in m:

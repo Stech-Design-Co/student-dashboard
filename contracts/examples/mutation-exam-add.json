@@ -1,0 +1,16 @@
+{
+  "mid": "mut-exam-add",
+  "at": "2026-11-02T09:00:00-05:00",
+  "type": "exam.add",
+  "exam": {
+    "id": "ex-new",
+    "title": "Midterm 2",
+    "course": "Physics",
+    "startsAt": "2026-11-12T14:00:00-05:00",
+    "endsAt": "2026-11-12T15:30:00-05:00",
+    "location": null,
+    "status": "todo",
+    "completedAt": null,
+    "source": "manual"
+  }
+}
