@@ -19,6 +19,7 @@
     "agenda:check": "node scripts/agenda-check.mjs",
     "daily:check": "node scripts/daily-check.mjs",
     "pages:check": "node scripts/pages-check.mjs",
+    "work:check": "node scripts/work-check.mjs",
     "speed:check": "node scripts/speed-check.mjs",
     "api:seed": "node scripts/api-seed.mjs"
   },
