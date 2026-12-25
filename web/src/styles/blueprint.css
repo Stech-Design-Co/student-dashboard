@@ -66,8 +66,8 @@ html[data-theme="blueprint"] {
   /* Five hairlines that run past the frame to the window's edges, as in the wireframe. */
   .bp {
     --l: linear-gradient(var(--line), var(--line)) no-repeat;
-    /* The sidebar's width as a bare number of rem, set by BlueprintNavEdge.tsx. --show: how much of the names is there; --wrap: how much room a greeting on two lines needs. */
-    --w: var(--nav); --side: calc(var(--w) * 1rem); --show: clamp(0, (var(--w) - 8) / 5, 1); --wrap: clamp(0, (19.5 - var(--w)) / 0.9, 1); transition: --nav 0.18s var(--glide);
+    /* The sidebar's width as a bare number of rem, set by BlueprintNavEdge.tsx. --show: how much of the names is there. */
+    --w: var(--nav); --side: calc(var(--w) * 1rem); --show: clamp(0, (var(--w) - 8) / 5, 1); transition: --nav 0.18s var(--glide);
     position: relative; height: 100dvh; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); gap: 1px; padding: calc(var(--gutter) + 1px);
     background: var(--l) 0 var(--gutter) / 100% 1px, var(--l) 0 calc(100% - var(--gutter)) / 100% 1px,
       var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(var(--gutter) + 1px + var(--side)) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%;
@@ -95,7 +95,7 @@ html[data-theme="blueprint"] {
   /* The gaps are the lines: a 1px gap over the line colour, each cell painted with the ground. */
   .bp-grid { min-width: 0; min-height: 0; display: grid; gap: 1px; background: var(--line); }
   .bp-grid.pn-panes { display: flex; }
-  .bp-grid { --w: 0; --side: 0; --show: 0; --wrap: 0; } /* the sidebar's numbers stop here, or every pane would be styled anew while it is dragged */
+  .bp-grid { --w: 0; --side: 0; --show: 0; } /* the sidebar's numbers stop here, or every pane would be styled anew while it is dragged */
   .pn-panes, .pn-col { gap: 1px; background: var(--line); }
   /* The handle is the line itself: 9px to grab, over a line that lights up. Its margins cancel its size and one of the two gaps. */
   .bp-grid .splitter { height: 9px; margin: -5px 0; }
@@ -125,14 +125,14 @@ html[data-theme="blueprint"] {
 
   /* ---- Nav ------------------------------------------------------------------------------ */
   .bp-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 1.8rem 1.2rem; overflow: hidden auto; }
-  /* Nothing jumps while the width changes: the room for the greeting's second line grows before it is needed, and icons keep their place. */
-  .bp-top { display: flex; align-items: flex-start; gap: calc(var(--show) * 0.4rem); height: calc(2.8rem + var(--show) * (1.01rem + var(--wrap) * 2.1rem)); margin: 0 0 calc(0.8rem + var(--show) * 1rem); padding-left: calc(var(--show) * 0.8rem); }
+  /* Nothing jumps while the width changes: the greeting always has its two lines, so its button stands clear of it, and icons keep their place. */
+  .bp-top { display: flex; align-items: flex-start; gap: calc(var(--show) * 0.4rem); height: calc(2.8rem + var(--show) * 3.11rem); margin: 0 0 calc(0.8rem + var(--show) * 2rem); padding-left: calc(var(--show) * 0.8rem); }
   .bp-hello { flex: 1 1 0; min-width: 0; height: 100%; overflow: hidden; }
   .bp-hello, .bp-name, .bp-me svg, .bp-foot > .data-note { opacity: var(--show); }
   .bp-name { flex: 1 1 0; min-width: 0; overflow: hidden; }
   .bp-name { mask: linear-gradient(90deg, #000 calc(100% - clamp(0.3rem, (16.5 - var(--w)) * 0.6rem, 1.2rem)), transparent); }
   .bp-hello { mask: linear-gradient(90deg, #000 calc(100% - clamp(0rem, (14 - var(--w)) * 0.6rem, 1.2rem)), transparent); } /* at every width it can rest at, the date fits */
-  .bp-fold { margin-right: calc((1 - var(--show)) * 0.4rem); }
+  .bp-fold { margin: calc(var(--show) * -0.36rem) calc((1 - var(--show)) * 0.4rem) 0 0; } /* its middle on the greeting's first line */
   .bp-fold, .bp-alert { flex: none; width: 2.8rem; height: 2.8rem; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; transition: color 0.15s, background 0.15s; }
   .bp-fold { border: 1px solid var(--line-3); border-radius: 50%; corner-shape: round; }
   .bp-fold:hover { color: var(--text); background: var(--glass-2); }
@@ -153,7 +153,7 @@ html[data-theme="blueprint"] {
   .bp-cur { position: absolute; z-index: -1; inset: 0; border-radius: calc(1rem * var(--rk)); background: color-mix(in srgb, var(--accent) 9%, transparent); } /* slides to the page you go to */
   .bp-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .bp-foot { flex: none; margin-top: auto; padding: 1.2rem 0 0; }
-  .bp-hello .greeting { line-height: 1.3; font-size: 1.6rem; font-weight: 500; letter-spacing: -0.01em; }
+  .bp-hello .greeting { width: min-content; line-height: 1.3; font-size: 1.6rem; font-weight: 500; letter-spacing: -0.01em; }
   .bp-date { margin: 0.2rem 0 0; font-size: 1.25rem; white-space: nowrap; color: var(--text-2); }
 
   /* ---- Type ----------------------------------------------------------------------------- */
@@ -483,7 +483,7 @@ html[data-theme="blueprint"] {
     .bp-side { position: relative; height: auto; padding: 1.4rem 1rem 1rem; border-bottom: 1px solid var(--line); }
     .bp-top { height: auto; margin: 0 0 0.6rem; }
     .bp-hello, .bp-name { mask: none; }
-    .bp-hello { display: flex; align-items: baseline; gap: 1rem; }
+    .bp-hello { display: flex; align-items: baseline; gap: 1rem; .greeting { width: auto; } }
     .bp-fold, .bp-alert { display: none; }
     .bp-side > .drift { display: none; }
     .bp-nav { flex-flow: row wrap; gap: 0; margin: 0 -0.4rem; }
