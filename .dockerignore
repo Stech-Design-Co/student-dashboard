@@ -1,0 +1,15 @@
+# Leave out everything, then let in only what the Dockerfile copies.
+# So .git, .claude, .env files, design/, project-data/ and api/data/ never reach the build.
+*
+!api
+api/*
+!api/*.py
+!api/requirements.txt
+api/test_*.py
+!contracts
+!web
+web/node_modules
+web/dist
+web/.shots
+web/.env*
+web/*.tsbuildinfo
