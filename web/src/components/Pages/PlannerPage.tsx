@@ -7,6 +7,7 @@ import { uid } from '../../data/storage.ts'
 import type { Ref } from '../../data/types.ts'
 import { Close, Grip, Plus } from '../icons.tsx'
 import { Drift } from '../Blueprint/Drift.tsx'
+import { SelectField } from '../Fields/SelectField.tsx'
 import { Panel } from '../Panel.tsx'
 import { Segmented } from '../Segmented.tsx'
 import { DoneSection } from '../Lists/DoneSection.tsx'
@@ -101,10 +102,8 @@ export function PlannerPage() {
             <span className="t1">{name}</span><span className="t2">{taskInfo(t, now, taskOf(t))}{since(t, now)}</span>
           </>)}
           <span className="acts">
-            <select className={t.minutes ? 'act' : 'act none'} aria-label={`Rough length of ${name}`} value={t.minutes ?? ''} onChange={e => dispatch({ type: 'plan.length', ref: t.ref, minutes: Number(e.target.value) || null })}>
-              <option value="">Length</option>
-              {[...new Set([...LENGTHS, ...(t.minutes ? [t.minutes] : [])])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{fmtMinutes(n)}</option>)}
-            </select>
+            <SelectField className={t.minutes ? 'act' : 'act none'} label={`Rough length of ${name}`} value={String(t.minutes ?? '')} onChange={v => dispatch({ type: 'plan.length', ref: t.ref, minutes: Number(v) || null })}
+              options={[{ value: '', label: 'Length' }, ...[...new Set([...LENGTHS, ...(t.minutes ? [t.minutes] : [])])].sort((a, b) => a - b).map(n => ({ value: String(n), label: fmtMinutes(n) }))]} />
             {list === 'today' ? <Act act="tomorrow" label={`Move ${name} to tomorrow`} onClick={() => place(t.ref, 'later')}>Tomorrow</Act>
               : <Act act="today" label={`Move ${name} to today`} onClick={() => place(t.ref, 'today')}>Today</Act>}
             <Act act="out" label={`Take ${name} out of the plan`} onClick={() => place(t.ref, 'pick')}><Close /></Act>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ALL_THEMES, useSnapshot, useSource, useUi } from '../../data/DataProvider.tsx'
 import type { Source } from '../../data/types.ts'
 import { hourLabel } from '../Calendar/dates.ts'
+import { SelectField } from '../Fields/SelectField.tsx'
 import { Segmented } from '../Segmented.tsx'
 import { Gear, TILES } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
@@ -171,10 +172,8 @@ function TimeZoneSelect({ value }: { value: string }) {
   const zones = Intl.supportedValuesOf('timeZone')
   return (
     <>
-      <select className="gi set-zone" aria-label="Time zone" value={value} onChange={async e => setError(await saveProfile({ timeZone: e.target.value || null }))}>
-        <option value="">Not set</option>
-        {(!value || zones.includes(value) ? zones : [value, ...zones]).map(z => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}
-      </select>
+      <SelectField className="gi set-zone" label="Time zone" search value={value} onChange={async v => setError(await saveProfile({ timeZone: v || null }))}
+        options={[{ value: '', label: 'Not set' }, ...(!value || zones.includes(value) ? zones : [value, ...zones]).map(z => ({ value: z, label: z.replaceAll('_', ' ') }))]} />
       {error && <p className="set-err" role="alert">{error}</p>}
     </>
   )
@@ -307,9 +306,7 @@ const hourOpts = (from: number, to: number) => Array.from({ length: to - from + 
 
 function HourSelect({ label, value, from, to, onChange }: { label: string; value: number; from: number; to: number; onChange: (n: number) => void }) {
   return (
-    <select className="gi" aria-label={label} value={value} onChange={e => onChange(Number(e.target.value))}>
-      {hourOpts(from, to).map(h => <option key={h} value={h}>{hourLabel(h)}</option>)}
-    </select>
+    <SelectField label={label} value={String(value)} onChange={v => onChange(Number(v))} options={hourOpts(from, to).map(h => ({ value: String(h), label: hourLabel(h) }))} />
   )
 }
 

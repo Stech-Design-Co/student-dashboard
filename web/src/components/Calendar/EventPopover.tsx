@@ -6,6 +6,9 @@ import { fmtClock, fmtTimeRange } from '../../data/derive.ts'
 import type { CalendarEvent, EventPatch, Snapshot } from '../../data/types.ts'
 import { useDispatch } from '../../data/DataProvider.tsx'
 import { useMotion } from '../../motion.ts'
+import { DateField } from '../Fields/DateField.tsx'
+import { unread } from '../Fields/parse.ts'
+import { TimeField } from '../Fields/TimeField.tsx'
 import { ChevronDown, Check } from '../icons.tsx'
 import { addDays, longDay, sameDay, shortDay } from './dates.ts'
 import { editDraft, readDraft, toDraft, type TimeDraft } from './eventTime.ts'
@@ -82,8 +85,12 @@ function TimeForm({ ev, onSave, onClose }: { ev: CalendarEvent; onSave: (patch: 
   const [draft, setDraft] = useState(() => toDraft(opened))
   const [tried, setTried] = useState(false)
   const form = useRef<HTMLFormElement>(null)
-  const result = readDraft(draft, opened), error = 'error' in result ? result.error : ''
-  const set = (patch: Partial<TimeDraft>) => setDraft(d => editDraft(d, patch))
+  const [typing, setTyping] = useState(false)
+  const result = readDraft(draft, opened)
+  // A half-typed date or time isn't wrong yet: that is said once you leave it, or press Save.
+  const half = typing && !tried && [draft.startDate, draft.startTime, draft.endDate, draft.endTime].some(unread)
+  const error = 'error' in result && !half ? result.error : ''
+  const set = (patch: Partial<TimeDraft>) => { setTyping(true); setDraft(d => editDraft(d, patch)) }
   const live = useRef({ result, onSave, done: false }); live.current.result = result; live.current.onSave = onSave
   useEffect(() => {
     form.current?.querySelector<HTMLElement>('input:not([type=checkbox])')?.focus({ preventScroll: true })
@@ -96,16 +103,15 @@ function TimeForm({ ev, onSave, onClose }: { ev: CalendarEvent; onSave: (patch: 
     if ('patch' in now.result && now.result.patch) now.onSave(now.result.patch)
   }, [here])
   const close = () => { live.current.done = true; onClose() }
-  const field = (k: Exclude<keyof TimeDraft, 'allDay'>, type: 'date' | 'time', label: string) => (
-    <input className="gi" type={type} aria-label={label} aria-describedby="cp-time-err" value={draft[k]} onChange={e => set({ [k]: e.target.value })} />
-  )
+  const field = (k: 'startDate' | 'startTime' | 'endDate' | 'endTime', Field: typeof DateField, label: string) =>
+    <Field aria-label={label} aria-describedby="cp-time-err" value={draft[k]} onChange={v => set({ [k]: v })} />
   return (
-    <form ref={form} className="cp-time" aria-label="Change time" noValidate
+    <form ref={form} className="cp-time" aria-label="Change time" noValidate onBlur={() => setTyping(false)}
       onSubmit={e => { e.preventDefault(); setTried(true); if ('error' in result) return; if (result.patch) onSave(result.patch); close() }}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); close() } }}>
       <label className="cp-allday"><input type="checkbox" checked={draft.allDay} onChange={e => set({ allDay: e.target.checked })} /> All day</label>
-      <div className="cp-trow"><span aria-hidden="true">{draft.allDay ? 'First day' : 'Starts'}</span>{field('startDate', 'date', 'Start date')}{!draft.allDay && field('startTime', 'time', 'Start time')}</div>
-      <div className="cp-trow"><span aria-hidden="true">{draft.allDay ? 'Last day' : 'Ends'}</span>{field('endDate', 'date', 'End date')}{!draft.allDay && field('endTime', 'time', 'End time')}</div>
+      <div className="cp-trow"><span aria-hidden="true">{draft.allDay ? 'First day' : 'Starts'}</span>{field('startDate', DateField, 'Start date')}{!draft.allDay && field('startTime', TimeField, 'Start time')}</div>
+      <div className="cp-trow"><span aria-hidden="true">{draft.allDay ? 'Last day' : 'Ends'}</span>{field('endDate', DateField, 'End date')}{!draft.allDay && field('endTime', TimeField, 'End time')}</div>
       <p id="cp-time-err" className="cp-terr" role={tried ? 'alert' : undefined}>{error}</p>
       <div className="cp-actions">
         <button type="button" className="gb cp-btn" onClick={close}>Cancel</button>

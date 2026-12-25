@@ -1,0 +1,60 @@
+/* The app's own date, time, class and list fields (components/Fields): no picker drawn by the browser.
+   The drop-down is a .cal-float.gl, so each theme's pop-up surface, and its solid form under reduced transparency, is its already. */
+.fd { position: relative; display: flex; min-width: 0; }
+.fd > input.gi { width: 100%; box-sizing: border-box; padding-right: 3.2rem; text-overflow: ellipsis; }
+.fd-ic { position: absolute; top: 1px; bottom: 1px; right: 1px; width: 3rem; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--text-dim); cursor: pointer; }
+.fd:is(:hover, :focus-within) > .fd-ic { color: var(--text); }
+.fd ::selection, input::selection, textarea::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; }
+
+.fd-btn { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; min-width: 0; font-family: inherit; color: var(--text); cursor: pointer; white-space: nowrap; }
+.fd-btn > span { overflow: hidden; text-overflow: ellipsis; }
+.fd-btn > svg { flex: none; color: var(--text-dim); }
+.fd-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+
+/* The menus' recipe: glass, edge, squircle corners, choices rounded to run beside them, 0.13 s in. */
+html:root .cal-float.gl.fd-pop { --in: 0.6rem; position: fixed; inset: auto; margin: 0; z-index: auto; box-sizing: border-box; width: max-content; max-width: calc(100vw - 16px); padding: var(--in); border-radius: calc(1.54rem * var(--rk)); overflow: hidden; flex-direction: column; color: var(--text); font-size: 1.3rem; font-weight: 400; line-height: normal; text-align: left; white-space: nowrap; cursor: auto; outline: none;
+  opacity: 0; translate: 0 -0.4rem; transition: opacity 0.13s ease-out, translate 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), display 0.13s allow-discrete, overlay 0.13s allow-discrete; }
+html:root .cal-float.gl.fd-pop[data-up] { translate: 0 0.4rem; }
+html:root .cal-float.gl.fd-pop:popover-open { display: flex; opacity: 1; translate: 0 0;
+  @starting-style { opacity: 0; translate: 0 -0.4rem; } }
+.fd-pop.fd-pop .fd-list { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 0; max-height: 28rem; overflow-y: auto; overscroll-behavior: contain; }
+.fd-pop.fd-pop .fd-opt { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; min-height: 3.4rem; margin: 0; padding: 0 1rem; border-radius: calc((1.54rem - var(--in)) * var(--rk)); font-size: 1.3rem; > span { overflow: hidden; text-overflow: ellipsis; } > svg { flex: none; color: var(--accent); } }
+.fd-pop.fd-pop .fd-list[data-keys] { > .fd-opt.at { background: var(--glass-3); } > .bp-hl { display: none; } }
+.fd-pop .fd-search { flex: none; width: 100%; box-sizing: border-box; min-height: 3.4rem; margin-bottom: var(--in); border-radius: calc((1.54rem - var(--in)) * var(--rk)); }
+html:root .cal-float.gl.fd-pop.fd-find { width: 30rem; }
+.fd-none { margin: 0; padding: 0.8rem 1rem; color: var(--text-2); }
+
+/* The month, as the small one beside the Day view looks. */
+html:root .cal-float.gl.fd-pop.fd-cal { --in: 1rem; width: 28rem; overflow-y: auto; }
+.fd-cal > * { flex: none; }
+.fd-week { display: contents; }
+.fd-cal .mini-head { margin-bottom: 0.6rem; }
+.fd-cal .mini-title { padding-left: 0.8rem; }
+.fd-cal .mini-nav .gb.ic { min-width: 3rem; min-height: 3rem; width: 3rem; height: 3rem; border-color: transparent; }
+.fd-cal .mini-d { justify-content: center; }
+.fd-cal .mini-d.today .mini-n { box-shadow: inset 0 0 0 1px var(--accent); }
+.fd-cal .mini-d.sel .mini-n { background: var(--accent); color: var(--accent-ink); box-shadow: none; font-weight: 600; }
+.fd-cal .mini-d.out.sel { opacity: 1; }
+.fd-today { margin: 0.8rem calc(-1 * var(--in)) calc(-1 * var(--in)); min-height: 3.8rem; padding: 0; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; font-weight: 500; color: var(--text); cursor: pointer; }
+.fd-today:hover { background: var(--glass-2); }
+.fd-today:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+/* Hours, minutes, AM or PM. */
+html:root .cal-float.gl.fd-pop.fd-clock { width: 20rem; }
+.fd-cols { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: minmax(0, 1fr); gap: var(--in); min-height: 0; }
+.fd-col { position: relative; display: flex; flex-direction: column; gap: 0.1rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.fd-col::-webkit-scrollbar { display: none; }
+.fd-n { flex: none; height: 2.8rem; padding: 0; border: 0; border-radius: calc((1.54rem - var(--in)) * var(--rk)); background: none; font: inherit; font-variant-numeric: tabular-nums; color: var(--text); cursor: pointer; }
+.fd-n:hover { background: var(--glass-3); }
+.fd-n[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.fd-n:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
+html[data-theme="liquid"] :is(.fd-n[aria-selected="true"], .fd-cal .mini-d.sel .mini-n) { background: var(--accent-fill); }
+
+/* The one native tick left in a form. */
+.cp-allday input { appearance: none; flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; margin: 0; border: 1px solid var(--line-3); border-radius: calc(0.3rem * var(--rk)); corner-shape: squircle; background: none; cursor: pointer;
+  &:checked { border-color: var(--accent); background: var(--accent); }
+  &:checked::after { content: ''; width: 0.45rem; height: 0.85rem; margin-bottom: 0.2rem; border: solid var(--accent-ink); border-width: 0 0.2rem 0.2rem 0; rotate: 45deg; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } }
+
+@media (prefers-reduced-motion: reduce) { html:root .cal-float.gl.fd-pop { transition: none; translate: none; } }
+@media (max-width: 720px) { .fd > input.gi { font-size: 1.6rem; } }

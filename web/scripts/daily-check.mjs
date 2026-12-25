@@ -148,7 +148,7 @@ const CHECKS = {
     await p.goto(base); await block.waitFor(); await p.waitForTimeout(500)
     ok(hours(lab()) === '14:00-16:00', 'starts at 14 to 16')
     await edit(); await field('Start time').fill('15:30')
-    ok(await field('End time').inputValue() === '17:30', 'the end moves along'); await shot('time')
+    ok(await field('End time').inputValue() === '5:30 PM', 'the end moves along'); await shot('time')
     await p.getByText('Save time').click(); await p.waitForTimeout(400)
     ok(hours(lab()) === '15:30-17:30', `saved: ${hours(lab())}`)
     ok(/3:30–5:30 PM/.test(await pop.innerText()), 'the pop-up shows the new time'); await shot('time-saved')
@@ -166,6 +166,22 @@ const CHECKS = {
     await edit(); await field('Start time').fill('18:00'); await pop.getByText('Delete').click(); await p.waitForTimeout(600)
     ok(!lab() && /Deleted/.test(await p.locator('.cal-toast').innerText()), 'Delete with an open form deletes, and Undo is for the delete')
     await p.locator('.cal-toast button').click(); await p.waitForTimeout(400); ok(lab() && hours(lab()) === '14:00-16:00', 'and brings it back')
+    ok(!errors.length, errors.join()); await ctx.close()
+  },
+  async zone(theme, ok) {
+    const { ctx, p, api, errors, shot } = await open(theme)
+    await p.goto(base); await p.locator('.cal-title').waitFor()
+    if (theme === 'blueprint') { await p.locator('.bp-me').click(); await p.locator('.bp-profile .cm-item').click() } else await p.getByRole('button', { name: 'Settings', exact: true }).click()
+    const set = p.locator(theme === 'blueprint' ? '.bp-dialog' : '.pop.open')
+    await set.getByRole('button', { name: 'Profile', exact: true }).click()
+    const zone = set.getByRole('combobox', { name: 'Time zone' }), drop = p.locator('.fd-pop:popover-open')
+    await zone.click(); await p.keyboard.type('new york'); await shot('zone')
+    ok((await drop.getByRole('option').allTextContents()).join() === 'America/New York', `search: ${await drop.getByRole('option').allTextContents()}`)
+    const [a, b] = [await zone.boundingBox(), await drop.boundingBox()]
+    ok((Math.abs(a.x - b.x) < 0.6 || Math.abs(a.x + a.width - b.x - b.width) < 0.6) && b.x >= 0 && b.y >= 0 && b.x + b.width <= p.viewportSize().width && b.y + b.height <= p.viewportSize().height, `in line with the field, on screen: ${JSON.stringify([a, b])}`)
+    await p.keyboard.press('Enter'); await p.waitForTimeout(400)
+    ok(api.profile.timeZone === 'America/New_York' && await zone.textContent() === 'America/New York', `picked: ${api.profile.timeZone}`)
+    await zone.click(); await p.keyboard.press('Escape'); ok(await zone.count() === 1 && !await drop.count(), 'Esc closes the list, not Settings')
     ok(!errors.length, errors.join()); await ctx.close()
   },
   async today(theme, ok) {

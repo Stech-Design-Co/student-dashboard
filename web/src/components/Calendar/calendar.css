@@ -159,11 +159,9 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cp-whenrow .cp-btn { flex: none; margin-top: 0.6rem; min-height: 2.8rem; padding: 0 1rem; }
 .cp-time { margin-top: 1rem; display: grid; gap: 0.8rem; font-size: var(--fs-sm, 1.3rem); }
 .cp-allday { display: flex; align-items: center; gap: 0.8rem; width: fit-content; cursor: pointer; }
-.cp-allday input { width: 1.6rem; height: 1.6rem; margin: 0; accent-color: var(--accent); }
 .cp-trow { display: grid; grid-template-columns: 6rem minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 0.6rem; }
 .cp-trow > span { color: var(--text-2); }
 .cp .cp-trow .gi { width: 100%; min-height: 3.2rem; padding: 0 0.7rem; font-family: inherit; font-size: var(--fs-sm, 1.3rem); }
-.cp-trow .gi::-webkit-calendar-picker-indicator { margin: 0; padding: 0; opacity: 0.6; }
 .cp-terr { margin: 0; line-height: 1.4; color: var(--text); font-weight: 500; }
 .cp-terr:empty { display: none; }
 .cp-time .cp-actions { margin-top: 0; }

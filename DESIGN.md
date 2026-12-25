@@ -233,7 +233,7 @@ The third theme (built 2026-12-22). Everything above is Liquid only. Source of t
 - **Corners inside corners:** what lights up along a menu's edge has the menu's radius less its padding, so the two curves run side by side. Settings closes with a round X whose centre is the centre of the dialog's corner. Its sizes and gaps are rounded to whole pixels: uneven rounding is what makes a centred thing look off.
 - **Drop-down menus** (calendars, profile) are native popovers: the button stays where it is, the menu opens 0.6rem under (or over) it with a 0.13 s fade and a few px of movement.
 - **An event is a small ruled sheet:** name, when with `[ CHANGE ]`, calendar, notes, and two cells to press, with lines from edge to edge.
-- **The form for assignments and exams** is one dialog, built like the event sheet: heading, fields, and a foot of cells to press, with lines from edge to edge. A round plus in the pane's head and on the Assignments page adds; a pencil at the end of a row edits (on hover or keyboard focus, always on touch), as does Edit in the calendar's pop-up. What's wrong is said in one plain line under the fields, and the field it's about is marked. A click outside closes it only when nothing was typed. An evening exam may end after midnight; the form then says "next day". Code: `WorkForm.tsx`.
+- **The form for assignments and exams** is one dialog, built like the event sheet: heading, fields (dates, times and class are our own, below), and a foot of cells to press, with lines from edge to edge. A round plus in the pane's head and on the Assignments page adds; a pencil at the end of a row edits (on hover or keyboard focus, always on touch), as does Edit in the calendar's pop-up. What's wrong is said in one plain line under the fields, and the field it's about is marked. A click outside closes it only when nothing was typed. An evening exam may end after midnight; the form then says "next day". Code: `WorkForm.tsx`.
 - **Settings > Classes** (after Profile, all themes; `ClassesSection.tsx`): a field and add button, then a ruled row per class with how much work it has ("Nothing yet" if none), a pencil, and a remove button only for a class with no work, said once under the list. Rename in place (the name or the pencil; Enter or leaving saves, Esc doesn't). Onto a name that exists, the row asks first, with Cancel focused. A long list scrolls inside the pane; the dialog keeps its size.
 - **Nothing there yet** is said in words ("No upcoming exams", "Not connected"), never filled with sample data.
 - **Corners:** what is round is a squircle (`corner-shape: squircle`, radii times `--rk` 1.8), with concentric radii inside menus. What is square stays square: cells, calendar events, meters, brackets.
@@ -263,6 +263,17 @@ The first theme. Source of truth: `web/src/styles/atrium.css` over the shared `b
 - **Buttons:** one quiet fill, no outline, no bevel. What is on is a lighter fill inside its strip, with the same gap on all four sides. Strips and gaps are whole pixels (`round()`), so icons stand in the middle on every screen.
 - **The bar at the top right** is a panel in small: pages, then the gear as one more button of the same size.
 - **Panes** move and resize; default sizes are the old layout's.
+
+# Fields and their drop-downs (all three themes)
+
+`web/src/components/Fields/`. No picker is drawn by the browser: no `select`, `datalist`, date or time input.
+
+- **Date:** typed (12/28, dec 28, tomorrow, 2026-12-28) or picked from a month that looks like the one beside the Day view, the chosen day in the accent, today ringed, a Today cell at the foot. A date without a year is the coming one, unless it went by in the last 30 days. Shown as "Mon, Dec 28, 2026", shorter where the field is narrow. Arrows, Home, End, PageUp and PageDown (with Shift: a year), Enter.
+- **Time:** typed (7:45, 745, 7:45p, 19:45, noon; without am or pm the 24-hour clock) or picked from columns of hours, minutes in fives, and AM or PM; any other minute typed shows in its place. A pick keeps it open until AM or PM.
+- **Class:** free text. A click shows every class, typing narrows it, a new name has an Add row.
+- **Fixed lists:** hours, the time zone (typed to search) and the Planner's rough length.
+- **One recipe** (`fields.css`, `Drop.tsx`): the theme's pop-up glass and edge, squircle corners with choices rounded concentrically, the menus' sliding highlight, 0.13 s in. It is a popover in the top layer, one edge in line with its field, at least as wide, 0.5rem under it, above when there is no room. One is open at a time. Esc closes only it, Tab moves on, a click elsewhere closes it and nothing else.
+- What can't be read is kept as typed and named in the form's error line on save. An exam that is over says "This date has passed." on a line the exam form keeps free, so the buttons don't move.
 
 # Panes (all three themes)
 

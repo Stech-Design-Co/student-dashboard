@@ -26,7 +26,7 @@ async function run({ width, height, scale }, mode, ok) {
   const work = () => p.locator('.assignments .ri .t1').allTextContents(), exams = () => p.locator('.exams .ri .t1').allTextContents()
   const details = (sel, name) => p.locator(`${sel} .row`, { hasText: name }).first().locator('.t2').textContent()
   const focused = () => p.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.getAttribute('name') ?? document.activeElement.className)
-  const field = name => box.getByLabel(name, { exact: name !== 'Room' }), fill = async values => { for (const [name, v] of Object.entries(values)) await field(name).fill(v) }
+  const field = name => box.getByLabel(name, { exact: name !== 'Room' }), fill = async values => { for (const [name, v] of Object.entries(values)) { await field(name).fill(v); if (name === 'Class') await p.keyboard.press('Tab') } } // Tab: its list closes, as when you go on
   const press = name => box.getByRole('button', { name, exact: true }).click(), error = () => box.locator('.wf-err').textContent()
   const add = kind => p.locator(`.bp-grid [data-add="${kind}"]`).click(), edit = async (sel, name) => { const row = p.locator(`${sel} .row`, { hasText: name }).first(); await row.hover(); await row.locator('.wf-edit').click() }
   const shot = async (name, clip) => { await wait(); await p.screenshot({ path: path.join(out, `work-${name}-${width}-${mode}.png`), clip }) }
@@ -45,8 +45,8 @@ async function run({ width, height, scale }, mode, ok) {
 
   // Add an assignment: errors first.
   await add('assignment'); await wait()
-  ok(await focused() === 'title' && await field('Due time').inputValue() === '23:59', `opens on Name, due 11:59 PM: ${await focused()}`)
-  ok((await box.locator('datalist option').evaluateAll(l => l.map(o => o.value))).join() === 'Calculus,Design,Physics,Writing', 'suggests the classes there are')
+  ok(await focused() === 'title' && await field('Due time').inputValue() === '11:59 PM', `opens on Name, due 11:59 PM: ${await focused()}`)
+  await field('Class').click(); ok((await box.getByRole('option').allTextContents()).join() === 'Calculus,Design,Physics,Writing', 'shows the classes there are'); await p.keyboard.press('Escape')
   await shot('new')
   await press('Add'); ok(await error() === 'Give it a name.' && await focused() === 'title', `no name: ${await error()}`)
   await fill({ Name: '  ', Class: 'Physics' }); await press('Add'); ok(await error() === 'Give it a name.', 'spaces are no name')
@@ -61,7 +61,7 @@ async function run({ width, height, scale }, mode, ok) {
   // Change it. Nothing changed saves nothing.
   const sent = () => p.evaluate(() => Object.entries(localStorage).filter(([k]) => k !== 'sd.ui.v2').map(([, v]) => v).join().match(/assignment\.update/g)?.length ?? 0)
   await edit('.assignments', 'Optics'); await wait()
-  ok(await field('Name').inputValue() === 'Optics worksheet' && await field('Due date').inputValue() === '2026-11-06', 'the form holds what it is')
+  ok(await field('Name').inputValue() === 'Optics worksheet' && await field('Due date').inputValue() === 'Fri, Nov 6, 2026', 'the form holds what it is')
   await press('Save'); await wait(); ok(await sent() === 0, 'nothing changed, nothing sent')
   await edit('.assignments', 'Optics'); await fill({ Name: 'Optics problems', 'Due date': '2026-11-10' }); await shot('edit'); await press('Save'); await wait()
   ok(await sent() === 1 && await details('.assignments', 'Optics problems') === 'Physics · Nov 10' && await focused() === 'Edit Optics problems', `changed: ${await details('.assignments', 'Optics')}, focus on ${await focused()}`)
@@ -84,9 +84,9 @@ async function run({ width, height, scale }, mode, ok) {
   await shot('new-exam')
   await fill({ Ends: '15:30', Room: 'Hall B' }); await press('Add'); await wait()
   ok(await details('.exams', 'Lab practical') === 'Physics · Nov 12', `exam added: ${await exams()}`)
-  await edit('.exams', 'Lab practical'); await fill({ Starts: '16:00' }); ok(await field('Ends').inputValue() === '17:30', 'moving the start moves the end')
+  await edit('.exams', 'Lab practical'); await fill({ Starts: '16:00' }); ok(await field('Ends').inputValue() === '5:30 PM', 'moving the start moves the end')
   ok(await field('Room').inputValue() === 'Hall B', 'the room was kept'); await shot('edit-exam'); await fill({ Name: 'Practical' }); await press('Save'); await wait()
-  await edit('.exams', 'Practical'); ok(await field('Starts').inputValue() === '16:00' && await field('Ends').inputValue() === '17:30', 'exam changed')
+  await edit('.exams', 'Practical'); ok(await field('Starts').inputValue() === '4 PM' && await field('Ends').inputValue() === '5:30 PM', 'exam changed')
   await press('Delete'); await wait(); ok(!(await exams()).includes('Practical'), 'exam deleted')
   await toast.getByRole('button', { name: 'Undo' }).click(); await wait(); ok((await exams()).includes('Practical'), 'and undone')
 
@@ -94,9 +94,9 @@ async function run({ width, height, scale }, mode, ok) {
   const ends = name => p.evaluate(n => { const all = Object.entries(localStorage).filter(([k]) => k !== 'sd.ui.v2').flatMap(([, v]) => { try { return JSON.parse(v) } catch { return [] } }).filter(m => m?.type?.startsWith('exam.')); let id, at; for (const m of all) { if (m.exam?.title === n) { id = m.exam.id; at = m.exam } else if (m.targetId === id) at = { ...at, ...m.patch } } return `${at?.startsAt} ${at?.endsAt}` }, name)
   const span = async name => { const [a, b] = (await ends(name)).split(' ').map(Date.parse); return (b - a) / 3600000 }
   await add('exam'); await fill({ Name: 'Night exam', Class: 'Physics', Date: '2026-11-12', Starts: '22:00', Ends: '00:30' })
-  ok((await box.locator('.wf-end span').textContent()).includes('next day'), 'says the end is on the next day'); await shot('next-day'); await press('Add'); await wait()
+  ok((await box.locator('.wf-end > label').textContent()).includes('next day'), 'says the end is on the next day'); await shot('next-day'); await press('Add'); await wait()
   ok(await span('Night exam') === 2.5, `past midnight: ${await ends('Night exam')}`)
-  await edit('.exams', 'Night exam'); await fill({ Starts: '18:00' }); ok(await box.locator('.wf-end span').textContent() === 'Ends' && await box.locator('[name=end]').inputValue() === '20:30', 'back on the same day')
+  await edit('.exams', 'Night exam'); await fill({ Starts: '18:00' }); ok(await box.locator('.wf-end > label').textContent() === 'Ends' && await box.locator('[name=end]').inputValue() === '8:30 PM', 'back on the same day')
   await press('Save'); await wait(); ok(await span('Night exam') === 2.5, `not a day too long: ${await ends('Night exam')}`)
   await edit('.exams', 'Night exam'); await press('Delete'); await wait()
   await add('exam'); await fill({ Name: 'Old exam', Class: 'Physics', Date: '2026-11-02', Starts: '09:00', Ends: '10:00' }); await press('Add'); await wait()
@@ -112,7 +112,7 @@ async function run({ width, height, scale }, mode, ok) {
 
   // Keyboard alone.
   await p.locator('.bp-grid [data-add="assignment"]').focus(); await p.keyboard.press('Enter'); await wait()
-  await p.keyboard.type('Field notes'); await p.keyboard.press('Tab'); await p.keyboard.type('Design'); await p.keyboard.press('Tab'); await p.keyboard.type('11132026'); await p.keyboard.press('Enter'); await wait()
+  await p.keyboard.type('Field notes'); await p.keyboard.press('Tab'); await p.keyboard.type('Design'); await p.keyboard.press('Tab'); await p.keyboard.type('11/13'); await p.keyboard.press('Enter'); await wait()
   ok(await box.count() === 0 && await details('.assignments', 'Field notes') === 'Design · Nov 13' && await focused() === 'Add assignment', `added by keys: ${await work()}, focus on ${await focused()}`)
   await p.locator('.assignments .row', { hasText: 'Field notes' }).locator('input[type=checkbox]').focus(); await p.keyboard.press('Tab'); await wait()
   ok(await focused() === 'Edit Field notes' && await shows(p.locator('.assignments .row', { hasText: 'Field notes' }).locator('.wf-edit')) === 1, `the pencil shows on focus: ${await focused()}`)

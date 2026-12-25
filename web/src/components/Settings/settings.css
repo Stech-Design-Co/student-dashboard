@@ -98,7 +98,7 @@
 .set-note { margin: 1rem 0 0; font-size: 1.2rem; line-height: 1.45; color: var(--text-dim); }
 .srow-c { display: flex; align-items: center; justify-content: flex-end; gap: 0.8rem; min-width: 0; }
 .srow .gi { flex: none; min-height: 3rem; height: 3rem; padding: 0 0.8rem; font-size: 1.3rem; }
-.srow select.gi { cursor: pointer; }
+.srow .fd-btn { min-width: 8rem; }
 .srow .set-zone { flex: 0 1 auto; min-width: 0; max-width: 24rem; }
 /* A save that failed says so under its field, and the row grows to fit. */
 .set-err { margin: 0; font-size: 1.2rem; line-height: 1.4; color: var(--red); white-space: normal; }

@@ -1,12 +1,12 @@
 // The app's own icon names, drawn by the theme: Phosphor (MIT) bold in Atrium, in Liquid its own (Liquid/icons.tsx) with Phosphor regular for the small ones, Lucide (ISC) as thin square-ended lines in Blueprint.
 import type { ComponentProps } from 'react'
 import {
-  Books, CalendarBlank, CalendarDots, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
+  Books, CalendarBlank, CalendarDots, Clock, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
   GraduationCap, House, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, PencilSimple, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, User, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 import {
-  ArrowLeft, ArrowRight, Check as LuCheck, ChevronDown as LuDown, CircleDashed, GraduationCap as LuCap, GripVertical, House as LuHouse, Layers, ListOrdered, LoaderCircle,
+  ArrowLeft, ArrowRight, Calendar as LuDate, Check as LuCheck, ChevronDown as LuDown, CircleDashed, Clock as LuClock, GraduationCap as LuCap, GripVertical, House as LuHouse, Layers, ListOrdered, LoaderCircle,
   Mail, Minus as LuMinus, PanelLeft, Pencil as LuPencil, Pipette as LuPipette, Plus as LuPlus, SlidersHorizontal, SquareCheckBig, TextAlignStart, X as LuX, type LucideIcon,
 } from 'lucide-react'
 import { useUi } from '../data/DataProvider.tsx'
@@ -34,6 +34,8 @@ export const Pencil = mk(PencilSimple, LuPencil, 14)
 export const Grip = mk(List, GripVertical, 14, DotsSixVertical)
 export const Check = mk(PhCheck, LuCheck, 13)
 export const Close = mk(PhX, LuX, 13)
+export const DateIcon = mk(CalendarBlank, LuDate, 13)
+export const ClockIcon = mk(Clock, LuClock, 13)
 export const BarsIcon = mk(ChartBarHorizontal, TextAlignStart, 16)
 export const GaugeIcon = mk(Gauge, LoaderCircle, 16)
 export const RingsIcon = mk(Target, CircleDashed, 16)

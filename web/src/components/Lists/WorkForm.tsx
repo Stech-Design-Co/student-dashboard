@@ -1,12 +1,16 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useIsPresent } from 'motion/react'
 import { useDispatch, useSnapshot } from '../../data/DataProvider.tsx'
-import { dayDiff } from '../../data/derive.ts'
+import { classNames, dayDiff } from '../../data/derive.ts'
 import { uid } from '../../data/storage.ts'
 import type { Assignment, Exam } from '../../data/types.ts'
 import { addDays, isoLocal } from '../Calendar/dates.ts'
 import { dateStr, local, timeStr } from '../Calendar/eventTime.ts'
 import { UndoToast, type Undoable } from '../Calendar/UndoToast.tsx'
+import { ComboField } from '../Fields/ComboField.tsx'
+import { DateField } from '../Fields/DateField.tsx'
+import { unread } from '../Fields/parse.ts'
+import { TimeField } from '../Fields/TimeField.tsx'
 import { Pencil, Plus } from '../icons.tsx'
 import './lists.css'
 
@@ -65,7 +69,7 @@ export function EditWork({ kind, id, name }: { kind: Kind; id: string; name: str
   return <button type="button" className="wf-btn wf-edit" data-edit={here ? `${kind}:${id}` : undefined} aria-label={`Edit ${name}`} title="Edit" aria-haspopup="dialog" onClick={e => openWork(kind, id, e.currentTarget)}><Pencil /></button>
 }
 
-/** The fields as the native inputs give them. start: the due time, or when an exam starts. */
+/** The fields as their inputs give them (Fields/parse.ts). start: the due time, or when an exam starts. */
 interface Draft { title: string; course: string; date: string; start: string; end: string; room: string }
 type Item = Assignment | Exam
 
@@ -88,6 +92,8 @@ function read(kind: Kind, d: Draft, item?: Item): { fields: Record<string, strin
   const was = draftOf(kind, item), exam = kind === 'exam', title = d.title.trim(), course = d.course.trim()
   if (!title && (!item || item.title)) return { error: 'Give it a name.', at: 'title' }
   if (!course && (!item || item.course)) return { error: 'Which class is it for?', at: 'course' }
+  const bad = (['date', 'start', 'end'] as const).find(k => unread(d[k]))
+  if (bad) return { error: bad === 'date' ? 'Can’t read that date. Try 12/28 or Dec 28.' : 'Can’t read that time. Try 7:45 PM or 19:45.', at: bad }
   const missing = !d.date ? 'date' : !d.start ? 'start' : exam && !d.end ? 'end' : null
   if (missing) return { error: exam ? 'Fill in the date and both times.' : 'Fill in the date and time.', at: missing }
   if (d.date < '1970' || d.date >= '2100') return { error: 'Check the year.', at: 'date' }
@@ -112,7 +118,7 @@ function read(kind: Kind, d: Draft, item?: Item): { fields: Record<string, strin
   return { fields }
 }
 
-const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
+const minutes = (t: string) => (/^\d\d:\d\d$/.test(t) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : NaN)
 const clock = (m: number) => { const x = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}` }
 
 function WorkForm({ kind, id, from, onClose }: Open & { onClose: (gone?: () => HTMLElement | null | undefined) => void }) {
@@ -124,7 +130,8 @@ function WorkForm({ kind, id, from, onClose }: Open & { onClose: (gone?: () => H
   const [wrong, setWrong] = useState<{ error: string; at?: keyof Draft } | null>(null)
   const box = useRef<HTMLDialogElement>(null), form = useRef<HTMLFormElement>(null), gone = useRef<() => HTMLElement | null | undefined>(undefined)
   const exam = kind === 'exam', noun = exam ? 'exam' : 'assignment'
-  const courses = useMemo(() => [...new Set([...snapshot.assignments, ...snapshot.exams].map(x => x.course))].filter(Boolean).sort((a, b) => a.localeCompare(b)), [snapshot])
+  const courses = useMemo(() => classNames(snapshot), [snapshot])
+  const lastStart = useRef(NaN) // the last start that could be read, while a new one is half typed
   const typed = (Object.keys(opened) as (keyof Draft)[]).filter(k => draft[k] !== opened[k])
   const input = (k: keyof Draft) => form.current?.querySelector<HTMLInputElement>(`[name="${k}"]`)
   useEffect(() => { box.current?.showModal(); input('title')?.focus() }, [])
@@ -134,7 +141,11 @@ function WorkForm({ kind, id, from, onClose }: Open & { onClose: (gone?: () => H
     setWrong(null)
     setDraft(d => {
       const next = { ...d, [k]: v }
-      if (k === 'start' && d.start && v && d.end) next.end = clock(minutes(d.end) + minutes(v) - minutes(d.start)) // moving the start moves the end along
+      if (k === 'start') { // moving the start moves the end along
+        const was = Number.isNaN(minutes(d.start)) ? lastStart.current : minutes(d.start), by = minutes(v) - was
+        if (Number.isNaN(by)) lastStart.current = was
+        else if (!Number.isNaN(minutes(d.end))) next.end = clock(minutes(d.end) + by)
+      }
       return next
     })
   }
@@ -168,13 +179,19 @@ function WorkForm({ kind, id, from, onClose }: Open & { onClose: (gone?: () => H
     shut()
   }
 
-  const field = (k: keyof Draft, label: ReactNode, type = 'text', more?: object) => (
-    <label className={`wf-field wf-${k}`}>
-      <span>{label}</span>
-      <input className="gi" name={k} type={type} value={draft[k]} onChange={e => set(k, e.target.value)} autoComplete="off"
-        aria-invalid={wrong?.at === k || undefined} aria-describedby={wrong?.at === k ? 'wf-err' : undefined} {...more} />
-    </label>
-  )
+  const field = (k: keyof Draft, label: ReactNode, Field?: typeof DateField) => {
+    const props = { id: `wf-in-${k}`, name: k, 'aria-invalid': wrong?.at === k || undefined, 'aria-describedby': wrong?.at === k ? 'wf-err' : undefined }
+    return (
+      <div className={`wf-field wf-${k}`}>
+        <label htmlFor={props.id}>{label}</label>
+        {Field ? <Field {...props} value={draft[k]} onChange={v => set(k, v)} />
+          : k === 'course' ? <ComboField {...props} value={draft[k]} onChange={v => set(k, v)} options={courses} listLabel="Classes" />
+          : <input {...props} className="gi" type="text" value={draft[k]} onChange={e => set(k, e.target.value)} autoComplete="off" />}
+      </div>
+    )
+  }
+  // An exam that is over already can be saved; it is only said.
+  const over = exam && /^\d{4}-/.test(draft.date) && local(dateStr(addDays(local(draft.date), daysOver(draft, item as Exam | undefined))), Number.isNaN(minutes(draft.end)) ? '23:59' : draft.end) < new Date()
   return (
     <dialog ref={box} className="gl cal-float wf" aria-labelledby="wf-h" onClose={() => onClose(gone.current)}
       // A click beside the box closes it, unless that would throw away something typed.
@@ -183,15 +200,17 @@ function WorkForm({ kind, id, from, onClose }: Open & { onClose: (gone?: () => H
         <h2 id="wf-h">{id ? 'Edit' : 'New'} {noun}</h2>
         <div className="wf-in">
           {field('title', 'Name')}
-          {field('course', 'Class', 'text', { list: 'wf-courses' })}
-          <datalist id="wf-courses">{courses.map(c => <option key={c} value={c} />)}</datalist>
+          {field('course', 'Class')}
           <div className={exam ? 'wf-when three' : 'wf-when'}>
-            {field('date', exam ? 'Date' : 'Due date', 'date')}
-            {field('start', exam ? 'Starts' : 'Due time', 'time')}
-            {exam && field('end', <>Ends{daysOver(draft, item as Exam | undefined) === 1 && <small>next day</small>}</>, 'time')}
+            {field('date', exam ? 'Date' : 'Due date', DateField)}
+            {field('start', exam ? 'Starts' : 'Due time', TimeField)}
+            {exam && field('end', <>Ends{daysOver(draft, item as Exam | undefined) === 1 && <small>next day</small>}</>, TimeField)}
           </div>
           {exam && field('room', <>Room <small>optional</small></>)}
-          <p id="wf-err" className="wf-err" role="alert">{wrong?.error}</p>
+          <div className={exam ? 'wf-say keep' : 'wf-say'}>
+            <p id="wf-err" className="wf-err" role="alert">{wrong?.error}</p>
+            <p className="wf-past" role="status">{!wrong && over ? 'This date has passed.' : ''}</p>
+          </div>
         </div>
         <div className="wf-foot">
           {id && <button type="button" className="gb cp-btn danger" onClick={remove}>Delete</button>}
