@@ -33,7 +33,7 @@ export function WorkProvider({ children }: { children: ReactNode }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (!undoable || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return
-      if (document.querySelector('dialog[open]') || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return
+      if (document.querySelector('dialog[open]') || t.isContentEditable || t.matches('input:not([type="checkbox"]), textarea, select')) return
       e.preventDefault(); undo()
     }
     document.addEventListener('keydown', onKey)
@@ -93,7 +93,7 @@ const DAY_MS = 86_400_000
 function daysOver(d: Draft, old?: Exam): number {
   const [from, to] = old ? [new Date(old.startsAt), new Date(old.endsAt)] : [], days = from && to ? dayDiff(from, to) : 0
   if (from && to && +to - +from > DAY_MS) return days
-  return d.start && d.end && d.end <= d.start && (d.start >= '18:00' || d.end === '00:00' || days === 1) ? 1 : 0
+  return d.start && d.end && !unread(d.start) && !unread(d.end) && d.end <= d.start && (d.start >= '18:00' || d.end === '00:00' || days === 1) ? 1 : 0
 }
 
 /** What to save, or what's wrong in plain words and where. Times you didn't change keep their exact moment. */
@@ -202,8 +202,8 @@ function WorkForm({ kind, id, from, onClose }: Open & { onClose: (gone?: () => H
   const over = exam && /^\d{4}-/.test(draft.date) && local(dateStr(addDays(local(draft.date), daysOver(draft, item as Exam | undefined))), Number.isNaN(minutes(draft.end)) ? '23:59' : draft.end) < new Date()
   return (
     <dialog ref={box} className="gl cal-float wf" aria-labelledby="wf-h" onClose={() => onClose(gone.current)}
-      // A click beside the box closes it, unless that would throw away something typed.
-      onMouseDown={e => { if (e.target === e.currentTarget && !typed.length) shut() }}>
+      // A click beside the box closes it, unless that would throw away something typed. Not the third click of three on a row.
+      onMouseDown={e => { if (e.target === e.currentTarget && !typed.length && e.detail < 3) shut() }}>
       <form ref={form} noValidate onSubmit={save}>
         <h2 id="wf-h">{id ? 'Edit' : 'New'} {noun}</h2>
         <div className="wf-in">

@@ -96,6 +96,8 @@ async function run({ width, height, scale }, mode, ok) {
   await add('exam'); await fill({ Name: 'Night exam', Class: 'Physics', Date: '2026-11-12', Starts: '22:00', Ends: '00:30' })
   ok((await box.locator('.wf-end > label').textContent()).includes('next day'), 'says the end is on the next day'); await shot('next-day'); await press('Add'); await wait()
   ok(await span('Night exam') === 2.5, `past midnight: ${await ends('Night exam')}`)
+  await edit('.exams', 'Night exam'); await fill({ Starts: 'bad' }); ok(await box.locator('.wf-end > label').textContent() === 'Ends', 'no "next day" while the start can’t be read')
+  await p.keyboard.press('Escape'); await wait()
   await edit('.exams', 'Night exam'); await fill({ Starts: '18:00' }); ok(await box.locator('.wf-end > label').textContent() === 'Ends' && await box.locator('[name=end]').inputValue() === '8:30 PM', 'back on the same day')
   await press('Save'); await wait(); ok(await span('Night exam') === 2.5, `not a day too long: ${await ends('Night exam')}`)
   await edit('.exams', 'Night exam'); await press('Delete'); await wait()

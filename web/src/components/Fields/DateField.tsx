@@ -49,6 +49,13 @@ export function DateField({ value, onChange, ...rest }: FieldProps) {
       : e.key === 'Home' ? startOfWeek(cur, ws) : e.key === 'End' ? addDays(startOfWeek(cur, ws), 6) : null
     if (to) { e.preventDefault(); move(to) }
   }
+  /** Tab goes round inside the calendar; Esc or a day leaves it. */
+  const round = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Tab') return
+    e.preventDefault(); e.stopPropagation()
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not([tabindex="-1"])')], i = all.indexOf(document.activeElement as HTMLElement)
+    all[(i + (e.shiftKey ? all.length - 1 : 1)) % all.length]?.focus({ preventScroll: true })
+  }
   const now = new Date(), cells = miniGrid(cur, ws)
   return (
     <div className="fd fd-date" {...wrapProps}>
@@ -59,7 +66,7 @@ export function DateField({ value, onChange, ...rest }: FieldProps) {
         }} />
       <button type="button" className="fd-ic" tabIndex={-1} aria-label="Open calendar" onMouseDown={e => e.preventDefault()}
         onClick={() => { input.current!.focus(); if (open) setOpen(false); else show() }}><DateIcon /></button>
-      <Drop open={open} onClose={() => setOpen(false)} className="fd-cal" role="dialog" aria-label="Choose a date">{() => (<>
+      <Drop open={open} onClose={() => setOpen(false)} className="fd-cal" onKeyDown={round} role="dialog" aria-label="Choose a date">{() => (<>
         <div className="mini-head">
           <h3 className="mini-title" aria-live="polite">{monthTitle(cur)}</h3>
           <div className="mini-nav">

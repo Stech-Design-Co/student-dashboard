@@ -134,15 +134,15 @@ function LiquidAppearance() {
   )
 }
 
-/** Puts Home's panes back: their sizes only, or where they stand too. */
+/** Puts Home's panes back: their sizes only, or where they stand too. aria-disabled: really disabled, a button would drop the focus it has. */
 function PaneRows({ layout, base, sizes, set }: { layout: Layout; base: Layout; sizes?: Sizes; set: (l: Layout) => void }) {
   return (
     <div className="pop-section">
       <Row label="Pane sizes">
-        <button type="button" className="gb cp-btn" disabled={JSON.stringify(layout) === JSON.stringify(sized(layout, sizes))} onClick={() => set(sized(layout, sizes))}>Reset</button>
+        <button type="button" className="gb cp-btn" aria-disabled={JSON.stringify(layout) === JSON.stringify(sized(layout, sizes))} onClick={() => set(sized(layout, sizes))}>Reset</button>
       </Row>
       <Row label="Pane places">
-        <button type="button" className="gb cp-btn" aria-label="Reset pane places" disabled={places(layout) === places(base)} onClick={() => set(base)}>Reset</button>
+        <button type="button" className="gb cp-btn" aria-label="Reset pane places" aria-disabled={places(layout) === places(base)} onClick={() => { if (places(layout) !== places(base)) set(base) }}>Reset</button>
       </Row>
     </div>
   )

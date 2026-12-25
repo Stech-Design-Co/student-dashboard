@@ -37,7 +37,7 @@ export function ComboField({ value, onChange, options, listLabel, ...rest }: Pro
         }} />
       <button type="button" className="fd-ic" tabIndex={-1} aria-label={`Show ${listLabel.toLowerCase()}`} onMouseDown={e => e.preventDefault()}
         onClick={() => { main().focus(); if (open) setOpen(false); else show() }}><ChevronDown size={12} /></button>
-      <Drop open={shown} onClose={() => setOpen(false)} onShown={() => reveal(id, rows.findIndex(r => r.on))}>{() =>
+      <Drop className="fd-names" open={shown} onClose={() => setOpen(false)} onShown={() => reveal(id, rows.findIndex(r => r.on))}>{() =>
         <List id={id} label={listLabel} rows={rows} at={at} keys={keys} onAt={i => { setAt(i); setKeys(false) }} onPick={pick} />}</Drop>
     </div>
   )

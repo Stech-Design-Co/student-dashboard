@@ -158,7 +158,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); shut() }
       else if (e.key === 'Tab') { e.preventDefault(); shut() }
-      else if (e.key === 'Delete') setOpen(null)
+      else if (e.key === 'Delete') shut()
     }
     const away = () => setOpen(null)
     document.addEventListener('mousedown', outside, true); document.addEventListener('keydown', key, true)

@@ -57,6 +57,8 @@ async function run({ width, height, scale }, theme, mode, ok) {
   await field('Class').click(); ok(await drop.getByRole('option').count() === 4, 'filled, a click still shows them all')
   await field('Class').fill('Thermo'); ok((await drop.getByRole('option').allTextContents()).join() === 'Add “Thermo”', 'a new name')
   await shot('class-add', box, drop)
+  await field('Class').fill('W'.repeat(80)); await lined('a long class', field('Class'))
+  ok(Math.abs((await drop.boundingBox()).width - (await field('Class').boundingBox()).width) < 1, 'a long class: the list keeps the field’s width'); await shot('class-long', box, drop)
   await field('Class').fill('wri'); await key('Enter'); ok(await value('Class') === 'Writing' && await box.count() === 1, `Enter takes the row: ${await value('Class')}`)
   await field('Class').click(); await key('Escape'); ok(await drop.count() === 0 && await box.count() === 1, 'Esc closes the list, not the form')
 
@@ -74,6 +76,9 @@ async function run({ width, height, scale }, theme, mode, ok) {
   await field('Date').focus(); await key('ArrowDown'); await key('ArrowRight'); await key('ArrowDown'); await shot('date-keys', drop); await key('Enter'); ok(/Nov 20/.test(await value('Date')), `by keys: ${await value('Date')}`)
   await key('ArrowDown'); await key('PageDown'); await key('Home'); await key('Enter'); ok(/Dec 20/.test(await value('Date')), `PageDown, Home: ${await value('Date')}`)
   await key('ArrowDown'); await key('Escape'); ok(await drop.count() === 0 && await box.count() === 1, 'Esc closes the month only')
+  await key('ArrowDown'); const round = []
+  for (let i = 0; i < 4; i++) { await key('Tab'); round.push(await p.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.textContent)) }
+  ok(/^Today,Previous month,Next month,\w+day, /.test(round.join()), `Tab goes round in the month: ${round}`); await key('Escape')
   await field('Date').click(); await key('Tab'); ok(await drop.count() === 0 && await p.evaluate(() => document.activeElement.name) === 'start', 'Tab moves on')
 
   // Time.

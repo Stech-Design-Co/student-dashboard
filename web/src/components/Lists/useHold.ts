@@ -3,13 +3,15 @@ import type { Status } from '../../data/types.ts'
 
 /** How long a click on a name or a block waits for a second one. A box or tag ticks at once. */
 export const TWICE_MS = 250
+/** Set while such a click ticks: that row stays a little longer, so a slow second click (Windows allows 500 ms) still finds it. */
+let byName = false
 
 /** One click and two on the same thing: the first waits, so a double click never does what one click does. Give click the event's detail. */
 export function useTwice(once: () => void, twice: () => void) {
   const wait = useRef(0)
   useEffect(() => () => clearTimeout(wait.current), [])
   return {
-    click: (n: number) => { if (n > 1) return; clearTimeout(wait.current); wait.current = window.setTimeout(() => { wait.current = 0; once() }, TWICE_MS) },
+    click: (n: number) => { if (n > 1) return; clearTimeout(wait.current); wait.current = window.setTimeout(() => { wait.current = 0; byName = true; once(); byName = false }, TWICE_MS) },
     dblclick: () => {
       if (wait.current) { clearTimeout(wait.current); wait.current = 0 } else once() // a slow second click: take the first one back
       twice()
@@ -19,6 +21,7 @@ export function useTwice(once: () => void, twice: () => void) {
 
 /** How long a toggled row shows its new state in place before it moves lists (ms). */
 export const HOLD_MS = 160
+const NAME_HOLD_MS = 270
 
 /**
  * Completion confirmation. A click flips the row's visual status at once and holds it there
@@ -57,7 +60,7 @@ export function useHold(items: readonly { id: string; status: Status }[], commit
       // Dispatch and clear in one batch: the list change and the end of the hold land in the same render.
       commitRef.current(id, status)
       setPending(p => { const { [id]: _x, ...rest } = p; void _x; return rest })
-    }, HOLD_MS)
+    }, byName ? NAME_HOLD_MS : HOLD_MS)
     map.set(id, { t, status })
     setPending(p => ({ ...p, [id]: status }))
   }, [])

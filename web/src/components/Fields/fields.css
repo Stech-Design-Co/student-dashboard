@@ -22,6 +22,9 @@ html:root .cal-float.gl.fd-pop:popover-open { display: flex; opacity: 1; transla
 .fd-pop.fd-pop .fd-list[data-keys] { > .fd-opt.at { background: var(--glass-3); } > .bp-hl { display: none; } }
 .fd-pop .fd-search { flex: none; width: 100%; box-sizing: border-box; min-height: 3.4rem; margin-bottom: var(--in); border-radius: calc((1.54rem - var(--in)) * var(--rk)); }
 html:root .cal-float.gl.fd-pop.fd-find { width: 30rem; }
+/* As wide as its field; a long name takes more lines. */
+html:root .cal-float.gl.fd-pop.fd-names { width: 0; }
+.fd-pop.fd-names .fd-opt { padding-block: 0.7rem; text-align: left; line-height: 1.35; > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; } }
 .fd-none { margin: 0; padding: 0.8rem 1rem; color: var(--text-2); }
 
 /* The month, as the small one beside the Day view looks. */

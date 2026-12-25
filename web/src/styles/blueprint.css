@@ -369,6 +369,7 @@ html[data-theme="blueprint"] {
   .cp > .cp-notes { padding: 1.3rem 1.8rem; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; resize: none; field-sizing: content; min-height: 7.6rem; max-height: 22rem; }
   .cp > .cp-notes:focus { background: var(--glass); }
   .cp > .cp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--line); .cp-btn { min-height: 4.4rem; border: 0; border-radius: 0; font-size: 1.3rem; + .cp-btn { border-left: 1px solid var(--line); } &:focus-visible { outline-offset: -2px; } } }
+  :is(.cp-actions, .wf-foot) > .cp-btn { &:first-child { border-bottom-left-radius: var(--radius-pop); } &:last-child { border-bottom-right-radius: var(--radius-pop); } } /* the focus ring follows the sheet's corners */
   &[data-mode="dark"] :is(.cmenu, .cp) .danger { color: color-mix(in srgb, var(--red) 68%, white); } /* readable on the frost too */
   .cp-btn.danger:hover { background: color-mix(in srgb, var(--red) 14%, transparent); }
   .cp > .cp-actions.one { grid-template-columns: 1fr; }
