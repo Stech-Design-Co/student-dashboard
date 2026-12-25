@@ -11,6 +11,7 @@ import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion } from '../Lists/listMotion.ts'
 import { useHold } from '../Lists/useHold.ts'
 import { Act, fmtDay, passTick } from './parts.tsx'
+import { useRowMenu } from '../Lists/RowMenu.tsx'
 
 /** One to-do per mail, however often you press it. */
 const todoId = (e: Email) => `mail-${e.id}`
@@ -24,6 +25,7 @@ export function EmailsPage() {
   const [said, setSaid] = useState('')
   const hold = useHold(emails, (id, status) => { passTick(id); dispatch({ type: 'email.setStatus', targetId: id, status }) })
   const name = (e: Email) => e.need ?? e.subject
+  const menu = useRowMenu()
 
   const cancel = (e: Email) => {
     setAsking(null)
@@ -43,7 +45,7 @@ export function EmailsPage() {
   const row = (e: Email) => {
     const isTodo = todos.some(t => t.id === todoId(e)), open = e.status === 'todo', asleep = open && snoozed.includes(e)
     return (
-      <motion.li key={e.id} data-row={e.id} className="row" {...rowMotion} onKeyDown={k => { if (k.key === 'Escape' && asking === e.id) cancel(e) }}>
+      <motion.li key={e.id} data-row={e.id} className="row" {...rowMotion} onContextMenu={menu.email(e.id)} onKeyDown={k => { if (k.key === 'Escape' && asking === e.id) cancel(e) }}>
         <DueTag days={e.need && e.dueAt ? dueDays(e.dueAt, now) : null} done={hold.shown(e.id, e.status) === 'completed'} onToggle={() => hold.toggle(e.id)} name={name(e)}>
           <span className="tx">
             <span className="t1">{name(e)}</span>

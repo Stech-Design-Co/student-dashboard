@@ -37,12 +37,18 @@ export function fmtDay(iso: string, now: Date): string {
   return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 1 && n < 7 ? new Date(iso).toLocaleDateString(undefined, { weekday: 'short' }) : fmtShortDate(iso)
 }
 
-export const taskName = (t: Task & { name?: string | null }): string => t.name || (t.kind === 'exam' ? `Study for ${has(t.title, t.course) ? '' : `${t.course} `}${t.title}` : t.title)
+export const taskName = (t: Task & { name?: string | null }): string => t.name || t.title
 const has = (text: string, part: string | null) => !part || text.toLowerCase().includes(part.toLowerCase())
 /** The course, or an email's subject: what the name in the plan doesn't say yet. */
 export const taskOf = (t: Task & { name?: string | null }): string | null => (has(taskName(t), t.course) ? null : t.course)
 export const taskInfo = (t: Task, now: Date, of = t.course): string =>
   t.kind === 'todo' ? 'To-do' : [of, t.date && `${t.kind === 'exam' ? (of ? 'exam' : 'Exam') : of ? 'due' : 'Due'} ${fmtDay(t.date, now)}`].filter(Boolean).join(' · ')
+
+/** A new name in the plan: a to-do is renamed itself; anything else keeps its own name and is called this here. */
+export function useRenamePlanned() {
+  const dispatch = useDispatch()
+  return (t: Planned, text: string) => dispatch(t.kind === 'todo' ? { type: 'todo.rename', targetId: t.id, text } : { type: 'plan.rename', ref: t.ref, title: text === t.title ? null : text })
+}
 
 /** Ticks in the plan. On an assignment or exam: today's work on it is done, the thing itself stays open. A to-do or an email is simply done. */
 export function usePlanTick(items: Planned[], before?: (ref: string) => void) {

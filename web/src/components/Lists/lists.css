@@ -40,6 +40,18 @@
 .tx .t1 { transition: color 0.2s; }
 .is-done .t1 { color: var(--text-dim); text-decoration: line-through; text-decoration-color: rgba(170, 176, 208, 0.6); }
 
+/* A double click opens the form, so it mustn't select the words. */
+.tk.opens { user-select: none; }
+/* Past and not ticked: said, not struck through. */
+.tg.over { background: var(--glass); color: var(--text-dim); }
+.is-over .t1 { color: var(--text-dim); }
+/* The row a right-click menu belongs to stays lit. */
+:is(.row, .tr, .em-list > li)[data-lit] { background: var(--glass-2); }
+/* Renaming on the Planner: the name's line becomes the field. */
+/* In a due tag's row the field is inside the label, whose own input is the unseen box. */
+.tk .tx:has(.tx-edit) { flex: 1; }
+.tk .tx-edit { display: block; position: static; opacity: 1; width: 100%; max-width: 40rem; height: 2.6rem; margin: -0.3rem 0 -0.3rem -0.8rem; font-size: 1.4rem; cursor: text; }
+
 /* To-do checkbox */
 /* One line = 2rem line + 1rem padding each side = the old 4rem row, text and box centred as before. */
 .cb { position: relative; display: flex; align-items: stretch; flex: 1; min-width: 0; min-height: 4rem; font-size: 1.4rem; line-height: 2rem; cursor: pointer; }

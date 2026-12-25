@@ -1,33 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check } from '../icons.tsx'
 
-/** How long a click on the name waits for a second one. The box itself ticks at once. */
-const TWICE_MS = 250
+import { useTwice } from './useHold.ts'
 
 interface Props { text: string; done: boolean; onToggle: () => void; onRename: (text: string) => void; /** Stands in the box while it isn't ticked. */ mark?: string; /** What it belongs to, in small print after the name. */ of?: string | null }
 
-/** A box to tick and a name: click to tick, double-click the name (or F2 on the box) to change it. Enter or leaving saves, Esc doesn't. */
-export function TaskCheck({ text, done, onToggle, onRename, mark, of }: Props) {
-  const [draft, setDraft] = useState<string | null>(null), box = useRef<HTMLInputElement>(null), field = useRef<HTMLInputElement>(null)
-  const wait = useRef(0), editing = draft !== null, over = useRef(false)
-  useEffect(() => () => clearTimeout(wait.current), [])
-  useEffect(() => { if (editing) field.current?.select() }, [editing])
-  const edit = () => { over.current = false; setDraft(text) }
-  const click = (n: number) => {
-    if (n > 1) return
-    clearTimeout(wait.current); wait.current = window.setTimeout(() => { wait.current = 0; onToggle() }, TWICE_MS)
-  }
-  const twice = () => {
-    if (wait.current) { clearTimeout(wait.current); wait.current = 0 } else onToggle() // a slow second click: take the tick back
-    edit()
-  }
+/** A name being changed, in its own place. Enter or leaving saves, Esc doesn't. back: the keys ended it, so take the focus back. */
+export function NameField({ text, onRename, onEnd }: { text: string; onRename: (text: string) => void; onEnd: (back: boolean) => void }) {
+  const [draft, setDraft] = useState(text), field = useRef<HTMLInputElement>(null), over = useRef(false)
+  useEffect(() => { field.current?.select() }, [])
   const close = (save: boolean, back: boolean) => {
     if (over.current) return // Enter and Esc take the field away, which also blurs it
     over.current = true
-    const to = (draft ?? '').trim()
+    const to = draft.trim()
     if (save && to && to !== text) onRename(to)
-    setDraft(null); if (back) box.current?.focus()
+    onEnd(back)
   }
+  return <input ref={field} className="tx-edit" aria-label={`New name for ${text}`} value={draft} autoFocus spellCheck={false} onChange={e => setDraft(e.target.value)} onBlur={() => close(true, false)}
+    onKeyDown={e => { e.stopPropagation(); if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); close(true, true) } if (e.key === 'Escape') { e.preventDefault(); close(false, true) } }} />
+}
+
+/** A box to tick and a name: click to tick, double-click the name (or F2 on the box) to change it. */
+export function TaskCheck({ text, done, onToggle, onRename, mark, of }: Props) {
+  const [editing, setEditing] = useState(false), box = useRef<HTMLInputElement>(null)
+  const edit = () => setEditing(true)
+  const { click, dblclick } = useTwice(onToggle, edit)
   return (
     <div className={done ? 'cb is-done' : 'cb'}>
       <label className="cb-box">
@@ -35,10 +32,9 @@ export function TaskCheck({ text, done, onToggle, onRename, mark, of }: Props) {
         <span className="box">{mark && !done ? <span className="mark">{mark}</span> : <Check size={12} color="var(--accent-ink)" />}</span>
       </label>
       {editing
-        ? <input ref={field} className="tx-edit" aria-label={`New name for ${text}`} value={draft} autoFocus spellCheck={false} onChange={e => setDraft(e.target.value)} onBlur={() => close(true, false)}
-            onKeyDown={e => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') close(true, true); if (e.key === 'Escape') { e.stopPropagation(); close(false, true) } }} />
-        : of ? <span className="tx-in" onClick={e => click(e.detail)} onDoubleClick={twice}><span className="tx">{text}</span><span className="tx-of" title={of}>{of}</span></span>
-        : <span className="tx" onClick={e => click(e.detail)} onDoubleClick={twice}>{text}</span>}
+        ? <NameField text={text} onRename={onRename} onEnd={back => { setEditing(false); if (back) box.current?.focus() }} />
+        : of ? <span className="tx-in" onClick={e => click(e.detail)} onDoubleClick={dblclick}><span className="tx">{text}</span><span className="tx-of" title={of}>{of}</span></span>
+        : <span className="tx" onClick={e => click(e.detail)} onDoubleClick={dblclick}>{text}</span>}
     </div>
   )
 }

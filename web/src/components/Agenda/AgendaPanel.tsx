@@ -10,8 +10,9 @@ import { AddTask } from '../Lists/AddTask.tsx'
 import { DoneSection } from '../Lists/DoneSection.tsx'
 import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
 import { TaskCheck } from '../Lists/TaskCheck.tsx'
+import { useRowMenu } from '../Lists/RowMenu.tsx'
 import { dropSpot, REF_TYPE } from '../Lists/useReorder.ts'
-import { taskName, taskOf, usePlanTick } from '../Pages/parts.tsx'
+import { taskName, taskOf, usePlanTick, useRenamePlanned } from '../Pages/parts.tsx'
 import { Panel } from '../Panel.tsx'
 import '../Lists/lists.css'
 import './agenda.css'
@@ -35,8 +36,7 @@ export function AgendaPanel() {
     dispatch({ type: 'todo.add', todo: { id, text, status: 'todo', completedAt: null, sortOrder: 0, createdAt: new Date().toISOString(), source: 'manual' } })
     put(`todo:${id}`, null)
   }
-  const rename = (t: Planned, text: string) =>
-    dispatch(t.kind === 'todo' ? { type: 'todo.rename', targetId: t.id, text } : { type: 'plan.rename', ref: t.ref, title: text === taskName({ ...t, name: null }) ? null : text })
+  const rename = useRenamePlanned(), menu = useRowMenu()
 
   const stop = () => { setDrag(null); setOver(null); delete document.documentElement.dataset.plan }
   // The whole pane listens, so the space under the list counts as its end. What is dragged is only readable once it's dropped.
@@ -67,7 +67,7 @@ export function AgendaPanel() {
           <ul>
             <AnimatePresence initial={false}>
               {today.map((t, i) => (
-                <motion.li key={t.ref} data-ref={t.ref} layout layoutDependency={dep} className={`tr ag dr ${mark(t.ref, i)}`} {...row}>
+                <motion.li key={t.ref} data-ref={t.ref} layout layoutDependency={dep} className={`tr ag dr ${mark(t.ref, i)}`} {...row} onContextMenu={menu.planned(t.ref)}>
                   <div className="ri" draggable onDragEnd={stop} onDragStart={e => { e.dataTransfer.setData(REF_TYPE, t.ref); e.dataTransfer.setData('text/plain', taskName(t)); e.dataTransfer.effectAllowed = 'copyMove'; setDrag(t.ref) }}>
                     <button type="button" className="grip" title="Drag to change the order" aria-label={`Reorder ${taskName(t)}, use arrow keys`} onKeyDown={e => keys(e, t.ref, i)}><Grip /></button>
                     {task(t, String(i + 1))}
@@ -81,7 +81,7 @@ export function AgendaPanel() {
           {!today.length && <p className="ag-none">{done.length ? 'That’s everything for today.' : 'Drag something here, or type it below.'}</p>}
           <DoneSection count={done.length} open={ui.doneOpen.agenda} onToggle={() => setDoneOpen('agenda', !ui.doneOpen.agenda)}>
             <AnimatePresence initial={false}>
-              {done.map(t => <motion.li key={t.ref} className="tr" {...row}><span className="gs" aria-hidden="true" />{task(t)}</motion.li>)}
+              {done.map(t => <motion.li key={t.ref} className="tr" {...row} onContextMenu={menu.planned(t.ref)}><span className="gs" aria-hidden="true" />{task(t)}</motion.li>)}
             </AnimatePresence>
           </DoneSection>
         </div>

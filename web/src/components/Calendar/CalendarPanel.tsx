@@ -12,13 +12,14 @@ import { WeekView } from './WeekView.tsx'
 import { MonthView } from './MonthView.tsx'
 import { MiniMonth } from './MiniMonth.tsx'
 import { CalendarsDrop, CalendarsMenu } from './CalendarsMenu.tsx'
-import { ContextMenu, EventPopover } from './EventPopover.tsx'
+import { EventPopover } from './EventPopover.tsx'
 import { useWork } from '../Lists/WorkForm.tsx'
+import { useRowMenu } from '../Lists/RowMenu.tsx'
+import { TWICE_MS } from '../Lists/useHold.ts'
 import { CalCtx, keyOf, type CalInteract } from './interact.ts'
 import './calendar.css'
 
 interface Pop { key: string; el: HTMLElement; fresh: boolean }
-interface Menu { key: string; x: number; y: number; el: HTMLElement }
 
 const typing = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
@@ -39,20 +40,20 @@ export function CalendarPanel() {
   const panel = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [pop, setPop] = useState<Pop | null>(null)
-  const [menu, setMenu] = useState<Menu | null>(null)
   const [pending, setPending] = useState<{ key: string; fresh: boolean; focusOnly?: boolean } | null>(null)
   const returnTo = useRef<{ key: string; el: HTMLElement } | null>(null)
 
   const findEl = useCallback((key: string): HTMLElement | null =>
     panel.current?.querySelector<HTMLElement>(`[data-ek="${CSS.escape(key)}"]`) ?? null, [])
 
-  /** Close popover/menu; focus returns to the block (or its replacement after a re-render), else the grid. */
+  const rowMenu = useRowMenu(), waiting = useRef(0)
+  useEffect(() => () => clearTimeout(waiting.current), [])
+  /** Close the popover; focus returns to the block (or its replacement after a re-render), else the grid. */
   const closeAll = useCallback((focus = true) => {
     setPop(p => { if (p && focus) returnTo.current = { key: p.key, el: p.el }; return null })
-    setMenu(mn => { if (mn && focus) returnTo.current = { key: mn.key, el: mn.el }; return null })
   }, [])
   useEffect(() => {
-    if (pop || menu || !returnTo.current) return
+    if (pop || !returnTo.current) return
     const r = returnTo.current; returnTo.current = null
     const id = requestAnimationFrame(() => {
       const a = document.activeElement
@@ -61,7 +62,7 @@ export function CalendarPanel() {
       ;(el ?? panel.current?.querySelector<HTMLElement>('.wk-scroll, .mo-grid'))?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(id)
-  }, [pop, menu, findEl])
+  }, [pop, findEl])
 
   const eventOf = (key: string): CalendarEvent | undefined => snapshot.events.find(e => e.id === key)
 
@@ -105,10 +106,23 @@ export function CalendarPanel() {
 
   const ix = useMemo<CalInteract>(() => ({
     selected,
-    open: (key, el) => { setSelected(key); setMenu(null); setPop(p => (p && p.key === key && p.el === el ? p : { key, el, fresh: false })) },
+    // An assignment or exam clicked with the mouse waits for a second click, which opens its form instead: no pop-up in between.
+    open: (key, el, clicks) => {
+      setSelected(key); clearTimeout(waiting.current)
+      const show = () => setPop(p => (p && p.key === key && p.el === el ? p : { key, el, fresh: false }))
+      if (!clicks || snapshot.events.some(e => e.id === key)) show()
+      else if (clicks === 1) waiting.current = window.setTimeout(show, TWICE_MS)
+    },
+    edit: (key, el) => {
+      const item = items.find(i => keyOf(i) === key)
+      clearTimeout(waiting.current); setPop(null)
+      if (item && item.kind !== 'event') openWork(item.kind, item.id, el)
+    },
     context: (key, x, y, el) => {
-      setSelected(key); setPop(null)
-      setMenu(snapshot.events.some(e => e.id === key) ? { key, x, y, el } : null)
+      const item = items.find(i => keyOf(i) === key)
+      if (!item) return
+      clearTimeout(waiting.current); setSelected(key); setPop(null)
+      rowMenu.block(item, x, y, el, item.kind !== 'event' ? [] : [{ label: 'Duplicate', run: () => duplicate(key, false) }, { label: 'Delete', danger: true, leaves: true, run: () => remove(key) }])
     },
     create: (start, allDay) => {
       const hidden = new Set(ui.hiddenCalendars)
@@ -117,24 +131,24 @@ export function CalendarPanel() {
       const end = allDay ? addDays(start, 1) : new Date(start.getTime() + 3_600_000)
       const ev: CalendarEvent = { id: uid(), title: 'New event', startsAt: isoLocal(start), endsAt: isoLocal(end), allDay, calendarId: cal.id, notes: null, kind: 'personal', source: 'manual' }
       dispatch({ type: 'event.add', event: ev })
-      setSelected(ev.id); setPop(null); setMenu(null)
+      setSelected(ev.id); setPop(null)
       setPending({ key: ev.id, fresh: true })
     },
-  }), [selected, snapshot, ui.hiddenCalendars, dispatch])
+  }), [selected, snapshot, items, rowMenu, ui.hiddenCalendars, dispatch])
 
   // Outside clicks close the floating layers and drop the selection; Esc closes; Delete (Cmd+Backspace on a Mac) removes the selected event.
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
+      clearTimeout(waiting.current) // a press anywhere drops a pop-up still waiting; the block's own click asks again
       const t = e.target as Node
       if ((t as HTMLElement).closest?.('.cal-float')) return
       const hit = (t as HTMLElement).closest?.('[data-ek]')
       if (!hit) { setSelected(null) }
-      if (menu) setMenu(null)
       if (pop && hit !== pop.el) setPop(null)
     }
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return // Blueprint's Settings: the calendar behind it is out of reach
-      if (e.key === 'Escape' && (pop || menu)) { closeAll(); return }
+      if (e.key === 'Escape' && pop) { closeAll(); return }
       if ((e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey)) && selected && !typing(e.target) && !e.repeat && eventOf(selected)) {
         e.preventDefault(); remove(selected)
       }
@@ -189,12 +203,6 @@ export function CalendarPanel() {
           <EventPopover key={pop.key} item={popItem} snapshot={snapshot} anchor={pop.el} fresh={pop.fresh}
             onDuplicate={() => duplicate(pop.key, true)} onDelete={() => remove(pop.key)} onTime={setTime}
             onEdit={() => { if (popItem.kind !== 'event') { closeAll(false); openWork(popItem.kind, popItem.id, pop.el) } }} />
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {menu && (
-          <ContextMenu key={`${menu.key}@${menu.x},${menu.y}`} x={menu.x} y={menu.y}
-            onDuplicate={() => duplicate(menu.key, false)} onDelete={() => remove(menu.key)} />
         )}
       </AnimatePresence>
     </CalCtx.Provider>

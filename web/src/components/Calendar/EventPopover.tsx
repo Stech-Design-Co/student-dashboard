@@ -229,24 +229,24 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
   )
 }
 
-/** Right-click menu on an event: Duplicate, Delete. */
-export function ContextMenu({ x, y, onDuplicate, onDelete }: { x: number; y: number; onDuplicate: () => void; onDelete: () => void }) {
+export interface MenuItem { label: string; run: () => void; danger?: boolean; /** The row it was opened from goes away. */ leaves?: boolean }
+
+/** The right-click menu, of the calendar and the lists alike. Opening, closing and the focus are RowMenu.tsx's job. */
+export function ContextMenu({ x, y, label, items, onPick }: { x: number; y: number; label: string; items: MenuItem[]; onPick: (item: MenuItem) => void }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const point = useRef({ x, y }).current
   useFloating(boxRef, null, point)
   useEffect(() => { boxRef.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }) }, [boxRef])
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-    e.preventDefault()
-    const bs = [...(boxRef.current?.querySelectorAll<HTMLElement>('button') ?? [])]
-    const i = bs.indexOf(document.activeElement as HTMLElement)
-    bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length]?.focus()
+    const bs = [...(boxRef.current?.querySelectorAll<HTMLElement>('button') ?? [])], i = bs.indexOf(document.activeElement as HTMLElement)
+    const to = e.key === 'ArrowDown' ? (i + 1) % bs.length : e.key === 'ArrowUp' ? (i < 1 ? bs.length : i) - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1
+    if (to < 0) return
+    e.preventDefault(); bs[to]?.focus()
   }
   return (
-    <Floating boxRef={boxRef} className="cmenu" label="Event actions" onKeyDown={onKeyDown}>
-      <div role="menu" aria-label="Event actions">
-        <button type="button" role="menuitem" className="cm-item" onClick={onDuplicate}>Duplicate</button>
-        <button type="button" role="menuitem" className="cm-item danger" onClick={onDelete}>Delete</button>
+    <Floating boxRef={boxRef} className="cmenu" label={label} onKeyDown={onKeyDown}>
+      <div role="menu" aria-label={label} onContextMenu={e => e.preventDefault()}>
+        {items.map(it => <button key={it.label} type="button" role="menuitem" className={it.danger ? 'cm-item danger' : 'cm-item'} onClick={() => onPick(it)}>{it.label}</button>)}
       </div>
     </Floating>
   )

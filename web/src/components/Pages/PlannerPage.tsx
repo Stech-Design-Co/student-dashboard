@@ -15,7 +15,9 @@ import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
 import { AddTask } from '../Lists/AddTask.tsx'
 import { dropSpot } from '../Lists/useReorder.ts'
-import { Act, matches, passTick, Search, taskInfo, taskName, taskOf, usePlanTick } from './parts.tsx'
+import { Act, matches, passTick, Search, taskInfo, taskName, taskOf, usePlanTick, useRenamePlanned } from './parts.tsx'
+import { useRowMenu } from '../Lists/RowMenu.tsx'
+import { NameField } from '../Lists/TaskCheck.tsx'
 
 type ListId = 'today' | 'later' | 'pick'
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
@@ -44,6 +46,12 @@ export function PlannerPage() {
   const everything = [...view.today, ...view.later, ...view.done, ...view.pick]
   const nameOf = (ref: Ref) => { const t = everything.find(x => x.ref === ref); return t ? taskName(t) : '' }
   const hold = usePlanTick([...view.today, ...view.later, ...view.done], passTick)
+  // Renaming, from the menu or F2 on the row.
+  const menu = useRowMenu(), renamePlanned = useRenamePlanned()
+  const [renaming, setRenaming] = useState<Ref | null>(null)
+  const f2 = (ref: Ref) => (e: KeyboardEvent<HTMLElement>) => { if (e.key === 'F2') { e.preventDefault(); setRenaming(ref) } }
+  const named = (t: Task, save: (text: string) => void) => renaming !== t.ref ? <span className="t1">{taskName(t)}</span>
+    : <NameField text={taskName(t)} onRename={save} onEnd={back => { setRenaming(null); if (back) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-ref="${t.ref}"] :is(input, button), [data-row="${t.ref}"] input`)?.focus()) }} />
 
   const place = (ref: Ref, list: ListId, before: Ref | null = null) => {
     const here = list === 'pick' ? [] : view[list], i = here.findIndex(t => t.ref === ref)
@@ -94,12 +102,12 @@ export function PlannerPage() {
       setSaid(`${name}: ${to + 1} of ${items.length}`)
     }
     return (
-      <motion.li key={t.ref} data-ref={t.ref} data-row={t.ref} layout layoutDependency={list === 'today' ? dep : depLater} className={`row dr ${mark(list, items, i)}${first ? ' first' : ''}`} {...rowMotion}>
-        <div className="ri" {...dragProps(t)}>
+      <motion.li key={t.ref} data-ref={t.ref} data-row={t.ref} layout layoutDependency={list === 'today' ? dep : depLater} className={`row dr ${mark(list, items, i)}${first ? ' first' : ''}`} {...rowMotion} onContextMenu={menu.planned(t.ref)} onKeyDown={f2(t.ref)}>
+        <div className="ri" {...(renaming !== t.ref && dragProps(t))}>
           <button type="button" className="grip" aria-label={`Move ${name}, use arrow keys`} onKeyDown={keys}><Grip /></button>
           {tick(t, <>
             {first && <span className="t2 pl-first">First up</span>}
-            <span className="t1">{name}</span><span className="t2">{taskInfo(t, now, taskOf(t))}{since(t, now)}</span>
+            {named(t, text => renamePlanned(t, text))}<span className="t2">{taskInfo(t, now, taskOf(t))}{since(t, now)}</span>
           </>)}
           <span className="acts">
             <SelectField className={t.minutes ? 'act' : 'act none'} label={`Rough length of ${name}`} value={String(t.minutes ?? '')} onChange={v => dispatch({ type: 'plan.length', ref: t.ref, minutes: Number(v) || null })}
@@ -135,7 +143,7 @@ export function PlannerPage() {
             {!view.later.length && <p className="pg-none">Nothing yet.</p>}
           </div>
           <DoneSection count={view.done.length} open={ui.doneOpen.planner} onToggle={() => setDoneOpen('planner', !ui.doneOpen.planner)}>
-            {view.done.map(t => <li key={t.ref} data-row={t.ref} className="row"><span className="gs" aria-hidden="true" />{tick(t, <><span className="t1">{taskName(t)}</span><span className="t2">{taskInfo(t, now, taskOf(t))}</span></>)}</li>)}
+            {view.done.map(t => <li key={t.ref} data-row={t.ref} className="row" onContextMenu={menu.planned(t.ref)} onKeyDown={f2(t.ref)}><span className="gs" aria-hidden="true" />{tick(t, <>{named(t, text => renamePlanned(t, text))}<span className="t2">{taskInfo(t, now, taskOf(t))}</span></>)}</li>)}
           </DoneSection>
           <Drift />
         </div>
@@ -154,10 +162,10 @@ export function PlannerPage() {
                 {kind === 'all' && <h3 className="h">{k.name}</h3>}
                 <ul>
                   {list.map(t => (
-                    <li key={t.ref} data-ref={t.ref} className={t.ref === drag ? 'row dr dragging' : 'row dr'}>
-                      <div className="ri" {...dragProps(t)}>
+                    <li key={t.ref} data-ref={t.ref} className={t.ref === drag ? 'row dr dragging' : 'row dr'} onContextMenu={t.kind === 'todo' ? menu.todo(t.id) : t.kind !== 'email' ? menu.work(t.kind, t.id) : undefined} onKeyDown={t.kind === 'todo' ? f2(t.ref) : undefined}>
+                      <div className="ri" {...(renaming !== t.ref && dragProps(t))}>
                         {t.date ? <span className={`tg ${dueClass(dueDays(t.date, now))}`}>{dueTag(dueDays(t.date, now))}</span> : <span className="tg" />}
-                        <span className="tx"><span className="t1">{t.title}</span>{t.kind !== 'todo' && <span className="t2">{taskInfo(t, now)}</span>}</span>
+                        <span className="tx">{named(t, text => dispatch({ type: 'todo.rename', targetId: t.id, text }))}{t.kind !== 'todo' && <span className="t2">{taskInfo(t, now)}</span>}</span>
                         <span className="acts"><Act act="plan" label={`Plan ${taskName(t)} for today`} onClick={() => place(t.ref, 'today')}><Plus size={12} />Today</Act></span>
                       </div>
                     </li>

@@ -12,9 +12,9 @@ const browser = await chromium.launch({ channel: 'msedge' })
 
 const CHECKS = {
   async drag(p, ok) {
-    const before = await names(p), exams = await p.locator('.exams .t1').allTextContents(), course = (await p.locator('.exams .t2').nth(1).textContent()).split(' · ')[0]
+    const before = await names(p), exams = await p.locator('.exams .t1').allTextContents()
     await p.locator('.exams .ri').nth(1).dragTo(p.locator('.agenda-panel .ag').nth(1), { targetPosition: { x: 80, y: 4 } }); await p.waitForTimeout(500)
-    ok((await names(p)).join() === [before[0], `Study for ${course} ${exams[1]}`, ...before.slice(1)].join(), `exam in second place: ${await names(p)}`)
+    ok((await names(p)).join() === [before[0], exams[1], ...before.slice(1)].join(), `exam in second place: ${await names(p)}`)
     ok((await p.locator('.exams .t1').allTextContents()).join() === exams.join(), 'the exam stays in its own list')
     await p.locator('.assignments .ri').nth(3).dragTo(p.locator('.ag-zone'), { targetPosition: { x: 80, y: (await p.locator('.ag-zone').boundingBox()).height - 3 } }); await p.waitForTimeout(500)
     ok((await names(p)).length === before.length + 2, 'assignment added')
@@ -146,7 +146,7 @@ const CHECKS = {
   async mail(p, ok) {
     const left = sel => p.locator(sel).evaluateAll(l => l.filter(e => e.offsetHeight > 2).length) /* the checks' clock is slow to clear away a row that has closed */, gone = () => p.waitForFunction(() => ![...document.querySelectorAll('.agenda-panel .ag')].some(e => e.offsetHeight > 2 && e.textContent.includes('Reply to Priya')))
     const wait = () => p.waitForTimeout(600), mails = () => p.locator('.em-list li').evaluateAll(l => l.filter(e => e.offsetHeight > 2).map(e => e.querySelector('.em-from')?.textContent).filter(Boolean)), was = await mails(), rows = p.locator('.agenda-panel .ag')
-    ok((await rows.filter({ hasText: 'Lab report' }).locator('.tx-of').textContent()) === 'Physics', 'an assignment names its course'); ok(await rows.filter({ hasText: 'Study for Calculus Midterm' }).locator('.tx-of').count() === 0, 'an exam has it in its name, once')
+    ok((await rows.filter({ hasText: 'Lab report' }).locator('.tx-of').textContent()) === 'Physics', 'an assignment names its course'); ok((await rows.filter({ hasText: 'Midterm' }).locator('.tx-of').textContent()) === 'Calculus', 'so does an exam')
     await p.locator('.em-list .ri').nth(2).dragTo(rows.first(), { targetPosition: { x: 80, y: 3 } }); await wait()
     ok((await names(p))[0] === `Reply to ${was[2]}` && (await mails()).join() === was.join(), `reply on top, the email stays: ${await names(p)}`)
     const reply = rows.first(); ok((await reply.locator('.tx-of').textContent()).startsWith('Can you send') && /^Email \d+d$/.test(await reply.locator('.ag-from').textContent()), 'with its subject, and by when')

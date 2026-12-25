@@ -6,6 +6,7 @@ import './styles/base.css'
 import { App } from './App.tsx'
 import { DataProvider } from './data/DataProvider.tsx'
 import { WorkProvider } from './components/Lists/WorkForm.tsx'
+import { MenuProvider } from './components/Lists/RowMenu.tsx'
 import { MockSource } from './data/mock/source.ts'
 import { HttpSource } from './data/http/source.ts'
 import { watchZoom } from './zoom.ts'
@@ -21,7 +22,9 @@ createRoot(document.getElementById('root')!).render(
     <MotionConfig reducedMotion="user">
       <DataProvider source={source}>
         <WorkProvider>
-          <App />
+          <MenuProvider>
+            <App />
+          </MenuProvider>
         </WorkProvider>
       </DataProvider>
     </MotionConfig>

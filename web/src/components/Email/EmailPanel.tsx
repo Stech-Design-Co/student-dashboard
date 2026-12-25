@@ -9,6 +9,7 @@ import { useReorder } from '../Lists/useReorder.ts'
 import { useHold } from '../Lists/useHold.ts'
 import { Panel } from '../Panel.tsx'
 import '../Lists/lists.css'
+import { useRowMenu } from '../Lists/RowMenu.tsx'
 import './email.css'
 
 interface Mail { id: string; from: string; subject: string; reason: string; when: string; accent?: boolean }
@@ -33,13 +34,14 @@ export function EmailPanel() {
   const newest = all.filter(m => !away.has(m.id)), mail = arrange(newest, ui.order.emails), ids = mail.map(m => m.id), dep = useReorderKey(ids)
   const { rowClass, rowProps, gripProps } = useReorder(ids, to => setOrder('emails', keepOrder(newest, to)), 'email', id => emails.some(e => e.id === id))
   const hold = useHold(emails, (id, status) => dispatch({ type: 'email.setStatus', targetId: id, status }))
+  const menu = useRowMenu()
   const done = all.filter(m => emails.some(e => e.id === m.id && e.status === 'completed'))
   return (
     <Panel title="Email Highlights" grow className="email-panel">
       <div className="list-scroll">
       <ul className="em-list"><AnimatePresence initial={false}>
         {mail.map((m, i) => (
-          <motion.li key={m.id} layout={sort} layoutDependency={dep} {...(sort ? row : { transition: row.transition })} className={sort ? `dr ${rowClass(m.id)}` : undefined}>
+          <motion.li key={m.id} layout={sort} layoutDependency={dep} {...(sort ? row : { transition: row.transition })} className={sort ? `dr ${rowClass(m.id)}` : undefined} onContextMenu={menu.email(m.id)}>
             <div className="ri" {...(sort && rowProps(m.id, i))}>
               {sort && <button type="button" className="grip" {...gripProps(m.id, i, `${m.from}, ${m.subject}`)}><Grip /></button>}
               <button type="button" className="em">
@@ -57,7 +59,7 @@ export function EmailPanel() {
       <DoneSection count={done.length} open={ui.doneOpen.highlights} onToggle={() => setDoneOpen('highlights', !ui.doneOpen.highlights)}>
         <AnimatePresence initial={false}>
           {done.map(m => (
-            <motion.li key={m.id} className="row" {...row}><span className="gs" aria-hidden="true" />
+            <motion.li key={m.id} className="row" {...row} onContextMenu={menu.email(m.id)}><span className="gs" aria-hidden="true" />
               <DueTag days={null} done={hold.shown(m.id, 'completed') === 'completed'} onToggle={() => hold.toggle(m.id)} name={`${m.from}, ${m.subject}`}><span className="tx"><span className="t1">{m.from}</span><span className="t2">{m.subject}</span></span></DueTag>
             </motion.li>
           ))}

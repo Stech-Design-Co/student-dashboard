@@ -237,7 +237,7 @@ html[data-theme="blueprint"] {
   .y { background: var(--yellow-tint); color: var(--yellow); }
   .gn { background: var(--green-tint); color: var(--green); }
   .n { background: var(--glass-3); color: var(--text); }
-  .tg:is(.r, .y, .gn, .n, .done, .none), .cb input:checked + .box { background: none; box-shadow: none; }
+  .tg:is(.r, .y, .gn, .n, .done, .none, .over), .cb input:checked + .box { background: none; box-shadow: none; }
   .cp-status { border-radius: var(--radius-cell); font-family: var(--mono); text-transform: uppercase; }
   /* Done is neutral: the accent never sits in the column where due colours are read. */
   .tg.done, .cb input:checked + .box { color: var(--text); }
@@ -346,7 +346,7 @@ html[data-theme="blueprint"] {
   }
   &[data-mode="light"] :is(.bp-dialog, .cal-float.gl, .bp-menu, .gl.cal-toast, .bp-tip) { --text-2: #454545; --text-dim: #525252; --surface: rgba(255, 255, 255, 0.5); }
   .cal-float.gl { border-radius: var(--radius-pop); }
-  .cmenu.gl { width: 18rem; padding: 0.6rem; border-radius: calc(1.54rem * var(--rk)); opacity: 1; transition: opacity 0.13s ease-out, translate 0.16s var(--glide); @starting-style { opacity: 0; translate: 0 -0.4rem; } }
+  .cmenu.gl { width: max-content; min-width: 18rem; white-space: nowrap; padding: 0.6rem; border-radius: calc(1.54rem * var(--rk)); opacity: 1; transition: opacity 0.13s ease-out, translate 0.16s var(--glide); @starting-style { opacity: 0; translate: 0 -0.4rem; } }
   .cmenu .cm-item { min-height: 3.4rem; padding: 0 1rem; border-radius: var(--radius-control); }
   .cmenu .cm-item.danger { margin-top: 1.3rem; position: relative; &::before { content: ''; position: absolute; inset: -0.7rem -0.6rem auto; height: 1px; background: var(--line); pointer-events: none; } }
   /* An event is a small ruled sheet: name, when, which calendar, notes, and two cells to press. */

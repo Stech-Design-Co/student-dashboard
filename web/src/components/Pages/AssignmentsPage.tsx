@@ -11,7 +11,8 @@ import { Segmented } from '../Segmented.tsx'
 import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion } from '../Lists/listMotion.ts'
 import { useHold } from '../Lists/useHold.ts'
-import { AddWork, EditWork } from '../Lists/WorkForm.tsx'
+import { useRowMenu } from '../Lists/RowMenu.tsx'
+import { AddWork, EditWork, useWork } from '../Lists/WorkForm.tsx'
 import { Act, fmtDay, matches, passTick, Search } from './parts.tsx'
 
 type Show = 'open' | 'done' | 'all'
@@ -34,13 +35,14 @@ export function AssignmentsPage() {
   // What was done last is the likeliest thing to look for among the done.
   if (show === 'done' && by === 'week') { groups.reverse(); for (const g of groups) g.items.reverse() }
   const planned = plannedFor(plan, now)
+  const menu = useRowMenu(), { openWork } = useWork()
   const reset = () => { setQ(''); setCourse(null); setShow('all') }
 
   const row = (a: Assignment) => {
     const ref: Ref = `assignment:${a.id}`, day = planned.get(ref)
     return (
-      <motion.li key={a.id} data-row={a.id} className="row" {...rowMotion}>
-        <DueTag days={dueDays(a.dueAt, now)} done={hold.shown(a.id, a.status) === 'completed'} onToggle={() => hold.toggle(a.id)} name={a.title}>
+      <motion.li key={a.id} data-row={a.id} className="row" {...rowMotion} onContextMenu={menu.work('assignment', a.id)}>
+        <DueTag days={dueDays(a.dueAt, now)} done={hold.shown(a.id, a.status) === 'completed'} onToggle={() => hold.toggle(a.id)} name={a.title} onEdit={from => openWork('assignment', a.id, from)}>
           <span className="tx"><span className="t1">{a.title}</span><span className="t2">{by === 'week' && <span className="as-course">{a.course}</span>}<span className="as-due nb">{fmtDay(a.dueAt, now)}, {fmtClock(new Date(a.dueAt))}</span></span></span>
         </DueTag>
         <span className="acts">

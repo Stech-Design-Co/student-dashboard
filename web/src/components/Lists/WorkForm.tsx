@@ -58,6 +58,15 @@ export function WorkProvider({ children }: { children: ReactNode }) {
   )
 }
 
+/** Deleting an assignment or exam, from the form or a menu: it goes, and Undo brings it back. */
+export function useDeleteWork() {
+  const dispatch = useDispatch(), { offerUndo } = useWork()
+  return (kind: Kind, item: Assignment | Exam) => {
+    dispatch({ type: `${kind}.delete`, targetId: item.id })
+    offerUndo({ did: 'Deleted', id: item.id, title: item.title, undo: () => dispatch(kind === 'exam' ? { type: 'exam.add', exam: item as Exam } : { type: 'assignment.add', assignment: item as Assignment }) })
+  }
+}
+
 /** The round button in a panel's head. */
 export function AddWork({ kind }: { kind: Kind }) {
   const { openWork } = useWork()
@@ -122,7 +131,7 @@ const minutes = (t: string) => (/^\d\d:\d\d$/.test(t) ? Number(t.slice(0, 2)) * 
 const clock = (m: number) => { const x = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}` }
 
 function WorkForm({ kind, id, from, onClose }: Open & { onClose: (gone?: () => HTMLElement | null | undefined) => void }) {
-  const snapshot = useSnapshot(), dispatch = useDispatch(), { offerUndo } = useWork()
+  const snapshot = useSnapshot(), dispatch = useDispatch(), removeWork = useDeleteWork()
   const list: Item[] = kind === 'exam' ? snapshot.exams : snapshot.assignments
   const item = id ? list.find(x => x.id === id) : undefined // the newest one: it may change while this is open
   const [opened] = useState(() => draftOf(kind, item))
@@ -174,8 +183,7 @@ function WorkForm({ kind, id, from, onClose }: Open & { onClose: (gone?: () => H
     const li = from.closest('li'), next = [li?.nextElementSibling, li?.previousElementSibling].map(l => l?.querySelector<HTMLElement>('[data-edit]')).find(Boolean)
     const near = from.closest('.panel')?.querySelector<HTMLElement>('[data-add], .wk-scroll, .mo-grid')
     gone.current = () => (next?.isConnected ? next : near?.isConnected ? near : null)
-    dispatch({ type: `${kind}.delete`, targetId: item.id })
-    offerUndo({ did: 'Deleted', id: item.id, title: item.title, undo: () => dispatch(exam ? { type: 'exam.add', exam: item as Exam } : { type: 'assignment.add', assignment: item as Assignment }) })
+    removeWork(kind, item)
     shut()
   }
 

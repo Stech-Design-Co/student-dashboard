@@ -1,6 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Status } from '../../data/types.ts'
 
+/** How long a click on a name or a block waits for a second one. A box or tag ticks at once. */
+export const TWICE_MS = 250
+
+/** One click and two on the same thing: the first waits, so a double click never does what one click does. Give click the event's detail. */
+export function useTwice(once: () => void, twice: () => void) {
+  const wait = useRef(0)
+  useEffect(() => () => clearTimeout(wait.current), [])
+  return {
+    click: (n: number) => { if (n > 1) return; clearTimeout(wait.current); wait.current = window.setTimeout(() => { wait.current = 0; once() }, TWICE_MS) },
+    dblclick: () => {
+      if (wait.current) { clearTimeout(wait.current); wait.current = 0 } else once() // a slow second click: take the first one back
+      twice()
+    },
+  }
+}
+
 /** How long a toggled row shows its new state in place before it moves lists (ms). */
 export const HOLD_MS = 160
 

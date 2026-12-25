@@ -192,7 +192,7 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cp-btn { min-height: 3.2rem; padding: 0 1.2rem; font-size: 1.25rem; }
 .cp-btn.danger, .cm-item.danger { color: var(--red); }
 
-.cmenu { width: 16rem; padding: 0.5rem; border-radius: calc(0.9rem * var(--rk)); }
+.cmenu { width: max-content; min-width: 16rem; white-space: nowrap; padding: 0.5rem; border-radius: calc(0.9rem * var(--rk)); }
 .cm-item { display: block; width: 100%; padding: 0.7rem 1rem; font: inherit; font-size: var(--fs-sm, 1.3rem); color: var(--text); text-align: left; background: transparent; border: 0; border-radius: calc(0.525rem * var(--rk)); cursor: pointer; }
 .cm-item:hover, .cm-item:focus-visible { background: var(--glass-3); outline: none; }
 

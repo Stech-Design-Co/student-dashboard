@@ -192,7 +192,7 @@ html[data-theme="liquid"] {
   .cp-btn[type="submit"] { background-color: var(--accent-fill); color: var(--accent-ink); }
   .cp:has(.cp-time) { width: 38rem; }
   .cp .cp-trow .gi { padding-inline: 1.1rem 0.6rem; }
-  .cmenu { width: 18rem; padding: 0.6rem; }
+  .cmenu { width: max-content; min-width: 18rem; white-space: nowrap; padding: 0.6rem; }
   .cm-item { padding: 0.9rem 1.2rem; border-radius: 1.6rem; font-weight: 500; }
   .cal-toast-live { left: 50%; bottom: 2.4rem; translate: -50%; }
   /* The line along the bottom is the time left to undo (SHOW_MS in UndoToast.tsx); under the mouse it waits, full, like the toast itself. */

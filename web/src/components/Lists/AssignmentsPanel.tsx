@@ -10,7 +10,8 @@ import { DueTag } from './DueTag.tsx'
 import { useReorder } from './useReorder.ts'
 import { useListMotion, useReorderKey } from './listMotion.ts'
 import { useHold } from './useHold.ts'
-import { AddWork, EditWork } from './WorkForm.tsx'
+import { useRowMenu } from './RowMenu.tsx'
+import { AddWork, EditWork, useWork } from './WorkForm.tsx'
 import './lists.css'
 
 
@@ -24,6 +25,8 @@ export function AssignmentsPanel() {
   const { rowClass, rowProps, gripProps } = useReorder(open.map(a => a.id), ids => dispatch({ type: 'assignment.reorder', ids }), 'assignment')
   const hold = useHold(assignments, (id, status) => dispatch({ type: 'assignment.setStatus', targetId: id, status }))
   const toggle = (a: Assignment) => hold.toggle(a.id)
+  const menu = useRowMenu(), { openWork } = useWork()
+  const edit = (a: Assignment) => (from: HTMLElement) => openWork('assignment', a.id, from)
   const isDone = (a: Assignment) => hold.shown(a.id, a.status) === 'completed'
 
   const text = (a: Assignment) => <span className="tx"><span className="t1">{a.title}</span><span className="t2">{a.course && `${a.course} · `}<span className="nb">{fmtShortDate(a.dueAt)}</span></span></span>
@@ -34,10 +37,10 @@ export function AssignmentsPanel() {
         <ul>
           <AnimatePresence initial={false}>
             {open.map((a, i) => (
-              <motion.li key={a.id} layout layoutDependency={dep} className={`row dr ${rowClass(a.id)}`} {...rowMotion}>
+              <motion.li key={a.id} layout layoutDependency={dep} className={`row dr ${rowClass(a.id)}`} {...rowMotion} onContextMenu={menu.work('assignment', a.id)}>
                 <div className="ri" {...rowProps(a.id, i)}>
                   <button type="button" className="grip" {...gripProps(a.id, i, a.title)}><Grip /></button>
-                  <DueTag days={dueDays(a.dueAt, now)} done={isDone(a)} onToggle={() => toggle(a)} name={a.title}>{text(a)}</DueTag>
+                  <DueTag days={dueDays(a.dueAt, now)} done={isDone(a)} onToggle={() => toggle(a)} name={a.title} onEdit={edit(a)}>{text(a)}</DueTag>
                   <EditWork kind="assignment" id={a.id} name={a.title} />
                 </div>
               </motion.li>
@@ -48,9 +51,9 @@ export function AssignmentsPanel() {
         <DoneSection count={done.length} open={ui.doneOpen.assignments} onToggle={() => setDoneOpen('assignments', !ui.doneOpen.assignments)}>
           <AnimatePresence initial={false}>
             {done.map(a => (
-              <motion.li key={a.id} className="row" {...rowMotion}>
+              <motion.li key={a.id} className="row" {...rowMotion} onContextMenu={menu.work('assignment', a.id)}>
                 <span className="gs" aria-hidden="true" />
-                <DueTag days={dueDays(a.dueAt, now)} done={isDone(a)} onToggle={() => toggle(a)} name={a.title}>{text(a)}</DueTag>
+                <DueTag days={dueDays(a.dueAt, now)} done={isDone(a)} onToggle={() => toggle(a)} name={a.title} onEdit={edit(a)}>{text(a)}</DueTag>
               </motion.li>
             ))}
           </AnimatePresence>

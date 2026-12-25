@@ -59,7 +59,7 @@ const CHECKS = {
     ok((await lists(p)).today.at(-1) === 'assignment:as-3', `dragged to the end: ${(await lists(p)).today}`)
     await drag(p, li('assignment:as-2'), '.pl-zone.later .h'); ok((await lists(p)).later.includes('assignment:as-2'), 'dragged to tomorrow')
     await drag(p, li('assignment:as-2'), '.pg-side .list-scroll'); ok((await lists(p)).pick.includes('assignment:as-2') && !(await lists(p)).later.includes('assignment:as-2'), 'dragged out of the plan')
-    await p.getByRole('combobox', { name: 'Rough length of Study for Calculus Midterm' }).click(); await p.getByRole('option', { name: '1 h', exact: true }).click(); ok(/2 h 45/.test((await text('.pg-main .panel-head'))[0]), 'length counts')
+    await p.getByRole('combobox', { name: 'Rough length of Midterm' }).click(); await p.getByRole('option', { name: '1 h', exact: true }).click(); ok(/2 h 45/.test((await text('.pg-main .panel-head'))[0]), 'length counts')
     await p.locator(`${li('exam:ex-1')} .tk`).click(); await p.waitForTimeout(700)
     ok(!(await lists(p)).today.includes('exam:ex-1') && !(await lists(p)).pick.includes('exam:ex-1'), 'studied: gone from today'); await shot(`planner-used-${theme}`)
     await p.reload(); await p.locator('.greeting').waitFor()
@@ -143,7 +143,7 @@ const CHECKS = {
     await p.getByLabel('Search assignments').fill('zzz'); await p.waitForTimeout(500); await p.getByText('Show all').click(); await p.waitForTimeout(500); ok(await rows() === 80, 'Show all')
     await p.getByRole('button', { name: 'Open', exact: true }).click(); await p.waitForTimeout(500)
     const plan = p.locator('.act[data-act="plan"][aria-pressed="false"]').first(), name = (await plan.getAttribute('aria-label')).match(/^Plan (.*) for today/)[1]
-    await plan.click(); await p.locator('.pg .tk').first().click(); await p.waitForTimeout(700); ok(await rows() === openCount - 1, 'ticked one off')
+    await plan.click(); await p.locator('.pg .tk').first().click(); await p.waitForTimeout(1000); ok(await rows() === openCount - 1, 'ticked one off')
     await go('planner'); ok((await text('.pl-zone:not(.later)'))[0].includes(name), `${name} is in today`)
     await p.reload(); await go('assignments'); ok(await p.getByRole('button', { name: 'By class' }).getAttribute('aria-pressed') === 'true', 'remembers by class')
     ok(!errors.length, errors.join()); await ctx.close()

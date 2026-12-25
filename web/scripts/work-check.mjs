@@ -101,6 +101,10 @@ async function run({ width, height, scale }, mode, ok) {
   await edit('.exams', 'Night exam'); await press('Delete'); await wait()
   await add('exam'); await fill({ Name: 'Old exam', Class: 'Physics', Date: '2026-11-02', Starts: '09:00', Ends: '10:00' }); await press('Add'); await wait()
   ok(!(await exams()).includes('Old exam'), `an exam that's over isn't upcoming: ${await exams()}`)
+  await p.locator('.exams .done-head').click(); await wait()
+  const old = p.locator('.exams .done-body .row', { hasText: 'Old exam' })
+  ok(await old.locator('.tg.over').textContent() === 'Over' && !(await old.locator('input').isChecked()), 'it is in Done, marked Over and not ticked')
+  await shot('over'); await p.locator('.exams .done-head').click(); await wait()
 
   // From the calendar's pop-up, also a done one.
   await p.locator('.cal-panel [data-ek]', { hasText: 'Lab report' }).first().click(); await wait(); await shot('popup')
