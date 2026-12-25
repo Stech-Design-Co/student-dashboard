@@ -73,7 +73,7 @@ html[data-theme="blueprint"] {
       var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(var(--gutter) + 1px + var(--side)) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%;
   }
   .bp.sizing { transition: none; cursor: col-resize; user-select: none; }
-  @media (prefers-reduced-motion: reduce) { .bp { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .bp, .bp-fold svg { transition: none !important; } }
   /* Small grey stars wherever lines meet. Each is anchored to the one pixel where they cross, so it can't sit beside them. */
   .bp-x { position: absolute; z-index: 1; width: 1px; height: 1px; pointer-events: none; }
   .bp-x::before { content: ''; position: absolute; inset: -4px; background: var(--tick); clip-path: var(--star); }
@@ -135,6 +135,7 @@ html[data-theme="blueprint"] {
   .bp-fold { margin: -0.36rem calc((1 - var(--show)) * 0.4rem) 0 0; } /* its middle on the greeting's first line */
   .bp-fold, .bp-alert { flex: none; width: 2.8rem; height: 2.8rem; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; transition: color 0.15s, background 0.15s; }
   .bp-fold { border: 1px solid var(--line-3); border-radius: 50%; corner-shape: round; }
+  .bp-fold svg { transition: rotate var(--fold); } .shut .bp-fold svg { rotate: 180deg; } /* points the way the sidebar will go */
   .bp-fold:hover { color: var(--text); background: var(--glass-2); }
   :is(.bp-fold, .bp-alert):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .bp-alert { margin: auto auto 0; font-family: var(--mono); font-size: 1.4rem; font-weight: 600; color: var(--text); box-shadow: inset 0 0 0 1px var(--text-dim); }

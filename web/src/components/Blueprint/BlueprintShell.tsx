@@ -6,7 +6,7 @@ import { useNow, useSource, useUi } from '../../data/DataProvider.tsx'
 import { DataNote } from '../DataNote.tsx'
 import { Greeting } from '../Greeting.tsx'
 import { PageBody } from '../Pages/PageBody.tsx'
-import { ChecklistIcon, CollapseIcon, HomeIcon, MailIcon, PlannerIcon } from '../icons.tsx'
+import { ChecklistIcon, ChevronLeft, HomeIcon, MailIcon, PlannerIcon } from '../icons.tsx'
 import { BlueprintFrame } from './BlueprintBoot.tsx'
 import { Panes } from '../Panes/Panes.tsx'
 import { CELLS } from '../Panes/cells.tsx'
@@ -42,7 +42,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
             <Greeting />
             <p className="bp-date">{now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</p>
           </div>
-          <button type="button" className="bp-fold" aria-label={fold} title={fold} aria-expanded={open} onClick={() => setBlueprint({ navOpen: !open })}><CollapseIcon size={16} /></button>
+          <button type="button" className="bp-fold" aria-label={fold} title={fold} aria-expanded={open} onClick={() => setBlueprint({ navOpen: !open })}><ChevronLeft size={15} /></button>
         </div>
         <nav className="bp-nav" aria-label="Pages">
           {PAGES.map(p => (
