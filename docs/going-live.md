@@ -1,5 +1,7 @@
 # Going live: where it runs, how you log in, the first real feed
 
+**Replaced by `.claude/project/plans/backend.md` (2026-12-25).** Kept for the comparisons; its picks no longer hold.
+
 A plan, nothing here is built. Facts checked on 2026-12-23 unless marked *unverified*.
 
 ## 1. Where to run it
