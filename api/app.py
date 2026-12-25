@@ -2,6 +2,7 @@
 import json
 import re
 import threading
+import zoneinfo
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
@@ -33,6 +34,8 @@ def ref(name: str) -> dict:
 
 
 MUTATIONS_V = validator({"type": "array", "items": ref("mutation")})
+# A change to the profile: any of its fields, null to clear one.
+PROFILE_V = validator({**json.loads((CONTRACTS / "profile.schema.json").read_text("utf-8")), "$id": f"{BASE}profile-patch", "required": []})
 INGEST = {  # kind -> (validator, snapshot key)
     "assignments": (validator({"type": "array", "items": ref("assignment")}), "assignments"),
     "exams": (validator({"type": "array", "items": ref("exam")}), "exams"),
@@ -265,6 +268,33 @@ async def body_of(request: Request, v: Draft202012Validator):
 def get_snapshot(user: int = Depends(current_user)):
     with lock:
         return store.load(user)["snapshot"]
+
+
+def real_zone(name: str) -> bool:
+    known = zoneinfo.available_timezones()
+    # Windows has no time zone data of its own (the tzdata package isn't installed), so there only the shape is checked.
+    return name in known if known else bool(re.fullmatch(r"UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2}", name))
+
+
+@app.get("/profile")
+def get_profile(user: int = Depends(current_user)):
+    with lock:
+        return store.profile(user)
+
+
+@app.patch("/profile")
+async def patch_profile(request: Request, user: int = Depends(current_user)):
+    body, err = await body_of(request, PROFILE_V)
+    if err:
+        return err
+    body = {k: v.strip() or None if isinstance(v, str) else v for k, v in body.items()}  # only spaces: cleared
+    if body.get("timeZone") and not real_zone(body["timeZone"]):
+        return JSONResponse({"detail": ["timeZone: not a time zone such as America/New_York"]}, status_code=422)
+    with lock:
+        p = {**store.profile(user), **body}
+        if body:
+            store.set_profile(user, p)
+    return p
 
 
 @app.post("/mutations")

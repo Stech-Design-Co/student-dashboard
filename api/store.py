@@ -125,6 +125,18 @@ def load(user: int) -> dict:
     return {"snapshot": snap, "applied": applied, "feed": feed, "ordered": bool(ordered)}
 
 
+def profile(user: int) -> dict:
+    with db() as con:
+        name, school, zone = con.execute("SELECT name, school, time_zone FROM users WHERE id = ?", (user,)).fetchone()
+    return {"name": name, "school": school, "timeZone": zone}
+
+
+def set_profile(user: int, p: dict) -> None:
+    _copy()
+    with db() as con:
+        con.execute("UPDATE users SET name = ?, school = ?, time_zone = ?, touched = 1 WHERE id = ?", (p["name"], p["school"], p["timeZone"], user))
+
+
 def save(user: int, st: dict, touched: bool = True) -> None:
     _copy()
     with db() as con:

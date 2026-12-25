@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sid.local/dashboard/profile.schema.json",
+  "type": "object",
+  "required": ["name", "school", "timeZone"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 24 }, { "type": "null" }] },
+    "school": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 80 }, { "type": "null" }] },
+    "timeZone": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 64 }, { "type": "null" }] }
+  }
+}

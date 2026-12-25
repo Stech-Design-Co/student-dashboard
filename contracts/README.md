@@ -16,6 +16,7 @@ fixtures; run `npm run contracts:check` from `web/`. `web/src/data/types.ts` mir
 | Email | `id`, `from`, `subject`, `receivedAt`, `need` (what it asks of you; null when it's only news), `dueAt` (nullable), `status`, `completedAt`, `snoozedUntil` (nullable), `source` |
 | PlanItem | `ref` (`assignment:<id>`, `exam:<id>`, `todo:<id>` or `email:<id>`), `day` (local `YYYY-MM-DD`), `title?` (what you call it in your plan; null or missing: its own name), `minutes` (rough length or null), `doneAt` (this piece of work is done; the assignment or exam itself is untouched; a to-do or email is marked done itself instead) |
 | Usage | `windows` (empty when nothing is connected, otherwise exactly one `five_hour` and one `seven_day`, each `percentUsed` 0–100 and `resetsAt`), `updatedAt`, `source` |
+| Profile | `name` (up to 24), `school` (up to 80), `timeZone` (IANA, such as `America/New_York`); each null until set. Not part of the Snapshot: `GET`/`PATCH /api/profile` |
 | Snapshot | `generatedAt`, `assignments`, `exams`, `calendars`, `events`, `todos`, `emails`, `plan`, `usage` |
 
 All timestamps are ISO 8601 with offset. `status` is `todo` or `completed`. `source` is where the record came

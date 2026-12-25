@@ -40,6 +40,22 @@ class ApiTest(unittest.TestCase):
         self.assertEqual((snap["calendars"][0]["id"], snap["plan"], snap["usage"]["windows"]), ("cal-personal", [], []))
         self.assertEqual(list(api.validator(api.ref("snapshot")).iter_errors(snap)), [])
 
+    def test_the_profile(self):
+        nobody = {"name": None, "school": None, "timeZone": None}
+        self.assertEqual(self.http.get("/profile").json(), nobody)
+        me = {"name": "Alex", "school": "Example University", "timeZone": "America/New_York"}
+        self.assertEqual(self.http.patch("/profile", json=me).json(), me)
+        self.assertEqual(self.http.patch("/profile", json={"school": None, "name": "  "}).json(), {**me, "school": None, "name": None})
+        for bad in ({"name": "x" * 25}, {"school": "x" * 81}, {"timeZone": "not a zone"}, {"age": 1}, {"name": 3}, []):
+            r = self.http.patch("/profile", json=bad)
+            self.assertEqual(r.status_code, 422, r.text)
+            self.assertIsInstance(r.json()["detail"], list)
+        self.act_as(store.add_user())
+        self.assertEqual(self.http.get("/profile").json(), nobody)
+        self.http.patch("/profile", json={"name": "Sam"})
+        self.act_as(store.first_user())
+        self.assertEqual(self.http.get("/profile").json()["timeZone"], "America/New_York")
+
     def test_resending_applies_once(self):
         start = len(self.texts())
         for _ in range(2):

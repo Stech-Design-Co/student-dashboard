@@ -37,6 +37,8 @@ A fresh start is empty: one calendar, `cal-personal`, and no usage. For sample d
 | Endpoint | Body | Effect |
 |---|---|---|
 | `GET /snapshot` | none | current `Snapshot` |
+| `GET /profile` | none | `{"name", "school", "timeZone"}`, null when never set |
+| `PATCH /profile` | any of those keys (null clears) | the full profile; 422 `{"detail": [...]}` if too long, unknown, or not a time zone (on Windows, which has no time zone data, only its shape is checked) |
 | `POST /mutations` | JSON array of `Mutation` | applies each (port of `web/src/data/reduce.ts`); returns `{"acknowledged": [mid, ...]}` |
 | `POST /ingest/{kind}` | see below | merges a feed's newest list, keeping your own changes; returns `{"imported": kind, "count": n, "added": n, "removed": n}`. `?source=name` says which source sends (`docs/imports.md`) |
 
