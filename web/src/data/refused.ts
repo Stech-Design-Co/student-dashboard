@@ -26,6 +26,12 @@ export function describe(m: Mutation, s: Snapshot): string {
     case 'todo.setStatus': return `Mark ${named(s.todos, m.targetId, 'task')} as ${m.status === 'completed' ? 'done' : 'not done'}`
     case 'assignment.reorder': return 'Change the order of your assignments'
     case 'todo.reorder': return 'Change the order of your tasks'
+    case 'assignment.add': return `Add the assignment “${m.assignment.title}”`
+    case 'exam.add': return `Add the exam “${m.exam.title}”`
+    case 'assignment.update': return `Change ${named(s.assignments, m.targetId, 'assignment')}`
+    case 'exam.update': return `Change ${named(s.exams, m.targetId, 'exam')}`
+    case 'assignment.delete': return `Delete ${named(s.assignments, m.targetId, 'assignment')}`
+    case 'exam.delete': return `Delete ${named(s.exams, m.targetId, 'exam')}`
     case 'todo.add': return `Add the task “${m.todo.text}”`
     case 'event.add': return `Add the event “${m.event.title}”`
     case 'event.delete': return `Delete ${named(s.events, m.targetId, 'event')}`

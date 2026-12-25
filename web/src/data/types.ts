@@ -23,6 +23,8 @@ export interface CalendarEvent {
 export interface EventPatch {
   title?: string; startsAt?: DateTime; endsAt?: DateTime; allDay?: boolean; calendarId?: Id; notes?: string | null
 }
+export type AssignmentPatch = Partial<Pick<Assignment, 'title' | 'course' | 'dueAt' | 'url'>>
+export type ExamPatch = Partial<Pick<Exam, 'title' | 'course' | 'startsAt' | 'endsAt' | 'location'>>
 export interface Todo {
   id: Id; text: string; status: Status; completedAt: DateTime | null
   sortOrder: number; createdAt: DateTime; source: Source
@@ -48,6 +50,12 @@ export type Mutation = MutationBase & (
   | { type: 'assignment.setStatus'; targetId: Id; status: Status }
   | { type: 'assignment.reorder'; ids: Id[] }
   | { type: 'exam.setStatus'; targetId: Id; status: Status }
+  | { type: 'assignment.add'; assignment: Assignment }
+  | { type: 'assignment.update'; targetId: Id; patch: AssignmentPatch }
+  | { type: 'assignment.delete'; targetId: Id }
+  | { type: 'exam.add'; exam: Exam }
+  | { type: 'exam.update'; targetId: Id; patch: ExamPatch }
+  | { type: 'exam.delete'; targetId: Id }
   | { type: 'todo.add'; todo: Todo }
   | { type: 'todo.setStatus'; targetId: Id; status: Status }
   | { type: 'todo.reorder'; ids: Id[] }

@@ -9,12 +9,26 @@ const reorder = <T extends { id: string; sortOrder: number }>(list: T[], ids: st
   return list.map(x => (pos.has(x.id) ? { ...x, sortOrder: pos.get(x.id)! } : x))
 }
 
+const add = <T extends { id: string }>(list: T[], x: T): T[] => (list.some(o => o.id === x.id) ? list : [...list, x])
+/** Undefined keys are dropped, so { notes: undefined } cannot erase a value; null is a real value. */
+const update = <T extends { id: string }>(list: T[], id: string, patch: Partial<NoInfer<T>>): T[] => {
+  const set = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
+  return list.map(x => (x.id === id ? { ...x, ...set } : x))
+}
+const drop = <T extends { id: string }>(list: T[], id: string): T[] => list.filter(x => x.id !== id)
+
 /** Pure: fold one mutation into a snapshot. Unknown targets are ignored. */
 export function applyMutation(s: Snapshot, m: Mutation): Snapshot {
   switch (m.type) {
     case 'assignment.setStatus': return { ...s, assignments: setStatus(s.assignments, m.targetId, m.status, m.at) }
     case 'assignment.reorder': return { ...s, assignments: reorder(s.assignments, m.ids) }
     case 'exam.setStatus': return { ...s, exams: setStatus(s.exams, m.targetId, m.status, m.at) }
+    case 'assignment.add': return { ...s, assignments: add(s.assignments, m.assignment) }
+    case 'assignment.update': return { ...s, assignments: update(s.assignments, m.targetId, m.patch) }
+    case 'assignment.delete': return { ...s, assignments: drop(s.assignments, m.targetId) }
+    case 'exam.add': return { ...s, exams: add(s.exams, m.exam) }
+    case 'exam.update': return { ...s, exams: update(s.exams, m.targetId, m.patch) }
+    case 'exam.delete': return { ...s, exams: drop(s.exams, m.targetId) }
     case 'todo.add': {
       if (s.todos.some(t => t.id === m.todo.id)) return s
       const max = s.todos.reduce((a, t) => Math.max(a, t.sortOrder), -1)
@@ -22,13 +36,8 @@ export function applyMutation(s: Snapshot, m: Mutation): Snapshot {
     }
     case 'todo.setStatus': return { ...s, todos: setStatus(s.todos, m.targetId, m.status, m.at) }
     case 'todo.reorder': return { ...s, todos: reorder(s.todos, m.ids) }
-    case 'event.add': return s.events.some(e => e.id === m.event.id) ? s : { ...s, events: [...s.events, m.event] }
-    case 'event.update': {
-      if (!s.events.some(e => e.id === m.targetId)) return s
-      // Drop undefined keys so { notes: undefined } cannot erase a value; null is a real value.
-      const patch = Object.fromEntries(Object.entries(m.patch).filter(([, v]) => v !== undefined))
-      return { ...s, events: s.events.map(e => (e.id === m.targetId ? { ...e, ...patch } : e)) }
-    }
+    case 'event.add': return { ...s, events: add(s.events, m.event) }
+    case 'event.update': return { ...s, events: update(s.events, m.targetId, m.patch) }
     case 'plan.put': {
       const old = s.plan.find(p => p.ref === m.ref), rest = s.plan.filter(p => p.ref !== m.ref), at = rest.findIndex(p => p.ref === m.before)
       const item = { ...old, ref: m.ref, day: m.day, minutes: old?.minutes ?? null, doneAt: null }
@@ -41,6 +50,6 @@ export function applyMutation(s: Snapshot, m: Mutation): Snapshot {
     case 'plan.setDone': return { ...s, plan: s.plan.map(p => (p.ref === m.ref ? { ...p, doneAt: m.done ? m.at : null } : p)) }
     case 'email.setStatus': return { ...s, emails: setStatus(s.emails, m.targetId, m.status, m.at) }
     case 'email.snooze': return { ...s, emails: s.emails.map(e => (e.id === m.targetId ? { ...e, snoozedUntil: m.until } : e)) }
-    case 'event.delete': return s.events.some(e => e.id === m.targetId) ? { ...s, events: s.events.filter(e => e.id !== m.targetId) } : s
+    case 'event.delete': return { ...s, events: drop(s.events, m.targetId) }
   }
 }
