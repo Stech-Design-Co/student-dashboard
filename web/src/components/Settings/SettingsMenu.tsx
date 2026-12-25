@@ -12,11 +12,13 @@ import { isHex, remember } from '../Blueprint/accent.ts'
 import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
 import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
+import { ClassesSection } from './ClassesSection.tsx'
 import './settings.css'
 
-export type SectionId = 'appearance' | 'profile' | 'calendar' | 'usage' | 'data' | 'about'
+export type SectionId = 'appearance' | 'profile' | 'classes' | 'calendar' | 'usage' | 'data' | 'about'
 const SECTIONS: { id: SectionId; name: string }[] = [
   { id: 'profile', name: 'Profile' },
+  { id: 'classes', name: 'Classes' },
   { id: 'calendar', name: 'Calendar' },
   { id: 'usage', name: 'Claude usage' },
   { id: 'data', name: 'Connected services' },
@@ -485,6 +487,7 @@ function About() {
 const BODY: Record<SectionId, () => React.JSX.Element> = {
   appearance: Appearance,
   profile: ProfileSection,
+  classes: ClassesSection,
   calendar: CalendarSection,
   usage: UsageSection,
   data: DataSection,

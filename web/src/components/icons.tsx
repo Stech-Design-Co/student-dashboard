@@ -1,7 +1,7 @@
 // The app's own icon names, drawn by the theme: Phosphor (MIT) bold in Atrium, in Liquid its own (Liquid/icons.tsx) with Phosphor regular for the small ones, Lucide (ISC) as thin square-ended lines in Blueprint.
 import type { ComponentProps } from 'react'
 import {
-  CalendarBlank, CalendarDots, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
+  Books, CalendarBlank, CalendarDots, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
   GraduationCap, House, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, PencilSimple, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, User, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
@@ -60,4 +60,4 @@ export const MailIcon = mk(EnvelopeSimple, Mail, 16, LqMail)
 export const PlannerIcon = mk(ListNumbers, ListOrdered, 16, LqDay)
 
 /** Liquid's settings sections: white shapes on coloured tiles (liquid.css). */
-export const TILES: Record<string, Icon> = { appearance: PaintBrush, profile: User, calendar: CalendarDots, usage: ChartDonut, data: Database, about: Info }
+export const TILES: Record<string, Icon> = { appearance: PaintBrush, profile: User, classes: Books, calendar: CalendarDots, usage: ChartDonut, data: Database, about: Info }

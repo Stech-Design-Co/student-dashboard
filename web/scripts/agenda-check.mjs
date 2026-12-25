@@ -198,6 +198,28 @@ const CHECKS = {
       const got = await p.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body, '::before').display, document.querySelector('#root').childElementCount].join()); ok(got === `${ground},none,0`, `${saved}: ${got}`)
     }
   },
+  /** Settings, Classes: added, renamed, joined and removed, by mouse and keyboard, with the focus kept. */
+  async classes(p, ok) {
+    await p.click('.bp-me'); await p.waitForTimeout(250); await p.click('.bp-profile >> text=All settings'); await p.click('.pop-nav >> text=Classes')
+    const cls = p.locator('.cls'), list = () => cls.locator('.cls-name').allTextContents(), field = cls.getByLabel('New class'), said = () => cls.locator('.cls-said').textContent()
+    const focused = () => p.evaluate(() => document.activeElement.getAttribute('aria-label')), rename = n => cls.getByRole('button', { name: `Rename ${n}`, exact: true }), wait = () => p.waitForTimeout(350)
+    await cls.waitFor(); await wait(); ok((await list()).join() === 'Calculus,Design,Physics,Writing', `the classes of your work: ${await list()}`)
+    ok((await cls.locator('.cls-row', { hasText: 'Physics' }).locator('.t2').textContent()) === '1 assignment, 2 exams' && await cls.getByRole('button', { name: /^Remove / }).count() === 0, 'counted, and none of them removable')
+    await field.fill('  Art history '); await p.keyboard.press('Enter'); await wait()
+    ok((await list())[0] === 'Art history' && await focused() === 'New class' && await field.inputValue() === '', `added: ${await list()}, ${await focused()}`)
+    await field.fill('art History'); await cls.getByRole('button', { name: 'Add class' }).click(); await wait(); ok((await list()).length === 5 && (await said()).includes('already have “Art history”'), `not twice: ${await said()}`)
+    await rename('Art history').click(); await p.keyboard.type('Zoology'); await p.keyboard.press('Enter'); await wait(); ok((await list()).at(-1) === 'Zoology' && await focused() === 'Rename Zoology', `renamed: ${await list()}, ${await focused()}`)
+    await cls.locator('.cls-name', { hasText: 'Zoology' }).click(); await p.keyboard.type('Nope'); await p.keyboard.press('Escape'); await wait(); ok((await list()).at(-1) === 'Zoology' && await focused() === 'Rename Zoology' && await p.locator('.bp-dialog[open]').count() === 1, 'Esc keeps the name and Settings')
+    await rename('Writing').click(); await p.keyboard.type('physics'); await p.keyboard.press('Enter'); await wait(); ok((await cls.locator('.cls-ask').textContent()).includes('“Physics” is already a class') && await p.evaluate(() => document.activeElement.textContent) === 'Cancel', 'joining asks first')
+    await p.keyboard.press('Escape'); await wait(); ok((await list()).includes('Writing') && await focused() === 'Rename Writing' && await p.locator('.bp-dialog[open]').count() === 1, 'and can be called off')
+    await rename('Writing').click(); await p.keyboard.type('Physics'); await p.keyboard.press('Enter'); await cls.getByRole('button', { name: 'Make one' }).click(); await wait()
+    ok(!(await list()).includes('Writing') && (await cls.locator('.cls-row', { hasText: 'Physics' }).locator('.t2').textContent()) === '3 assignments, 2 exams' && await focused() === 'Rename Physics', `joined: ${await list()}, ${await focused()}`)
+    await cls.getByRole('button', { name: 'Remove Zoology' }).click(); await wait(); ok(!(await list()).includes('Zoology') && (await focused()).startsWith('Rename '), `removed: ${await list()}, ${await focused()}`)
+    for (let i = 0; i < 26; i++) { await field.fill(`Seminar ${String(i).padStart(2, '0')} in a subject with a very long name that has to wrap somewhere`); await p.keyboard.press('Enter') }
+    await wait(); const [d, body] = await Promise.all([p.locator('.bp-dialog').boundingBox(), p.locator('.bp-dialog .pop-body').evaluate(e => [e.scrollHeight > e.clientHeight + 100, e.scrollWidth <= e.clientWidth])])
+    ok(d.height <= 903 && body[0] && body[1], `thirty classes scroll in the dialog: ${d.height}, ${body}`)
+    await p.keyboard.press('Escape'); await p.reload({ waitUntil: 'networkidle' }); ok(await p.locator('.assignments .t2', { hasText: 'Writing' }).count() === 0 && await p.locator('.assignments .t2', { hasText: 'Physics' }).count() === 3, 'the lists follow, also after a reload')
+  },
   async hover(p, ok) {
     for (const s of ['.todo .tr', '.ag', '.assignments .row', '.exams .row', '.em']) {
       await p.locator(s).nth(1).hover(); await p.waitForTimeout(350)
