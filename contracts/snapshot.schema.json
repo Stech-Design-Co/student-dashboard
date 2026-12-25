@@ -11,7 +11,8 @@
     "todos",
     "usage",
     "emails",
-    "plan"
+    "plan",
+    "classes"
   ],
   "additionalProperties": false,
   "properties": {
@@ -62,6 +63,10 @@
       "items": {
         "$ref": "https://sid.local/dashboard/plan.schema.json"
       }
+    },
+    "classes": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
     }
   }
 }

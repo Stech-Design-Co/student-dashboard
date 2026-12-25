@@ -17,7 +17,7 @@ fixtures; run `npm run contracts:check` from `web/`. `web/src/data/types.ts` mir
 | PlanItem | `ref` (`assignment:<id>`, `exam:<id>`, `todo:<id>` or `email:<id>`), `day` (local `YYYY-MM-DD`), `title?` (what you call it in your plan; null or missing: its own name), `minutes` (rough length or null), `doneAt` (this piece of work is done; the assignment or exam itself is untouched; a to-do or email is marked done itself instead) |
 | Usage | `windows` (empty when nothing is connected, otherwise exactly one `five_hour` and one `seven_day`, each `percentUsed` 0–100 and `resetsAt`), `updatedAt`, `source` |
 | Profile | `name` (up to 24), `school` (up to 80), `timeZone` (IANA, such as `America/New_York`); each null until set. Not part of the Snapshot: `GET`/`PATCH /api/profile` |
-| Snapshot | `generatedAt`, `assignments`, `exams`, `calendars`, `events`, `todos`, `emails`, `plan`, `usage` |
+| Snapshot | `generatedAt`, `assignments`, `exams`, `calendars`, `events`, `todos`, `emails`, `plan`, `usage`, `classes` (names you keep yourself, with or without work; the server always sends it) |
 
 All timestamps are ISO 8601 with offset. `status` is `todo` or `completed`. `source` is where the record came
 from: `mock`, `canvas`, `manual`, `icloud`, `hermes`, `ribbon`.
@@ -36,6 +36,10 @@ the log via `DataSource.pending()` and applies the same semantics:
 | `assignment.delete`, `exam.delete` | `targetId` | removes it; unknown `targetId` ignored |
 | `assignment.reorder`, `todo.reorder` | `ids` (open items in new order) | `sortOrder = index` for those ids |
 | `todo.add` | `todo` (client id, `source: manual`) | appends; `sortOrder = max + 1`; duplicate id ignored |
+| `todo.delete` | `targetId` | removes the to-do; its place in the plan stays, so adding it again (Undo) brings both back; unknown `targetId` ignored |
+| `class.add` | `name` (up to 80, not blank) | keeps the class in the list; one already there is ignored |
+| `class.rename` | `from`, `to` (up to 80, not blank) | every assignment and exam of `from` is now of `to`, and so is the list entry; onto an existing name the two become one; unknown `from` ignored |
+| `class.remove` | `name` | takes it out of the list; work keeps its class |
 | `event.add` | `event` (client id from `uid()`, `source: manual`, `calendarId` of an existing calendar) | appends; duplicate id ignored |
 | `event.update` | `targetId`, `patch` (`title?`, `startsAt?`, `endsAt?`, `allDay?`, `calendarId?`, `notes?`; at least one key) | merges the patch into the event (any event, mock or manual); `undefined` keys are skipped, `notes: null` clears; unknown `targetId` ignored |
 | `event.delete` | `targetId` | removes the event; unknown `targetId` ignored |
@@ -46,7 +50,7 @@ the log via `DataSource.pending()` and applies the same semantics:
 
 **Duplicating an event is UI-side, not a mutation:** the UI dispatches `event.add` with a copy of the event (new `uid()` id, same times, title unchanged, `source: manual`).
 
-Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mutation-event-delete.json`, `mutation-assignment-add.json`, `mutation-assignment-update.json`, `mutation-exam-add.json`, `mutation-exam-update.json` (the checker maps `mutation-*.json` to the mutation schema).
+Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mutation-event-delete.json`, `mutation-assignment-add.json`, `mutation-assignment-update.json`, `mutation-exam-add.json`, `mutation-exam-update.json`, `mutation-todo-delete.json`, `mutation-class-add.json`, `mutation-class-rename.json`, `mutation-class-remove.json` (the checker maps `mutation-*.json` to the mutation schema).
 
 ## Display rules (implemented in `web/src/data/derive.ts`)
 

@@ -49,6 +49,29 @@ test('undoing a delete brings the event back as it was, also when two tabs both 
   assert.deepEqual(back.events.filter(e => e.id === event.id), [event])
 })
 
+test('classes: renamed with their work, joined, and removed without touching it', async () => {
+  const base = await new MockSource().load()
+  const run = (s, ...list) => list.reduce((x, m, i) => applyMutation(x, { mid: `c${i}`, at, ...m }), s)
+  const kept = run(base, { type: 'class.add', name: 'Art' }, { type: 'class.add', name: 'Art' }, { type: 'class.add', name: 'Physics' })
+  assert.deepEqual(kept.classes, ['Art', 'Physics'])
+  const joined = run(kept, { type: 'class.rename', from: 'Physics', to: 'Art' })
+  assert.deepEqual(joined.classes, ['Art'])
+  assert.ok([...joined.assignments, ...joined.exams].every(x => x.course !== 'Physics'))
+  assert.equal(joined.exams.find(e => e.id === 'ex-2').course, 'Art')
+  assert.deepEqual(run(joined, { type: 'class.rename', from: 'Nothing', to: 'Else' }), joined)
+  const removed = run(joined, { type: 'class.remove', name: 'Art' })
+  assert.deepEqual([removed.classes, removed.exams], [[], joined.exams])
+})
+
+test('a planned to-do deleted and brought back is still in the plan', async () => {
+  const base = applyMutation(await new MockSource().load(), todo(1))
+  const planned = applyMutation(base, { mid: 'p', at, type: 'plan.put', ref: 'todo:t1', day: '2026-12-22', before: null })
+  const gone = applyMutation(planned, { mid: 'd', at, type: 'todo.delete', targetId: 't1' })
+  assert.ok(!gone.todos.some(t => t.id === 't1'))
+  const back = applyMutation(gone, { ...todo(1), mid: 'u' })
+  assert.ok(back.todos.some(t => t.id === 't1') && back.plan.some(x => x.ref === 'todo:t1'))
+})
+
 test('damaged log: keeps what is readable, sets the original aside, never throws', async () => {
   for (const raw of ['{oops', '"text"', '{"a":1}', 'null', '5']) {
     disk.clear(); disk.set(LOG, raw)

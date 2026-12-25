@@ -98,9 +98,19 @@ def apply_mutation(s: dict, m: dict) -> None:
         for e in s[t.split(".")[0] + "s"]:
             if e["id"] == m["targetId"]:
                 e.update(m["patch"])  # JSON has no undefined; null clears notes
-    elif t in ("event.delete", "assignment.delete", "exam.delete"):
+    elif t in ("event.delete", "assignment.delete", "exam.delete", "todo.delete"):
         k = t.split(".")[0] + "s"
         s[k] = [e for e in s[k] if e["id"] != m["targetId"]]
+    elif t == "class.add":
+        if m["name"] not in s["classes"]:
+            s["classes"].append(m["name"])
+    elif t == "class.rename":  # onto a name you already have: the two become one
+        for x in s["assignments"] + s["exams"]:
+            if x["course"] == m["from"]:
+                x["course"] = m["to"]
+        s["classes"] = list(dict.fromkeys(m["to"] if c == m["from"] else c for c in s["classes"]))
+    elif t == "class.remove":
+        s["classes"] = [c for c in s["classes"] if c != m["name"]]  # work keeps its class
     elif t == "plan.put":
         old = next((p for p in s["plan"] if p["ref"] == m["ref"]), None)
         rest = [p for p in s["plan"] if p["ref"] != m["ref"]]
@@ -233,6 +243,13 @@ def prefixed(body: list, key: str, source: str) -> list:
 
 def revive(st: dict, m: dict) -> None:
     """A change to an item the feed dropped before the change got here: bring the item back first."""
+    if m["type"].startswith("class."):
+        if m["type"] == "class.rename":  # what is away now brings nothing back, but comes back under the new name
+            for kinds in st["feed"].values():
+                for f in [*kinds.get("assignments", {}).values(), *kinds.get("exams", {}).values()]:
+                    if f.get("gone") and f.get("course", f["item"]["course"]) == m["from"]:
+                        f["course"] = m["to"]
+        return
     key = m["type"].split(".")[0] + "s"
     if m["type"] == "assignment.reorder":  # only its place changed, so it stays away, but remembers the new one
         st["ordered"] = True  # from now on the order is yours
@@ -246,9 +263,9 @@ def revive(st: dict, m: dict) -> None:
         key, m = kind + "s", {"targetId": tid}
     old = remembered(st, key, m.get("targetId") or m.get(key[:-1], {}).get("id"))
     if old and old.pop("gone", False):
-        order = old.pop("order", None)
+        yours = {"sortOrder": old.pop("order", None), "course": old.pop("course", None)}
         if "targetId" in m:
-            st["snapshot"][key].append({**old["item"], **({} if order is None else {"sortOrder": order})})
+            st["snapshot"][key].append({**old["item"], **{k: v for k, v in yours.items() if v is not None}})
 
 
 # --- HTTP -------------------------------------------------------------------------------------

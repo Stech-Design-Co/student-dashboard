@@ -1,0 +1,6 @@
+{
+  "mid": "m-todo-delete",
+  "at": "2026-11-01T18:05:12-04:00",
+  "type": "todo.delete",
+  "targetId": "td-1"
+}

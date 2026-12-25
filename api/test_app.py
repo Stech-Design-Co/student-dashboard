@@ -124,6 +124,7 @@ class ApiTest(unittest.TestCase):
 
     def test_two_people_never_see_or_change_each_others_data(self):
         self.http.post("/api/mutations", json=[todo(1)])
+        self.http.post("/api/mutations", json=[{"mid": "c1", "at": AT, "type": "class.add", "name": "Art"}])
         first, second = store.first_user(), store.add_user()
         before = store.load(first)
         self.act_as(second)
@@ -134,10 +135,27 @@ class ApiTest(unittest.TestCase):
         for kind, items in (("assignments", [hw(1)]), ("events", [ev(1)])):
             self.assertEqual(self.http.post(f"/api/ingest/{kind}", json=items).status_code, 200)
         self.assertEqual(self.texts(), ["Theirs"])
+        self.assertEqual(self.http.get("/api/snapshot").json()["classes"], [])
+        for m in ({"mid": "c2", "type": "class.add", "name": "Art"}, {"mid": "c3", "type": "class.rename", "from": "Art", "to": "Music"}, {"mid": "c4", "type": "class.remove", "name": "Music"}):
+            self.assertEqual(self.http.post("/api/mutations", json=[{"at": AT, **m}]).status_code, 200)
         self.assertEqual(store.load(first), before)
         self.act_as(first)
         self.assertNotIn("Theirs", self.texts())
         self.assertNotIn("a1", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
+
+    def test_a_database_from_before_the_class_list_opens_and_keeps_everything(self):
+        self.http.post("/api/mutations", json=[todo(1)])
+        self.http.post("/api/ingest/assignments", json=[hw(1)])
+        before = self.http.get("/api/snapshot").json()
+        with closing(sqlite3.connect(store.path())) as con:  # the layout as version 1 made it
+            con.executescript("ALTER TABLE users DROP COLUMN classes; PRAGMA user_version = 1;")
+        for f in store.backups():
+            f.unlink()
+        self.assertEqual(self.http.get("/api/snapshot").json(), before)
+        with closing(sqlite3.connect(store.backups()[0])) as con:  # kept as it was, for the older app
+            self.assertEqual(con.execute("PRAGMA user_version").fetchone(), (1,))
+        self.assertEqual(self.http.post("/api/mutations", json=[{"mid": "c", "at": AT, "type": "class.add", "name": "Art"}]).status_code, 200)
+        self.assertEqual(self.http.get("/api/snapshot").json()["classes"], ["Art"])
 
     def test_sample_data_leaves_with_the_first_import(self):
         store.seed(json.loads((api.CONTRACTS / "examples" / "snapshot.json").read_text("utf-8")))
@@ -182,6 +200,9 @@ class ApiTest(unittest.TestCase):
             {"type": "assignment.setStatus", "targetId": a, "status": "completed"}, {"type": "assignment.setStatus", "targetId": "unknown", "status": "completed"},
             {"type": "assignment.reorder", "ids": [i["id"] for i in reversed(snap["assignments"])] + [a, "unknown"]},
             {"type": "exam.setStatus", "targetId": x, "status": "completed"}, {"type": "exam.setStatus", "targetId": x, "status": "todo"},
+            {"type": "class.add", "name": "Art"}, {"type": "class.add", "name": "Art"}, {"type": "class.add", "name": "Calculus"}, {"type": "class.rename", "from": "Physics", "to": "Calculus"}, {"type": "class.rename", "from": "Calculus", "to": "Thermodynamics"}, {"type": "class.rename", "from": "unknown", "to": "Art"},
+            {"type": "class.rename", "from": "Art", "to": "Art"}, {"type": "class.remove", "name": "Art"}, {"type": "class.remove", "name": "unknown"}, {"type": "class.add", "name": "Music"},
+            {"type": "todo.delete", "targetId": "td-1"}, {"type": "todo.delete", "targetId": "unknown"},
             todo(1), todo(1), todo(2), {"type": "todo.setStatus", "targetId": "t1", "status": "completed"}, {"type": "todo.reorder", "ids": ["t2", "t1"]},
             {"type": "event.update", "targetId": e["id"], "patch": {"title": "New", "notes": None}},
             {"type": "event.add", "event": {**e, "id": "copy"}}, {"type": "event.add", "event": e}, {"type": "event.delete", "targetId": e["id"]}, {"type": "event.delete", "targetId": e["id"]},
@@ -249,6 +270,55 @@ class ImportTest(unittest.TestCase):
 
     def order(self):
         return [x["id"] for x in sorted(self.get("assignments").values(), key=lambda x: (x["sortOrder"], x["dueAt"]))]  # as the app sorts
+
+    def courses(self):
+        snap = self.http.get("/api/snapshot").json()
+        return {x["id"]: x["course"] for x in snap["assignments"] + snap["exams"]}
+
+    def test_a_renamed_class_stays_renamed(self):
+        for source in ("", "?source=canvas"):
+            self.send("assignments", [hw(1), hw(2)], query=source)
+            self.send("exams", [ex(1)], query=source)
+        self.do("class.rename", **{"from": "ME 200", "to": "Thermo"})
+        for source in ("", "?source=canvas"):
+            for _ in range(2):
+                self.send("assignments", [hw(1, title="Later"), hw(2), hw(3)], query=source)
+                self.send("exams", [ex(1)], query=source)
+        got = self.courses()
+        for pre in ("", "canvas:"):  # what a source brings later keeps the source's name (docs/imports.md)
+            self.assertEqual([got[pre + i] for i in ("a1", "a2", "a3", "e1")], ["Thermo", "Thermo", "ME 200", "Thermo"])
+        self.assertEqual(self.get("assignments")["canvas:a1"]["title"], "Later")
+
+    def test_a_renamed_class_and_work_the_feed_dropped(self):
+        self.send("assignments", [hw(1), hw(2), hw(3)])
+        self.send("assignments", [hw(3)])
+        self.do("class.rename", **{"from": "ME 200", "to": "Heat"})  # queued offline, a1 and a2 gone by now
+        self.do("class.rename", **{"from": "Heat", "to": "Thermo"})
+        self.assertEqual(set(self.get("assignments")), {"a3"})
+        self.do("assignment.setStatus", targetId="a1", status="completed")  # queued after it
+        self.assertEqual(self.courses()["a1"], "Thermo")
+        self.send("assignments", [hw(1), hw(2), hw(3)])
+        self.assertEqual(self.courses(), {"a1": "Thermo", "a2": "ME 200", "a3": "Thermo"})  # a2 is the feed's again
+
+    def test_an_unknown_or_blank_class(self):
+        self.send("assignments", [hw(1)])
+        self.do("class.rename", **{"from": "Nothing", "to": "Thermo"})
+        self.assertEqual((self.courses(), self.http.get("/api/snapshot").json()["classes"]), ({"a1": "ME 200"}, []))
+        for type_, payload in (("class.add", {"name": " "}), ("class.add", {"name": "x" * 81}), ("class.rename", {"from": "ME 200", "to": ""}), ("class.rename", {"from": "", "to": "x"}), ("class.remove", {})):
+            r = self.http.post("/api/mutations", json=[{"mid": "bad", "at": AT, "type": type_, **payload}])
+            self.assertEqual(r.status_code, 422, (type_, payload))
+
+    def test_a_planned_todo_deleted_and_undone(self):
+        add = {"todo": todo(1)["todo"]}
+        self.do("todo.add", **add)
+        self.do("plan.put", ref="todo:t1", day="2026-11-03", before=None)
+        self.do("todo.delete", targetId="t1")
+        self.send("assignments", [hw(1)])
+        self.send("assignments", [hw(1)])
+        self.assertEqual(self.get("todos"), {})
+        self.do("todo.add", **add)
+        self.send("assignments", [hw(1)])
+        self.assertEqual((set(self.get("todos")), [p["ref"] for p in self.http.get("/api/snapshot").json()["plan"]]), ({"t1"}, ["todo:t1"]))
 
     def test_new_and_changed_items_show(self):
         self.send("events", [ev(1)])

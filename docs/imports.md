@@ -16,10 +16,13 @@ An import is a feed (calendar, assignments) sending its newest list to the API. 
 | The feed dropped an item you changed or completed | It stays, with your changes |
 | The feed dropped an assignment or exam that's in your plan | It stays while it's in your plan |
 | You changed it while offline, and the feed dropped it before that change arrived | It comes back, with your change |
+| You renamed a class | It counts as your change to each imported assignment and exam in it: they keep your name, and stay even if the feed drops them |
 | The same import twice | Nothing changes the second time |
 | An empty list | Refused. Nothing changes |
 | Unreadable, or with one bad item, or with the same id twice | All of it is refused. Nothing changes |
 | It would remove more than three items, and more than it brings | Refused as probably cut off. Send it again with `?force=true` if it's right, for example at the start of a new semester |
+
+**Known limit:** a rename covers the work you have. New work a source brings later still arrives under the source's own class name; rename again to join it.
 
 ## Sources
 

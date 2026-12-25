@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parent / "data")
-VERSION = 1  # of the layout below (PRAGMA user_version); a later one upgrades from it
+VERSION = 2  # of the layout below (PRAGMA user_version); db() upgrades an older one
 KEEP = 14  # daily copies
 SAMPLE = ".sample"  # the source of made-up data; no real source can have this name
 FED = ("assignments", "exams", "events", "calendars")
@@ -23,7 +23,7 @@ LISTS = (*FED, "todos", "emails")
 # email and password_hash stay empty until there is a login. touched: holds more than sample data.
 SCHEMA = """
 CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, time_zone TEXT, school TEXT, ordered INTEGER NOT NULL DEFAULT 0,
-  touched INTEGER NOT NULL DEFAULT 0, generated_at TEXT NOT NULL, email TEXT, password_hash TEXT);
+  touched INTEGER NOT NULL DEFAULT 0, generated_at TEXT NOT NULL, email TEXT, password_hash TEXT, classes TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE items (user_id INTEGER NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, place INTEGER, source TEXT, shown TEXT, sent TEXT, memo TEXT,
   PRIMARY KEY (user_id, kind, id));
 CREATE TABLE plan (user_id INTEGER NOT NULL, place INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY (user_id, place));
@@ -69,6 +69,9 @@ def db():
                 if con.execute("SELECT 1 FROM sqlite_master").fetchone():
                     raise _damaged("is not a dashboard database")
                 con.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {VERSION}; COMMIT;")
+            elif version == 1:  # from before the class list
+                _copy()  # as it was, for the older app, which won't open the new layout
+                con.executescript(f"BEGIN; ALTER TABLE users ADD COLUMN classes TEXT NOT NULL DEFAULT '[]'; PRAGMA user_version = {VERSION}; COMMIT;")
             with con:
                 yield con
     except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.ProgrammingError):
@@ -89,7 +92,7 @@ def personal() -> dict:
 
 def empty() -> dict:
     """What a new person has."""
-    snap = {"generatedAt": now(), **{k: [] for k in LISTS}, "plan": [], "usage": {"windows": [], "updatedAt": now(), "source": "manual"}}
+    snap = {"generatedAt": now(), **{k: [] for k in LISTS}, "plan": [], "classes": [], "usage": {"windows": [], "updatedAt": now(), "source": "manual"}}
     snap["calendars"] = [personal()]
     return {"snapshot": snap, "applied": [], "feed": {}, "ordered": False}
 
@@ -110,9 +113,9 @@ def load(user: int) -> dict:
     with db() as con:
         if con.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise _damaged("is damaged")
-        generated, ordered = con.execute("SELECT generated_at, ordered FROM users WHERE id = ?", (user,)).fetchone()
+        generated, ordered, classes = con.execute("SELECT generated_at, ordered, classes FROM users WHERE id = ?", (user,)).fetchone()
         plan = [json.loads(p) for (p,) in con.execute("SELECT item FROM plan WHERE user_id = ? ORDER BY place", (user,))]
-        snap = {"generatedAt": generated, **{k: [] for k in LISTS}, "plan": plan}
+        snap = {"generatedAt": generated, **{k: [] for k in LISTS}, "plan": plan, "classes": json.loads(classes)}
         feed: dict = {}
         for kind, tid, source, shown, sent, memo in con.execute("SELECT kind, id, source, shown, sent, memo FROM items WHERE user_id = ? ORDER BY place", (user,)):
             if kind == "usage":
@@ -156,7 +159,7 @@ def _write(con: sqlite3.Connection, user: int, st: dict, touched: bool) -> None:
             for tid, f in entries.items():
                 row = rows.setdefault((kind, tid), [None] * 5)
                 row[1], row[3], row[4] = source, json.dumps(f["item"]), json.dumps({k: v for k, v in f.items() if k != "item"})
-    con.execute("UPDATE users SET generated_at = ?, ordered = ?, touched = ? WHERE id = ?", (snap["generatedAt"], st["ordered"], touched, user))
+    con.execute("UPDATE users SET generated_at = ?, ordered = ?, touched = ?, classes = ? WHERE id = ?", (snap["generatedAt"], st["ordered"], touched, json.dumps(snap["classes"]), user))
     for table in ("items", "plan"):
         con.execute(f"DELETE FROM {table} WHERE user_id = ?", (user,))
     con.executemany("INSERT INTO items (user_id, kind, id, place, source, shown, sent, memo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [(user, *k, *v) for k, v in rows.items()])
