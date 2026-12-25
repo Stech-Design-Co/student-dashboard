@@ -1,6 +1,5 @@
-import type { DataSource, Offline, Refused } from '../source.ts'
+import type { DataSource, Offline, Profile, Refused } from '../source.ts'
 import type { Mutation, Snapshot } from '../types.ts'
-import { MockSource } from '../mock/source.ts'
 import { appendLog, readLog, watchLog } from '../log.ts'
 import { applyMutation } from '../reduce.ts'
 import { readJson, writeJson } from '../storage.ts'
@@ -10,6 +9,7 @@ const OUTBOX_KEY = 'sd.outbox.v1'
 const REFUSED_KEY = 'sd.refused.v1'
 /** The last snapshot the API gave, plus every change it took since. Shown while it can't be reached. */
 const LAST_KEY = 'sd.last.v1'
+const PROFILE_KEY = 'sd.profile.v1'
 const RETRY_MS = 30_000
 const TIMEOUT_MS = 8_000
 
@@ -22,6 +22,8 @@ const isSnapshot = (v: unknown): v is Snapshot => {
   return lists.every(l => Array.isArray(l) && l.every(x => x && typeof x.id === 'string')) && Array.isArray(s?.usage?.windows)
 }
 
+const isProfile = (v: unknown): v is Profile => !!v && (['name', 'school', 'timeZone'] as const).every(k => { const x = (v as Profile)[k]; return x === null || typeof x === 'string' })
+
 /** An API or a saved copy from before these lists existed. */
 const filled = (s: Snapshot): Snapshot => ({ ...s, emails: Array.isArray(s.emails) ? s.emails : [], plan: Array.isArray(s.plan) ? s.plan : [] })
 
@@ -32,8 +34,8 @@ const filled = (s: Snapshot): Snapshot => ({ ...s, emails: Array.isArray(s.email
  *    over load(), so an acknowledged mutation is never applied twice. Re-applying one that
  *    was delivered but whose ack was lost is harmless: the reducer is idempotent and the
  *    server dedupes by `mid` on retry.
- * Nothing here throws into the UI. If the API is down, load() gives the last snapshot it had, or
- * sample data if there never was one; `offline` says which.
+ * If the API is down, load() gives the last snapshot it had; with none, it throws and the page says
+ * it can't load. Either way `offline` is set, which makes DataProvider look again until it's back.
  */
 export class HttpSource implements DataSource {
   readonly name = 'http'
@@ -46,6 +48,10 @@ export class HttpSource implements DataSource {
 
   /** The `touched` this tab wrote last. */
   private stamp = 0
+
+  profile: Profile | null = (p => (isProfile(p) ? p : null))(readJson<unknown>(PROFILE_KEY, null))
+  /** Counts your saves, so a slower read can't put back what you just changed. */
+  private saves = 0
 
   constructor() {
     setInterval(() => { if (navigator.onLine) void this.flush() }, RETRY_MS)
@@ -67,12 +73,44 @@ export class HttpSource implements DataSource {
       if (touched < began || touched === this.stamp) writeJson(LAST_KEY, { at: new Date().toISOString(), snapshot } satisfies Last)
       this.setOffline(null)
       if (this.pending().length) void this.flush()
+      void this.loadProfile()
       return snapshot
     } catch (e) {
       const last = this.last()
-      console.warn(`[http source] GET ${this.base}/snapshot failed (${String(e)}); showing ${last ? `data from ${last.at}` : 'sample data'} instead`)
+      console.warn(`[http source] GET ${this.base}/snapshot failed (${String(e)}); ${last ? `showing data from ${last.at}` : 'nothing saved to show'}`)
       this.setOffline({ since: last?.at ?? null })
-      return last?.snapshot ?? new MockSource().load()
+      if (!last) throw e
+      return last.snapshot
+    }
+  }
+
+  private async askProfile(patch?: Partial<Profile>): Promise<Profile> {
+    const res = await fetch(`${this.base}/profile`, {
+      ...(patch && { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }), signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const body: unknown = await res.json()
+    if (!isProfile(body)) throw new Error('not a profile')
+    return body
+  }
+  private keepProfile(p: Profile): void { this.profile = p; writeJson(PROFILE_KEY, p); this.tell() }
+  private async loadProfile(): Promise<void> {
+    const seen = this.saves
+    try {
+      let got = await this.askProfile()
+      // First visit from this browser: give the server what it lacks and we have. Not later, or a cleared name would come back.
+      if (!this.profile) {
+        const mine = readJson<{ name?: unknown } | null>('sd.ui.v2', null)?.name, name = typeof mine === 'string' ? mine.trim() : ''
+        const patch: Partial<Profile> = { ...(got.name === null && name && { name }), ...(got.timeZone === null && { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) }
+        if (Object.keys(patch).length) got = await this.askProfile(patch)
+      }
+      if (this.saves === seen) this.keepProfile(got)
+    } catch (e) { console.warn(`[http source] ${this.base}/profile failed (${String(e)})`) }
+  }
+  async saveProfile(patch: Partial<Profile>): Promise<string | null> {
+    this.saves++
+    try { this.keepProfile(await this.askProfile(patch)); return null } catch (e) {
+      return String(e).includes('HTTP 422') ? 'Not saved: the server didn’t accept that.' : 'Not saved: the server can’t be reached. Try again later.'
     }
   }
 

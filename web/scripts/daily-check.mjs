@@ -25,7 +25,7 @@ const failures = []
 const [W, H] = (process.env.SIZE ?? '1440x810').split('x').map(Number)
 async function open(theme, size = { width: W, height: H }) {
   const ctx = await browser.newContext({ viewport: size })
-  const p = await ctx.newPage(), api = { down: false, refuse: () => false, snapshot: makeSnapshot(NOW) }, errors = []
+  const p = await ctx.newPage(), api = { down: false, refuse: () => false, snapshot: makeSnapshot(NOW), profile: { name: null, school: null, timeZone: null } }, errors = []
   p.on('pageerror', e => errors.push(`pageerror: ${e.message}`))
   p.setDefaultTimeout(6000)
   await p.clock.install({ time: NOW })
@@ -33,6 +33,7 @@ async function open(theme, size = { width: W, height: H }) {
   await p.route('**/api/**', async r => {
     if (api.down) return r.abort()
     const body = r.request().postDataJSON()
+    if (r.request().url().endsWith('/profile')) return r.fulfill({ json: Object.assign(api.profile, body) })
     if (!body) return r.fulfill({ json: api.snapshot })
     if (body.some(api.refuse)) return r.fulfill({ status: 422, json: { detail: ["0/todo/createdAt: 'soon' is not a 'date-time'"] } })
     api.snapshot = body.reduce(applyMutation, api.snapshot)
@@ -86,12 +87,29 @@ const CHECKS = {
     api.down = true; await p.clock.fastForward('06:00'); await p.locator('.data-note').waitFor({ timeout: 4000 }); ok(await seen('While away'), 'if the API goes away, it says so and what is on screen stays')
     ok(!errors.length, errors.join()); await ctx.close()
   },
-  async sample(theme, ok) {
-    const { ctx, p, api, shot } = await open(theme)
+  async nothing(theme, ok) {
+    const { ctx, p, api, errors, shot } = await open(theme)
     api.down = true
-    await p.goto(base); await p.locator('.data-note').waitFor()
-    ok(/sample data/.test(await p.locator('.data-note').innerText()), 'says it is sample data')
-    await shot('sample'); await ctx.close()
+    await p.goto(base); await p.getByRole('alert').waitFor()
+    ok(!await p.locator('.cal-title').count(), 'nothing saved and no API: the error, no sample data'); await shot('nothing')
+    api.down = false; await p.clock.fastForward(16_000); await p.locator('.cal-title').waitFor({ timeout: 5000 })
+    ok(!await p.locator('.data-note').count() && !await p.getByRole('alert').count(), 'it loads by itself once the API is back')
+    ok(!errors.length, errors.join()); await ctx.close()
+  },
+  async usage(theme, ok) {
+    const { ctx, p, api, errors, shot } = await open(theme)
+    api.snapshot = { ...api.snapshot, usage: { ...api.snapshot.usage, windows: [] } }
+    await p.goto(base); await p.locator('.cal-title').waitFor()
+    const none = async (where, what) => { await p.waitForTimeout(300); const t = await p.locator(where).first().innerText(); ok(/not\s+connected/i.test(t) && !/%/.test(t), `${what}: ${t}`) }
+    if (theme === 'liquid') { // its usage lives in the sidebar, without the style buttons
+      await none('.lq-usage', 'sidebar'); await shot('usage')
+      await p.getByRole('button', { name: 'Collapse sidebar' }).click(); await p.waitForTimeout(500)
+      await none('.lq-ri-usage .lq-ri-btn', 'the rail'); await shot('usage-rail')
+    } else {
+      for (const style of ['Bars', 'Gauges', 'Rings']) { await p.getByRole('button', { name: style, exact: true }).click(); await none('.uz', style) }
+      await p.getByRole('button', { name: 'Show remaining instead of used' }).click(); await none('.uz', 'left'); await shot('usage')
+    }
+    ok(!errors.length, errors.join()); await ctx.close()
   },
   async refused(theme, ok) {
     const { ctx, p, api, errors, add, shot } = await open(theme)
@@ -172,10 +190,9 @@ const CHECKS = {
     await ctx.close()
   },
   async error(theme, ok) {
-    // The http source never fails to load by itself, so break what it falls back on.
     const { ctx, p, api, shot } = await open(theme)
     api.down = true
-    await p.goto(`${base}?state=error`)
+    await p.goto(base)
     await p.getByRole('alert').waitFor()
     ok(/Couldn’t load your data/i.test(await p.getByRole('alert').innerText()), 'message'); await shot('load-error')
     api.down = false; await p.click('text=Try again'); await p.locator('.cal-title').waitFor({ timeout: 5000 })

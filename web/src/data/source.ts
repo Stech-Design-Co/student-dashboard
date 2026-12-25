@@ -1,9 +1,12 @@
 import type { Mutation, Snapshot } from './types.ts'
 
-/** The backend can't be reached. since: when the data shown was loaded; null when nothing was ever saved, so it's sample data. */
+/** The backend can't be reached. since: when the data shown was loaded; null when no copy of it could be kept. */
 export interface Offline { since: string | null }
 /** A change the backend won't take, with its reasons. */
 export type Refused = Mutation & { why: string[] }
+
+/** Who you are, as the backend keeps it. null: not given. */
+export interface Profile { name: string | null; school: string | null; timeZone: string | null }
 
 /** The only seam between the UI and wherever data lives. */
 export interface DataSource {
@@ -26,4 +29,8 @@ export interface DataSource {
   subscribe(onChange: () => void): () => void
   /** Forget the local mutation log (mock: the stored log; http: the unsent outbox). */
   clear(): void
+  /** The last profile the backend gave; null before the first. A source without one leaves your name in this browser. */
+  readonly profile?: Profile | null
+  /** null when saved, otherwise why not, in plain words. */
+  saveProfile?(patch: Partial<Profile>): Promise<string | null>
 }

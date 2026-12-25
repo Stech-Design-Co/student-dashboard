@@ -24,9 +24,7 @@ export function DataNote() {
     <div className="data-note">
       {offline && (
         <p role="status">
-          {offline.since
-            ? <><b>Offline.</b> This is your data from {age(offline.since, now)}.</>
-            : <><b>Offline.</b> This is sample data: yours was never loaded on this device.</>}
+          <b>Offline.</b>{offline.since && ` This is your data from ${age(offline.since, now)}.`}
           {' '}Changes are saved here and sent later.
         </p>
       )}

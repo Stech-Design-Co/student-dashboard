@@ -147,9 +147,35 @@ function PaneRows({ layout, base, sizes, set }: { layout: Layout; base: Layout; 
 
 /** Your name and light or dark: in Settings and in the menu under your name. */
 export function NameInput() {
-  const { ui, setName } = useUi()
-  return <input className="gi" aria-label="Name" key={ui.name} defaultValue={ui.name} maxLength={24} spellCheck={false} autoComplete="off" onBlur={e => { setName(e.target.value); if (!e.target.value.trim()) e.target.value = ui.name }}
-    onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />
+  const { ui } = useUi()
+  return <ProfileInput field="name" label="Name" value={ui.name} max={24} />
+}
+/** Saves when you leave it or press Enter; emptied, it clears. What couldn't be saved stays typed, with the reason under it. */
+function ProfileInput({ field, label, value, max }: { field: 'name' | 'school'; label: string; value: string; max: number }) {
+  const { saveProfile } = useUi()
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <>
+      <input className="gi" aria-label={label} key={value} defaultValue={value} maxLength={max} spellCheck={false} autoComplete="off"
+        onBlur={async e => { const v = e.target.value.trim(); setError(v === value ? null : await saveProfile({ [field]: v || null })) }}
+        onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />
+      {error && <p className="set-err" role="alert">{error}</p>}
+    </>
+  )
+}
+function TimeZoneSelect({ value }: { value: string }) {
+  const { saveProfile } = useUi()
+  const [error, setError] = useState<string | null>(null)
+  const zones = Intl.supportedValuesOf('timeZone')
+  return (
+    <>
+      <select className="gi set-zone" aria-label="Time zone" value={value} onChange={async e => setError(await saveProfile({ timeZone: e.target.value || null }))}>
+        <option value="">Not set</option>
+        {(!value || zones.includes(value) ? zones : [value, ...zones]).map(z => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}
+      </select>
+      {error && <p className="set-err" role="alert">{error}</p>}
+    </>
+  )
 }
 export function BlueprintMode() {
   const { ui, setBlueprint } = useUi()
@@ -390,10 +416,15 @@ function download(name: string, data: unknown) {
 }
 
 function ProfileSection() {
+  const { profile } = useUi()
   return (
     <div className="pop-section">
       <h3 className="h">You</h3>
       <Row label="Name"><NameInput /></Row>
+      {profile && <>
+        <Row label="School"><ProfileInput field="school" label="School" value={profile.school ?? ''} max={80} /></Row>
+        <Row label="Time zone"><TimeZoneSelect value={profile.timeZone ?? ''} /></Row>
+      </>}
     </div>
   )
 }
@@ -421,8 +452,8 @@ function DataSection() {
     <>
       <div className="pop-section">
         <h3 className="h">Services</h3>
-        {([['Assignments and exams', [...assignments, ...exams]], ['Calendars', calendars], ['Email', emails], ['Claude usage', [usage]]] as const).map(([name, list]) => (
-          <Row key={name} label={name}><span className="t2">{cameFrom([...list])}</span></Row>
+        {([['Assignments and exams', [...assignments, ...exams]], ['Calendars', calendars], ['Email', emails], ['Claude usage', usage.windows.length ? [usage] : []]] as const).map(([name, list]) => (
+          <Row key={name} label={name}><span className="t2">{name === 'Claude usage' && !list.length ? 'Not connected' : cameFrom([...list])}</span></Row>
         ))}
       </div>
       <div className="pop-section">

@@ -119,11 +119,11 @@ const api = (snapshot, no = {}) => {
   return st
 }
 
-test('load: an answer that is not a snapshot, with nothing saved: sample data, and says so', async () => {
+test('load: an answer that is not a snapshot, with nothing saved: fails, and says it is offline', async () => {
   for (const body of [{}, null, { assignments: [] }]) {
     globalThis.fetch = async () => reply(200, body)
-    const s = new HttpSource(); const snap = await s.load()
-    assert.ok(snap.assignments.length); assert.deepEqual(s.offline, { since: null })
+    const s = new HttpSource()
+    await assert.rejects(s.load()); assert.deepEqual(s.offline, { since: null })
   }
 })
 
@@ -159,7 +159,7 @@ test('a change the API took while the page was loading is in the saved copy', as
 test('a damaged saved copy is not shown', async () => {
   for (const raw of ['{oops', '5', '{"at":"x","snapshot":{}}', JSON.stringify({ at, snapshot: { ...(await real()), events: [null] } })]) {
     disk.clear(); disk.set(LAST, raw); globalThis.fetch = async () => { throw new Error('down') }
-    const s = new HttpSource(); assert.ok((await s.load()).assignments.length); assert.deepEqual(s.offline, { since: null })
+    const s = new HttpSource(); await assert.rejects(s.load()); assert.deepEqual(s.offline, { since: null })
   }
 })
 
@@ -228,6 +228,44 @@ test('no room, then discarded: it is gone for good, also from the outbox', async
   const no = { m1: ['x'] }, server = api(await real(), no), s = new HttpSource()
   await s.commit(todo(1)); server.down = true; full = true; await s.retry('m1'); s.discard('m1')
   assert.deepEqual([...mids(s), ...s.refused().map(r => r.mid)], [])
+})
+
+/** A fake /profile beside a fake /snapshot; `st.sent` is every PATCH. */
+const profileApi = async profile => {
+  const snapshot = await real(), st = { profile: { name: null, school: null, timeZone: null, ...profile }, sent: [], status: 200 }
+  globalThis.fetch = async (url, o) => {
+    if (!url.endsWith('/profile')) return reply(200, structuredClone(snapshot))
+    if (o?.method === 'PATCH') { if (st.status !== 200) return reply(st.status, { detail: ['no'] }); const p = JSON.parse(o.body); st.sent.push(p); Object.assign(st.profile, p) }
+    return reply(200, { ...st.profile })
+  }
+  return st
+}
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+test('profile, first visit: the server gets the name and time zone it lacks, once', async () => {
+  disk.set('sd.ui.v2', JSON.stringify({ name: 'Ada' }))
+  const server = await profileApi(), s = new HttpSource(); await s.load(); await settle()
+  assert.deepEqual(server.sent, [{ name: 'Ada', timeZone: zone }]); assert.equal(s.profile.name, 'Ada')
+  server.profile.name = null // cleared elsewhere: it stays cleared
+  await s.load(); await settle(); assert.equal(server.sent.length, 1); assert.equal(s.profile.name, null)
+})
+
+test('profile: no name of your own sends none, and the server’s own is left alone', async () => {
+  disk.set('sd.ui.v2', JSON.stringify({ name: '' }))
+  let server = await profileApi(); await new HttpSource().load(); await settle()
+  assert.deepEqual(server.sent, [{ timeZone: zone }])
+  disk.clear(); disk.set('sd.ui.v2', JSON.stringify({ name: 'Old' }))
+  server = await profileApi({ name: 'Theirs', timeZone: 'UTC' }); const s = new HttpSource(); await s.load(); await settle()
+  assert.deepEqual(server.sent, []); assert.equal(s.profile.name, 'Theirs')
+})
+
+test('profile: kept for offline, and a save that fails says why and changes nothing', async () => {
+  const server = await profileApi({ name: 'Ada', timeZone: 'UTC' }), s = new HttpSource(); await s.load(); await settle()
+  assert.equal(await s.saveProfile({ school: 'Night school' }), null)
+  server.status = 422; assert.match(await s.saveProfile({ school: 'x' }), /didn’t accept/)
+  globalThis.fetch = async () => { throw new Error('down') }
+  assert.match(await s.saveProfile({ name: 'Bo' }), /can’t be reached/)
+  assert.deepEqual(new HttpSource().profile, { name: 'Ada', school: 'Night school', timeZone: 'UTC' })
 })
 
 test('refused changes in plain words', async () => {

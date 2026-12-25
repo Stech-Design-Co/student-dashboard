@@ -1,6 +1,6 @@
 import type { Art } from '../components/Blueprint/drift.ts'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { DataSource } from './source.ts'
+import type { DataSource, Profile } from './source.ts'
 import type { Calendar, Mutation, MutationInput, Snapshot } from './types.ts'
 import { applyMutation } from './reduce.ts'
 import { calendarItems, type CalendarItem } from './derive.ts'
@@ -65,11 +65,11 @@ const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSet
   art: v?.art === 'clouds' ? 'clouds' : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
   layout: validLayout(v?.layout),
 })
-const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false, highlights: false }, theme: 'blueprint', name: 'Sid', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
+const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false, highlights: false }, theme: 'blueprint', name: '', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
 /** Atrium and Liquid are put away (Sid, 2026-12-24); their code stays. `= true` here brings them and the theme picker back. For one browser, as the checks do: localStorage.setItem('sd.themes', '1'). */
 export const ALL_THEMES: boolean = readJson<unknown>('sd.themes', null) === 1
 const validTheme = (t: unknown): ThemeId => (ALL_THEMES && (t === 'liquid' || t === 'atrium') ? t : 'blueprint')
-const validName = (v: unknown): string => (typeof v === 'string' && v.trim().slice(0, 24)) || 'Sid'
+const validName = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, 24) : '')
 const BACKDROP_IDS: readonly string[] = ['midnight', 'graphite', 'aurora', 'ember', 'ocean', 'dusk', 'mono', 'pine', 'wine', 'steel']
 const PANE_IDS: readonly string[] = ['clear', 'frost', 'smoke', 'slate', 'tint']
 
@@ -142,7 +142,10 @@ interface Ctx {
   setDoneOpen: (list: DoneList, open: boolean) => void
   setOrder: (list: OwnOrder, ids: string[]) => void
   setTheme: (t: ThemeId) => void
-  setName: (n: string) => void
+  /** null: this source keeps no profile, so only the name, in this browser. */
+  profile: Profile | null
+  /** null when saved, otherwise why not. */
+  saveProfile: (patch: Partial<Profile>) => Promise<string | null>
   setAccent: (a: AccentId) => void
   setUsageMode: (m: UsageMode) => void
   setBackdrop: (b: BackdropId) => void
@@ -230,13 +233,19 @@ export function DataProvider({ source, children }: { source: DataSource; childre
   }, [source])
 
   const value = useMemo<Ctx | null>(() => snapshot && ({
-    snapshot, source, dispatch, now, ui,
+    snapshot, source, dispatch, now,
+    ui: source.profile ? { ...ui, name: source.profile.name ?? '' } : ui,
+    profile: source.saveProfile ? source.profile ?? { name: ui.name || null, school: null, timeZone: null } : null,
+    saveProfile: async patch => {
+      if (source.saveProfile) return source.saveProfile(patch)
+      setUi(u => ({ ...u, name: validName(patch.name) }))
+      return null
+    },
     setUsageStyle: s => setUi(u => ({ ...u, usageStyle: s })),
     setCalendarView: v => setUi(u => ({ ...u, calendarView: v })),
     setDoneOpen: (list, open) => setUi(u => ({ ...u, doneOpen: { ...u.doneOpen, [list]: open } })),
     setOrder: (list, ids) => setUi(u => ({ ...u, order: { ...u.order, [list]: ids } })),
     setTheme: theme => setUi(u => ({ ...u, theme })),
-    setName: n => setUi(u => (n.trim() ? { ...u, name: validName(n) } : u)),
     setAccent: accent => setUi(u => ({ ...u, accent })),
     setUsageMode: usageMode => setUi(u => ({ ...u, usageMode })),
     setBackdrop: backdrop => setUi(u => withAtrium(u, { backdrop })),
