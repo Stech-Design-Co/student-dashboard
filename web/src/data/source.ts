@@ -1,4 +1,5 @@
 import type { Mutation, Snapshot } from './types.ts'
+import type { Prefs } from './prefs.ts'
 
 /** The backend can't be reached. since: when the data shown was loaded; null when no copy of it could be kept. */
 export interface Offline { since: string | null }
@@ -33,4 +34,9 @@ export interface DataSource {
   readonly profile?: Profile | null
   /** null when saved, otherwise why not, in plain words. */
   saveProfile?(patch: Partial<Profile>): Promise<string | null>
+  /** Keeps the display settings in step with the backend; a source without it leaves them in this browser.
+   *  clean: a saved copy as the app reads it. changed: the local copy (UI_KEY) now holds something else. Returns the unsubscribe. */
+  syncPrefs?(clean: (v: Prefs) => Prefs, changed: () => void): () => void
+  /** The local copy has just been written. */
+  savePrefs?(): void
 }

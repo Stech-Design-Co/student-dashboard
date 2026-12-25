@@ -8,7 +8,8 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem: k => disk.get(k) ?? null,
   setItem(k, v) { if (full || [...disk].reduce((n, [key, x]) => n + (key === k ? 0 : x.length), String(v).length) > room) throw new Error('QuotaExceededError'); disk.set(k, String(v)); for (const f of listeners) f({ key: k, newValue: String(v) }) },
 } })
-globalThis.addEventListener = (type, f) => { if (type === 'storage') listeners.add(f) }
+const hidden = [] // what the newest sources do when the page closes
+globalThis.addEventListener = (type, f) => { if (type === 'storage') listeners.add(f); if (type === 'pagehide') hidden.push(f) }
 globalThis.removeEventListener = (_t, f) => listeners.delete(f)
 globalThis.location = { search: '' }
 globalThis.setInterval = () => 0 // HttpSource's retry timer would keep the test running
@@ -24,7 +25,7 @@ const at = '2026-12-22T10:00:00Z'
 const todo = n => ({ mid: `m${n}`, at, type: 'todo.add', todo: { id: `t${n}`, text: `Task ${n}`, status: 'todo', completedAt: null, sortOrder: 0, createdAt: at, source: 'manual' } })
 const mids = s => s.pending().map(m => m.mid)
 const settle = () => new Promise(r => setTimeout(r, 10))
-beforeEach(() => { disk.clear(); listeners.clear(); full = false; room = Infinity })
+beforeEach(() => { disk.clear(); listeners.clear(); hidden.length = 0; full = false; room = Infinity })
 
 test('two tabs: neither loses the other’s changes, and each hears about them', async () => {
   const a = new MockSource(), b = new MockSource(), heard = []
@@ -308,4 +309,106 @@ test('refused changes in plain words', async () => {
   assert.equal(plainWhy(["0/event/startsAt: 'soon' is not a 'date-time'"]), 'A date or time in it isn’t valid.')
   assert.equal(plainWhy(["0/todo: 'createdAt' is a required property"]), 'A part of it is missing.')
   assert.equal(plainWhy([]), 'The server didn’t accept what’s in it.')
+})
+
+/** A fake /prefs that merges as the API does; `st.sent` is every PATCH. */
+const prefsApi = (prefs = {}, snapshot = null) => {
+  const st = { prefs, sent: [], asked: 0, down: false, status: 200, wait: 0 }
+  globalThis.fetch = async (url, o) => {
+    if (st.down) throw new Error('down')
+    if (url.endsWith('/snapshot')) return reply(200, structuredClone(snapshot))
+    if (url.endsWith('/profile')) return reply(200, { name: null, school: null, timeZone: null })
+    st.asked++
+    if (o?.method === 'PATCH') {
+      if (st.status !== 200) return reply(st.status, { detail: ['no'] })
+      const p = JSON.parse(o.body); st.sent.push(p); st.prefs = overlay(st.prefs, p)
+    }
+    const answer = structuredClone({ prefs: st.prefs })
+    await new Promise(r => setTimeout(r, st.wait))
+    return reply(200, answer)
+  }
+  return st
+}
+const { diff, overlay } = await import('../src/data/prefs.ts')
+const DEFAULT = { accent: 'steel', order: { exams: [], emails: [] }, hiddenCalendars: [], themes: { blueprint: { mode: 'dark', layout: null }, liquid: { glass: 50 } }, usageWarn: 60, usageCrit: 80 }
+/** As DataProvider reads a saved copy, in short. */
+const clean = v => overlay(DEFAULT, Object.fromEntries(Object.entries(v).filter(([k]) => k in DEFAULT)))
+const UI = 'sd.ui.v2'
+const saved = () => JSON.parse(disk.get(UI))
+/** The source with its page: writes the local copy as DataProvider does, `later` sends without waiting for the pause. */
+const page = () => {
+  const s = new HttpSource(), p = { s, told: 0 }
+  if (!disk.has(UI)) disk.set(UI, JSON.stringify({ name: 'Ada', ...DEFAULT }))
+  s.syncPrefs(clean, () => p.told++)
+  p.change = patch => { disk.set(UI, JSON.stringify(overlay(saved(), patch))); s.savePrefs() }
+  return p
+}
+const pause = () => new Promise(r => setTimeout(r, 850))
+
+test('prefs: what changed, pairs together, and laid over another copy', () => {
+  assert.equal(diff(DEFAULT, structuredClone(DEFAULT)), null)
+  const mine = overlay(DEFAULT, { usageWarn: 70, hiddenCalendars: ['a'], themes: { blueprint: { mode: 'light' } } })
+  assert.deepEqual(diff(DEFAULT, mine), { usageWarn: 70, usageCrit: 80, hiddenCalendars: ['a'], themes: { blueprint: { mode: 'light' } } })
+  assert.equal(overlay(mine, { themes: { liquid: { glass: 1 } } }).themes.blueprint.mode, 'light')
+})
+
+test('prefs, first visit: an empty server gets this browser’s, without the name; then nothing more to say', async () => {
+  disk.set(UI, JSON.stringify({ name: 'Ada', ...DEFAULT, accent: 'teal' }))
+  const server = prefsApi(); page(); await pause(); await settle()
+  assert.deepEqual(server.sent, [{ accent: 'teal' }])
+  const again = page(); await pause(); assert.equal(server.sent.length, 1); assert.equal(again.told, 0)
+})
+
+test('prefs, first visit: the server’s win, and other keys are the default', async () => {
+  disk.set(UI, JSON.stringify({ name: 'Ada', ...DEFAULT, accent: 'teal', usageWarn: 10 }))
+  const server = prefsApi({ accent: 'amber' }), p = page(); await settle()
+  assert.equal(p.told, 1); assert.deepEqual(saved(), { name: 'Ada', ...DEFAULT, accent: 'amber' }); assert.deepEqual(server.sent, [])
+})
+
+test('prefs: a change made while the answer was under way wins, the rest is taken', async () => {
+  const server = prefsApi({ accent: 'amber', usageWarn: 30 }); server.wait = 30
+  const p = page(); p.change({ accent: 'coral' }); await new Promise(r => setTimeout(r, 60))
+  assert.equal(saved().accent, 'coral'); assert.equal(saved().usageWarn, 30)
+  await pause(); assert.deepEqual(server.sent, [{ accent: 'coral' }])
+})
+
+test('prefs: changes wait for a pause and go as one', async () => {
+  const server = prefsApi({ accent: 'amber' }), p = page(); await settle()
+  for (let w = 61; w < 70; w++) p.change({ usageWarn: w })
+  assert.equal(server.sent.length, 0); await pause()
+  assert.deepEqual(server.sent, [{ usageWarn: 69, usageCrit: 80 }])
+})
+
+test('prefs: two browsers changing different things keep both', async () => {
+  const server = prefsApi({ accent: 'amber' }, await real()), a = page(); await settle()
+  server.prefs = overlay(server.prefs, { themes: { liquid: { glass: 5 } } }) // the other device
+  a.change({ themes: { blueprint: { mode: 'light' } } }); await pause()
+  assert.deepEqual(server.sent, [{ themes: { blueprint: { mode: 'light' } } }])
+  assert.deepEqual(saved().themes, { blueprint: { mode: 'light', layout: null }, liquid: { glass: 5 } })
+  server.prefs.accent = 'sage'; await a.s.load(); await settle()
+  assert.equal(saved().accent, 'sage'); assert.equal(server.sent.length, 1)
+})
+
+test('prefs: made offline, sent after a reload; closing the page sends at once', async () => {
+  const server = prefsApi({ accent: 'amber' }), a = page(); await settle()
+  server.down = true; a.change({ accent: 'coral' }); await pause()
+  server.down = false; page(); await settle()
+  assert.deepEqual(server.sent, [{ accent: 'coral' }])
+  const c = page(); await settle(); c.change({ usageWarn: 20 })
+  for (const f of hidden) f()
+  await settle(); assert.deepEqual(server.sent.at(-1), { usageWarn: 20, usageCrit: 80 })
+})
+
+test('prefs: offline from the very first start, then the server has some', async () => {
+  const server = prefsApi({ accent: 'amber', usageWarn: 30 }); server.down = true
+  const a = page(); a.change({ accent: 'coral' }); await pause()
+  server.down = false; page(); await settle(); await pause()
+  assert.deepEqual([saved().accent, saved().usageWarn, server.prefs.accent], ['coral', 30, 'coral'])
+})
+
+test('prefs: what the server refuses is not sent again and again', async () => {
+  const server = prefsApi({ accent: 'amber' }), a = page(); await settle()
+  server.status = 413; a.change({ accent: 'coral' }); await pause()
+  const n = server.asked; await pause(); assert.equal(server.asked, n)
+  server.status = 200; page(); await settle(); assert.equal(saved().accent, 'amber') // the server's, on the next visit
 })

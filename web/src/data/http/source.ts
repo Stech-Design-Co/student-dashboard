@@ -3,6 +3,7 @@ import type { Mutation, Snapshot } from '../types.ts'
 import { appendLog, readLog, watchLog } from '../log.ts'
 import { applyMutation } from '../reduce.ts'
 import { readJson, writeJson } from '../storage.ts'
+import { diff, isObject, overlay, same, UI_KEY, type Prefs } from '../prefs.ts'
 
 const OUTBOX_KEY = 'sd.outbox.v1'
 /** Changes the API answered 422 to, each with its reasons in `why`. Only sent again when asked. */
@@ -10,11 +11,17 @@ const REFUSED_KEY = 'sd.refused.v1'
 /** The last snapshot the API gave, plus every change it took since. Shown while it can't be reached. */
 const LAST_KEY = 'sd.last.v1'
 const PROFILE_KEY = 'sd.profile.v1'
+/** { base, synced }: the display settings the server is known to have. Where this browser's copy differs, that still has to be sent. */
+const PREFS_KEY = 'sd.prefs.v1'
+/** A dragged slider sends once it rests, not once per step. */
+const PAUSE_MS = 800
 const RETRY_MS = 30_000
 const TIMEOUT_MS = 8_000
 
 /** touched: when a change was last added to it, by any tab. */
 interface Last { at: string; snapshot: Snapshot; touched?: number }
+/** A saved copy of the display settings as the app reads it (DataProvider). */
+type Clean = (v: Prefs) => Prefs
 
 const isSnapshot = (v: unknown): v is Snapshot => {
   const s = v as Snapshot | null
@@ -53,9 +60,21 @@ export class HttpSource implements DataSource {
   /** Counts your saves, so a slower read can't put back what you just changed. */
   private saves = 0
 
+  /** Set while the app wants its display settings kept in step. */
+  private clean: Clean | null = null
+  private changed: () => void = () => {}
+  private syncing = false
+  private again = false
+  private pause: ReturnType<typeof setTimeout> | undefined
+  private held = false
+
   constructor() {
-    setInterval(() => { if (navigator.onLine) void this.flush() }, RETRY_MS)
-    addEventListener('online', () => void this.flush())
+    setInterval(() => { if (navigator.onLine) { void this.flush(); void this.sync() } }, RETRY_MS)
+    addEventListener('online', () => { void this.flush(); void this.sync() })
+    addEventListener('pointerdown', () => { this.held = true }, true)
+    for (const up of ['pointerup', 'pointercancel']) addEventListener(up, () => { this.held = false }, true)
+    addEventListener('pagehide', () => this.leave())
+    addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.leave() })
     addEventListener('storage', e => {
       if (e.key === REFUSED_KEY) this.tell()
       const p = e.key === PROFILE_KEY ? readJson<unknown>(PROFILE_KEY, null) : null // changed in another tab
@@ -78,6 +97,7 @@ export class HttpSource implements DataSource {
       this.setOffline(null)
       if (this.pending().length) void this.flush()
       void this.loadProfile()
+      void this.sync(true)
       return snapshot
     } catch (e) {
       const last = this.last()
@@ -104,7 +124,7 @@ export class HttpSource implements DataSource {
       let got = await this.askProfile()
       // First visit from this browser: give the server what it lacks and we have. Not later, or a cleared name would come back.
       if (!this.profile) {
-        const mine = readJson<{ name?: unknown } | null>('sd.ui.v2', null)?.name, name = typeof mine === 'string' ? mine.trim() : ''
+        const mine = readJson<{ name?: unknown } | null>(UI_KEY, null)?.name, name = typeof mine === 'string' ? mine.trim() : ''
         const patch: Partial<Profile> = { ...(got.name === null && name && { name }), ...(got.timeZone === null && { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) }
         if (Object.keys(patch).length) got = await this.askProfile(patch)
       }
@@ -116,6 +136,69 @@ export class HttpSource implements DataSource {
     try { this.keepProfile(await this.askProfile(patch)); return null } catch (e) {
       return String(e).includes('HTTP 422') ? 'Not saved: the server didn’t accept that.' : 'Not saved: the server can’t be reached. Try again later.'
     }
+  }
+
+  syncPrefs(clean: Clean, changed: () => void): () => void {
+    this.clean = clean
+    this.changed = changed
+    if (!this.kept(clean)) writeJson(PREFS_KEY, { base: this.mine(clean), synced: false }) // what's changed from here on wins over the server's first answer
+    void this.sync(true)
+    return () => { this.clean = null }
+  }
+  savePrefs(): void {
+    clearTimeout(this.pause)
+    this.pause = setTimeout(() => void this.sync(), PAUSE_MS)
+  }
+  private mine(clean: Clean): Prefs { return clean(readJson<Prefs>(UI_KEY, {})) }
+  private kept(clean: Clean): { base: Prefs; synced: boolean } | null {
+    const v = readJson<{ base?: unknown; synced?: unknown } | null>(PREFS_KEY, null)
+    return v && isObject(v.base) ? { base: clean(v.base), synced: v.synced === true } : null
+  }
+  private async askPrefs(patch: Prefs | null, leaving: boolean): Promise<Prefs> {
+    const res = await fetch(`${this.base}/prefs`, {
+      ...(patch && { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }),
+      keepalive: leaving, signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const got = ((await res.json()) as { prefs?: unknown } | null)?.prefs
+    if (!isObject(got)) throw new Error('not preferences')
+    return got
+  }
+
+  /** Sends what has changed here; pull: also asks when nothing has. Either answer holds everything the server has. */
+  private async sync(pull = false, leaving = false): Promise<void> {
+    const clean = this.clean
+    if (!clean) return
+    if (this.syncing) { this.again = true; return }
+    const sent = this.mine(clean), kept = this.kept(clean) ?? { base: sent, synced: false }
+    const patch = kept.synced ? diff(kept.base, sent) : null // the first time, ask before sending anything
+    if (kept.synced && !patch && !pull) return
+    this.syncing = true
+    try {
+      const got = await this.askPrefs(patch, leaving)
+      // Not in the middle of a click or a drag: the screen would move under the pointer.
+      while (this.held) await new Promise<void>(done => addEventListener('pointerup', () => setTimeout(done), { once: true, capture: true }))
+      // The server's, plus what was changed here while it answered. A server with none gets all of this browser's.
+      const theirs = clean(got), since = !Object.keys(got).length ? clean({}) : patch ? sent : kept.base
+      const now = this.mine(clean), mine = clean(overlay(theirs, diff(since, now) ?? {}))
+      writeJson(PREFS_KEY, { base: theirs, synced: true })
+      if (!same(mine, now)) { writeJson(UI_KEY, { ...readJson<Prefs>(UI_KEY, {}), ...mine }); this.changed() }
+      if (diff(theirs, mine)) this.savePrefs()
+    } catch (e) {
+      console.warn(`[http source] ${this.base}/prefs failed (${String(e)})`)
+      // Refused for what's in it: sending it again can't help, so it stays in this browser.
+      if (/HTTP (413|422)/.test(String(e))) writeJson(PREFS_KEY, { base: sent, synced: true })
+      this.again = false
+    } finally { this.syncing = false }
+    if (this.again) { this.again = false; void this.sync() }
+  }
+  /** The page is being hidden or closed: what's left goes now, in a request that outlives it. */
+  private leave(): void {
+    const clean = this.clean, kept = clean && this.kept(clean), patch = clean && kept?.synced && diff(kept.base, this.mine(clean))
+    if (!patch) return
+    clearTimeout(this.pause)
+    if (!this.syncing) void this.sync(false, true)
+    else this.askPrefs(patch, true).catch(() => {}) // still marked as unsent: the next visit sees to it
   }
 
   async commit(m: Mutation): Promise<void> {

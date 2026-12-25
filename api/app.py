@@ -40,6 +40,7 @@ def ref(name: str) -> dict:
 MUTATIONS_V = validator({"type": "array", "items": ref("mutation")})
 # A change to the profile: any of its fields, null to clear one.
 PROFILE_V = validator({**json.loads((CONTRACTS / "profile.schema.json").read_text("utf-8")), "$id": f"{BASE}profile-patch", "required": []})
+ANY_V = validator({})
 INGEST = {  # kind -> (validator, snapshot key)
     "assignments": (validator({"type": "array", "items": ref("assignment")}), "assignments"),
     "exams": (validator({"type": "array", "items": ref("exam")}), "exams"),
@@ -50,6 +51,9 @@ INGEST = {  # kind -> (validator, snapshot key)
 
 SOURCE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")  # a source's name; its ids become "<name>:<id>"
 DEFAULT_SOURCE = "import"  # its ids stay as they are
+MAX_PREFS = 200_000  # bytes; far above what the app's settings come to
+# Display settings merged key by key this many levels down (web/src/data/prefs.ts does the same). Everything else is replaced whole.
+DEEPER = {"themes": 2, "order": 1}
 OWN_CALENDAR = "cal-personal"  # yours: no source can take it, and any source's event may name it
 # Fields that only make sense together: change one and the group is yours.
 GROUPS = (("startsAt", "endsAt", "allDay"), ("status", "completedAt"))
@@ -355,6 +359,42 @@ async def patch_profile(request: Request, user: int = Depends(current_user)):
         if body:
             store.set_profile(user, p)
     return p
+
+
+def merged(old, new, depth: int):
+    if depth and isinstance(old, dict) and isinstance(new, dict):
+        return {**old, **{k: merged(old.get(k), v, depth - 1) for k, v in new.items()}}
+    return new
+
+
+def too_large():
+    return JSONResponse({"detail": ["preferences: too large to save"]}, status_code=413)
+
+
+# The display settings. What they mean is the web app's business: it checks them as it reads them.
+@app.get("/api/prefs")
+def get_prefs(user: int = Depends(current_user)):
+    with lock:
+        return JSONResponse({"prefs": store.prefs(user)})
+
+
+@app.patch("/api/prefs")
+async def patch_prefs(request: Request, user: int = Depends(current_user)):
+    if len(await request.body()) > MAX_PREFS:
+        return too_large()
+    body, err = await body_of(request, ANY_V)
+    if err:
+        return err
+    if not isinstance(body, dict):
+        return JSONResponse({"detail": ["preferences: send a JSON object"]}, status_code=422)
+    with lock:
+        old = store.prefs(user)
+        new = {**old, **{k: merged(old.get(k), v, DEEPER.get(k, 0)) for k, v in body.items()}}
+        if len(json.dumps(new, ensure_ascii=False).encode()) > MAX_PREFS:
+            return too_large()
+        if body:
+            store.set_prefs(user, new)
+    return JSONResponse({"prefs": new})  # as it is: FastAPI's own encoder gives up on deep nesting
 
 
 @app.post("/api/mutations")

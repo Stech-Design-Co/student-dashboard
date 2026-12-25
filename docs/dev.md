@@ -45,7 +45,7 @@ Then refresh the browser. Run `npm install` again only if `package.json` changed
 |---|---|
 | Test the usage color thresholds | add `?session=95&weekly=80` to the URL |
 | See an empty, crowded, loading or failed dashboard | add `?state=empty`, `busy`, `heavy` (a full semester), `loading` or `error` to the URL |
-| Reset saved checks, order, tasks and settings | browser dev tools → Application → Local Storage → delete the `sd.*` keys |
+| Reset saved checks, order, tasks and settings | browser dev tools → Application → Local Storage → delete the `sd.*` keys. With the API, what it keeps (settings too) comes back |
 | Open it on your phone | `npm run dev -- --host`, then open the `Network:` address it prints. Everyone on that network can reach it, so only at home, and stop it after. With the local API, start that with `ALLOWED_HOSTS` set to `localhost,127.0.0.1,<that address without the port>` (PowerShell: `$env:ALLOWED_HOSTS = "..."`) |
 | Production build in a folder | `npm run build` → `web/dist/` |
 | The screenshot and layout checks | `npm run screenshots`; for Blueprint `npm run blueprint:check`; for its agenda, renaming, menus and hover `npm run agenda:check`; for the three pages `npm run pages:check`; for speed `npm run speed:check`; for Atrium's and Liquid's Home `npm run home:check`; for the movable panes in all three `npm run panes:check`; for Liquid's glass `npm run glass:check`; frame times while dragging, on the real graphics card, `node scripts/smooth-check.mjs` (needs a preview running; default address port 5181) |
@@ -86,3 +86,4 @@ npm run dev
 | Reset API data | stop the API, empty the folder `api\data` except `.gitignore` (or the one in `DATA_DIR`). With only `dashboard.db` gone and copies still in `backups`, the API refuses to start over |
 | Reset queued changes | delete the `sd.outbox.v1` key in Local Storage |
 | Reset the saved copy, or the refused changes | delete `sd.last.v1`, or `sd.refused.v1` |
+| Display settings (layout, colours, list order, hidden calendars and so on) | kept per person by the API, so every browser shows the same. `sd.ui.v2` is this browser's copy, used for the first paint and while offline; `sd.prefs.v1` is what the API is known to have, and where the two differ is still to be sent |

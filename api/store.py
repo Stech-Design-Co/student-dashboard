@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parent / "data")
-VERSION = 2  # of the layout below (PRAGMA user_version); db() upgrades an older one
+VERSION = 3  # of the layout below (PRAGMA user_version); db() upgrades an older one
 KEEP = 14  # daily copies
 SAMPLE = ".sample"  # the source of made-up data; no real source can have this name
 FED = ("assignments", "exams", "events", "calendars")
@@ -23,7 +23,7 @@ LISTS = (*FED, "todos", "emails")
 # email and password_hash stay empty until there is a login. touched: holds more than sample data.
 SCHEMA = """
 CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, time_zone TEXT, school TEXT, ordered INTEGER NOT NULL DEFAULT 0,
-  touched INTEGER NOT NULL DEFAULT 0, generated_at TEXT NOT NULL, email TEXT, password_hash TEXT, classes TEXT NOT NULL DEFAULT '[]');
+  touched INTEGER NOT NULL DEFAULT 0, generated_at TEXT NOT NULL, email TEXT, password_hash TEXT, classes TEXT NOT NULL DEFAULT '[]', prefs TEXT);
 CREATE TABLE items (user_id INTEGER NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, place INTEGER, source TEXT, shown TEXT, sent TEXT, memo TEXT,
   PRIMARY KEY (user_id, kind, id));
 CREATE TABLE plan (user_id INTEGER NOT NULL, place INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY (user_id, place));
@@ -69,9 +69,10 @@ def db():
                 if con.execute("SELECT 1 FROM sqlite_master").fetchone():
                     raise _damaged("is not a dashboard database")
                 con.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {VERSION}; COMMIT;")
-            elif version == 1:  # from before the class list
+            elif version < VERSION:  # 1: before the class list; 2: before the display settings
                 _copy()  # as it was, for the older app, which won't open the new layout
-                con.executescript(f"BEGIN; ALTER TABLE users ADD COLUMN classes TEXT NOT NULL DEFAULT '[]'; PRAGMA user_version = {VERSION}; COMMIT;")
+                classes = "ALTER TABLE users ADD COLUMN classes TEXT NOT NULL DEFAULT '[]';" if version == 1 else ""
+                con.executescript(f"BEGIN; {classes} ALTER TABLE users ADD COLUMN prefs TEXT; PRAGMA user_version = {VERSION}; COMMIT;")
             with con:
                 yield con
     except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.ProgrammingError):
@@ -139,6 +140,22 @@ def set_profile(user: int, p: dict) -> None:
     _copy()
     with db() as con:
         con.execute("UPDATE users SET name = ?, school = ?, time_zone = ?, touched = 1 WHERE id = ?", (p["name"], p["school"], p["timeZone"], user))
+
+
+def prefs(user: int) -> dict:
+    """The person's display settings; empty when none were ever sent."""
+    with db() as con:
+        (text,) = con.execute("SELECT prefs FROM users WHERE id = ?", (user,)).fetchone()
+    try:
+        return json.loads(text) if text else {}
+    except ValueError as e:
+        raise _damaged("is damaged") from e
+
+
+def set_prefs(user: int, p: dict) -> None:
+    _copy()  # not "touched": settings don't make sample data yours
+    with db() as con:
+        con.execute("UPDATE users SET prefs = ? WHERE id = ?", (json.dumps(p), user))
 
 
 def save(user: int, st: dict, touched: bool = True) -> None:

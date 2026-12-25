@@ -30,6 +30,12 @@ export function Panes({ layout, sizes, className = '', cell, onLayout }: { layou
     if (then) after.current.push(then)
     onLayout!(next)
   }
+  /** Moving a box takes the cursor out of it; a layout can arrive from another device while you type. */
+  const put = (el: HTMLElement, pane: HTMLElement) => {
+    const typing = document.activeElement as HTMLElement | null
+    el.append(pane)
+    if (typing && pane.contains(typing)) typing.focus({ preventScroll: true })
+  }
   const where = places(layout)
   useLayoutEffect(() => {
     for (const f of after.current.splice(0)) f()
@@ -69,7 +75,7 @@ export function Panes({ layout, sizes, className = '', cell, onLayout }: { layou
   const cells = ({ cells: list }: Column, c: number) => list.map(({ id, h }, r) => (
     <Fragment key={id}>
       {r > 0 && handle(r - 1, list.map(x => x.h), (l, s) => l.map((x, n) => (n === c ? { ...x, cells: x.cells.map((y, m) => ({ ...y, h: s[m] })) } : x)), l => l[c].cells.map(x => x.h), `Resize ${NAME[list[r - 1].id]} and ${NAME[id]}`, false)}
-      <div className={`pn-c ${id}`} style={{ flexGrow: h }} ref={el => { if (el && box(id).parentElement !== el) el.append(box(id)) }} />
+      <div className={`pn-c ${id}`} style={{ flexGrow: h }} ref={el => { if (el && box(id).parentElement !== el) put(el, box(id)) }} />
     </Fragment>
   ))
   return (

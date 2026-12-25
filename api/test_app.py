@@ -3,6 +3,7 @@ import json
 import sqlite3
 import subprocess
 import tempfile
+import types
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -143,19 +144,84 @@ class ApiTest(unittest.TestCase):
         self.assertNotIn("Theirs", self.texts())
         self.assertNotIn("a1", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
 
-    def test_a_database_from_before_the_class_list_opens_and_keeps_everything(self):
-        self.http.post("/api/mutations", json=[todo(1)])
-        self.http.post("/api/ingest/assignments", json=[hw(1)])
-        before = self.http.get("/api/snapshot").json()
-        with closing(sqlite3.connect(store.path())) as con:  # the layout as version 1 made it
-            con.executescript("ALTER TABLE users DROP COLUMN classes; PRAGMA user_version = 1;")
-        for f in store.backups():
-            f.unlink()
-        self.assertEqual(self.http.get("/api/snapshot").json(), before)
-        with closing(sqlite3.connect(store.backups()[0])) as con:  # kept as it was, for the older app
-            self.assertEqual(con.execute("PRAGMA user_version").fetchone(), (1,))
-        self.assertEqual(self.http.post("/api/mutations", json=[{"mid": "c", "at": AT, "type": "class.add", "name": "Art"}]).status_code, 200)
-        self.assertEqual(self.http.get("/api/snapshot").json()["classes"], ["Art"])
+    def test_older_databases_upgrade_and_keep_everything(self):
+        for commit, version in (("72ddf01", 1), ("a5e8e82", 2)):  # the last of version 1, and version 2
+            with self.subTest(version=version):
+                code = subprocess.run(["git", "show", f"{commit}:api/store.py"], cwd=api.HERE, capture_output=True, encoding="utf-8")
+                if code.returncode:
+                    self.skipTest("needs the repository's history")
+                older = types.ModuleType("older_store")
+                older.__file__ = store.__file__
+                exec(code.stdout, older.__dict__)
+                older.DATA_DIR = store.DATA_DIR = Path(self.dir.name) / f"v{version}"
+                st = older.empty()
+                st["snapshot"]["todos"] = [todo(1)["todo"]]
+                st["snapshot"]["plan"] = [{"ref": "todo:t1", "day": "2026-12-22", "minutes": 30, "doneAt": None}]
+                st["snapshot"]["classes"] = ["Art"]
+                st["feed"] = {"canvas": {**{k: {} for k in older.FED}, "assignments": {"canvas:a9": {"item": hw(9), "gone": True}}}}
+                st["applied"], st["ordered"] = ["m1"], True
+                me = {"name": "Alex", "school": "Example University", "timeZone": "UTC"}
+                older.set_profile(older.add_user(st), me)
+                older.add_user()
+                for f in older.backups():
+                    f.unlink()
+                if version == 1:
+                    del st["snapshot"]["classes"]  # it had no such list
+                with closing(sqlite3.connect(store.path())) as con:
+                    self.assertEqual(con.execute("PRAGMA user_version").fetchone(), (version,))
+
+                first = store.first_user()
+                got = store.load(first)
+                self.assertEqual(got, {**st, "snapshot": {"classes": [], **st["snapshot"]}})
+                self.assertEqual((store.profile(first), store.prefs(first)), (me, {}))
+                self.assertEqual(len(store.load(first + 1)["snapshot"]["calendars"]), 1)
+                with closing(sqlite3.connect(store.backups()[0])) as con:  # kept as it was, for the older app
+                    self.assertEqual(con.execute("PRAGMA user_version").fetchone(), (version,))
+                with closing(sqlite3.connect(store.path())) as con:
+                    self.assertEqual(con.execute("PRAGMA user_version").fetchone(), (store.VERSION,))
+                self.assertEqual(self.http.patch("/api/prefs", json={"accent": "teal"}).json(), {"prefs": {"accent": "teal"}})
+
+    def test_prefs_merge_and_replace(self):
+        def patch(body):
+            r = self.http.patch("/api/prefs", json=body)
+            self.assertEqual(r.status_code, 200, r.text)
+            return r.json()["prefs"]
+
+        self.assertEqual(self.http.get("/api/prefs").json(), {"prefs": {}})
+        layout = [{"w": 100, "cells": [{"id": "todo", "h": 100}]}]
+        patch({"accent": "teal", "hiddenCalendars": ["a", "b"], "calendarLooks": {"a": {"name": "A"}}, "order": {"exams": ["1", "2"]},
+               "themes": {"blueprint": {"mode": "light", "layout": layout, "recentAccents": ["#111111"]}}})
+        patch({"order": {"emails": ["9"]}, "themes": {"blueprint": {"navWidth": 15}, "liquid": {"glass": 10}}})
+        got = patch({"hiddenCalendars": ["b"], "calendarLooks": {"b": {"color": "#222222"}}, "themes": {"blueprint": {"layout": None, "recentAccents": []}}})
+        self.assertEqual(got, {"accent": "teal", "hiddenCalendars": ["b"], "calendarLooks": {"b": {"color": "#222222"}}, "order": {"exams": ["1", "2"], "emails": ["9"]},
+                               "themes": {"blueprint": {"mode": "light", "layout": None, "recentAccents": [], "navWidth": 15}, "liquid": {"glass": 10}}})
+        self.assertEqual(self.http.get("/api/prefs").json(), {"prefs": got})
+        self.assertEqual(patch({}), got)
+        self.assertEqual(patch({"themes": None})["themes"], None)  # not judged: the web app reads it as the default
+
+    def test_prefs_are_refused_whole(self):
+        self.http.patch("/api/prefs", json={"accent": "teal"})
+        for bad, status in (("[]", 422), ("null", 422), ('"x"', 422), ("{oops", 422), ('{"a": NaN}', 422), ('{"a": 1e999}', 422), ('{"a": "\\ud800"}', 422),
+                            ('{"a": "' + "x" * api.MAX_PREFS + '"}', 413), ("[" * 100_000, 422)):
+            r = self.http.patch("/api/prefs", content=bad)
+            self.assertEqual(r.status_code, status, bad[:40])
+            self.assertIsInstance(r.json()["detail"][0], str)
+        half = "x" * (api.MAX_PREFS // 2)
+        self.assertEqual(self.http.patch("/api/prefs", json={"b": half}).status_code, 200)
+        self.assertEqual(self.http.patch("/api/prefs", json={"c": half}).status_code, 413)  # too large together
+        self.assertEqual(sorted(self.http.get("/api/prefs").json()["prefs"]), ["accent", "b"])
+        self.assertEqual(self.http.patch("/api/prefs", json={}, headers={"origin": "https://example.com"}).status_code, 403)
+
+    def test_prefs_are_each_persons_own(self):
+        self.http.patch("/api/prefs", json={"accent": "teal"})
+        first, second = store.first_user(), store.add_user()
+        self.act_as(second)
+        self.assertEqual(self.http.get("/api/prefs").json(), {"prefs": {}})
+        self.http.patch("/api/prefs", json={"accent": "amber", "theme": "blueprint"})
+        self.act_as(first)
+        self.assertEqual(self.http.get("/api/prefs").json(), {"prefs": {"accent": "teal"}})
+        self.http.post("/api/mutations", json=[todo(1)])  # saving data leaves the settings
+        self.assertEqual(store.prefs(first), {"accent": "teal"})
 
     def test_sample_data_leaves_with_the_first_import(self):
         store.seed(json.loads((api.CONTRACTS / "examples" / "snapshot.json").read_text("utf-8")))

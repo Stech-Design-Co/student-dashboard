@@ -5,6 +5,7 @@ import type { Calendar, Mutation, MutationInput, Snapshot } from './types.ts'
 import { applyMutation } from './reduce.ts'
 import { calendarItems, type CalendarItem } from './derive.ts'
 import { readJson, uid, writeJson } from './storage.ts'
+import { same, UI_KEY, type Prefs } from './prefs.ts'
 import { isHex, validRecent, type Hex } from '../components/Blueprint/accent.ts'
 import { NAV_DEFAULT, validNavWidth } from '../components/Blueprint/nav.ts'
 import { ATRIUM_LAYOUT, LIQUID_LAYOUT, validLayout, withSplits, type Layout } from '../components/Panes/layout.ts'
@@ -53,7 +54,6 @@ export interface UiPrefs { /** Yours, at the foot of Blueprint's sidebar. */ nam
 const BACK_MS = 15_000
 /** How old the data may get while the tab is on screen. */
 const FRESH_MS = 5 * 60_000
-const UI_KEY = 'sd.ui.v2'
 const UI_KEY_V1 = 'sd.ui.v1'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {}, layout: null }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', layout: null }
@@ -104,15 +104,21 @@ function liquidSplits({ centerSplit, rightSplit, trayTopSplit: t }: Pick<UiPrefs
   return withSplits(l, [['calendar', 'emails', centerSplit], ['agenda', 'todo', rightSplit]]) ?? (t === null ? null : l)
 }
 
+/** A saved copy with anything missing or unreadable at its default. */
+function readUi(v2: Partial<UiPrefs>): UiPrefs {
+  const extras = validExtras(v2)
+  return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), name: validName(v2.name), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium, paneLevel: v2.themes?.atrium?.paneLevel ?? {}, layout: validLayout(v2.themes?.atrium?.layout) ?? withSplits(ATRIUM_LAYOUT, [['assignments', 'exams', extras.leftSplit], ['calendar', 'emails', extras.centerSplit], ['agenda', 'todo', extras.rightSplit]]) }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid, layout: validLayout(v2.themes?.liquid?.layout, LIQUID_LAYOUT) ?? liquidSplits(extras) }, blueprint: validBlueprint(v2.themes?.blueprint) },
+    hiddenCalendars: strings(v2.hiddenCalendars), calendarLooks: validLooks(v2.calendarLooks), order: { exams: strings(v2.order?.exams), emails: strings(v2.order?.emails) },
+    hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, assignmentsBy: v2.assignmentsBy === 'class' ? 'class' : 'week', ...extras, doneOpen: { ...UI_DEFAULT.doneOpen } }
+}
+
+/** What follows you to other browsers: all but the name (it is in the profile) and which Done sections are open. */
+const shared = (v: Prefs): Prefs => { const { name: _n, doneOpen: _d, ...rest } = readUi(v); void _n; void _d; return rest }
+
 /** v2 wins if present; otherwise migrate v1 (left untouched); otherwise defaults. doneOpen is never restored. */
 function loadUi(): UiPrefs {
   const v2 = readJson<Partial<UiPrefs> | null>(UI_KEY, null)
-  if (v2) {
-    const extras = validExtras(v2)
-    return { ...UI_DEFAULT, ...v2, calendarView: (['day', '5day', 'week', 'month'] as unknown[]).includes(v2.calendarView) ? v2.calendarView! : 'week', theme: validTheme(v2.theme), name: validName(v2.name), themes: { atrium: { ...ATRIUM_DEFAULT, ...v2.themes?.atrium, paneLevel: v2.themes?.atrium?.paneLevel ?? {}, layout: validLayout(v2.themes?.atrium?.layout) ?? withSplits(ATRIUM_LAYOUT, [['assignments', 'exams', extras.leftSplit], ['calendar', 'emails', extras.centerSplit], ['agenda', 'todo', extras.rightSplit]]) }, liquid: { ...LIQUID_DEFAULT, ...v2.themes?.liquid, layout: validLayout(v2.themes?.liquid?.layout, LIQUID_LAYOUT) ?? liquidSplits(extras) }, blueprint: validBlueprint(v2.themes?.blueprint) },
-      hiddenCalendars: strings(v2.hiddenCalendars), calendarLooks: validLooks(v2.calendarLooks), order: { exams: strings(v2.order?.exams), emails: strings(v2.order?.emails) },
-      hideAssignments: v2.hideAssignments === true, hideExams: v2.hideExams === true, assignmentsBy: v2.assignmentsBy === 'class' ? 'class' : 'week', ...extras, doneOpen: { ...UI_DEFAULT.doneOpen } }
-  }
+  if (v2) return readUi(v2)
   const v1 = readJson<UiV1 | null>(UI_KEY_V1, null)
   if (v1) {
     const { usageStyle, calendarView, accent, usageMode } = v1
@@ -222,7 +228,15 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     return fresh.length ? [...l, ...fresh] : l
   })), [source])
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t) }, [])
-  useEffect(() => { const { doneOpen: _d, ...persisted } = ui; void _d; writeJson(UI_KEY, persisted) }, [ui])
+  useEffect(() => { const { doneOpen: _d, ...persisted } = ui; void _d; writeJson(UI_KEY, persisted); source.savePrefs?.() }, [ui, source])
+  // The saved copy was changed, by another tab or by the server's answer: take it, or the next change here would undo it.
+  useEffect(() => {
+    const adopt = () => setUi(u => { const next = { ...loadUi(), doneOpen: u.doneOpen }; return same(next, u) ? u : next })
+    const other = (e: StorageEvent) => { if (e.key === UI_KEY) adopt() }
+    addEventListener('storage', other)
+    const stop = source.syncPrefs?.(shared, adopt)
+    return () => { removeEventListener('storage', other); stop?.() }
+  }, [source])
 
   const real = useMemo(() => (base ? log.reduce(applyMutation, base) : null), [base, log]), looks = ui.calendarLooks
   const snapshot = useMemo(() => real && { ...real, calendars: real.calendars.map(c => ({ ...c, name: looks[c.id]?.name || c.name, color: looks[c.id]?.color ?? c.color })) }, [real, looks])

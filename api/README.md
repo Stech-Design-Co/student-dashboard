@@ -51,6 +51,8 @@ If `web/dist` exists, the API serves it too, so the app and the API share one ad
 | `GET /api/snapshot` | none | current `Snapshot` |
 | `GET /api/profile` | none | `{"name", "school", "timeZone"}`, null when never set |
 | `PATCH /api/profile` | any of those keys (null clears) | the full profile; 422 `{"detail": [...]}` if too long, unknown, or not a time zone (on Windows, which has no time zone data, only its shape is checked) |
+| `GET /api/prefs` | none | `{"prefs": {...}}`, the person's display settings; `{}` when none were sent yet |
+| `PATCH /api/prefs` | a JSON object of what changed | `{"prefs": {...}}` in full. `themes.<id>.<setting>` and `order.<list>` are merged; every other key is replaced whole, arrays, layouts, `calendarLooks` and null included, so the last change wins. 422 if not an object or not valid JSON, 413 over 200,000 bytes. The meaning is not checked: the web app does that as it reads |
 | `POST /api/mutations` | JSON array of `Mutation` | applies each (port of `web/src/data/reduce.ts`); returns `{"acknowledged": [mid, ...]}` |
 | `POST /api/ingest/{kind}` | see below | merges a feed's newest list, keeping your own changes; returns `{"imported": kind, "count": n, "added": n, "removed": n}`. `?source=name` says which source sends (`docs/imports.md`) |
 
@@ -66,7 +68,7 @@ One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git
 
 | Table | Holds |
 |---|---|
-| `users` | each person: name, school, time zone, and empty fields for a later login |
+| `users` | each person: name, school, time zone, display settings, and empty fields for a later login |
 | `items` | per person: every record as you see it and as its source last sent it |
 | `plan` | per person: the planned items, in order |
 | `changes` | per person: the `mid`s already applied |
