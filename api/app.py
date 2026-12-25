@@ -19,6 +19,7 @@ from store import FED, now
 
 HERE = Path(__file__).resolve().parent
 CONTRACTS = HERE.parent / "contracts"
+DIST = HERE.parent / "web" / "dist"  # the built app; without it this is only the API
 BASE = "https://sid.local/dashboard/"
 
 registry = Registry().with_resources(
@@ -231,7 +232,11 @@ async def own_page_only(request: Request, call_next):
         site, origin = request.headers.get("sec-fetch-site"), request.headers.get("origin")
         if site != "same-origin" if site else origin is not None and urlsplit(origin).netloc != request.headers.get("host"):
             return JSONResponse({"detail": ["changes are only taken from the dashboard's own page"]}, status_code=403)
-    return await call_next(request)
+    answer = await call_next(request)
+    if not request.url.path.startswith("/api/"):  # a built file's name changes with its content, so it can be kept; the page itself can't
+        kept = request.url.path.startswith("/assets/") and answer.status_code == 200
+        answer.headers["Cache-Control"] = "public, max-age=31536000, immutable" if kept else "no-cache"
+    return answer
 
 
 # The names it answers to, without ports: a website can't point a name of its own at this machine and be let in.
@@ -362,3 +367,7 @@ async def ingest(kind: str, request: Request, force: bool = False, source: str =
         snap["generatedAt"] = now()
         store.save(user, st)
     return {"imported": kind, "count": len(body) if isinstance(body, list) else 1, "added": added, "removed": removed}
+
+
+if DIST.is_dir():
+    app.frontend("/", directory=DIST, fallback=None)

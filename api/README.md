@@ -42,6 +42,8 @@ A fresh start is empty: one calendar, `cal-personal`, and no usage. For sample d
 
 This is not a login: anyone who can reach the address can use it.
 
+If `web/dist` exists, the API serves it too, so the app and the API share one address. Build it with `VITE_DATA_SOURCE=http`, or the page shows sample data. To host it, see `docs/self-hosting.md`.
+
 ## Endpoints
 
 | Endpoint | Body | Effect |

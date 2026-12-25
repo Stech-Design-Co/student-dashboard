@@ -477,5 +477,20 @@ class ImportTest(unittest.TestCase):
         self.do("plan.put", ref="assignment:a5", day="2026-11-03", before=None)  # planned offline, before the feed dropped it
         self.assertIn("a5", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
 
+
+@unittest.skipUnless(api.DIST.is_dir(), "the app isn't built")
+class PageTest(unittest.TestCase):
+    def test_the_app_and_the_api_share_one_address(self):
+        http = TestClient(api.app, base_url="http://localhost")
+        page = http.get("/")
+        self.assertIn('<div id="root">', page.text)
+        self.assertEqual(page.headers["cache-control"], "no-cache")
+        script = page.text.split('src="/assets/')[1].split('"')[0]
+        self.assertIn("immutable", http.get(f"/assets/{script}").headers["cache-control"])
+        for missing in ("/assets/gone.js", "/api/nope", "/../api/app.py", "/%2e%2e/%2e%2e/api/app.py"):
+            r = http.get(missing, headers={"accept": "text/html"})
+            self.assertEqual((r.status_code, "immutable" in r.headers.get("cache-control", "")), (404, False), missing)
+
+
 if __name__ == "__main__":
     unittest.main()
