@@ -8,7 +8,7 @@ const FADE_MS = 160 // .bp-dialog's fade in blueprint.css: the contents stay unt
 /** Settings as a frosted native dialog: the browser traps focus, returns it, and blocks the page behind. */
 export function BlueprintSettings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [section, setSection] = useState<SectionId>('appearance')
+  const [section, setSection] = useState<SectionId>('profile')
   const [shown, setShown] = useState(open)
   const pill = usePillMotion('expand', 'y')
   if (open && !shown) setShown(true)
@@ -26,7 +26,7 @@ export function BlueprintSettings({ open, onClose }: { open: boolean; onClose: (
       onMouseDown={e => { if (e.target === e.currentTarget && !e.currentTarget.querySelector(':popover-open')) onClose() /* that click only closes the colour picker */ }}>
       {shown && (
         <div className="bp-dialog-in">
-          <div className="bp-dialog-head"><h2 className="h">Settings</h2><button type="button" className="gb bp-close" aria-label="Close" title="Close" onClick={onClose}><Close size={15} /></button></div>
+          <div className="bp-dialog-head"><h2 className="h">Settings</h2><button type="button" className="gb bp-close" aria-label="Close" onClick={onClose}><Close /></button></div>
           <SettingsPages section={section} setSection={setSection} pill={pill} />
         </div>
       )}

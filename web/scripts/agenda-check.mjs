@@ -64,7 +64,7 @@ const CHECKS = {
     await p.keyboard.press('Escape'); await p.locator('#bp-calendars').waitFor({ state: 'hidden', timeout: 2000 }).catch(() => ok(false, 'Esc closes it'))
     await p.click('.bp-me'); await p.waitForTimeout(400); await p.fill('.bp-profile .gi', 'Alex'); await p.keyboard.press('Enter'); ok((await p.locator('.bp-me').textContent()).includes('Alex'), 'name changed')
     ok(await p.locator('.bp-side >> text=Settings').count() === 1 && await p.locator('.bp-profile .dotbtn').count() === 0, 'one way into Settings, no colours here'); await p.click('.bp-profile >> text=Light'); ok(await p.evaluate(() => document.documentElement.dataset.mode === 'light'), 'light')
-    await p.click('.bp-profile >> text=All settings'); await p.waitForTimeout(400); ok(await p.locator('.bp-dialog').isVisible() && !await p.locator('.bp-profile').isVisible(), 'opens settings, closes itself')
+    await p.click('.bp-profile >> text=All settings'); await p.locator('.bp-profile').waitFor({ state: 'hidden', timeout: 2000 }).catch(() => {}); ok(await p.locator('.bp-dialog').isVisible() && !await p.locator('.bp-profile').isVisible(), 'opens settings, closes itself')
     await p.click('.pop-nav >> text=Profile'); await p.waitForTimeout(400); await p.locator('.bp-dialog').getByLabel('Name').fill('Sam'); await p.keyboard.press('Enter'); ok((await p.locator('.bp-me').textContent()).includes('Sam'), 'name changed in Settings'); await p.locator('.bp-dialog').getByLabel('Name').fill('Alex'); await p.keyboard.press('Enter')
     await p.click('.pop-nav >> text=Connected services'); await p.locator('.pop-body >> text=Pending changes').waitFor(); ok((await p.locator('.pop-body').innerText()).match(/Sample data/g)?.length === 4, `services: ${await p.locator('.pop-body').innerText()}`)
     ok(await p.locator('.bp-dialog .theme-chip').count() === 0, 'no themes to choose')
@@ -176,7 +176,7 @@ const CHECKS = {
     const r = await p.locator('.todo .tr').first().boundingBox(), h = await p.locator('.bp-hl.in').boundingBox(); ok(Math.abs(h.y - r.y) < 2, `after a tick: ${JSON.stringify([r, h])}`)
   },
 }
-const settings = async p => { await p.click('.bp-me'); await p.waitForTimeout(250) /* it moves while it fades in */; await p.click('.bp-profile >> text=All settings') }
+const settings = async p => { await p.click('.bp-me'); await p.waitForTimeout(250) /* it moves while it fades in */; await p.click('.bp-profile >> text=All settings'); await p.click('.pop-nav >> text=Appearance'); await p.locator('.pop-body >> text=Pane places').waitFor(); await p.waitForTimeout(250) }
 const names = p => p.locator('.ag .tx').allTextContents()
 let failed = 0
 await Promise.all(Object.entries(CHECKS).filter(([name]) => !only || name === only).map(async ([name, run]) => {

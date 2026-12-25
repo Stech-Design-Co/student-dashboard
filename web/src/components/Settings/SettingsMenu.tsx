@@ -16,11 +16,11 @@ import './settings.css'
 
 export type SectionId = 'appearance' | 'profile' | 'calendar' | 'usage' | 'data' | 'about'
 const SECTIONS: { id: SectionId; name: string }[] = [
-  { id: 'appearance', name: 'Appearance' },
   { id: 'profile', name: 'Profile' },
   { id: 'calendar', name: 'Calendar' },
   { id: 'usage', name: 'Claude usage' },
   { id: 'data', name: 'Connected services' },
+  { id: 'appearance', name: 'Appearance' },
   { id: 'about', name: 'About' },
 ]
 
@@ -495,7 +495,7 @@ export function SettingsPages({ section, setSection, pill }: { section: SectionI
 /** The gear is the settings center: it expands into the pane and collapses back into the corner. */
 export function SettingsMenu() {
   const [open, setOpen] = useState(false)
-  const [section, setSection] = useState<SectionId>('appearance')
+  const [section, setSection] = useState<SectionId>('profile')
   const root = useRef<HTMLDivElement>(null)
   const gearRef = useRef<HTMLButtonElement>(null)
   const wasOpen = useRef(false)

@@ -16,7 +16,7 @@ const base = server.resolvedUrls.local[0]
 
 const SIZES = { monitor: [2560, 1277, 1], laptop: [1707, 903, 1.5], '2560x1440': [2560, 1440, 1], '1920x1080': [1920, 1080, 1], '1440x810': [1440, 810, 1], short: [1366, 650, 1], tablet: [900, 1100, 1], phone: [390, 844, 2] }
 const view = name => p => p.click(`.cal-ctl button[aria-label="${name}"]`)
-const openSettings = async p => { await p.click('.bp-me'); await p.waitForTimeout(250) /* it moves while it fades in */; await p.click('.bp-profile >> text=All settings') }
+const openSettings = async p => { await p.click('.bp-me'); await p.waitForTimeout(250) /* it moves while it fades in */; await p.click('.bp-profile >> text=All settings'); await p.click('.pop-nav >> text=Appearance'); await p.locator('.pop-body >> text=Pane places').waitFor(); await p.waitForTimeout(250) }
 const settings = section => async p => { await openSettings(p); await p.click(`.pop-nav >> text=${section}`) }
 const event = (p, opts) => p.locator('.wev.evt:visible').first().click({ force: true, ...opts })
 const STATES = {
@@ -98,7 +98,7 @@ async function behaviour() {
   const p = await ctx.newPage(), bad = [], ok = (v, what) => { if (!v) bad.push(what) }
   await p.addInitScript(() => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'atrium' })) }) // the themes that are put away, to see Blueprint leaves them alone
   const root = () => p.evaluate(() => ({ data: Object.fromEntries(Object.entries(document.documentElement.dataset).sort()), style: document.documentElement.style.cssText }))
-  const pick = async name => { await p.click(`.sw >> text=${name}`); await p.waitForTimeout(400) }
+  const pick = async name => { await p.click('.pop-nav >> text=Appearance'); await p.click(`.sw >> text=${name}`); await p.waitForTimeout(400) }
   const settingsOpen = () => p.locator('.bp-dialog[open]').count()
   try {
     await p.goto(base, { waitUntil: 'networkidle' })

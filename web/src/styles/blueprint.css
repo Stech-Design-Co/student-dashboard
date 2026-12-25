@@ -428,7 +428,7 @@ html[data-theme="blueprint"] {
   .ap .gb { flex: none; min-height: 0; height: 3.2rem; } .ap .gb.ic { width: 3.2rem; } .ap-done { padding: 0 1.2rem; }
   .bp-recent { margin-top: 0.4rem; }
 
-  .bp-dialog { width: 84rem; max-width: calc(100vw - 3.2rem); height: 64rem; max-height: calc(100dvh - 3.2rem); padding: 0; border-radius: var(--radius-pop); overflow: hidden;
+  .bp-dialog { --dw: round(min(84rem, 100vw - 3.2rem), 2px); --dh: round(min(64rem, 100dvh - 3.2rem), 2px); width: var(--dw); max-width: none; height: var(--dh); max-height: var(--dh); margin: round(down, calc((100dvh - var(--dh)) / 2), 1px) auto auto round(down, calc((100vw - var(--dw)) / 2), 1px); padding: 0; border-radius: var(--radius-pop); overflow: hidden;
     opacity: 0; transform: translateY(0.4rem); transition: opacity 0.16s ease-out, transform 0.16s ease-out, display 0.16s allow-discrete, overlay 0.16s allow-discrete; }
   .bp-dialog[open] { opacity: 1; transform: none; }
   @starting-style { .bp-dialog[open] { opacity: 0; transform: translateY(0.4rem); } }
@@ -437,15 +437,20 @@ html[data-theme="blueprint"] {
   .bp-dialog-in { height: 100%; display: flex; flex-direction: column; padding: 2.4rem 2.8rem 2.8rem; }
   .bp-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.6rem; }
   .bp-dialog-head .h { margin: 0; }
-  /* The round button's centre is the centre of the dialog's corner: as far from the top as from the side. */
-  .bp-dialog-in { padding-top: calc(var(--radius-pop) - 1.6rem - 1px); }
-  .bp-dialog .bp-close { width: 3.2rem; height: 3.2rem; min-width: 0; min-height: 0; padding: 0; margin-right: calc(var(--radius-pop) - 1.6rem - 1px - 2.8rem); display: grid; place-items: center; border-radius: 50%; corner-shape: round; }
+  /* The round button's centre is the centre of the dialog's corner: as far from the top as from the side. Whole pixels throughout, or the
+     browser rounds each edge its own way and the gaps, and the X in its ring, come out uneven. */
+  .bp-dialog { --x: round(3.6rem, 4px); --x-gap: round(calc(var(--radius-pop) - var(--x) / 2), 2px); }
+  .bp-dialog-in { padding-top: calc(var(--x-gap) - 1px); }
+  .bp-dialog-head { min-height: var(--x); }
+  .bp-dialog .bp-close { position: absolute; top: calc(var(--x-gap) - 1px); right: calc(var(--x-gap) - 1px); width: var(--x); height: var(--x); min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; corner-shape: round; background: var(--glass-2); color: var(--text); }
+  .bp-close svg { width: round(2.2rem, 4px); height: round(2.2rem, 4px); stroke-width: 2; }
+  .bp-dialog .bp-close:hover { background: var(--glass-3); }
   .bp-dialog .pop-cols { flex: 1; min-height: 0; grid-template-columns: 19rem minmax(0, 1fr); gap: 2.8rem; } .bp-dialog .pop-section + .pop-section { margin-top: 2.4rem; }
   .bp-dialog .pop-nav, .bp-dialog hr, .bp-dialog .srow { border-color: var(--frost-line); }
   .bp-dialog .pop-body { overflow-y: auto; padding: 0.3rem; margin: -0.3rem; }
   .bp-dialog .gb { border-radius: var(--radius-control); }
 
-  .bp-tip { position: fixed; z-index: 70; max-width: 24rem; padding: 0.6rem 1rem; border-radius: calc(0.9rem * var(--rk)); font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; pointer-events: none; transform: translate(-50%, -100%); animation: bp-fade 0.12s ease-out; }
+  .bp-tip { position: fixed; right: auto; bottom: auto; margin: 0; z-index: 70; max-width: 24rem; padding: 0.6rem 1rem; border-radius: calc(0.9rem * var(--rk)); font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; pointer-events: none; transform: translate(-50%, -100%); animation: bp-fade 0.12s ease-out; }
   .bp-tip.below { transform: translate(-50%, 0); }
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -503,7 +508,7 @@ html[data-theme="blueprint"] {
     .cal-head { position: relative; }
     .calsel { position: absolute; top: 0; right: 0; }
     .cal-ctl > .seg { border-left: 0; }
-    .bp-dialog { height: fit-content; } .bp-dialog-in { padding-inline: 2rem; padding-bottom: 2rem; } .bp-dialog .bp-close { margin-right: calc(var(--radius-pop) - 1.6rem - 1px - 2rem); }
+    .bp-dialog { height: fit-content; margin-block: auto; } .bp-dialog-in { padding-inline: 2rem; padding-bottom: 2rem; }
     .bp-dialog .pop-cols { display: flex; flex-direction: column; gap: 1.2rem; }
     .bp-dialog .pop-nav { flex-flow: row wrap; padding: 0 0 1rem; border-right: 0; border-bottom: 1px solid var(--frost-line); }
     .bp-dialog .pop-body { min-height: 30rem; }
