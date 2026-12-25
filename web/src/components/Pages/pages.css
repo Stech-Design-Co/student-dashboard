@@ -50,6 +50,7 @@ select.act option { background: #1c1c1e; color: #f5f5f5; }
   .assignments-pg .as-due::first-letter { text-transform: uppercase; }
   .as-course + .as-due::before { content: none; }
   .assignments-pg .acts { width: 11rem; }
+  .assignments-pg .row > .wf-edit { margin-left: 0.8rem; }
   .assignments-pg .acts .act { width: 100%; }
 }
 

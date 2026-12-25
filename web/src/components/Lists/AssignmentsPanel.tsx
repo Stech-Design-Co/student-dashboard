@@ -10,6 +10,7 @@ import { DueTag } from './DueTag.tsx'
 import { useReorder } from './useReorder.ts'
 import { useListMotion, useReorderKey } from './listMotion.ts'
 import { useHold } from './useHold.ts'
+import { AddWork, EditWork } from './WorkForm.tsx'
 import './lists.css'
 
 
@@ -28,7 +29,7 @@ export function AssignmentsPanel() {
   const text = (a: Assignment) => <span className="tx"><span className="t1">{a.title}</span><span className="t2">{a.course} · {fmtShortDate(a.dueAt)}</span></span>
 
   return (
-    <Panel title="Assignments" className="assignments">
+    <Panel title="Assignments" className="assignments" right={<AddWork kind="assignment" />}>
       <div className="list-scroll capped">
         <ul>
           <AnimatePresence initial={false}>
@@ -37,6 +38,7 @@ export function AssignmentsPanel() {
                 <div className="ri" {...rowProps(a.id, i)}>
                   <button type="button" className="grip" {...gripProps(a.id, i, a.title)}><Grip /></button>
                   <DueTag days={dueDays(a.dueAt, now)} done={isDone(a)} onToggle={() => toggle(a)} name={a.title}>{text(a)}</DueTag>
+                  <EditWork kind="assignment" id={a.id} name={a.title} />
                 </div>
               </motion.li>
             ))}

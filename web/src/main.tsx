@@ -5,6 +5,7 @@ import './styles/tokens.css'
 import './styles/base.css'
 import { App } from './App.tsx'
 import { DataProvider } from './data/DataProvider.tsx'
+import { WorkProvider } from './components/Lists/WorkForm.tsx'
 import { MockSource } from './data/mock/source.ts'
 import { HttpSource } from './data/http/source.ts'
 import { watchZoom } from './zoom.ts'
@@ -19,7 +20,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
       <DataProvider source={source}>
-        <App />
+        <WorkProvider>
+          <App />
+        </WorkProvider>
       </DataProvider>
     </MotionConfig>
   </StrictMode>,

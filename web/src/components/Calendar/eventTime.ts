@@ -7,9 +7,9 @@ export interface TimeDraft { allDay: boolean; startDate: string; startTime: stri
   lastStart?: number }
 
 const p2 = (n: number) => String(n).padStart(2, '0')
-const dateStr = (d: Date) => `${String(d.getFullYear()).padStart(4, '0')}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
-const timeStr = (d: Date) => `${p2(d.getHours())}:${p2(d.getMinutes())}`
-const local = (date: string, time = '00:00') => {
+export const dateStr = (d: Date) => `${String(d.getFullYear()).padStart(4, '0')}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
+export const timeStr = (d: Date) => `${p2(d.getHours())}:${p2(d.getMinutes())}`
+export const local = (date: string, time = '00:00') => {
   const [y, m, d] = date.split('-').map(Number), [h, min] = time.split(':').map(Number)
   return new Date(y, m - 1, d, h, min)
 }

@@ -93,3 +93,32 @@
 .add { margin-top: auto; padding-top: 1.2rem; }
 .add label { display: block; font-size: var(--fs-xs, 1.2rem); font-weight: 500; color: var(--text-2); margin-bottom: 0.5rem; }
 .add .fields { display: flex; gap: 0.8rem; }
+
+/* Adding and changing assignments and exams (WorkForm.tsx): a round button in a panel's head, a pencil at the end of a row. */
+.wf-btn { width: 3rem; height: 3rem; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 50%; corner-shape: round; background: transparent; color: var(--text-2); cursor: pointer; transition: opacity 0.15s, color 0.15s, background-color 0.15s, scale 0.1s; }
+.wf-btn:hover { background: var(--glass-3); color: var(--text); }
+.wf-btn:active { scale: 0.96; }
+.wf-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wf-new { border-color: var(--line-3); color: var(--text); margin-block: -0.3rem; }
+.wf-edit { border-radius: var(--radius-control); corner-shape: inherit; }
+/* The pencil shows on the row you're on, and always where there is no mouse. */
+@media (hover: hover) { .wf-edit { opacity: 0; } .row:hover .wf-edit, .row:has(:focus-visible) .wf-edit { opacity: 1; } }
+.wf-head { display: flex; align-items: center; gap: 1.2rem; }
+
+.cal-float.wf { inset: 0; margin: auto; width: 46rem; max-width: calc(100vw - 2.4rem); height: fit-content; max-height: calc(100dvh - 2.4rem); padding: 0; overflow: auto; color: var(--text); border-radius: calc(1.8rem * var(--rk)); }
+.wf::backdrop { background: rgba(0, 0, 0, 0.35); }
+.wf h2 { margin: 0; padding: 2rem 2.4rem 0; font-size: 1.8rem; font-weight: 500; letter-spacing: -0.01em; }
+.wf-in { display: grid; gap: 1.6rem; padding: 2rem 2.4rem 2.4rem; }
+.wf-field { display: grid; gap: 0.7rem; min-width: 0; font-size: 1.25rem; color: var(--text-2); }
+.wf-field small { margin-left: 0.4rem; font-size: inherit; color: var(--text-dim); }
+.wf-field .gi { width: 100%; min-height: 0; height: 3.8rem; font-family: inherit; }
+.wf-field .gi[aria-invalid] { border-color: var(--red); }
+.wf-field .gi::-webkit-calendar-picker-indicator { margin: 0 0 0 0.4rem; padding: 0; opacity: 0.6; cursor: pointer; }
+.wf-course .gi::-webkit-calendar-picker-indicator { font-size: 1rem; }
+.wf-when { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.2rem; }
+.wf-when.three { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); .gi { padding-inline: 1rem 0.8rem; } }
+.wf-err { margin: 0; font-size: 1.3rem; line-height: 1.4; font-weight: 500; color: var(--text); }
+.wf-err:empty { position: absolute; }
+.wf-foot { display: flex; justify-content: flex-end; gap: 0.8rem; padding: 0 2.4rem 2.4rem; }
+.wf-foot .danger { margin-right: auto; }
+@media (max-width: 720px) { .wf-when.three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); .wf-date { grid-column: 1 / -1; } } .wf-btn { position: relative; &::after { content: ''; position: absolute; inset: -0.7rem; } } .wf-field .gi { height: 4.4rem; } }

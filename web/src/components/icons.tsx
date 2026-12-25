@@ -2,12 +2,12 @@
 import type { ComponentProps } from 'react'
 import {
   CalendarBlank, CalendarDots, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
-  GraduationCap, House, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, User, X as PhX,
+  GraduationCap, House, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, PencilSimple, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, User, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 import {
   ArrowLeft, ArrowRight, Check as LuCheck, ChevronDown as LuDown, CircleDashed, GraduationCap as LuCap, GripVertical, House as LuHouse, Layers, ListOrdered, LoaderCircle,
-  Mail, Minus as LuMinus, PanelLeft, Pipette as LuPipette, Plus as LuPlus, SlidersHorizontal, SquareCheckBig, TextAlignStart, X as LuX, type LucideIcon,
+  Mail, Minus as LuMinus, PanelLeft, Pencil as LuPencil, Pipette as LuPipette, Plus as LuPlus, SlidersHorizontal, SquareCheckBig, TextAlignStart, X as LuX, type LucideIcon,
 } from 'lucide-react'
 import { useUi } from '../data/DataProvider.tsx'
 import { LqDay, LqGear, LqHome, LqMail, LqSidebar, LqTasks } from './Liquid/icons.tsx'
@@ -30,6 +30,7 @@ export const ChevronLeft = mk(CaretLeft, ArrowLeft, 16)
 export const ChevronRight = mk(CaretRight, ArrowRight, 16)
 export const ChevronDown = mk(CaretDown, LuDown, 14)
 export const Plus = mk(PhPlus, LuPlus, 16)
+export const Pencil = mk(PencilSimple, LuPencil, 14)
 export const Grip = mk(List, GripVertical, 14, DotsSixVertical)
 export const Check = mk(PhCheck, LuCheck, 13)
 export const Close = mk(PhX, LuX, 13)

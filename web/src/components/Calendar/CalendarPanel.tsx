@@ -13,7 +13,7 @@ import { MonthView } from './MonthView.tsx'
 import { MiniMonth } from './MiniMonth.tsx'
 import { CalendarsDrop, CalendarsMenu } from './CalendarsMenu.tsx'
 import { ContextMenu, EventPopover } from './EventPopover.tsx'
-import { UndoToast, type Undoable } from './UndoToast.tsx'
+import { useWork } from '../Lists/WorkForm.tsx'
 import { CalCtx, keyOf, type CalInteract } from './interact.ts'
 import './calendar.css'
 
@@ -73,12 +73,12 @@ export function CalendarPanel() {
     setPending({ key: copy.id, fresh: false, focusOnly: !openCopy })
   }
   // Every delete (popover, right-click menu, key) comes through here; the event is kept for Undo.
-  const [undoable, setUndoable] = useState<Undoable | null>(null)
+  const { openWork, offerUndo } = useWork()
   const remove = (key: string) => {
     const ev = eventOf(key)
     if (!ev) return
     dispatch({ type: 'event.delete', targetId: key })
-    setUndoable({ did: 'deleted', event: ev })
+    offerUndo({ did: 'Deleted', id: ev.id, title: ev.title, undo: () => dispatch({ type: 'event.add', event: ev }) })
     setSelected(null); closeAll()
   }
   // The pop-up may save a time while it closes, so look at the newest events: one just deleted stays deleted.
@@ -87,15 +87,9 @@ export function CalendarPanel() {
     const ev = events.current.find(e => e.id === id)
     if (!ev) return
     dispatch({ type: 'event.update', targetId: id, patch })
-    setUndoable({ did: 'moved', event: ev })
+    const { startsAt, endsAt, allDay } = ev
+    offerUndo({ did: 'Changed the time of', id, title: ev.title, undo: () => dispatch({ type: 'event.update', targetId: id, patch: { startsAt, endsAt, allDay } }) })
   }
-  const undo = () => {
-    if (!undoable) return
-    const { did, event } = undoable, { startsAt, endsAt, allDay } = event
-    dispatch(did === 'deleted' ? { type: 'event.add', event } : { type: 'event.update', targetId: event.id, patch: { startsAt, endsAt, allDay } })
-    setUndoable(null)
-  }
-
   // After an add, open (or just focus) the new block once it has rendered.
   useLayoutEffect(() => {
     if (!pending) return
@@ -128,7 +122,7 @@ export function CalendarPanel() {
     },
   }), [selected, snapshot, ui.hiddenCalendars, dispatch])
 
-  // Outside clicks close the floating layers and drop the selection; Esc closes; Delete (Cmd+Backspace on a Mac) removes the selected event; Ctrl/Cmd+Z undoes a delete or a new time while its toast shows.
+  // Outside clicks close the floating layers and drop the selection; Esc closes; Delete (Cmd+Backspace on a Mac) removes the selected event.
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node
@@ -141,9 +135,6 @@ export function CalendarPanel() {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return // Blueprint's Settings: the calendar behind it is out of reach
       if (e.key === 'Escape' && (pop || menu)) { closeAll(); return }
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && undoable && !typing(e.target)) {
-        e.preventDefault(); undo(); return
-      }
       if ((e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey)) && selected && !typing(e.target) && !e.repeat && eventOf(selected)) {
         e.preventDefault(); remove(selected)
       }
@@ -168,8 +159,6 @@ export function CalendarPanel() {
 
   return (
     <CalCtx.Provider value={ix}>
-      {/* Before the panel: after it, this box would stand between the calendar and its drag handle. */}
-      <UndoToast what={undoable} onUndo={undo} onDone={() => setUndoable(null)} />
       <Panel grow className="cal-panel">
         <div ref={panel} className="cal-wrap">
           <div className="cal-head">
@@ -198,7 +187,8 @@ export function CalendarPanel() {
       <AnimatePresence>
         {pop && popItem && (
           <EventPopover key={pop.key} item={popItem} snapshot={snapshot} anchor={pop.el} fresh={pop.fresh}
-            onDuplicate={() => duplicate(pop.key, true)} onDelete={() => remove(pop.key)} onTime={setTime} />
+            onDuplicate={() => duplicate(pop.key, true)} onDelete={() => remove(pop.key)} onTime={setTime}
+            onEdit={() => { if (popItem.kind !== 'event') { closeAll(false); openWork(popItem.kind, popItem.id, pop.el) } }} />
         )}
       </AnimatePresence>
       <AnimatePresence>

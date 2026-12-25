@@ -9,6 +9,7 @@ import { DueTag } from './DueTag.tsx'
 import { useListMotion, useReorderKey } from './listMotion.ts'
 import { useReorder } from './useReorder.ts'
 import { useHold } from './useHold.ts'
+import { AddWork, EditWork } from './WorkForm.tsx'
 import './lists.css'
 
 
@@ -34,7 +35,7 @@ export function ExamsList() {
       <div className="list-scroll">
         <ul><AnimatePresence initial={false}>{open.map((e, i) => (
           <motion.li key={e.id} layout layoutDependency={dep} className={`row dr ${rowClass(e.id)}`} {...rowMotion}>
-            <div className="ri" {...rowProps(e.id, i)}><button type="button" className="grip" {...gripProps(e.id, i, e.title)}><Grip /></button>{tag(e)}</div>
+            <div className="ri" {...rowProps(e.id, i)}><button type="button" className="grip" {...gripProps(e.id, i, e.title)}><Grip /></button>{tag(e)}<EditWork kind="exam" id={e.id} name={e.title} /></div>
           </motion.li>
         ))}</AnimatePresence></ul>
         <None when={!open.length}>No exams coming up.</None>
@@ -46,5 +47,5 @@ export function ExamsList() {
 }
 
 export function ExamsPanel() {
-  return <Panel title="Upcoming exams" grow><ExamsList /></Panel>
+  return <Panel title="Upcoming exams" grow right={<AddWork kind="exam" />}><ExamsList /></Panel>
 }

@@ -11,6 +11,7 @@ import { Segmented } from '../Segmented.tsx'
 import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion } from '../Lists/listMotion.ts'
 import { useHold } from '../Lists/useHold.ts'
+import { AddWork, EditWork } from '../Lists/WorkForm.tsx'
 import { Act, fmtDay, matches, passTick, Search } from './parts.tsx'
 
 type Show = 'open' | 'done' | 'all'
@@ -42,20 +43,21 @@ export function AssignmentsPage() {
         <DueTag days={dueDays(a.dueAt, now)} done={hold.shown(a.id, a.status) === 'completed'} onToggle={() => hold.toggle(a.id)} name={a.title}>
           <span className="tx"><span className="t1">{a.title}</span><span className="t2">{by === 'week' && <span className="as-course">{a.course}</span>}<span className="as-due">{fmtDay(a.dueAt, now)}, {fmtClock(new Date(a.dueAt))}</span></span></span>
         </DueTag>
-        {a.status === 'todo' && (
-          <span className="acts">
+        <span className="acts">
+          {a.status === 'todo' && (
             <Act act="plan" stays pressed={!!day} label={day ? `${a.title} is planned for ${day}. Take it out of the plan` : `Plan ${a.title} for today`}
               onClick={() => dispatch(day ? { type: 'plan.remove', ref } : { type: 'plan.put', ref, day: dayKey(now), before: null })}>
               {day ? <Check size={12} /> : <Plus size={12} />}{day === 'tomorrow' ? 'Tomorrow' : 'Today'}
             </Act>
-          </span>
-        )}
+          )}
+        </span>
+        <EditWork kind="assignment" id={a.id} name={a.title} />
       </motion.li>
     )
   }
 
   return (
-    <Panel title="Assignments" grow className="pg-main" right={<Segmented small ariaLabel="Group by" value={by} onChange={setAssignmentsBy} options={[{ id: 'week', label: 'By week', ariaLabel: 'By week' }, { id: 'class', label: 'By class', ariaLabel: 'By class' }]} />}>
+    <Panel title="Assignments" grow className="pg-main" right={<div className="wf-head"><Segmented small ariaLabel="Group by" value={by} onChange={setAssignmentsBy} options={[{ id: 'week', label: 'By week', ariaLabel: 'By week' }, { id: 'class', label: 'By class', ariaLabel: 'By class' }]} /><AddWork kind="assignment" /></div>}>
       <div className="pg-tools">
         <Search value={q} onChange={setQ} label="Search assignments" />
         <Segmented small ariaLabel="Status" value={show} onChange={setShow} options={[{ id: 'open', label: 'Open', ariaLabel: 'Open' }, { id: 'done', label: 'Done', ariaLabel: 'Done' }, { id: 'all', label: 'All', ariaLabel: 'All' }]} />

@@ -72,6 +72,8 @@ export interface PopoverProps {
   item: CalendarItem; snapshot: Snapshot; anchor: HTMLElement; fresh: boolean
   onDuplicate: () => void; onDelete: () => void
   onTime: (id: string, patch: EventPatch) => void
+  /** Assignments and exams are changed in their own dialog. */
+  onEdit: () => void
 }
 
 /** Start, end and all-day. Like the title, a change that's valid is saved when the pop-up closes; Cancel and Esc drop it. */
@@ -113,8 +115,8 @@ function TimeForm({ ev, onSave, onClose }: { ev: CalendarEvent; onSave: (patch: 
   )
 }
 
-/** Details for one item. Events are editable (title, time, calendar, notes); assignments and exams are read-only. */
-export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDelete, onTime }: PopoverProps) {
+/** Details for one item. Events are editable (title, time, calendar, notes); assignments and exams have a button to their dialog. */
+export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDelete, onTime, onEdit }: PopoverProps) {
   const dispatch = useDispatch()
   const boxRef = useRef<HTMLDivElement>(null)
   useFloating(boxRef, anchor)
@@ -169,6 +171,7 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
         <p className="cp-when">{when[0]}<br />{when[1]}</p>
         {ex?.location && <p className="cp-when">{ex.location}</p>}
         <p className={`cp-status ${item.cls}`}>{item.done ? 'Completed' : item.kind === 'exam' ? 'Upcoming' : 'Open'}</p>
+        <div className="cp-actions one"><button type="button" className="gb cp-btn" aria-haspopup="dialog" onClick={onEdit}>Edit</button></div>
       </Floating>
     )
   }

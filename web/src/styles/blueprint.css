@@ -369,6 +369,17 @@ html[data-theme="blueprint"] {
   .cp > .cp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--line); .cp-btn { min-height: 4.4rem; border: 0; border-radius: 0; font-size: 1.3rem; + .cp-btn { border-left: 1px solid var(--line); } &:focus-visible { outline-offset: -2px; } } }
   &[data-mode="dark"] :is(.cmenu, .cp) .danger { color: color-mix(in srgb, var(--red) 68%, white); } /* readable on the frost too */
   .cp-btn.danger:hover { background: color-mix(in srgb, var(--red) 14%, transparent); }
+  .cp > .cp-actions.one { grid-template-columns: 1fr; }
+  /* The assignment and exam dialog is a ruled sheet like the event's: name, fields, cells to press. */
+  .cal-float.wf.gl { border-radius: var(--radius-pop); }
+  .wf h2 { padding: 1.7rem 2.4rem 1.5rem; border-bottom: 1px solid var(--line); }
+  .wf-foot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; padding: 0; border-top: 1px solid var(--line);
+    .cp-btn { min-height: 4.8rem; margin: 0; border: 0; border-radius: 0; font-size: 1.3rem; + .cp-btn { border-left: 1px solid var(--line); } &:focus-visible { outline-offset: -3px; } } }
+  .wf-foot .wf-save { color: var(--accent-text); font-weight: 600; }
+  &[data-mode="dark"] .wf .danger { color: color-mix(in srgb, var(--red) 68%, white); }
+  &[data-mode="light"] .wf::backdrop { background: rgba(0, 0, 0, 0.2); }
+  .wf-new { background: none; }
+  .wf-new:hover { background: var(--glass-3); }
   .cp > .cp-kind { padding: 1.5rem 1.8rem 0; } .cp > .cp-kind + .cp-title { padding-top: 0.4rem; }
   .cp > .cp-when { padding: 1.1rem 1.8rem; border-top: 1px solid var(--line); } .cp > .cp-when + .cp-when { border-top: 0; padding-top: 0; }
   .cp > .cp-status { display: block; padding: 1.1rem 1.8rem; border-radius: 0; border-top: 1px solid var(--line); background: none; font-size: 1.2rem; &::before { content: '[ '; } &::after { content: ' ]'; } }
