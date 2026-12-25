@@ -5,16 +5,16 @@ import { ATRIUM_LAYOUT as A, CELL_IDS, DEFAULT_LAYOUT as D, LIQUID_LAYOUT as L, 
 
 test('a pane dropped on half of another takes that half', () => {
   const l = move(D, 'usage', 'calendar', 'bottom')
-  assert.equal(places(l), 'assignments,exams,todo|calendar,usage|emails,agenda')
+  assert.equal(places(l), 'agenda,assignments,exams|calendar,usage|todo,emails')
   assert.deepEqual(l[1].cells.map(c => c.h), [1, 1])
-  assert.equal(places(move(D, 'usage', 'assignments', 'top')), 'usage,assignments,exams,todo|calendar|emails,agenda')
+  assert.equal(places(move(D, 'usage', 'assignments', 'top')), 'agenda,usage,assignments,exams|calendar|todo,emails')
 })
 test('dropping it where it already is changes nothing, sizes included', () => {
   assert.equal(move(D, 'exams', 'assignments', 'bottom'), D); assert.equal(move(D, 'exams', 'exams', 'top'), D); assert.equal(move(D, 'calendar', 'assignments', 'right'), D)
 })
 test('a fourth column is refused; moving a whole column is not', () => {
   assert.equal(canSplit(D, 'exams'), false); assert.equal(move(D, 'exams', 'calendar', 'left'), D)
-  assert.equal(canSplit(D, 'calendar'), true); assert.equal(places(move(D, 'calendar', 'exams', 'left')), 'calendar|assignments,exams,todo|emails,usage,agenda')
+  assert.equal(canSplit(D, 'calendar'), true); assert.equal(places(move(D, 'calendar', 'exams', 'left')), 'calendar|agenda,assignments,exams|todo,emails,usage')
 })
 test('whatever is pressed or dropped, every pane stays exactly once and the result can be saved', () => {
   let l = D, seed = 7
@@ -26,9 +26,9 @@ test('whatever is pressed or dropped, every pane stays exactly once and the resu
 })
 test('the keyboard can take the calendar to the far left and back', () => {
   let l = step(step(D, 'calendar', 'left'), 'calendar', 'left')
-  assert.equal(places(l), 'calendar|assignments,exams,todo|emails,usage,agenda')
+  assert.equal(places(l), 'calendar|agenda,assignments,exams|todo,emails,usage')
   l = step(step(l, 'calendar', 'right'), 'calendar', 'right')
-  assert.equal(l.length, 2); assert.equal(places(step(D, 'exams', 'up')), 'exams,assignments,todo|calendar|emails,usage,agenda')
+  assert.equal(l.length, 2); assert.equal(places(step(D, 'exams', 'up')), 'agenda,exams,assignments|calendar|todo,emails,usage')
 })
 test('damaged layouts are refused', () => {
   for (const v of [null, 'x', [], [{ w: 1 }], D.slice(1), [...D, D[0]], [{ ...D[0], w: 0 }, D[1], D[2]], [{ w: 1, cells: [null] }]]) assert.equal(validLayout(v), null)

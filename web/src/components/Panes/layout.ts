@@ -10,7 +10,7 @@ export type Dir = 'up' | 'down' | 'left' | 'right'
 const MAX_COLS = 3
 /** A theme's default shares: of a column (the calendar's, the first, any other) and of a pane in its column (1 unless said). */
 export interface Sizes { cols: [calendar: number, first: number, other: number]; cells: Partial<Record<CellId, number>> }
-const BLUEPRINT: Sizes = { cols: [2, 1.2, 1.1], cells: { assignments: 2, emails: 2, calendar: 2 } }
+const BLUEPRINT: Sizes = { cols: [2, 1.2, 1.1], cells: { calendar: 2, agenda: 1.15, assignments: 1.25, exams: 0.88, todo: 0.95, emails: 1.62, usage: 0.72 } }
 /** Measured from Atrium before its panes could move, so the default looks as it did. */
 export const ATRIUM: Sizes = { cols: [5.6, 1, 1], cells: { assignments: 1.92, calendar: 2.78, usage: 1.1, agenda: 2, todo: 2 } }
 
@@ -21,7 +21,8 @@ export const LIQUID: Sizes = { cols: [4.8, 1, 1], cells: { calendar: 3, assignme
 export const sized = (l: { cells: { id: CellId }[] }[], { cols, cells }: Sizes = BLUEPRINT): Layout =>
   l.map((c, i) => ({ w: cols[c.cells.some(x => x.id === 'calendar') ? 0 : i ? 2 : 1], cells: c.cells.map(({ id }) => ({ id, h: cells[id] ?? 1 })) }))
 const stand = (ids: CellId[][], sizes?: Sizes) => sized(ids.map(c => ({ cells: c.map(id => ({ id })) })), sizes)
-export const DEFAULT_LAYOUT = stand([['assignments', 'exams', 'todo'], ['calendar'], ['emails', 'usage', 'agenda']])
+/** School on the left, in the order you need it: today, what's due, exams. The rest on the right (Sid's own arrangement). */
+export const DEFAULT_LAYOUT = stand([['agenda', 'assignments', 'exams'], ['calendar'], ['todo', 'emails', 'usage']])
 export const ATRIUM_LAYOUT = stand([['assignments', 'exams'], ['calendar', 'emails'], ['usage', 'agenda', 'todo']], ATRIUM)
 
 export const LIQUID_LAYOUT = stand([['calendar', 'emails'], ['assignments', 'agenda', 'todo']], LIQUID)
