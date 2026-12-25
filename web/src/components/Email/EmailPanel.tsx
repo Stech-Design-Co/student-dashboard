@@ -25,9 +25,9 @@ const initials = (name: string) => name.split(' ').filter(w => !w.endsWith('.'))
 export function EmailPanel() {
   const { ui, setOrder } = useUi(), { row } = useListMotion(), sort = ui.theme === 'blueprint'
   // Done or snoozed on the Emails page: gone from here too.
-  const away = new Set(useSnapshot().emails.filter(e => e.status === 'completed' || (e.snoozedUntil && Date.parse(e.snoozedUntil) > Date.now())).map(e => e.id))
+  const { emails } = useSnapshot(), away = new Set(emails.filter(e => e.status === 'completed' || (e.snoozedUntil && Date.parse(e.snoozedUntil) > Date.now())).map(e => e.id))
   const newest = MAIL.filter(m => !away.has(m.id)), mail = arrange(newest, ui.order.emails), ids = mail.map(m => m.id), dep = useReorderKey(ids)
-  const { rowClass, rowProps, gripProps } = useReorder(ids, to => setOrder('emails', keepOrder(newest, to)))
+  const { rowClass, rowProps, gripProps } = useReorder(ids, to => setOrder('emails', keepOrder(newest, to)), 'email', id => emails.some(e => e.id === id))
   return (
     <Panel title="Email Highlights" grow className="email-panel">
       <ul className="list-scroll em-list">

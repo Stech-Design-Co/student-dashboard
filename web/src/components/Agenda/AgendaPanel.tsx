@@ -11,13 +11,13 @@ import { DoneSection } from '../Lists/DoneSection.tsx'
 import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
 import { TaskCheck } from '../Lists/TaskCheck.tsx'
 import { dropSpot, REF_TYPE } from '../Lists/useReorder.ts'
-import { taskName, usePlanTick } from '../Pages/parts.tsx'
+import { taskName, taskOf, usePlanTick } from '../Pages/parts.tsx'
 import { Panel } from '../Panel.tsx'
 import '../Lists/lists.css'
 import './agenda.css'
 
-/** Today's plan, the same one as on the Planner page: what to do, in your order. Drag an assignment, exam or to-do in from its own list;
- *  it stays there too. An assignment or exam in here is a reference: its name and its tick belong to the plan. A to-do is the to-do itself. */
+/** Today's plan, the same one as on the Planner page: what to do, in your order. Drag an assignment, exam, to-do or email in from its own list;
+ *  it stays there too. An assignment or exam in here is a reference: its name and its tick belong to the plan. A to-do is the to-do itself. An email is your reply to it: ticked, the email is dealt with. */
 export function AgendaPanel() {
   const { row } = useListMotion(), now = useNow(), dispatch = useDispatch(), { ui, setDoneOpen } = useUi()
   const { today, done } = planView(useSnapshot(), now)
@@ -56,9 +56,9 @@ export function AgendaPanel() {
     e.preventDefault(); put(ref, (to < i ? refs[to] : refs[to + 1]) ?? null)
   }
 
-  const task = (t: Planned, n?: string) => <TaskCheck text={taskName(t)} mark={n} done={hold.shown(t.ref, t.status) === 'completed'} onToggle={() => hold.toggle(t.ref)} onRename={text => rename(t, text)} />
+  const task = (t: Planned, n?: string) => <TaskCheck text={taskName(t)} of={taskOf(t)} mark={n} done={hold.shown(t.ref, t.status) === 'completed'} onToggle={() => hold.toggle(t.ref)} onRename={text => rename(t, text)} />
   /** Where it comes from, and by when. */
-  const from = (t: Planned) => t.kind !== 'todo' && t.date && <span className="ag-from">{t.kind === 'exam' ? 'Exam' : 'Due'} {dueTag(dueDays(t.date, now))}</span>
+  const from = (t: Planned) => t.kind !== 'todo' && <span className="ag-from">{t.kind === 'exam' ? 'Exam' : t.kind === 'email' ? 'Email' : 'Due'}{t.date && ` ${dueTag(dueDays(t.date, now))}`}</span>
 
   return (
     <Panel title="Agenda" grow className="agenda-panel">

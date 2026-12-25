@@ -5,7 +5,7 @@ import { heldBack, keepDamaged, readJson, writeJson } from './storage.ts'
    so a tab adds to what is there now instead of writing back what it read when it opened. */
 
 const str = (v: unknown) => typeof v === 'string'
-const ref = (v: unknown) => str(v) && /^(assignment|exam|todo):./.test(v as string)
+const ref = (v: unknown) => str(v) && /^(assignment|exam|todo|email):./.test(v as string)
 const date = (v: unknown) => str(v) && !Number.isNaN(Date.parse(v as string))
 
 /** Enough of contracts/mutation.schema.json that applying it and drawing the result can't throw. */

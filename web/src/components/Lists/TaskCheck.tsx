@@ -4,10 +4,10 @@ import { Check } from '../icons.tsx'
 /** How long a click on the name waits for a second one. The box itself ticks at once. */
 const TWICE_MS = 250
 
-interface Props { text: string; done: boolean; onToggle: () => void; onRename: (text: string) => void; /** Stands in the box while it isn't ticked. */ mark?: string }
+interface Props { text: string; done: boolean; onToggle: () => void; onRename: (text: string) => void; /** Stands in the box while it isn't ticked. */ mark?: string; /** What it belongs to, in small print after the name. */ of?: string | null }
 
 /** A box to tick and a name: click to tick, double-click the name (or F2 on the box) to change it. Enter or leaving saves, Esc doesn't. */
-export function TaskCheck({ text, done, onToggle, onRename, mark }: Props) {
+export function TaskCheck({ text, done, onToggle, onRename, mark, of }: Props) {
   const [draft, setDraft] = useState<string | null>(null), box = useRef<HTMLInputElement>(null), field = useRef<HTMLInputElement>(null)
   const wait = useRef(0), editing = draft !== null, over = useRef(false)
   useEffect(() => () => clearTimeout(wait.current), [])
@@ -37,6 +37,7 @@ export function TaskCheck({ text, done, onToggle, onRename, mark }: Props) {
       {editing
         ? <input ref={field} className="tx-edit" aria-label={`New name for ${text}`} value={draft} autoFocus spellCheck={false} onChange={e => setDraft(e.target.value)} onBlur={() => close(true, false)}
             onKeyDown={e => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') close(true, true); if (e.key === 'Escape') { e.stopPropagation(); close(false, true) } }} />
+        : of ? <span className="tx-in" onClick={e => click(e.detail)} onDoubleClick={twice}><span className="tx">{text}</span><span className="tx-of" title={of}>{of}</span></span>
         : <span className="tx" onClick={e => click(e.detail)} onDoubleClick={twice}>{text}</span>}
     </div>
   )

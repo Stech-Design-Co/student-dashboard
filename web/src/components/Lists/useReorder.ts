@@ -16,8 +16,8 @@ export function dropSpot<T extends string>(e: DragEvent<HTMLElement>, refs: T[])
   return refs[e.clientY < b.top + b.height / 2 ? i : i + 1] ?? null
 }
 
-/** Drag-to-reorder (HTML5 DnD) plus arrow keys on the grip, as in the wireframe. With a kind, a row can also be dropped on the agenda. */
-export function useReorder(ids: string[], onReorder: (ids: string[], moved: string) => void, kind?: 'assignment' | 'exam' | 'todo') {
+/** Drag-to-reorder (HTML5 DnD) plus arrow keys on the grip, as in the wireframe. With a kind, a row can also be dropped on the agenda, if the data knows it. */
+export function useReorder(ids: string[], onReorder: (ids: string[], moved: string) => void, kind?: 'assignment' | 'exam' | 'todo' | 'email', known = (_id: string) => true) {
   const [dragId, setDragId] = useState<string | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
   const clear = () => { setDragId(null); setOverId(null); delete document.documentElement.dataset.plan }
@@ -28,7 +28,7 @@ export function useReorder(ids: string[], onReorder: (ids: string[], moved: stri
 
   const rowProps = (id: string, index: number) => ({
     draggable: true,
-    onDragStart: (e: DragEvent) => { try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = kind ? 'copyMove' : 'move'; if (kind) { e.dataTransfer.setData(REF_TYPE, `${kind}:${id}`); document.documentElement.dataset.plan = '' } } catch { /* older engines */ } setDragId(id); setOverId(null) },
+    onDragStart: (e: DragEvent) => { try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = kind && known(id) ? 'copyMove' : 'move'; if (kind && known(id)) { e.dataTransfer.setData(REF_TYPE, `${kind}:${id}`); document.documentElement.dataset.plan = '' } } catch { /* older engines */ } setDragId(id); setOverId(null) },
     onDragOver: (e: DragEvent) => { if (!dragId) return; e.preventDefault(); if (overId !== id) setOverId(id) },
     onDrop: (e: DragEvent) => { e.preventDefault(); if (dragId && dragId !== id) onReorder(moveTo(ids, dragId, index), dragId); clear() },
     onDragEnd: clear,

@@ -46,6 +46,10 @@
 .cb-box { flex: none; padding: 1rem 1rem 1rem 0; cursor: pointer; }
 .cb-box input { position: absolute; left: 0; top: 1.1rem; width: 1.8rem; height: 1.8rem; margin: 0; opacity: 0; cursor: pointer; }
 .cb .tx { flex: 1; padding: 1rem 0; }
+/* A name with what it belongs to beside it, or under it when less than 9rem is left. */
+.tx-in { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.8rem; padding: 1rem 0; }
+.tx-in .tx { flex: 0 1 auto; padding: 0; }
+.tx-of { flex: 1 1 9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-2); }
 /* Renaming: the name turns into a field in the same place, so nothing moves. */
 .tx-edit { flex: 1; min-width: 0; align-self: center; height: 3rem; margin-left: -0.8rem; padding: 0 0.8rem; border: 1px solid var(--accent); border-radius: calc(0.7rem * var(--rk)); outline: 0; background: var(--glass-2); color: var(--text); font: inherit; }
 .cb .box {

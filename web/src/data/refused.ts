@@ -8,6 +8,7 @@ export function describe(m: Mutation, s: Snapshot): string {
   }
   const planned = (ref: string) => {
     const [kind, id] = [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)]
+    if (kind === 'email') return `your reply to ${s.emails.find(e => e.id === id)?.from ?? 'an email that is gone'}`
     return kind === 'todo' ? named(s.todos, id, 'task') : named(kind === 'exam' ? s.exams : s.assignments, id, kind)
   }
   const mail = (id: string) => { const e = s.emails.find(x => x.id === id); return e ? `“${e.need ?? e.subject}”` : 'an email that is gone' }

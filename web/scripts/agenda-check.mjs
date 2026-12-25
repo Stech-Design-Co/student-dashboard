@@ -12,9 +12,9 @@ const browser = await chromium.launch({ channel: 'msedge' })
 
 const CHECKS = {
   async drag(p, ok) {
-    const before = await names(p), exams = await p.locator('.exams .t1').allTextContents()
+    const before = await names(p), exams = await p.locator('.exams .t1').allTextContents(), course = (await p.locator('.exams .t2').nth(1).textContent()).split(' · ')[0]
     await p.locator('.exams .ri').nth(1).dragTo(p.locator('.agenda-panel .ag').nth(1), { targetPosition: { x: 80, y: 4 } }); await p.waitForTimeout(500)
-    ok((await names(p)).join() === [before[0], `Study for ${exams[1]}`, ...before.slice(1)].join(), `exam in second place: ${await names(p)}`)
+    ok((await names(p)).join() === [before[0], `Study for ${course} ${exams[1]}`, ...before.slice(1)].join(), `exam in second place: ${await names(p)}`)
     ok((await p.locator('.exams .t1').allTextContents()).join() === exams.join(), 'the exam stays in its own list')
     await p.locator('.assignments .ri').nth(3).dragTo(p.locator('.ag-zone'), { targetPosition: { x: 80, y: (await p.locator('.ag-zone').boundingBox()).height - 3 } }); await p.waitForTimeout(500)
     ok((await names(p)).length === before.length + 2, 'assignment added')
@@ -140,6 +140,28 @@ const CHECKS = {
     await pick(); await dot.click(); await p.waitForTimeout(200); ok(!await shown(), 'the dot closes it again'); await pick(); await type('#123456'); await box.getByRole('button', { name: 'Close' }).click(); await p.waitForTimeout(500); ok(!await box.isVisible() && (await saved()).startsWith('#123456 #123456,#0f766e,'), `Settings closed first: ${await saved()}`)
     await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'custom' && (await saved()).split(',').length === 5, 'there after a reload')
     for (const bad of ['"accent":"#12"', '"accent":7,"recentAccents":"x"', '"accent":"url(x)","recentAccents":[1,null,"#zzzzzz"]']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{${v}}}}`), bad); await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'orange' && await p.locator('.bp-recent').count() === 0, `damaged: ${bad}`) }
+  },
+  /** An email dragged in is your reply to it. Ticked, the email is dealt with; its own list keeps its order. Also: what a name in the agenda says about its course. */
+  async mail(p, ok) {
+    const wait = () => p.waitForTimeout(600), mails = () => p.locator('.em-from').allTextContents(), was = await mails(), rows = p.locator('.agenda-panel .ag')
+    ok((await rows.filter({ hasText: 'Lab report' }).locator('.tx-of').textContent()) === 'Physics', 'an assignment names its course'); ok(await rows.filter({ hasText: 'Study for Calculus Midterm' }).locator('.tx-of').count() === 0, 'an exam has it in its name, once')
+    await p.locator('.em-list .ri').nth(2).dragTo(rows.first(), { targetPosition: { x: 80, y: 3 } }); await wait()
+    ok((await names(p))[0] === `Reply to ${was[2]}` && (await mails()).join() === was.join(), `reply on top, the email stays: ${await names(p)}`)
+    const reply = rows.first(); ok((await reply.locator('.tx-of').textContent()).startsWith('Can you send') && /^Email \d+d$/.test(await reply.locator('.ag-from').textContent()), 'with its subject, and by when')
+    ok(await p.evaluate(() => document.documentElement.dataset.plan === undefined), 'the drop hint is gone')
+    await p.locator('.em-list .ri').nth(0).dragTo(p.locator('.em-list .ri').nth(1), { targetPosition: { x: 80, y: 40 } }); await wait(); ok((await mails())[1] === was[0] && !(await names(p)).includes(`Reply to ${was[0]}`), 'moving one in its own list still works')
+    await p.reload({ waitUntil: 'networkidle' }); ok((await names(p))[0] === `Reply to ${was[2]}`, 'there after a reload')
+    await p.getByRole('button', { name: 'Planner', exact: true }).click(); await wait(); ok((await p.locator('.pl-zone:not(.later) .t1').allTextContents()).includes(`Reply to ${was[2]}`), 'in the Planner too'); await p.getByRole('button', { name: 'Home', exact: true }).click(); await wait()
+    await rows.first().locator('.cb-box').click(); await rows.filter({ hasText: `Reply to ${was[2]}` }).waitFor({ state: 'detached' }); ok(!(await mails()).includes(was[2]) && !(await names(p)).includes(`Reply to ${was[2]}`), `ticked: the email is dealt with: ${await mails()} | ${await names(p)}`)
+  },
+  /** Settings opens on Profile; its close button is centred to the pixel, and a tooltip lies over what it explains. */
+  async close(p, ok) {
+    await p.click('.bp-me'); await p.waitForTimeout(250); await p.click('.bp-profile >> text=All settings'); await p.waitForTimeout(400)
+    ok(await p.locator('.pop-nav .on').textContent() === 'Profile' && (await p.locator('.pop-nav .nav-label').allTextContents()).slice(-2).join() === 'Appearance,About', 'Profile first, Appearance before About')
+    const g = await p.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), d = r('.bp-dialog'), c = r('.bp-close'), i = r('.bp-close svg'); return [c.top - d.top, d.right - c.right, c.width, c.height, i.left - c.left, c.right - i.right, i.top - c.top, c.bottom - i.bottom, d.top, d.right].map(n => Math.round(n * 100) / 100) })
+    ok(g[0] === g[1] && g[2] === g[3] && g[4] === g[5] && g[4] === g[6] && g[6] === g[7] && g.every(Number.isInteger), `even, on whole pixels: ${g}`)
+    await p.click('.bp-close'); await p.waitForTimeout(300); await p.click('.cm-btn'); await p.waitForTimeout(250); await p.locator('.cm-line').first().hover(); await p.waitForTimeout(700)
+    ok(await p.locator('.bp-tip').evaluate(t => { t.style.pointerEvents = 'auto'; const r = t.getBoundingClientRect(); return t.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }), 'the tooltip is on top of the menu')
   },
   /** Your own colour and name for a calendar: on its events, in the list, and never on the calendar itself. */
   async looks(p, ok) {

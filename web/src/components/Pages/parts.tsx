@@ -37,17 +37,20 @@ export function fmtDay(iso: string, now: Date): string {
   return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 1 && n < 7 ? new Date(iso).toLocaleDateString(undefined, { weekday: 'short' }) : fmtShortDate(iso)
 }
 
-export const taskName = (t: Task & { name?: string | null }): string => t.name || (t.kind === 'exam' ? `Study for ${t.title}` : t.title)
-export const taskInfo = (t: Task, now: Date): string =>
-  t.kind === 'todo' ? 'To-do' : `${t.course} · ${t.kind === 'exam' ? 'exam' : 'due'} ${fmtDay(t.date!, now)}`
+export const taskName = (t: Task & { name?: string | null }): string => t.name || (t.kind === 'exam' ? `Study for ${has(t.title, t.course) ? '' : `${t.course} `}${t.title}` : t.title)
+const has = (text: string, part: string | null) => !part || text.toLowerCase().includes(part.toLowerCase())
+/** The course, or an email's subject: what the name in the plan doesn't say yet. */
+export const taskOf = (t: Task & { name?: string | null }): string | null => (has(taskName(t), t.course) ? null : t.course)
+export const taskInfo = (t: Task, now: Date, of = t.course): string =>
+  t.kind === 'todo' ? 'To-do' : [of, t.date && `${t.kind === 'exam' ? (of ? 'exam' : 'Exam') : of ? 'due' : 'Due'} ${fmtDay(t.date, now)}`].filter(Boolean).join(' · ')
 
-/** Ticks in the plan. On an assignment or exam: today's work on it is done, the thing itself stays open. A to-do is simply done. */
+/** Ticks in the plan. On an assignment or exam: today's work on it is done, the thing itself stays open. A to-do or an email is simply done. */
 export function usePlanTick(items: Planned[], before?: (ref: string) => void) {
   const s = useSnapshot(), dispatch = useDispatch()
   return useHold(items.map(t => ({ id: t.ref, status: t.status })), (ref, status) => {
     const t = items.find(x => x.ref === ref); if (!t) return
     before?.(ref)
-    if (t.kind === 'todo') return dispatch({ type: 'todo.setStatus', targetId: t.id, status })
+    if (t.kind === 'todo' || t.kind === 'email') return dispatch({ type: `${t.kind}.setStatus`, targetId: t.id, status })
     dispatch({ type: 'plan.setDone', ref: t.ref, done: status === 'completed' })
     // Done here because the thing itself was marked done in its own list: reopen that too, or the tick can't come off.
     if (status === 'todo' && (t.kind === 'exam' ? s.exams : s.assignments).some(x => x.id === t.id && x.status === 'completed')) dispatch({ type: `${t.kind}.setStatus`, targetId: t.id, status })

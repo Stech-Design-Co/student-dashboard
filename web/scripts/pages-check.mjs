@@ -59,7 +59,7 @@ const CHECKS = {
     ok((await lists(p)).today.at(-1) === 'assignment:as-3', `dragged to the end: ${(await lists(p)).today}`)
     await drag(p, li('assignment:as-2'), '.pl-zone.later .h'); ok((await lists(p)).later.includes('assignment:as-2'), 'dragged to tomorrow')
     await drag(p, li('assignment:as-2'), '.pg-side .list-scroll'); ok((await lists(p)).pick.includes('assignment:as-2') && !(await lists(p)).later.includes('assignment:as-2'), 'dragged out of the plan')
-    await p.getByLabel('Rough length of Study for Midterm').selectOption('60'); ok(/2 h 45/.test((await text('.pg-main .panel-head'))[0]), 'length counts')
+    await p.getByLabel('Rough length of Study for Calculus Midterm').selectOption('60'); ok(/2 h 45/.test((await text('.pg-main .panel-head'))[0]), 'length counts')
     await p.locator(`${li('exam:ex-1')} .tk`).click(); await p.waitForTimeout(700)
     ok(!(await lists(p)).today.includes('exam:ex-1') && !(await lists(p)).pick.includes('exam:ex-1'), 'studied: gone from today'); await shot(`planner-used-${theme}`)
     await p.reload(); await p.locator('.greeting').waitFor()

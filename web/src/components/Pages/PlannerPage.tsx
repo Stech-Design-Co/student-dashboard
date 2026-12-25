@@ -14,7 +14,7 @@ import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
 import { AddTask } from '../Lists/AddTask.tsx'
 import { dropSpot } from '../Lists/useReorder.ts'
-import { Act, matches, passTick, Search, taskInfo, taskName, usePlanTick } from './parts.tsx'
+import { Act, matches, passTick, Search, taskInfo, taskName, taskOf, usePlanTick } from './parts.tsx'
 
 type ListId = 'today' | 'later' | 'pick'
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
@@ -98,7 +98,7 @@ export function PlannerPage() {
           <button type="button" className="grip" aria-label={`Move ${name}, use arrow keys`} onKeyDown={keys}><Grip /></button>
           {tick(t, <>
             {first && <span className="t2 pl-first">First up</span>}
-            <span className="t1">{name}</span><span className="t2">{taskInfo(t, now)}{since(t, now)}</span>
+            <span className="t1">{name}</span><span className="t2">{taskInfo(t, now, taskOf(t))}{since(t, now)}</span>
           </>)}
           <span className="acts">
             <select className={t.minutes ? 'act' : 'act none'} aria-label={`Rough length of ${name}`} value={t.minutes ?? ''} onChange={e => dispatch({ type: 'plan.length', ref: t.ref, minutes: Number(e.target.value) || null })}>
@@ -136,7 +136,7 @@ export function PlannerPage() {
             {!view.later.length && <p className="pg-none">Nothing yet.</p>}
           </div>
           <DoneSection count={view.done.length} open={ui.doneOpen.planner} onToggle={() => setDoneOpen('planner', !ui.doneOpen.planner)}>
-            {view.done.map(t => <li key={t.ref} data-row={t.ref} className="row"><span className="gs" aria-hidden="true" />{tick(t, <><span className="t1">{taskName(t)}</span><span className="t2">{taskInfo(t, now)}</span></>)}</li>)}
+            {view.done.map(t => <li key={t.ref} data-row={t.ref} className="row"><span className="gs" aria-hidden="true" />{tick(t, <><span className="t1">{taskName(t)}</span><span className="t2">{taskInfo(t, now, taskOf(t))}</span></>)}</li>)}
           </DoneSection>
           <Drift />
         </div>

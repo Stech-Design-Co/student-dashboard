@@ -1,8 +1,8 @@
 import type { PlanItem, Ref, Snapshot, Status, Email } from './types.ts'
 import { dayDiff } from './derive.ts'
 
-export type Kind = 'assignment' | 'exam' | 'todo'
-/** One thing you can plan, whichever list it comes from. */
+export type Kind = 'assignment' | 'exam' | 'todo' | 'email'
+/** One thing you can plan, whichever list it comes from. course: for an email, its subject. */
 export interface Task { ref: Ref; kind: Kind; id: string; title: string; course: string | null; date: string | null; status: Status; completedAt: string | null }
 /** name: your own title for it in the plan. daysLeft: how many days ago it was planned for; 0 for today. */
 export interface Planned extends Task { name: string | null; minutes: number | null; daysLeft: number }
@@ -13,20 +13,21 @@ export const dayKey = (d: Date, plus = 0): string => {
 }
 const noon = (day: string) => new Date(`${day}T12:00`)
 
-/** Everything that can be planned: assignments and to-dos in your own order, exams by date. */
+/** Everything that can be planned: assignments and to-dos in your own order, exams by date, and a reply to each email. */
 export function tasks(s: Snapshot): Task[] {
   const mine = <T extends { sortOrder: number }>(l: T[]) => [...l].sort((a, b) => a.sortOrder - b.sortOrder)
   return [
     ...mine(s.assignments).map((a): Task => ({ ref: `assignment:${a.id}`, kind: 'assignment', id: a.id, title: a.title, course: a.course, date: a.dueAt, status: a.status, completedAt: a.completedAt })),
     ...[...s.exams].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)).map((e): Task => ({ ref: `exam:${e.id}`, kind: 'exam', id: e.id, title: e.title, course: e.course, date: e.startsAt, status: e.status, completedAt: e.completedAt })),
     ...mine(s.todos).map((t): Task => ({ ref: `todo:${t.id}`, kind: 'todo', id: t.id, title: t.text, course: null, date: null, status: t.status, completedAt: t.completedAt })),
+    ...s.emails.map((e): Task => ({ ref: `email:${e.id}`, kind: 'email', id: e.id, title: `Reply to ${e.from}`, course: e.subject, date: e.dueAt, status: e.status, completedAt: e.completedAt })),
   ]
 }
 
 /**
  * today: everything unfinished planned for today or earlier, in your order. done: finished today.
- * later: planned for tomorrow. pick: what's open and in none of them.
- * Ticking an assignment or exam here means today's work on it is done: it leaves today, stays open in its own list, and can be planned again. A to-do is simply done.
+ * later: planned for tomorrow. pick: what's open and in none of them, but no emails: most need no reply, and they have a page of their own.
+ * Ticking an assignment or exam here means today's work on it is done: it leaves today, stays open in its own list, and can be planned again. A to-do is simply done, and so is an email you have replied to.
  * An exam that's over leaves by itself.
  */
 export function planView(s: Snapshot, now: Date): { today: Planned[]; later: Planned[]; done: Planned[]; pick: Task[] } {
@@ -42,7 +43,7 @@ export function planView(s: Snapshot, now: Date): { today: Planned[]; later: Pla
     out[p.day > today ? 'later' : 'today'].push(item); placed.add(p.ref)
   }
   out.done.sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
-  out.pick = [...all.values()].filter(t => t.status === 'todo' && !placed.has(t.ref) && !over.has(t.ref))
+  out.pick = [...all.values()].filter(t => t.status === 'todo' && t.kind !== 'email' && !placed.has(t.ref) && !over.has(t.ref))
   return out
 }
 

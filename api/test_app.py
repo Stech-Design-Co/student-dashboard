@@ -90,7 +90,7 @@ class ApiTest(unittest.TestCase):
             {"type": "plan.setDone", "ref": "todo:t1", "done": True}, {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-02", "before": None}, {"type": "plan.put", "ref": "todo:t2", "day": "2026-11-02", "before": "todo:t2"},
             {"type": "plan.rename", "ref": f"exam:{x}", "title": "Chapter 4"}, {"type": "plan.put", "ref": f"exam:{x}", "day": "2026-11-03", "before": None}, {"type": "plan.rename", "ref": "todo:unknown", "title": None}, {"type": "todo.rename", "targetId": "t2", "text": "New"},
             {"type": "plan.remove", "ref": f"assignment:{a}"}, {"type": "plan.length", "ref": "todo:unknown", "minutes": None},
-            {"type": "email.setStatus", "targetId": "m3", "status": "completed"}, {"type": "email.snooze", "targetId": "m3", "until": AT}, {"type": "email.snooze", "targetId": "unknown", "until": None},
+            {"type": "plan.put", "ref": "email:m3", "day": "2026-11-01", "before": None}, {"type": "email.setStatus", "targetId": "m3", "status": "completed"}, {"type": "email.snooze", "targetId": "m3", "until": AT}, {"type": "email.snooze", "targetId": "unknown", "until": None},
         ]
         muts = [{"mid": str(n), "at": AT, **m} for n, m in enumerate(muts)]
         js = "import { applyMutation } from './reduce.ts'; let t=''; for await (const c of process.stdin) t+=c; const [s,m]=JSON.parse(t); console.log(JSON.stringify(m.reduce(applyMutation,s)))"

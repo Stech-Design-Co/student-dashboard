@@ -33,8 +33,8 @@ export interface Email {
   status: Status; completedAt: DateTime | null; snoozedUntil: DateTime | null; source: Source
 }
 /** What a planned thing points at, such as `assignment:as-1`. */
-export type Ref = `${'assignment' | 'exam' | 'todo'}:${string}`
-/** Your order is the order of the list. day is local, YYYY-MM-DD. title: your own name for it here. doneAt: this piece of work is done, the assignment or exam itself is untouched. A to-do is simply done. */
+export type Ref = `${'assignment' | 'exam' | 'todo' | 'email'}:${string}`
+/** Your order is the order of the list. day is local, YYYY-MM-DD. title: your own name for it here. doneAt: this piece of work is done, the assignment or exam itself is untouched. A to-do or an email is simply done. */
 export interface PlanItem { ref: Ref; day: string; title?: string | null; minutes: number | null; doneAt: DateTime | null }
 export interface UsageWindow { kind: 'five_hour' | 'seven_day'; percentUsed: number; resetsAt: DateTime }
 export interface Usage { windows: UsageWindow[]; updatedAt: DateTime; source: Source }
