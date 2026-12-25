@@ -378,6 +378,8 @@ test('prefs: a lost or unreadable copy here takes the server’s, and sends no d
   for (const broken of [null, '{"themes":', '[]']) {
     disk.clear(); const server = prefsApi({ accent: 'amber', usageWarn: 30 }); page(); await settle()
     if (broken === null) disk.delete(UI); else disk.set(UI, broken)
+    for (const f of hidden) f() // closing the page tells the server nothing either
+    await settle()
     page(); await settle(); await pause()
     assert.deepEqual([saved().accent, saved().usageWarn, server.sent], ['amber', 30, []])
   }

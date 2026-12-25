@@ -69,9 +69,8 @@ export class HttpSource implements DataSource {
   private held = false
 
   constructor() {
-    // This browser's copy lost or unreadable: the server's last known one, not the defaults, or those would be sent as your choice.
-    const kept = readJson<{ base?: unknown } | null>(PREFS_KEY, null)?.base
-    if (isObject(kept) && !isObject(readJson<unknown>(UI_KEY, null))) writeJson(UI_KEY, kept)
+    const kept = this.local()
+    if (kept && !isObject(readJson<unknown>(UI_KEY, null))) writeJson(UI_KEY, kept) // before the app starts from its defaults
     setInterval(() => { if (navigator.onLine) { void this.flush(); void this.sync() } }, RETRY_MS)
     addEventListener('online', () => { void this.flush(); void this.sync() })
     addEventListener('pointerdown', () => { this.held = true }, true)
@@ -152,7 +151,12 @@ export class HttpSource implements DataSource {
     clearTimeout(this.pause)
     this.pause = setTimeout(() => void this.sync(), PAUSE_MS)
   }
-  private mine(clean: Clean): Prefs { return clean(readJson<Prefs>(UI_KEY, {})) }
+  /** This browser's copy. Lost or unreadable: the server's last known one, not the defaults, or those would be sent as your choice. */
+  private local(): Prefs | null {
+    const v = readJson<unknown>(UI_KEY, null), last = isObject(v) ? v : readJson<{ base?: unknown } | null>(PREFS_KEY, null)?.base
+    return isObject(last) ? last : null
+  }
+  private mine(clean: Clean): Prefs { return clean(this.local() ?? {}) }
   private kept(clean: Clean): { base: Prefs; synced: boolean } | null {
     const v = readJson<{ base?: unknown; synced?: unknown } | null>(PREFS_KEY, null)
     return v && isObject(v.base) ? { base: clean(v.base), synced: v.synced === true } : null
