@@ -247,6 +247,7 @@ html[data-theme="blueprint"] {
   .assignments .list-scroll > ul:empty::before { content: 'No open assignments'; }
   .exams .list-scroll > ul:empty::before { content: 'No upcoming exams'; }
   .todo .list-scroll > ul:empty::before { content: 'Nothing to do'; }
+  .email-panel .em-list:empty::before { content: 'No emails'; }
   .add { padding-top: 0.8rem; .fields { gap: 1.2rem; } .gi, .gb.ic { min-height: 0; height: round(3.8rem, 1px); } .gb.ic { flex: none; min-width: 0; width: round(3.8rem, 1px); } }
   .add label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
