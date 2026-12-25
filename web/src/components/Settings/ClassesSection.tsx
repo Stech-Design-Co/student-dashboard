@@ -94,8 +94,8 @@ export function ClassesSection() {
                   <span className="cls-name">{name}</span>
                   <span className="t2">{work[i] || 'Nothing yet'}</span>
                 </div>
-                <button type="button" className="gb ic cls-btn" data-cls={name} aria-label={`Rename ${name}`} title="Rename" onClick={() => edit(name)}><Pencil /></button>
                 {work[i] ? <span /> : <button type="button" className="gb ic cls-btn" aria-label={`Remove ${name}`} title="Remove" onClick={() => remove(name, i)}><Close /></button>}
+                <button type="button" className="gb ic cls-btn" data-cls={name} aria-label={`Rename ${name}`} title="Rename" onClick={() => edit(name)}><Pencil /></button>
               </>
             )}
           </li>

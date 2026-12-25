@@ -112,7 +112,7 @@
 .sbtn.danger { color: var(--red); border-color: var(--red); }
 
 /* Classes: a field to add, then a row each. A long list scrolls in the pane, the dialog keeps its size. */
-.pop .pop-body:has(.cls) { max-height: calc(var(--pop-h) - 8rem); overflow-y: auto; }
+.pop .pop-body:has(.cls) { max-height: calc(var(--pop-h) - 8rem); overflow-y: auto; margin-inline: -0.6rem; padding-inline: 0.6rem; /* room for a focus ring */ }
 .cls-add { padding: 0; margin: 0; }
 .cls-add .fields { display: flex; gap: 1rem; margin: 0; }
 .cls-add :is(.gi, .gb) { flex-shrink: 0; min-height: 0; height: round(3.8rem, 1px); }

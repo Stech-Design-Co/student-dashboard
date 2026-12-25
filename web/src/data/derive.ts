@@ -118,4 +118,4 @@ export const keepOrder = (own: { id: string }[], ids: string[]): string[] => (ow
 
 /** Every class there is, by name: the ones you keep and the ones your work names. */
 export const classNames = (s: Pick<Snapshot, 'assignments' | 'exams' | 'classes'>): string[] =>
-  [...new Set([...s.classes, ...s.assignments.map(a => a.course), ...s.exams.map(e => e.course)])].filter(Boolean).sort((a, b) => a.localeCompare(b))
+  [...new Set([...s.classes, ...s.assignments.map(a => a.course), ...s.exams.map(e => e.course)])].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))

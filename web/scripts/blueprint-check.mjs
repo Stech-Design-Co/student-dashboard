@@ -203,7 +203,7 @@ async function panes(only) {
     await p.goto(base, { waitUntil: 'networkidle' })
     const first = await sizes(), names = await p.getByRole('separator').evaluateAll(l => l.map(e => e.ariaLabel))
     ok(names.length === 7, `seven lines to drag: ${names}`)
-    const pairs = { 'Resize assignments and exams': ['assignments', 'exams', 0, 60], 'Resize exams and to-do': ['exams', 'todo', 0, -40], 'Resize email highlights and Claude usage': ['emails', 'usage', 0, -90], 'Resize Claude usage and agenda': ['usage', 'agenda', 0, 50] }
+    const pairs = { 'Resize agenda and assignments': ['agenda', 'assignments', 0, 60], 'Resize assignments and exams': ['assignments', 'exams', 0, -40], 'Resize to-do and email highlights': ['todo', 'emails', 0, 50], 'Resize email highlights and Claude usage': ['emails', 'usage', 0, -90] }
     for (const [name, [a, b, dx, dy]] of Object.entries(pairs)) {
       const was = await sizes(); await drag(name, dx, dy); const now = await sizes(), want = structuredClone(was)
       want[a][1] += dy; want[b][1] -= dy
@@ -223,7 +223,7 @@ async function panes(only) {
     await p.screenshot({ path: path.join(out, 'panes-keyboard.png') })
     const mails = p.getByRole('separator', { name: 'Resize email highlights and Claude usage' }), mb = await mails.boundingBox()
     await p.mouse.dblclick(mb.x + 20, mb.y + 4); await p.waitForTimeout(150); now = await sizes()
-    ok(['emails', 'usage', 'agenda'].every(c => Math.abs(now[c][1] - first[c][1]) <= 2) && Math.abs(now.exams[1] - first.exams[1]) > 10, 'double-click resets that column only')
+    ok(['todo', 'emails', 'usage'].every(c => Math.abs(now[c][1] - first[c][1]) <= 2) && Math.abs(now.exams[1] - first.exams[1]) > 10, 'double-click resets that column only')
     await openSettings(p); await p.getByRole('button', { name: 'Reset', exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300)
     ok(near(await sizes(), first), 'Reset in Settings puts everything back')
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300)
@@ -284,7 +284,7 @@ async function lift() {
   const grip = n => p.getByRole('button', { name: `Move ${n}`, exact: true })
   const mid = async s => { const b = await p.locator(s).boundingBox(); return [b.x + b.width / 2, b.y, b.width, b.height] }
   const grab = async n => { const b = await grip(n).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(150); await p.mouse.down() }
-  const FIRST = 'assignments,exams,todo|calendar|emails,usage,agenda'
+  const FIRST = 'agenda,assignments,exams|calendar|todo,emails,usage'
   try {
     await p.goto(`${base}?state=busy`, { waitUntil: 'networkidle' }); await p.waitForTimeout(500)
     const still = await p.evaluate(() => [...document.querySelectorAll('.pn-pane')].every(e => { const c = getComputedStyle(e); return c.boxShadow === 'none' && parseFloat(c.borderRadius) < 14 }) && [...document.querySelectorAll('.pn-grab')].every(e => getComputedStyle(e).opacity === '0'))
@@ -302,17 +302,17 @@ async function lift() {
     await p.screenshot({ path: path.join(out, 'lift-held.png') })
     await p.keyboard.press('Escape'); await p.waitForTimeout(350); ok(await where() === FIRST && !await p.locator('.held, .landing').count() && !await p.locator('.pn-land:visible').count(), 'Escape cancels'); await p.mouse.up()
     await grab('to-do'); await p.mouse.move(x, y + h * 0.8, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(400)
-    ok(await where() === 'assignments,exams|calendar,todo|emails,usage,agenda', `lands under the calendar: ${await where()}`)
+    ok(await where() === 'agenda,assignments,exams|calendar,todo|emails,usage', `lands under the calendar: ${await where()}`)
     const got = await p.locator('.pn-c.todo').boundingBox(); ok(Math.abs(got.y - land.y) < 4 && Math.abs(got.height - land.height) < 4, 'lands where the mark was')
     ok(await p.locator('.todo input.gi').inputValue() === 'half a thought' && await p.locator('.cal-title').textContent() === title && Math.abs(await hour() - h0) < 0.02, `draft, week and hour survive: ${h0}, ${await hour()}`)
     await grab('calendar'); [x, y, , h] = await mid('.pn-c.assignments'); await p.mouse.move(x, y + h * 0.3, { steps: 8 }); await p.waitForTimeout(250); await p.screenshot({ path: path.join(out, 'lift-calendar.png') }); await p.mouse.up(); await p.waitForTimeout(400)
-    ok(await where() === 'calendar,assignments,exams|todo|emails,usage,agenda', `calendar above assignments: ${await where()}`)
+    ok(await where() === 'agenda,calendar,assignments,exams|todo|emails,usage', `calendar above assignments: ${await where()}`)
     await p.waitForFunction(() => !document.querySelector('.landing'), null, { timeout: 2500 }).catch(() => {}) // under load the landing takes longer
     await p.screenshot({ path: path.join(out, 'lift-moved.png') })
-    await p.reload({ waitUntil: 'networkidle' }); ok((await where()).startsWith('calendar,assignments'), 'remembered')
+    await p.reload({ waitUntil: 'networkidle' }); ok((await where()).startsWith('agenda,calendar,assignments'), 'remembered')
     await openSettings(p); await p.getByRole('button', { name: 'Reset pane places' }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await where() === FIRST, 'reset in Settings')
     // Keyboard: the focus stays on the grip, Escape puts it back.
-    await grip('exams').focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowDown'); ok(await where() === 'assignments,todo|calendar,exams|emails,usage,agenda', `arrows: ${await where()}`)
+    await grip('exams').focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowDown'); ok(await where() === 'agenda,assignments|calendar,exams|todo,emails,usage', `arrows: ${await where()}`)
     ok(await p.evaluate(() => document.activeElement.ariaLabel) === 'Move exams' && /column 2 of 3, 2 of 2/.test(await p.locator('.pn-said').textContent()), 'focus stays, and it is said'); await p.screenshot({ path: path.join(out, 'lift-keyboard.png') })
     await p.keyboard.press('Escape'); ok(await where() === FIRST, 'Escape puts it back')
     // A click is not a drag, and a drag outside the window's panes changes nothing.
