@@ -13,11 +13,11 @@ export const dayKey = (d: Date, plus = 0): string => {
 }
 const noon = (day: string) => new Date(`${day}T12:00`)
 
-/** Everything that can be planned: assignments and to-dos in your own order, exams by date, and a reply to each email. */
+/** Everything that can be planned: assignments and to-dos in your own order (assignments by due date until you have one), exams by date, and a reply to each email. */
 export function tasks(s: Snapshot): Task[] {
   const mine = <T extends { sortOrder: number }>(l: T[]) => [...l].sort((a, b) => a.sortOrder - b.sortOrder)
   return [
-    ...mine(s.assignments).map((a): Task => ({ ref: `assignment:${a.id}`, kind: 'assignment', id: a.id, title: a.title, course: a.course, date: a.dueAt, status: a.status, completedAt: a.completedAt })),
+    ...mine([...s.assignments].sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))).map((a): Task => ({ ref: `assignment:${a.id}`, kind: 'assignment', id: a.id, title: a.title, course: a.course, date: a.dueAt, status: a.status, completedAt: a.completedAt })),
     ...[...s.exams].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)).map((e): Task => ({ ref: `exam:${e.id}`, kind: 'exam', id: e.id, title: e.title, course: e.course, date: e.startsAt, status: e.status, completedAt: e.completedAt })),
     ...mine(s.todos).map((t): Task => ({ ref: `todo:${t.id}`, kind: 'todo', id: t.id, title: t.text, course: null, date: null, status: t.status, completedAt: t.completedAt })),
     ...s.emails.map((e): Task => ({ ref: `email:${e.id}`, kind: 'email', id: e.id, title: `Reply to ${e.from}`, course: e.subject, date: e.dueAt, status: e.status, completedAt: e.completedAt })),

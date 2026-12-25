@@ -6,13 +6,13 @@ An import is a feed (calendar, assignments) sending its newest list to the API. 
 
 | Case | What happens |
 |---|---|
-| New item in the feed | It's added. If you've put the list in your own order, it goes at the end |
+| New item in the feed | It's added. Assignments show by due date until you drag one; from then on a new one goes at the end |
 | The feed changed an item you never touched | The change shows |
 | You changed an item, then the feed changed it too | What you changed stays yours; everything else follows the feed. A new room shows even if you renamed the class |
 | You changed it back to what the feed says | It counts as untouched again |
 | You made it yourself | An import never touches it |
 | You deleted it, the feed still has it | It stays deleted, also if the feed drops it and brings it back |
-| The feed dropped an item you never touched | It's removed. If the feed brings it back, it returns to its old place |
+| The feed dropped an item you never touched | It's removed. If the feed brings it back, it returns to its old place in your order (at the end if you hadn't dragged anything when it left) |
 | The feed dropped an item you changed or completed | It stays, with your changes |
 | The feed dropped an assignment or exam that's in your plan | It stays while it's in your plan |
 | You changed it while offline, and the feed dropped it before that change arrived | It comes back, with your change |
@@ -36,6 +36,7 @@ Details:
 
 - Some fields only make sense together, so changing one makes the group yours: start, end and all-day; done and when it was done.
 - Your own order alone doesn't count as changing an item. Otherwise one drag would keep every old assignment forever.
+- The feed's own order is never used. The first drag makes the order yours for good.
 - A calendar stays while an event you still have is on it.
 - Claude usage isn't yours to edit, so the newest numbers simply replace the old.
 - Nothing is made up: a new database has only your `cal-personal` calendar and no usage.

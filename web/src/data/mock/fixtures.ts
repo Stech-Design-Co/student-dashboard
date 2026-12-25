@@ -14,10 +14,10 @@ export function makeSnapshot(now: Date): Snapshot {
 
   const assignments: Assignment[] = [
     { id: 'as-1', title: 'Lab report', course: 'Physics', dueAt: iso(D(1, 23, 59)), sortOrder: 0, ...base },
-    { id: 'as-2', title: 'Problem set 7', course: 'Calculus', dueAt: iso(D(2, 17)), sortOrder: 1, ...base },
-    { id: 'as-3', title: 'Essay draft', course: 'Writing', dueAt: iso(D(4, 23, 59)), sortOrder: 2, ...base },
-    { id: 'as-4', title: 'Project milestone', course: 'Design', dueAt: iso(D(7, 12)), sortOrder: 3, ...base },
-    { id: 'as-5', title: 'Reading response', course: 'Writing', dueAt: iso(D(9, 23, 59)), sortOrder: 4, ...base },
+    { id: 'as-2', title: 'Problem set 7', course: 'Calculus', dueAt: iso(D(2, 17)), sortOrder: 0, ...base },
+    { id: 'as-3', title: 'Essay draft', course: 'Writing', dueAt: iso(D(4, 23, 59)), sortOrder: 0, ...base },
+    { id: 'as-4', title: 'Project milestone', course: 'Design', dueAt: iso(D(7, 12)), sortOrder: 0, ...base },
+    { id: 'as-5', title: 'Reading response', course: 'Writing', dueAt: iso(D(9, 23, 59)), sortOrder: 0, ...base },
   ]
   const exams: Exam[] = [
     { id: 'ex-1', title: 'Midterm', course: 'Calculus', startsAt: iso(D(3, 10)), endsAt: iso(D(3, 11, 30)), location: null, ...base },

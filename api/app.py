@@ -141,14 +141,12 @@ def _mine(old: dict, x: dict, group: tuple) -> bool:
 def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozenset(), ordered: bool = False) -> tuple[list, int]:
     """What to show after an import, and how many items it removed. Updates `feed` in place.
 
-    feed: one source's memory; whatever isn't in it is left alone. ordered: the list is in your own order, as another source's memory shows.
-
-    feed: id -> {"item": as the feed last sent it, "gone": the feed dropped it and so did we, "order": its place then,
-    "ordered": the list was in your own order then}.
+    feed: one source's memory; whatever isn't in it is left alone.
+    feed: id -> {"item": as the feed last sent it, "gone": the feed dropped it and so did we, "order": its place then}.
+    ordered: you have dragged the assignments. Until then they show by due date, so every imported one gets sortOrder 0.
     An id in feed that is neither shown nor gone is one you deleted.
     """
-    sent = {x["id"]: x for x in new}
-    reordered = ordered or any("sortOrder" in x and x["id"] in feed and x["sortOrder"] != feed[x["id"]]["item"]["sortOrder"] for x in shown) or any(f.get("ordered") for f in feed.values())
+    sent = {x["id"]: x if ordered or "sortOrder" not in x else {**x, "sortOrder": 0} for x in new}
     out, removed = [], 0
     for x in shown:
         old, now_ = feed.get(x["id"], {}).get("item"), sent.get(x["id"])
@@ -157,7 +155,7 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
                 out.append(x)
             else:
                 removed += 1
-                feed[x["id"]].update(gone=True, order=x.get("sortOrder"), ordered=reordered)
+                feed[x["id"]].update(gone=True, order=x.get("sortOrder") if ordered else None)
             continue
         merged = dict(now_)
         for g in _groups(old, x, now_):
@@ -166,16 +164,17 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
                     merged.pop(f, None)
                     if f in x:
                         merged[f] = x[f]
-        if reordered:
+        if ordered and "sortOrder" in x:
             merged["sortOrder"] = x["sortOrder"]
         out.append(merged)
     have = {x["id"] for x in out}
-    for x in new:
+    for x in sent.values():
         old = feed.get(x["id"])
         if x["id"] not in have and (old is None or old.get("gone")):
             x = dict(x)
-            if reordered:
-                x["sortOrder"] = old["order"] if old else max((y["sortOrder"] for y in out), default=-1) + 1
+            if ordered and "sortOrder" in x:
+                place = old and old.get("order")
+                x["sortOrder"] = max((y["sortOrder"] for y in out), default=-1) + 1 if place is None else place
             out.append(x)
     # Of something you deleted, keep the version you deleted: Undo brings that one back, and it must not look like your edit.
     have = {x["id"] for x in out}
@@ -186,12 +185,6 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
 def remembered(st: dict, key: str, tid: str | None) -> dict | None:
     """The entry for this item in whichever source's memory has it."""
     return next((kinds[key][tid] for kinds in st["feed"].values() if tid in kinds.get(key, {})), None)
-
-
-def in_own_order(shown: list, memories, key: str) -> bool:
-    """Whether you have moved something in this list, going by every source's memory."""
-    known = {i: f for kinds in memories for i, f in kinds.get(key, {}).items()}
-    return any(f.get("ordered") for f in known.values()) or any("sortOrder" in x and x["id"] in known and x["sortOrder"] != known[x["id"]]["item"]["sortOrder"] for x in shown)
 
 
 def prefixed(body: list, key: str, source: str) -> list:
@@ -210,10 +203,11 @@ def revive(st: dict, m: dict) -> None:
     """A change to an item the feed dropped before the change got here: bring the item back first."""
     key = m["type"].split(".")[0] + "s"
     if m["type"] == "assignment.reorder":  # only its place changed, so it stays away, but remembers the new one
+        st["ordered"] = True  # from now on the order is yours
         for n, i in enumerate(m["ids"]):
             f = remembered(st, key, i)
             if f and f.get("gone"):
-                f.update(order=n, ordered=True)
+                f.update(order=n)
         return
     if m["type"] == "plan.put":
         kind, _, tid = m["ref"].partition(":")
@@ -361,7 +355,7 @@ async def ingest(kind: str, request: Request, force: bool = False, source: str =
                 return JSONResponse({"detail": ["an empty list never replaces a full one; nothing was changed"]}, status_code=409)
             in_use = {e["calendarId"] for e in snap["events"]} if key == "calendars" else {i for k, _, i in (p["ref"].partition(":") for p in snap["plan"]) if k + "s" == key}
             had = {x["id"] for x in snap[key]}
-            snap[key], removed = merge(snap[key], feed[key], items, in_use, in_own_order(snap[key], others, key))
+            snap[key], removed = merge(snap[key], feed[key], items, in_use, st["ordered"])
             added = sum(x["id"] not in had for x in snap[key])
             if removed > max(3, len(items)) and not force:
                 return JSONResponse({"detail": [f"this would remove {removed} items and bring only {len(items)}, so it is probably cut off; nothing was changed. If it is right, send it again with ?force=true"]}, status_code=409)

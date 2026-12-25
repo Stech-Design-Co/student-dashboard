@@ -17,7 +17,7 @@ export function AssignmentsPanel() {
   const { row: rowMotion } = useListMotion()
   const { assignments } = useSnapshot(); const dispatch = useDispatch(); const now = useNow()
   const { ui, setDoneOpen } = useUi()
-  const open = assignments.filter(a => a.status === 'todo').sort((a, b) => a.sortOrder - b.sortOrder)
+  const open = assignments.filter(a => a.status === 'todo').sort((a, b) => a.sortOrder - b.sortOrder || Date.parse(a.dueAt) - Date.parse(b.dueAt))
   const done = assignments.filter(a => a.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
   const dep = useReorderKey(open.map(a => a.id))
   const { rowClass, rowProps, gripProps } = useReorder(open.map(a => a.id), ids => dispatch({ type: 'assignment.reorder', ids }), 'assignment')

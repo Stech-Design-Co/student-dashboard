@@ -223,7 +223,7 @@ class ImportTest(unittest.TestCase):
         return {x["id"]: x for x in self.http.get("/api/snapshot").json()[kind]}
 
     def order(self):
-        return [x["id"] for x in sorted(self.get("assignments").values(), key=lambda x: x["sortOrder"])]
+        return [x["id"] for x in sorted(self.get("assignments").values(), key=lambda x: (x["sortOrder"], x["dueAt"]))]  # as the app sorts
 
     def test_new_and_changed_items_show(self):
         self.send("events", [ev(1)])
@@ -293,11 +293,11 @@ class ImportTest(unittest.TestCase):
         self.send("exams", [ex(1), ex(2)])
         self.send("exams", [ex(2)])
         self.do("exam.add", exam=ex(1))
-        self.assertNotIn("gone", json.loads(api.STATE.read_text("utf-8"))["feed"]["exams"]["e1"])
+        self.assertNotIn("gone", store.load(store.first_user())["feed"]["import"]["exams"]["e1"])
 
     def test_no_empty_title_or_course_from_me(self):
         for type_, payload in (("assignment.add", {"assignment": hw(1, title="")}), ("exam.add", {"exam": ex(1, course="")}), ("assignment.update", {"targetId": "a1", "patch": {"course": ""}}), ("exam.update", {"targetId": "e1", "patch": {}}), ("exam.update", {"targetId": "e1", "patch": {"status": "completed"}})):
-            r = self.http.post("/mutations", json=[{"mid": "bad", "at": AT, "type": type_, **payload}])
+            r = self.http.post("/api/mutations", json=[{"mid": "bad", "at": AT, "type": type_, **payload}])
             self.assertEqual(r.status_code, 422, type_)
 
     def test_dropped_untouched_goes_and_can_return(self):
@@ -395,15 +395,30 @@ class ImportTest(unittest.TestCase):
         self.send("events", [])
 
     def test_my_order(self):
-        self.send("assignments", [hw(1), hw(2), hw(3)])
-        self.send("assignments", [hw(1, sortOrder=3), hw(2), hw(3, sortOrder=1)])
-        self.assertEqual(self.order(), ["a3", "a2", "a1"])  # not reordered by me: the feed's order
+        due = lambda d: f"2026-11-0{d}T23:59:00-05:00"
+        self.send("assignments", [hw(1, dueAt=due(7)), hw(2, dueAt=due(6)), hw(3)])
+        self.assertEqual(self.order(), ["a3", "a2", "a1"])  # not reordered by me: by due date
+        self.assertEqual({a["sortOrder"] for a in self.get("assignments").values()}, {0})
         self.do("assignment.reorder", ids=["a2", "a1", "a3"])
         self.send("assignments", [hw(0), hw(1), hw(2), hw(3)])
         self.assertEqual(self.order(), ["a2", "a1", "a3", "a0"])
         self.send("assignments", [hw(0), hw(2), hw(3)])
         self.send("assignments", [hw(0), hw(1), hw(2), hw(3)])
         self.assertEqual(self.order(), ["a2", "a1", "a3", "a0"])  # back in its old place
+
+    def test_my_drag_past_a_hand_made_one(self):
+        self.send("assignments", [hw(1)])
+        self.do("assignment.add", assignment=hw(9, sortOrder=0, source="manual"))
+        self.do("assignment.reorder", ids=["a1", "a9"])  # the imported one stays at 0, as the feed sent it
+        self.send("assignments", [hw(1), hw(2, sortOrder=0)])
+        self.assertEqual(self.order(), ["a1", "a9", "a2"])
+
+    def test_gone_before_i_ordered_comes_back_at_the_end(self):
+        self.send("assignments", [hw(1), hw(2), hw(3)])
+        self.send("assignments", [hw(2), hw(3)])
+        self.do("assignment.reorder", ids=["a3", "a2"])
+        self.send("assignments", [hw(1), hw(2), hw(3)])
+        self.assertEqual(self.order(), ["a3", "a2", "a1"])
 
     def test_my_order_when_little_is_left(self):
         self.send("assignments", [hw(1, sortOrder=0), hw(2, sortOrder=1)])
