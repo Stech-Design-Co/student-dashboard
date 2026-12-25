@@ -95,6 +95,8 @@
 .add .fields { display: flex; gap: 0.8rem; }
 
 /* Adding and changing assignments and exams (WorkForm.tsx): a round button in a panel's head, a pencil at the end of a row. */
+/* A date or time stays in one piece. */
+.nb { white-space: nowrap; }
 .wf-btn { width: 3rem; height: 3rem; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 50%; corner-shape: round; background: transparent; color: var(--text-2); cursor: pointer; transition: opacity 0.15s, color 0.15s, background-color 0.15s, scale 0.1s; }
 .wf-btn:hover { background: var(--glass-3); color: var(--text); }
 .wf-btn:active { scale: 0.96; }

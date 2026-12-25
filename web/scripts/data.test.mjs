@@ -259,6 +259,13 @@ test('profile: no name of your own sends none, and the server’s own is left al
   assert.deepEqual(server.sent, []); assert.equal(s.profile.name, 'Theirs')
 })
 
+test('profile: a change in one tab reaches the other', async () => {
+  await profileApi({ name: 'Ada', timeZone: 'UTC' }); const a = new HttpSource(), b = new HttpSource(); await a.load(); await settle()
+  let told = 0; b.subscribe(() => told++)
+  await a.saveProfile({ name: 'Bo' })
+  assert.equal(b.profile.name, 'Bo'); assert.ok(told)
+})
+
 test('profile: kept for offline, and a save that fails says why and changes nothing', async () => {
   const server = await profileApi({ name: 'Ada', timeZone: 'UTC' }), s = new HttpSource(); await s.load(); await settle()
   assert.equal(await s.saveProfile({ school: 'Night school' }), null)

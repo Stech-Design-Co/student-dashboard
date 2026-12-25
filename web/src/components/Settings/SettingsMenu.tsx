@@ -424,6 +424,7 @@ function ProfileSection() {
       {profile && <>
         <Row label="School"><ProfileInput field="school" label="School" value={profile.school ?? ''} max={80} /></Row>
         <Row label="Time zone"><TimeZoneSelect value={profile.timeZone ?? ''} /></Row>
+        <p className="set-note">For calendars your server will read later. This page follows your device.</p>
       </>}
     </div>
   )
@@ -441,8 +442,6 @@ function DataSection() {
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 2000); return () => clearInterval(t) }, [])
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t) }, [armed])
   const count = source.pending().length
-  const isHttp = source.name === 'http'
-  const base = isHttp ? ((import.meta.env.VITE_API_BASE as string | undefined) || '/api') : '—'
   const exportChanges = () => download(`dashboard-mutations-${new Date().toLocaleDateString('sv')}.json`, source.pending())
   const clear = () => {
     if (!armed) return setArmed(true)
@@ -458,8 +457,7 @@ function DataSection() {
       </div>
       <div className="pop-section">
         <h3 className="h">Connection</h3>
-        <Row label="Source"><span className="t2">{source.name}</span></Row>
-        <Row label="API base"><span className="t2">{base}</span></Row>
+        <Row label="Data from"><span className="t2">{source.name === 'http' ? 'Your server' : 'This browser'}</span></Row>
         <Row label="Pending changes"><span className="t2">{count}</span></Row>
       </div>
       <div className="pop-section">
@@ -476,13 +474,10 @@ function DataSection() {
 }
 
 function About() {
-  const source = useSource()
   return (
     <div className="pop-section">
       <h3 className="h">About</h3>
       <Row label="Version"><span className="t2">{version}</span></Row>
-      <Row label="Branch"><span className="t2">dashboard</span></Row>
-      <Row label="Build"><span className="t2">{source.name} data</span></Row>
     </div>
   )
 }

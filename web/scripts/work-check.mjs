@@ -90,6 +90,18 @@ async function run({ width, height, scale }, mode, ok) {
   await press('Delete'); await wait(); ok(!(await exams()).includes('Practical'), 'exam deleted')
   await toast.getByRole('button', { name: 'Undo' }).click(); await wait(); ok((await exams()).includes('Practical'), 'and undone')
 
+  // Exams past midnight, and back: the day of the end follows the times, and says so.
+  const ends = name => p.evaluate(n => { const all = Object.entries(localStorage).filter(([k]) => k !== 'sd.ui.v2').flatMap(([, v]) => { try { return JSON.parse(v) } catch { return [] } }).filter(m => m?.type?.startsWith('exam.')); let id, at; for (const m of all) { if (m.exam?.title === n) { id = m.exam.id; at = m.exam } else if (m.targetId === id) at = { ...at, ...m.patch } } return `${at?.startsAt} ${at?.endsAt}` }, name)
+  const span = async name => { const [a, b] = (await ends(name)).split(' ').map(Date.parse); return (b - a) / 3600000 }
+  await add('exam'); await fill({ Name: 'Night exam', Class: 'Physics', Date: '2026-11-12', Starts: '22:00', Ends: '00:30' })
+  ok((await box.locator('.wf-end span').textContent()).includes('next day'), 'says the end is on the next day'); await shot('next-day'); await press('Add'); await wait()
+  ok(await span('Night exam') === 2.5, `past midnight: ${await ends('Night exam')}`)
+  await edit('.exams', 'Night exam'); await fill({ Starts: '18:00' }); ok(await box.locator('.wf-end span').textContent() === 'Ends' && await box.locator('[name=end]').inputValue() === '20:30', 'back on the same day')
+  await press('Save'); await wait(); ok(await span('Night exam') === 2.5, `not a day too long: ${await ends('Night exam')}`)
+  await edit('.exams', 'Night exam'); await press('Delete'); await wait()
+  await add('exam'); await fill({ Name: 'Old exam', Class: 'Physics', Date: '2026-11-02', Starts: '09:00', Ends: '10:00' }); await press('Add'); await wait()
+  ok(!(await exams()).includes('Old exam'), `an exam that's over isn't upcoming: ${await exams()}`)
+
   // From the calendar's pop-up, also a done one.
   await p.locator('.cal-panel [data-ek]', { hasText: 'Lab report' }).first().click(); await wait(); await shot('popup')
   await p.locator('.cp').getByRole('button', { name: 'Edit' }).click(); await wait()

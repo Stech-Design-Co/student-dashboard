@@ -477,7 +477,7 @@ html[data-theme="blueprint"] {
   @media (min-width: 721px) {
     .shut :is(.bp-me svg, .bp-foot > :not(.bp-item, .bp-menu)) { display: none; }
     .shut:not(.sizing) :is(.bp-name, .bp-hello) { visibility: hidden; transition: visibility 0s 0.32s; } /* once they have faded */
-    .shut .bp-me { justify-content: flex-start; padding-right: 0; }
+    .shut .bp-me { justify-content: flex-start; padding-right: 0; .bp-brand > span { display: grid; justify-content: center; width: 1ch; overflow: visible; /* an emoji is wider than a letter */ } }
   }
 
   /* ---- Tablet and phone: one column, page scrolls ------------------------------------------ */

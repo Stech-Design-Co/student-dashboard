@@ -50,7 +50,7 @@ export function LiquidSidebar<T extends string>({ pages, page, go, open }: { pag
   const { session, weekly, connected } = useUsageViews()
   const pill = usePillMotion('glide', 'y')
   const lq = ui.themes.liquid
-  const nextExam = exams.filter(e => e.status === 'todo').sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
+  const nextExam = exams.filter(e => e.status === 'todo' && Date.parse(e.endsAt) > now.getTime()).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
   const examMeta = nextExam ? `${dueDays(nextExam.startsAt, now)}d` : ''
   const shownCals = calendars.filter(c => !ui.hiddenCalendars.includes(c.id)).length
   const usage = !connected ? <p className="uz-off">Not connected</p> : ui.usageStyle === 'gauge' ? <UsageGauges session={session} weekly={weekly} /> : <UsageBars session={session} weekly={weekly} />

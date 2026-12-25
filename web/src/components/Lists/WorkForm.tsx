@@ -75,11 +75,19 @@ function draftOf(kind: Kind, item?: Item): Draft {
   return { title: item.title, course: item.course, date: dateStr(at), start: timeStr(at), end: 'endsAt' in item ? timeStr(new Date(item.endsAt)) : '', room: 'location' in item ? item.location ?? '' : '' }
 }
 
+const DAY_MS = 86_400_000
+/** How many days after its start an exam ends. An end before the start can mean the night after, if it starts in the evening, ends at 12 AM or already did so. */
+function daysOver(d: Draft, old?: Exam): number {
+  const [from, to] = old ? [new Date(old.startsAt), new Date(old.endsAt)] : [], days = from && to ? dayDiff(from, to) : 0
+  if (from && to && +to - +from > DAY_MS) return days
+  return d.start && d.end && d.end <= d.start && (d.start >= '18:00' || d.end === '00:00' || days === 1) ? 1 : 0
+}
+
 /** What to save, or what's wrong in plain words and where. Times you didn't change keep their exact moment. */
 function read(kind: Kind, d: Draft, item?: Item): { fields: Record<string, string | null> } | { error: string; at: keyof Draft } {
   const was = draftOf(kind, item), exam = kind === 'exam', title = d.title.trim(), course = d.course.trim()
-  if (!title) return { error: 'Give it a name.', at: 'title' }
-  if (!course) return { error: 'Which class is it for?', at: 'course' }
+  if (!title && (!item || item.title)) return { error: 'Give it a name.', at: 'title' }
+  if (!course && (!item || item.course)) return { error: 'Which class is it for?', at: 'course' }
   const missing = !d.date ? 'date' : !d.start ? 'start' : exam && !d.end ? 'end' : null
   if (missing) return { error: exam ? 'Fill in the date and both times.' : 'Fill in the date and time.', at: missing }
   if (d.date < '1970' || d.date >= '2100') return { error: 'Check the year.', at: 'date' }
@@ -93,10 +101,8 @@ function read(kind: Kind, d: Draft, item?: Item): { fields: Record<string, strin
     if (moved) fields.dueAt = isoLocal(start)
     return { fields }
   }
-  const old = item as Exam | undefined, days = old ? dayDiff(new Date(old.startsAt), new Date(old.endsAt)) : 0
-  // Ending at 12 AM on the day it starts can only mean the midnight after.
-  const end = local(dateStr(addDays(local(d.date), days || (d.end === '00:00' ? 1 : 0))), d.end)
-  const ends = !old || d.date !== was.date || d.end !== was.end
+  const old = item as Exam | undefined, end = local(dateStr(addDays(local(d.date), daysOver(d, old))), d.end)
+  const ends = !old || d.date !== was.date || d.end !== was.end || (moved && dateStr(end) !== dateStr(new Date(old.endsAt)))
   if (ends && timeStr(end) !== d.end) return { error: skipped, at: 'end' }
   if (moved) fields.startsAt = isoLocal(start)
   if (ends) fields.endsAt = isoLocal(end)
@@ -182,7 +188,7 @@ function WorkForm({ kind, id, from, onClose }: Open & { onClose: (gone?: () => H
           <div className={exam ? 'wf-when three' : 'wf-when'}>
             {field('date', exam ? 'Date' : 'Due date', 'date')}
             {field('start', exam ? 'Starts' : 'Due time', 'time')}
-            {exam && field('end', 'Ends', 'time')}
+            {exam && field('end', <>Ends{daysOver(draft, item as Exam | undefined) === 1 && <small>next day</small>}</>, 'time')}
           </div>
           {exam && field('room', <>Room <small>optional</small></>)}
           <p id="wf-err" className="wf-err" role="alert">{wrong?.error}</p>

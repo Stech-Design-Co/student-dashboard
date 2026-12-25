@@ -26,7 +26,7 @@ export function AssignmentsPanel() {
   const toggle = (a: Assignment) => hold.toggle(a.id)
   const isDone = (a: Assignment) => hold.shown(a.id, a.status) === 'completed'
 
-  const text = (a: Assignment) => <span className="tx"><span className="t1">{a.title}</span><span className="t2">{a.course} · {fmtShortDate(a.dueAt)}</span></span>
+  const text = (a: Assignment) => <span className="tx"><span className="t1">{a.title}</span><span className="t2">{a.course && `${a.course} · `}<span className="nb">{fmtShortDate(a.dueAt)}</span></span></span>
 
   return (
     <Panel title="Assignments" className="assignments" right={<AddWork kind="assignment" />}>

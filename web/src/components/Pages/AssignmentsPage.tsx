@@ -30,7 +30,7 @@ export function AssignmentsPage() {
   const found = assignments.filter(a => (show === 'all' || (a.status === 'completed') === (show === 'done')) && matches(q, a.title, a.course))
   const list = found.filter(a => only === null || a.course === only)
   const groups = by === 'week' ? byWeek(list, now, ui.weekStart)
-    : courses.map(c => ({ key: c, name: c, items: list.filter(a => a.course === c).sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt)) })).filter(g => g.items.length)
+    : courses.map(c => ({ key: c, name: c || 'No class', items: list.filter(a => a.course === c).sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt)) })).filter(g => g.items.length)
   // What was done last is the likeliest thing to look for among the done.
   if (show === 'done' && by === 'week') { groups.reverse(); for (const g of groups) g.items.reverse() }
   const planned = plannedFor(plan, now)
@@ -41,7 +41,7 @@ export function AssignmentsPage() {
     return (
       <motion.li key={a.id} data-row={a.id} className="row" {...rowMotion}>
         <DueTag days={dueDays(a.dueAt, now)} done={hold.shown(a.id, a.status) === 'completed'} onToggle={() => hold.toggle(a.id)} name={a.title}>
-          <span className="tx"><span className="t1">{a.title}</span><span className="t2">{by === 'week' && <span className="as-course">{a.course}</span>}<span className="as-due">{fmtDay(a.dueAt, now)}, {fmtClock(new Date(a.dueAt))}</span></span></span>
+          <span className="tx"><span className="t1">{a.title}</span><span className="t2">{by === 'week' && <span className="as-course">{a.course}</span>}<span className="as-due nb">{fmtDay(a.dueAt, now)}, {fmtClock(new Date(a.dueAt))}</span></span></span>
         </DueTag>
         <span className="acts">
           {a.status === 'todo' && (
@@ -65,7 +65,7 @@ export function AssignmentsPage() {
           <div className="pg-chips" role="group" aria-label="Class">
             {courses.map(c => (
               <button key={c} type="button" className={c === only ? 'act on' : 'act'} aria-pressed={c === only} onClick={() => setCourse(c === only ? null : c)}>
-                <span>{c}</span><small>{found.filter(a => a.course === c).length}</small>
+                <span>{c || 'No class'}</span><small>{found.filter(a => a.course === c).length}</small>
               </button>
             ))}
           </div>

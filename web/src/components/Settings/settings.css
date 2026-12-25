@@ -95,6 +95,7 @@
 /* Rows for the non-Appearance sections: label left, control right, hairline between. */
 .srow { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; height: 4.4rem; box-sizing: border-box; border-bottom: 1px solid var(--line); font-size: 1.3rem; }
 .srow:last-child { border-bottom: 0; }
+.set-note { margin: 1rem 0 0; font-size: 1.2rem; line-height: 1.45; color: var(--text-dim); }
 .srow-c { display: flex; align-items: center; justify-content: flex-end; gap: 0.8rem; min-width: 0; }
 .srow .gi { flex: none; min-height: 3rem; height: 3rem; padding: 0 0.8rem; font-size: 1.3rem; }
 .srow select.gi { cursor: pointer; }

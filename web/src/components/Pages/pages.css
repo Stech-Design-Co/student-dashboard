@@ -40,7 +40,7 @@ select.act option { background: #1c1c1e; color: #f5f5f5; }
 .pl-more { margin-top: 0.8rem; }
 
 /* Assignments: course and due time get columns of their own, so a row reads straight across to its button. */
-.as-course + .as-due::before { content: ' · '; }
+.as-course:not(:empty) + .as-due::before { content: ' · '; }
 @media (min-width: 1101px) {
   .assignments-pg .row .tk { padding: 0.7rem 0; }
   .assignments-pg .tx, .assignments-pg .tx .t2 { flex: 1; display: grid; align-items: center; column-gap: 2rem; margin: 0; }

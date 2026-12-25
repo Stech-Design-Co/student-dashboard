@@ -13,12 +13,12 @@ import { AddWork, EditWork } from './WorkForm.tsx'
 import './lists.css'
 
 
-/** Exams by date until you move one; that order stays on this device. The list and its Done section, without a panel around them. */
+/** Exams that aren't over yet, by date until you move one; that order stays on this device. The list and its Done section, without a panel around them. */
 export function ExamsList() {
   const { row: rowMotion } = useListMotion()
   const { exams } = useSnapshot(); const dispatch = useDispatch(); const now = useNow()
   const { ui, setDoneOpen, setOrder } = useUi()
-  const byDate = exams.filter(e => e.status === 'todo').sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+  const byDate = exams.filter(e => e.status === 'todo' && Date.parse(e.endsAt) > now.getTime()).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   const done = exams.filter(e => e.status === 'completed').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
   const open = arrange(byDate, ui.order.exams), ids = open.map(e => e.id), dep = useReorderKey(ids)
   const { rowClass, rowProps, gripProps } = useReorder(ids, to => setOrder('exams', keepOrder(byDate, to)), 'exam')
@@ -27,7 +27,7 @@ export function ExamsList() {
 
   const tag = (e: Exam) => (
     <DueTag days={dueDays(e.startsAt, now)} done={hold.shown(e.id, e.status) === 'completed'} onToggle={() => toggle(e)} name={e.title}>
-      <span className="tx"><span className="t1">{e.title}</span><span className="t2">{e.course} · {fmtShortDate(e.startsAt)}</span></span>
+      <span className="tx"><span className="t1">{e.title}</span><span className="t2">{e.course && `${e.course} · `}<span className="nb">{fmtShortDate(e.startsAt)}</span></span></span>
     </DueTag>
   )
 

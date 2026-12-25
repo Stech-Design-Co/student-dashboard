@@ -56,7 +56,11 @@ export class HttpSource implements DataSource {
   constructor() {
     setInterval(() => { if (navigator.onLine) void this.flush() }, RETRY_MS)
     addEventListener('online', () => void this.flush())
-    addEventListener('storage', e => { if (e.key === REFUSED_KEY) this.tell() })
+    addEventListener('storage', e => {
+      if (e.key === REFUSED_KEY) this.tell()
+      const p = e.key === PROFILE_KEY ? readJson<unknown>(PROFILE_KEY, null) : null // changed in another tab
+      if (isProfile(p)) { this.profile = p; this.tell() }
+    })
     void this.flush()
   }
 
