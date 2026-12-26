@@ -1,12 +1,12 @@
 // Blueprint's moving backdrop: npm test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cell, LEVELS } from '../src/components/Blueprint/drift.ts'
+import { ARTS, cell, LEVELS } from '../src/components/Blueprint/drift.ts'
 
 const W = 285, H = 100, page = (art, t) => Array.from({ length: W * H }, (_, i) => cell(art, i % W, Math.floor(i / W), t))
 const share = l => l.filter(Boolean).length / l.length, strength = c => (c ? (c - 1) % LEVELS + 1 : 0)
 
-for (const art of ['dunes', 'clouds']) test(`${art}: always room and always something, moves, and fades instead of blinking`, () => {
+for (const art of ARTS) test(`${art}: always room and always something, moves, and fades instead of blinking`, () => {
   for (const t of [0, 37, 500, 4000, 86_399]) {
     // Two steps at the highest speed: 0.066 s times 3.
     const a = page(art, t), b = page(art, t + 0.2)

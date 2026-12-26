@@ -1,4 +1,4 @@
-import type { Art } from '../components/Blueprint/drift.ts'
+import { ARTS, type Art } from '../components/Blueprint/drift.ts'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DataSource, Profile } from './source.ts'
 import type { Calendar, Mutation, MutationInput, Snapshot } from './types.ts'
@@ -62,7 +62,7 @@ const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSet
   mode: v?.mode === 'light' ? 'light' : 'dark',
   accent: v?.accent && (isHex(v.accent) || ['blue', 'crimson', 'gray'].includes(v.accent)) ? v.accent : 'orange', recentAccents: validRecent(v?.recentAccents),
   navOpen: v?.navOpen !== false, navWidth: validNavWidth(v?.navWidth),
-  art: v?.art === 'clouds' ? 'clouds' : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
+  art: v?.art && ARTS.includes(v.art) ? v.art : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
   layout: validLayout(v?.layout),
 })
 const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false, highlights: false }, theme: 'blueprint', name: '', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }

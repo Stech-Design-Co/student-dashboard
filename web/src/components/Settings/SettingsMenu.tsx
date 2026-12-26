@@ -234,7 +234,7 @@ function BlueprintAppearance() {
       </div>
       <div className="pop-section">
         <Row label="Moving characters">
-          <Segmented small ariaLabel="Moving characters" value={bp.art} onChange={art => setBlueprint({ art })} options={[{ id: 'dunes', label: 'Dunes', ariaLabel: 'Dunes' }, { id: 'clouds', label: 'Clouds', ariaLabel: 'Clouds' }]} />
+          <Segmented small ariaLabel="Moving characters" value={bp.art} onChange={art => setBlueprint({ art })} options={[{ id: 'dunes', label: 'Dunes', ariaLabel: 'Dunes' }, { id: 'clouds', label: 'Clouds', ariaLabel: 'Clouds' }, { id: 'curves', label: 'K curves', ariaLabel: 'K curves' }]} />
         </Row>
         <Row label="Strength"><PctSlider value={bp.texture} max={200} label="Strength of the moving characters" onChange={texture => setBlueprint({ texture })} /></Row>
         <Row label="Speed"><PctSlider value={bp.speed} max={300} mid={100} label="Speed of the moving characters" onChange={speed => setBlueprint({ speed })} /></Row>

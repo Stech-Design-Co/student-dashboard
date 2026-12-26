@@ -78,8 +78,9 @@ const CHECKS = {
     const a = await pic(); await p.waitForTimeout(400); ok(await pic() !== a, 'moves')
     await set('Speed', '0'); const b = await pic(); await p.waitForTimeout(400); ok(await pic() === b, 'speed 0 stands still')
     await settings(p); await p.click('.bp-dialog >> text=Clouds'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(await pic() !== b, 'clouds are drawn, also while it stands still')
+    const k = await pic(); await settings(p); await p.click('.bp-dialog >> text=K curves'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(![b, k].includes(await pic()), 'so are the K curves')
     await set('Speed', '300'); await set('Strength', '150')
-    await p.reload({ waitUntil: 'networkidle' }); const s = await p.evaluate(() => JSON.parse(localStorage.getItem('sd.ui.v2')).themes.blueprint); ok(s.art === 'clouds' && s.speed === 300 && s.texture === 150, `remembered: ${JSON.stringify(s)}`)
+    await p.reload({ waitUntil: 'networkidle' }); const s = await p.evaluate(() => JSON.parse(localStorage.getItem('sd.ui.v2')).themes.blueprint); ok(s.art === 'curves' && s.speed === 300 && s.texture === 150, `remembered: ${JSON.stringify(s)}`)
     await p.emulateMedia({ reducedMotion: 'reduce' }); await p.waitForTimeout(300); const c = await pic(); await p.waitForTimeout(400); ok(await pic() === c, 'less motion asked for: stands still')
   },
   async sidebar(p, ok) {
