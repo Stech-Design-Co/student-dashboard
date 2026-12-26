@@ -1,8 +1,10 @@
-// npm test: changing an event's time. New York, where the clocks change on Mar 8 and Nov 1, 2026.
+// npm test: changing an event's time, and how old usage numbers are. New York, where the clocks change on Mar 8 and Nov 1, 2026.
 process.env.TZ = 'America/New_York'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 const { editDraft, readDraft, toDraft } = await import('../src/components/Calendar/eventTime.ts')
+
+const { oldText } = await import('../src/data/derive.ts')
 
 const ev = (startsAt, endsAt, allDay = false) => ({ id: 'e', title: 'x', startsAt, endsAt, allDay, calendarId: 'c', kind: 'class', source: 'mock' })
 const change = (e, ...patches) => readDraft(patches.reduce(editDraft, toDraft(e)), e)
@@ -55,6 +57,11 @@ test('clearing the start and typing it again still moves the end along', () => {
   assert.equal(change(day, { startDate: '' }, { startDate: '2026-12-05' }).patch.endsAt, '2026-12-06T00:00:00-05:00')
   assert.equal(change(lab, { startTime: '' }, { startDate: '' }, { startDate: '2026-12-20' }, { startTime: '20:00' }).patch.endsAt, '2026-12-20T22:00:00-05:00')
   assert.deepEqual(change(lab, { startDate: '' }, { startDate: '2026-11-04' }), { patch: null })
+})
+test('usage numbers say their age from half an hour on', () => {
+  const at = '2026-11-04T10:00:00-05:00', after = min => oldText(at, new Date(Date.parse(at) + min * 60_000))
+  assert.deepEqual([-5, 0, 29.9, 30, 59, 60, 179, 47 * 60, 48 * 60].map(after), [null, null, null, 'Updated 30m ago', 'Updated 59m ago', 'Updated 1h ago', 'Updated 2h ago', 'Updated 47h ago', 'Updated 2d ago'])
+  assert.equal(oldText('nonsense', new Date()), null)
 })
 test('all-day on and off again is no change', () => {
   assert.deepEqual(change(ev('2026-12-01T10:00:00-05:00', '2026-12-03T00:00:00-05:00'), { allDay: true }, { allDay: false }), { patch: null })

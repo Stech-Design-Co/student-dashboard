@@ -6,7 +6,7 @@ Student Dashboard shows your week, assignments, exams and to-dos on one screen. 
 
 > **Alpha.** Expect rough edges. The container has not yet been built or tried on a real server.
 
-It starts empty. You add your own things. Importing from Canvas is not built yet.
+It starts empty. You add your own things. Importing from Canvas is not built yet. Your Claude limits can come in by themselves: [claude-usage.md](claude-usage.md).
 
 ## What you need
 

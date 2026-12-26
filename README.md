@@ -44,6 +44,7 @@ web/            Vite + React + TypeScript app
   src/data/http/ HttpSource (talks to api/)
   src/components/{Lists,Usage,Calendar,Settings}/
   src/styles/   tokens, base, liquid.css and blueprint.css (themes)
+tools/          claude_usage.py: your Claude limits to the dashboard (docs/claude-usage.md)
 api/            local FastAPI app: /api/snapshot, mutations, profile, ingest (SQLite; loopback, no login)
 design/         wireframe sources, screenshots, reviews/ (interface and motion reviews)
 docs/           running it locally, what an import may change, the plan for going live

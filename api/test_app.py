@@ -477,6 +477,12 @@ class ImportTest(unittest.TestCase):
             self.send("assignments", [hw(1, course=course), hw(2)])
         self.assertEqual(self.get("assignments")["a1"], mine)
 
+    def test_the_newest_usage_replaces_the_old(self):
+        for used, resets in ((42, AT), (0, None)):  # null: no window running
+            sent = {"windows": [{"kind": "five_hour", "percentUsed": used, "resetsAt": resets}, {"kind": "seven_day", "percentUsed": 34.5, "resetsAt": AT}], "updatedAt": AT, "source": "claude"}
+            self.assertEqual(self.http.post("/api/ingest/usage", json=sent).status_code, 200)
+            self.assertEqual(self.http.get("/api/snapshot").json()["usage"], sent)
+
     def test_what_could_never_be_loaded_again_is_refused(self):
         post = lambda url, raw: self.http.post(url, content=raw, headers={"content-type": "application/json"}).status_code
         half = json.dumps([{**hw(1), "title": "Essay \ud83d"}])

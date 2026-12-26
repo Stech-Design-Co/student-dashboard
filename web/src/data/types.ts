@@ -2,7 +2,7 @@
 export type Id = string
 export type DateTime = string // ISO 8601 with offset
 export type Status = 'todo' | 'completed'
-export type Source = 'mock' | 'canvas' | 'manual' | 'icloud' | 'hermes' | 'ribbon'
+export type Source = 'mock' | 'canvas' | 'manual' | 'icloud' | 'hermes' | 'ribbon' | 'claude'
 
 export interface Assignment {
   id: Id; title: string; course: string; dueAt: DateTime
@@ -38,7 +38,8 @@ export interface Email {
 export type Ref = `${'assignment' | 'exam' | 'todo' | 'email'}:${string}`
 /** Your order is the order of the list. day is local, YYYY-MM-DD. title: your own name for it here. doneAt: this piece of work is done, the assignment or exam itself is untouched. A to-do or an email is simply done. */
 export interface PlanItem { ref: Ref; day: string; title?: string | null; minutes: number | null; doneAt: DateTime | null }
-export interface UsageWindow { kind: 'five_hour' | 'seven_day'; percentUsed: number; resetsAt: DateTime }
+/** resetsAt: null while no window is running. */
+export interface UsageWindow { kind: 'five_hour' | 'seven_day'; percentUsed: number; resetsAt: DateTime | null }
 export interface Usage { windows: UsageWindow[]; updatedAt: DateTime; source: Source }
 export interface Snapshot {
   generatedAt: DateTime; assignments: Assignment[]; exams: Exam[]

@@ -35,6 +35,15 @@ export const fmtTimeRange = (a: Date, b: Date): string => {
 }
 export const fmtDue = (iso: string): string => `Due ${fmtClock(new Date(iso))}`
 
+const USAGE_OLD_MS = 30 * 60_000
+/** "Updated 3h ago", once usage numbers are too old to pass for current; otherwise null. */
+export function oldText(iso: string, now: Date): string | null {
+  const ms = now.getTime() - Date.parse(iso)
+  if (!(ms >= USAGE_OLD_MS)) return null
+  const mins = Math.floor(ms / 60_000), hours = Math.floor(mins / 60)
+  return `Updated ${mins < 60 ? `${mins}m` : hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`} ago`
+}
+
 export function resetText(iso: string, now: Date): string {
   const t = new Date(iso); const ms = t.getTime() - now.getTime()
   if (ms <= 0) return 'resetting'

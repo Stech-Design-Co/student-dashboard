@@ -13,7 +13,7 @@
         "properties": {
           "kind": { "enum": ["five_hour", "seven_day"] },
           "percentUsed": { "type": "number", "minimum": 0, "maximum": 100 },
-          "resetsAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"}
+          "resetsAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"}
         }
       }
     },

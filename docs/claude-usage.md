@@ -1,0 +1,71 @@
+# Claude usage on the dashboard
+
+`tools/claude_usage.py` puts your Claude plan's 5-hour and weekly limits in the Claude usage panel. It asks Claude Code for its own `/usage` report and sends two percentages and their reset times. It never sees your login, and asking costs no usage.
+
+> Claude Code's docs call this report experimental, so an update can change it. The script then sends nothing, and the panel says how old its numbers are.
+
+## What you need
+
+- A Claude subscription. An API key has no such limits.
+- Claude Code, signed in, on a machine that can reach the dashboard and is usually on. The limits belong to your account, so one machine sees the use of all your devices. Written against Claude Code 2.1.
+- Python 3.11 or newer.
+
+## Try it
+
+1. Look at the numbers without sending them, to see that Claude Code answers:
+   ```bash
+   python3 tools/claude_usage.py
+   ```
+2. Send them once, with your own address, and reload the dashboard:
+   ```bash
+   python3 tools/claude_usage.py http://localhost:8787
+   ```
+
+The first time you send anything, sample data leaves the dashboard. What you added stays.
+
+If Claude Code runs inside a container or sandbox, say how to reach it:
+
+```bash
+python3 tools/claude_usage.py http://localhost:8787 --claude "docker exec my-box claude"
+```
+
+## Every 10 minutes, on Linux
+
+Asking much more often gains nothing: an open dashboard looks for new numbers every 5 minutes, and too many requests may be turned away.
+
+1. `/etc/systemd/system/claude-usage.service`, run as the user who is signed in to Claude Code:
+   ```ini
+   [Unit]
+   Description=Claude usage to the dashboard
+
+   [Service]
+   Type=oneshot
+   User=alex
+   ExecStart=/usr/bin/python3 /home/alex/student-dashboard/tools/claude_usage.py http://localhost:8787 --claude /home/alex/.local/bin/claude
+   ```
+2. `/etc/systemd/system/claude-usage.timer`:
+   ```ini
+   [Unit]
+   Description=Claude usage to the dashboard, every 10 minutes
+
+   [Timer]
+   OnBootSec=2min
+   OnUnitActiveSec=10min
+
+   [Install]
+   WantedBy=timers.target
+   ```
+3. Turn it on, and look at what it did:
+   ```bash
+   sudo systemctl enable --now claude-usage.timer
+   journalctl -u claude-usage -n 5
+   ```
+
+## If it says "not sent"
+
+| Message | Likely cause |
+|---|---|
+| `command not found` | Give the full path to Claude Code with `--claude` |
+| `stopped with code 1. Is it signed in?` | Start `claude` as that user and sign in |
+| `no usage report in the answer` | No subscription, a Claude Code that is too old, or a report that has changed |
+| `the dashboard refused it: 400` | The host name is not in `ALLOWED_HOSTS` ([self-hosting.md](self-hosting.md)) |

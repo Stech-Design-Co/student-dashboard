@@ -4,7 +4,7 @@ import { Panel } from '../Panel.tsx'
 import { Segmented } from '../Segmented.tsx'
 import { BarsIcon, GaugeIcon, LeftIcon, RingsIcon, UsedIcon } from '../icons.tsx'
 import { useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
-import { resetText, usageColor } from '../../data/derive.ts'
+import { oldText, resetText, usageColor } from '../../data/derive.ts'
 import type { UsageWindow } from '../../data/types.ts'
 import { useMotion } from '../../motion.ts'
 import { UsageBars } from './UsageBars.tsx'
@@ -22,7 +22,7 @@ const STYLES = [
 /** pct is what gets drawn and printed; color always keys off consumption. */
 function view(w: UsageWindow | undefined, now: Date, mode: 'used' | 'left', warn: number, crit: number): UsageView {
   const used = Math.max(0, Math.min(100, Math.round(w?.percentUsed ?? 0)))
-  return { pct: mode === 'left' ? 100 - used : used, col: usageColor(used, warn, crit), reset: w ? resetText(w.resetsAt, now) : '', word: mode === 'left' ? 'left' : 'used' }
+  return { pct: mode === 'left' ? 100 - used : used, col: usageColor(used, warn, crit), reset: w?.resetsAt ? resetText(w.resetsAt, now) : '', word: mode === 'left' ? 'left' : 'used' }
 }
 
 export function useUsageViews() {
@@ -32,6 +32,8 @@ export function useUsageViews() {
   return {
     /** False until something reports usage: then no view shows a percentage. */
     connected: usage.windows.length > 0,
+    /** How old the numbers are, once that matters. */
+    old: usage.windows.length ? oldText(usage.updatedAt, now) : null,
     session: view(usage.windows.find(w => w.kind === 'five_hour'), now, ui.usageMode, ui.usageWarn, ui.usageCrit),
     weekly: view(usage.windows.find(w => w.kind === 'seven_day'), now, ui.usageMode, ui.usageWarn, ui.usageCrit),
   }
@@ -40,10 +42,11 @@ export function useUsageViews() {
 export function UsagePanel() {
   const m = useMotion()
   const { ui, setUsageStyle, setUsageMode } = useUi()
-  const { session, weekly, connected } = useUsageViews()
+  const { session, weekly, connected, old } = useUsageViews()
   const style = ui.usageStyle
   const right = (
     <div className="usage-ctl">
+      {old && <span className="uz-old">{old}</span>}
       <button type="button" className={ui.usageMode === 'left' ? 'tgl on' : 'tgl'} aria-pressed={ui.usageMode === 'left'}
         aria-label="Show remaining instead of used" title={ui.usageMode === 'left' ? 'Showing remaining' : 'Showing used'}
         onClick={() => setUsageMode(ui.usageMode === 'left' ? 'used' : 'left')}>
