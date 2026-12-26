@@ -1,6 +1,6 @@
 # Student Dashboard
 
-Sid's desktop dashboard: week-first calendar, assignments, exams, to-dos and Claude usage, built from the
+A desktop dashboard for students: week-first calendar, assignments, exams, to-dos and Claude usage, built from the
 "Dashboard Wireframes" design canvas (source in `design/`).
 
 **Alpha (0.4.0-alpha): not ready for others to use yet.** Licensed under the [AGPL-3.0](LICENSE).
