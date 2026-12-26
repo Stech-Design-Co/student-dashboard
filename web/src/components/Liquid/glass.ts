@@ -1,4 +1,4 @@
-// @ts-nocheck -- taken as it is from Sid's page "Liquid glass, close match" (https://claude.ai/artifact/BPEnN7zY8qPa8Nzkpcp1tt).
+// @ts-nocheck -- taken as it is from the owner's page "Liquid glass, close match".
 // Changed here: the corners (roundBox) are the CSS's superellipses. How this app uses it: glassPage.ts.
 /* glass.js: a WebGL 1 renderer for glass that is fitted to Apple's published pictures of its
    Liquid Glass material. No dependencies. CSS pixels, y pointing down.

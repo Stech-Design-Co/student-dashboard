@@ -31,7 +31,7 @@
   --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-/* Scale: 90% of the previous 85% scale (Sid, 2026-11-01); was clamp(6px, 0.4427vw, 10.625px). Floor stays low so scaled laptops (1707 CSS px wide at 150%) keep the monitor's proportions. */
+/* Scale: 90% of the previous 85% scale (the owner, 2026-11-01); was clamp(6px, 0.4427vw, 10.625px). Floor stays low so scaled laptops (1707 CSS px wide at 150%) keep the monitor's proportions. */
 /* --zoom (src/zoom.ts, 1 when unset): vw*zoom is the physical width, so the clamp sees the same number as at 100%; CSS px then render at zoom x, so the whole page grows by the zoom. */
 html { font-size: clamp(5.7px, calc(0.4206vw * var(--zoom, 1)), 10.094px); --gi: 1; }
 

@@ -50,7 +50,7 @@ right for light mode. Corners are 8 to 20px by element, not a flat 8. The accent
 | Headings | uppercase monospace, small accent square | sentence case, large | wireframe |
 | Columns | 1.2 / 2 / 1.1, four equal rows | n/a | wireframe |
 | Cells | square corners, no fill | same | the same |
-| Pop-ups | nothing | opaque | frosted (Sid's ask; Slab shows glass on overlays only) |
+| Pop-ups | nothing | opaque | frosted (the owner's ask; Slab shows glass on overlays only) |
 
 ## Choices neither one answers
 
@@ -63,21 +63,21 @@ See `DESIGN.md`, "Blueprint", for the values. The reasons:
   (SIL OFL) but would be a new package.
 - **Orange against the due tags:** the accent only marks structure and selection, never a deadline. Due colours move away
   from orange (red toward crimson, yellow toward lemon), always sit in a tinted box, and always carry "2d".
-- **Smallest text:** the shared scale shrinks with the window. Blueprint keeps it at Sid's screens but stops
+- **Smallest text:** the shared scale shrinks with the window. Blueprint keeps it at the owner's screens but stops
   shrinking at the laptop's size, and uses larger steps on tablets and phones.
 
 ## Second pass, 2026-12-23
 
-Sid asked for Blueprint to sit closer to the console. No browser was signed in, so this used the notes above plus a new look
+The owner asked for Blueprint to sit closer to the console. No browser was signed in, so this used the notes above plus a new look
 at the public playground and pricing pages (dark). Changed from the wireframe's choices to Firecrawl's: grey stars instead of
 accent crosses, at every crossing; sentence-case Inter headings without the accent square; icons and sentence case in the nav,
 the current page on a 9% accent tile; Inter for hours and times; accent `#fa5d19`; a primary button lit from inside; 16px corners
-on pop-ups. Kept: the wireframe's columns and `[ Alex ]`, monospace due tags, frosted pop-ups (Sid's ask; theirs are opaque).
+on pop-ups. Kept: the wireframe's columns and `[ Alex ]`, monospace due tags, frosted pop-ups (the owner's ask; theirs are opaque).
 
 ## Third pass, 2026-12-23: the signed-in console again
 
 Overview, monitoring, activity logs and playground, dark, look only. API keys, settings and billing were not opened.
-Sid's point: Blueprint still used Atrium's icons and small parts. What the console does with each:
+The owner's point: Blueprint still used Atrium's icons and small parts. What the console does with each:
 
 | Part | Console | Blueprint |
 |---|---|---|
@@ -94,7 +94,7 @@ Sid's point: Blueprint still used Atrium's icons and small parts. What the conso
 | Empty | one centred line in the text colour, the frame stays | same |
 | Behind charts | a field of faint typed characters | our own dot field behind empty space |
 
-## Fourth pass, 2026-12-23: from Sid's two screen recordings
+## Fourth pass, 2026-12-23: from the owner's two screen recordings
 
 The console was signed out, so nothing was read live; everything here is measured from the recordings.
 

@@ -21,7 +21,7 @@ export const LIQUID: Sizes = { cols: [4.8, 1, 1], cells: { calendar: 3, assignme
 export const sized = (l: { cells: { id: CellId }[] }[], { cols, cells }: Sizes = BLUEPRINT): Layout =>
   l.map((c, i) => ({ w: cols[c.cells.some(x => x.id === 'calendar') ? 0 : i ? 2 : 1], cells: c.cells.map(({ id }) => ({ id, h: cells[id] ?? 1 })) }))
 const stand = (ids: CellId[][], sizes?: Sizes) => sized(ids.map(c => ({ cells: c.map(id => ({ id })) })), sizes)
-/** School on the left, in the order you need it: today, what's due, exams. The rest on the right (Sid's own arrangement). */
+/** School on the left, in the order you need it: today, what's due, exams. The rest on the right (the owner's own arrangement). */
 export const DEFAULT_LAYOUT = stand([['agenda', 'assignments', 'exams'], ['calendar'], ['todo', 'emails', 'usage']])
 export const ATRIUM_LAYOUT = stand([['assignments', 'exams'], ['calendar', 'emails'], ['usage', 'agenda', 'todo']], ATRIUM)
 

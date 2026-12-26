@@ -26,7 +26,7 @@ html[data-theme="blueprint"] {
   --gutter: 3.2rem;
   --glide: cubic-bezier(0.22, 0.8, 0.3, 1);
   --star: polygon(4.5px 0, 5.5px 3.5px, 9px 4.5px, 5.5px 5.5px, 4.5px 9px, 3.5px 5.5px, 0 4.5px, 3.5px 3.5px);
-  /* The shared scale, but it stops shrinking at the size Sid's laptop gets, so smaller windows stay readable. */
+  /* The shared scale, but it stops shrinking at the size the owner's laptop gets, so smaller windows stay readable. */
   font-size: clamp(7.18px, calc(0.4206vw * var(--zoom, 1)), 10.094px);
 
   &[data-mode="light"] {
