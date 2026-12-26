@@ -1,2 +1,4 @@
-.claude/worktrees/
-.claude/settings.local.json
+# Private: working notes and research stay out of git
+.claude/
+/CLAUDE.md
+/project-data/

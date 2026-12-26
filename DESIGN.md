@@ -216,7 +216,7 @@ Short and in answer to something: 0.14 to 0.32s, `cubic-bezier(0.2, 0.8, 0.2, 1)
 
 ## Open decisions
 
-Ask Sid; status is tracked in `.claude/project/state.md`.
+Ask Sid.
 
 - Hover sidebar: open over the page floating or edge to edge, and whether the hover trigger is the expand button only or the whole rail.
 

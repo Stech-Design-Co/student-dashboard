@@ -17,7 +17,7 @@ const PORT = 4174
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: web, stdio: 'ignore', shell: true })
 await new Promise(r => setTimeout(r, 2500))
 
-// Real page viewports (.claude/project/architecture.md): monitors 2560x1277 CSS at 1x, laptop 1707x903 CSS at 1.5x.
+// Real page viewports: monitors 2560x1277 CSS at 1x, laptop 1707x903 CSS at 1.5x.
 const M = { w: 2560, h: 1277, dpr: 1, tag: 'monitor' }
 const L = { w: 1707, h: 903, dpr: 1.5, tag: 'laptop' }
 const cases = [

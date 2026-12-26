@@ -7,7 +7,7 @@ A desktop dashboard for students: week-first calendar, assignments, exams, to-do
 
 ## Status and running
 
-`.claude/project/state.md` shows the phase we are in. `docs/dev.md` is the step-by-step for a local dev server.
+`docs/dev.md` is the step-by-step for a local dev server.
 To host it on your own server (no login yet): [docs/self-hosting.md](docs/self-hosting.md).
 
 ## Run
@@ -47,7 +47,6 @@ web/            Vite + React + TypeScript app
 api/            local FastAPI app: /api/snapshot, mutations, profile, ingest (SQLite; loopback, no login)
 design/         wireframe sources, screenshots, reviews/ (interface and motion reviews)
 docs/           running it locally, what an import may change, the plan for going live
-project-data/   research
 ```
 
 ## Swapping the data source
