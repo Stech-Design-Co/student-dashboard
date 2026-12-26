@@ -22,6 +22,7 @@
     "pages:check": "node scripts/pages-check.mjs",
     "work:check": "node scripts/work-check.mjs",
     "rows:check": "node scripts/rows-check.mjs",
+    "real:check": "node scripts/real-check.mjs",
     "speed:check": "node scripts/speed-check.mjs",
     "api:seed": "node scripts/api-seed.mjs"
   },
