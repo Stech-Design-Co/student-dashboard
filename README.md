@@ -9,6 +9,7 @@ A desktop dashboard for students: week-first calendar, assignments, exams, to-do
 
 `docs/dev.md` is the step-by-step for a local dev server.
 To host it on your own server (everyone gets their own account): [docs/self-hosting.md](docs/self-hosting.md).
+The login is new and nobody outside the project has tested it, so keep it on a private network.
 
 ## Run
 
@@ -24,12 +25,13 @@ Other scripts, all from `web/`:
 |---|---|
 | `npm run build` | typecheck + production build to `web/dist/` |
 | `npm run typecheck` | `tsc` only |
-| `npm test` | saving: two tabs, damaged data, undo, the outbox; event times. The API has its own: `python -m unittest` in `api/` |
+| `npm test` | saving: two tabs, damaged data, undo, the outbox; event times. The API has its own: `python -m unittest` in `api/`; `python break_login.py` there takes the login's protections away one by one and expects those tests to fail |
 | `npm run contracts:check` | validates `contracts/examples/*.json` and the live mock fixtures against the JSON Schemas |
 | `npm run screenshots` | builds, serves, screenshots six states into `design/screenshots/`, fails on layout breaks |
 | `npm run blueprint:check` | Blueprint in every view, state and pop-up at seven sizes, dark and light, into `web/.shots/`; fails on layout breaks, console errors or blur in a panel. Optional arguments: folder, name filter |
 | `npm run daily:check` | offline, refused changes, load errors and event times against a made-up API, in all three themes. Optional arguments: folder, name filter |
 | `npm run pages:check` | uses Planner, Assignments and Emails like a person in all three themes, and takes pictures of every state into `web/.shots/`. Optional arguments: folder, name filter |
+| `npm run real:check` | a week of use against the real API and database. Needs Python with `api/requirements.txt` |
 | `npm run login:check` | accounts in a real browser against the real API: invite, sign-in, two people in one browser, passkeys. Needs Python with `api/requirements.txt` |
 | `npm run speed:check` | how long the heavy semester takes to open, switch pages, filter and drag |
 | `npm run api:seed` | fills the local API's database (`api/data/dashboard.db`) with the full mock snapshot dated from today; `-- --force` to replace real changes |

@@ -1,6 +1,6 @@
 # Going live: where it runs, how you log in, the first real feed
 
-**Replaced by [self-hosting.md](self-hosting.md) (2026-12-25).** Kept for the comparisons; its picks no longer hold.
+**Replaced by [self-hosting.md](self-hosting.md) (2026-12-25).** Kept for the comparisons; its picks no longer hold. The login that was built is our own (option C in section 2), for several people, with passkeys: [Make the first account](self-hosting.md#make-the-first-account).
 
 A plan, nothing here is built. Facts checked on 2026-12-23 unless marked *unverified*.
 
