@@ -132,7 +132,7 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 | Route | Body | Answer |
 |---|---|---|
 | `GET /api/sheet?zone=` | | the Excel file |
-| `POST /api/sheet/preview?zone=` | the file itself (`.xlsx`, CSV) or pasted text, up to 1 MB. Optional in the address: `course`, a class for rows without one, and `chosen`, corrections as JSON by table number: `{"0": {"kind": "exams", "columns": ["title", null, "date"]}}` | `{"rows": [Row], "same", "counts", "exported", "tables", "fields"}`. Saves nothing. 422 with one sentence if the file can't be read |
+| `POST /api/sheet/preview?zone=` | the file itself (`.xlsx`, CSV) or pasted text, up to 1 MB. Optional in the address: `course`, a class for rows without one, `first` and `until`, for a schedule that only names weekdays, and `chosen`, corrections as JSON by table number: `{"0": {"kind": "exams", "columns": ["title", null, "date"]}}` | `{"rows": [Row], "same", "counts", "exported", "tables", "fields"}`. Saves nothing. 422 with one sentence if the file can't be read |
 | `POST /api/sheet/apply` | `{"changes": [{"mutations", "was"}]}`: the options you picked, as the preview gave them | `{"done": 20, "left": [{"title", "why"}], "run"}`. `run` goes into `/api/history/undo`; null when nothing was new |
 
 `Row`: `{"n", "table", "line", "kind", "state", "title", "why", "options"}`. `state`: `add`, `change`, `unclear` (yours to decide) or `problem` (no options). `Option`: `{"do": "add" or "update", "mutations", "was", "before", "after"}`, and for a repeating event `events` (how many) and `last` (when the last one starts). `was` holds the details about to change, as they were: if one is different by the time it's applied, the row is left alone.

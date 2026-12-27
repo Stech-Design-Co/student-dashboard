@@ -30,14 +30,14 @@ MAX_TEXT = 32_000  # of a cell; Excel takes 32,767 characters
 OWN_CALENDAR = "cal-personal"
 KINDS = ("assignments", "exams", "events", "todos")
 TABS = {"assignments": "Assignments", "exams": "Exams", "events": "Events", "todos": "To-dos"}
-# kind -> field -> its heading, then other headings that mean it
+# kind -> field -> its heading, then other headings that mean it, the surest first: with "Date" and "Due" side by side, the due date is Due
 FIELDS = {
-    "assignments": {"title": ("Name", "title assignment assignments homework task item work"), "course": ("Class", "course subject module"), "date": ("Due date", "due date deadline day duedatetime dueby when"),
+    "assignments": {"title": ("Name", "title assignment assignments homework task item work"), "course": ("Class", "course subject module"), "date": ("Due date", "due deadline dueby duedatetime date when day"),
                     "start": ("Due time", "time"), "done": ("Done", "completed complete status finished"), "url": ("Link", "url website")},
     "exams": {"title": ("Name", "title exam exams test quiz"), "course": ("Class", "course subject module"), "date": ("Date", "day examdate when startdate"), "start": ("Starts", "start time starttime begins from"),
               "end": ("Ends", "end endtime to until"), "room": ("Room", "location place where"), "done": ("Done", "completed complete status finished")},
-    "events": {"title": ("Name", "title event events subject summary"), "calendar": ("Calendar", "calendarname"), "date": ("Date", "day startdate firstday when"), "start": ("Starts", "start time starttime begins from"),
-               "end": ("Ends", "end endtime to"), "last": ("Last day", "enddate"), "allDay": ("All day", "alldayevent"), "notes": ("Notes", "description note comments"),
+    "events": {"title": ("Name", "title event events subject summary class course"), "calendar": ("Calendar", "calendarname"), "date": ("Date", "day startdate firstday when"), "start": ("Starts", "start time starttime begins from"),
+               "end": ("Ends", "end endtime to"), "last": ("Last day", "enddate"), "allDay": ("All day", "alldayevent"), "notes": ("Notes", "description note comments room location place where"),
                "days": ("Repeats on", "repeats days weekdays"), "every": ("Every", "interval"), "until": ("Until", "repeatuntil repeatsuntil")},
     "todos": {"title": ("Name", "text todo todos task title item"), "done": ("Done", "completed complete status finished")},
 }
@@ -45,7 +45,7 @@ ONLY_NEW = ("days", "every", "until")  # for rows that aren't in the dashboard y
 DATES, TIMES, TICKS = ("date", "last", "until"), ("start", "end"), ("done", "allDay")
 ID, BASE = "Dashboard id", "dashboard data"  # the hidden column, and the hidden tab with a mark of every cell as it was exported
 COLORS = ("#60a5fa", "#34d399", "#f59e0b", "#f472b6", "#a78bfa", "#22d3ee", "#fb7185", "#a3e635")
-YES, NO = {"yes", "y", "true", "x", "1", "done", "completed", "complete", "finished", "✓", "✔", "☑"}, {"", "no", "n", "false", "0", "todo", "open", "notdone", "incomplete", "pending", "☐"}
+YES, NO = {"yes", "y", "true", "x", "1", "done", "completed", "complete", "finished", "submitted", "turnedin", "✓", "✔", "☑"}, {"", "no", "n", "false", "0", "todo", "open", "notdone", "notstarted", "started", "inprogress", "ongoing", "incomplete", "pending", "☐"}
 
 
 class Bad(Exception):
@@ -292,6 +292,9 @@ def _workbook(data: bytes) -> tuple[list, dict]:
         raise Bad("The file is damaged or locked with a password.") from e
 
 
+LISTED = r"^\s*(?:(?:[-*+•◦–]|\d{1,3}[.)])\s+(?:\[[ xX]?\]\s*)?|\[[ xX]?\]\s*|[☐☑✓✔]\s*)"
+
+
 def _text(data: bytes) -> tuple[list, bool]:
     """The rows of a CSV file or of something pasted, and whether commas parted them."""
     if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
@@ -301,9 +304,18 @@ def _text(data: bytes) -> tuple[list, bool]:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError:
             text = data.decode("cp1252", "replace")  # what Excel on Windows still writes for "CSV"
-    if re.search(r"[\x00-\x08\x0e-\x1f]", text):
+    if re.search(r"[\x00-\x08\x0e-\x1f]", text) or text.startswith(("%PDF", "{\\rtf", "<!DOCTYPE", "<html")):
         raise Bad("That isn’t a table. Use an Excel (.xlsx) or CSV file, or paste the rows.")
-    lines = [x for x in text.splitlines()[:20] if x.strip()]
+    lines = [x for x in text.splitlines() if x.strip()]
+    most = lambda sign: len(lines) > 1 and sum(bool(re.search(sign, x)) for x in lines) * 2 > len(lines)
+    if not any("\t" in x for x in lines):
+        if most(r"\|"):  # a table as Markdown and many programs write it
+            return [[c.strip() for c in x.strip().strip("|").split("|")] for x in lines if not re.fullmatch(r"[\s|:+=-]+", x)], False
+        if most(r"\S {2,}\S") and not most(","):  # columns lined up with spaces
+            return [re.split(r"\s{2,}", x.strip()) for x in lines], False
+        if most(LISTED) and not most(","):  # a list, with its dots, numbers or boxes; a ticked box is done
+            return [[re.sub(LISTED, "", x).strip(), "yes" if re.match(r"\W*\[x\]", x, re.I) else ""] for x in lines], False
+    lines = lines[:20]
     often = {d: sum(d in x for x in lines) for d in ",;"}
     split = max(often, key=often.get)
     if any("\t" in x for x in lines) or often[split] * 2 < len(lines):  # a comma now and then belongs to the text
@@ -394,17 +406,12 @@ def read(field: str, v, today: date) -> dict:
 
 # --- Which column is what --------------------------------------------------------------------------
 
-def _heading(kind: str, text: str) -> str | None:
-    word = typed.key(text)
-    return next((f for f, (name, more) in FIELDS[kind].items() if word == typed.key(name) or word in more.split()), None)
-
-
 def _columns(kind: str, row: list) -> list:
-    """The fields a row of headings names, each once."""
-    out: list = []
-    for v in row:
-        f = "id" if v == ID else _heading(kind, as_text(v)) if isinstance(v, str) else None
-        out.append(None if f in out else f)
+    """The fields a row of headings names, each once: where its surest word stands."""
+    words, out = [typed.key(as_text(v)) if isinstance(v, str) else "" for v in row], ["id" if v == ID else None for v in row]
+    for f, (name, more) in FIELDS[kind].items():
+        if at := next((words.index(w) for w in (typed.key(name), *more.split()) if w in words and not out[words.index(w)]), -1) + 1:
+            out[at - 1] = f
     return out
 
 
@@ -420,7 +427,7 @@ def _head(kind: str, full: list, today: date) -> tuple[tuple, int | None]:
             sure = n == 0 and typed.key(texts[0]) in ("name", "title", "task", "tasks", "todo", "todos")  # in a plain list "Work" is a line like any other
         else:  # one known word is enough in a first row that holds nothing but words
             sure = len(named) >= 2 or (n == 0 and named and len(texts) > 1 and not any(re.fullmatch(r"[\W\d]+", t) or when(t, today) for t in texts))
-        missing = sum(f not in named for f in NEEDS[kind])
+        missing = sum(f not in named and not (f == "date" and "days" in named) for f in NEEDS[kind])
         if sure and (len(named) - missing, -missing) > best:
             best, at = (len(named) - missing, -missing), n
     return best, at
@@ -496,8 +503,9 @@ def _change(type_: str, **rest) -> dict:
 
 
 class Preview:
-    def __init__(self, snap: dict, looks: dict, zone: ZoneInfo, today: date, week_start: int, course: str):
+    def __init__(self, snap: dict, looks: dict, zone: ZoneInfo, today: date, week_start: int, course: str, first: str = "", until: str = ""):
         self.snap, self.zone, self.today, self.week_start, self.course = snap, zone, today, week_start, course
+        self.first, self.until_day = (read("date", v, today)["date"] for v in (first, until))
         self.calendars = shown(snap, looks)
         self.calendar_ids: dict = {}
         for i, n in (*self.calendars.items(), *((c["id"], c["name"]) for c in snap["calendars"])):  # the name you see comes first
@@ -573,6 +581,13 @@ class Preview:
                 if c.get(f) not in (None, "", more) and not (tid and self.untouched(t["kind"], tid, f, c[f])):
                     raise Bad(f"It has two different times: {c[f]} and {more}.")
                 c[f] = more
+        if c.get("days") and not tid:  # a schedule, which only says the weekdays
+            c["until"] = c.get("until") or self.until_day
+            if not c.get("date") and self.first and (days := typed.parse_days(c["days"])):
+                day = date.fromisoformat(self.first)
+                c["date"] = next(f"{d}" for n in range(7) if (d := day + timedelta(days=n)).weekday() in days)
+            if not c.get("date") or not c["until"]:
+                raise Bad("It repeats, but the first or the last day is missing. Fill them in above.")
         if self.course and "course" in FIELDS[t["kind"]] and not c.get("course") and not tid:
             c["course"] = self.course
         return c, tid
@@ -653,7 +668,7 @@ class Preview:
     def check(self, kind: str, mine: dict) -> None:
         for f, name in (("title", "name"), ("course", "class")):
             if mine.get(f) == "":
-                raise Bad(f"The {name} is missing.")
+                raise Bad(f"The {name} is missing." + (" Fill in “Class for rows without one” above." if f == "course" else ""))
         if (url := mine.get("url")) and not re.match(r"https?://", url, re.I):
             if not re.fullmatch(r"[\w-]+(\.[\w-]+)+(/\S*)?", url):
                 raise Bad("The link has to start with https://.")
@@ -767,9 +782,9 @@ class Preview:
         return out
 
 
-def preview(data: bytes, snap: dict, looks: dict, zone: ZoneInfo, week_start: int, chosen: dict, course: str = "") -> dict:
+def preview(data: bytes, snap: dict, looks: dict, zone: ZoneInfo, week_start: int, chosen: dict, course: str = "", first: str = "", until: str = "") -> dict:
     today = datetime.now(zone).date()
-    p = Preview(snap, looks, zone, today, week_start, clean(course))
+    p = Preview(snap, looks, zone, today, week_start, clean(course), first, until)
     found, marks = tables(data, chosen, today, set(p.courses))
     p.run(found, marks)
     count = Counter(r["state"] for r in p.rows)

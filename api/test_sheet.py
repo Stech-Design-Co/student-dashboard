@@ -404,6 +404,35 @@ class SheetTest(unittest.TestCase):
         got = self.ask("1\tIntro\t0\t3/5/2027\n2\tLimits\t1\t3/12/2027")
         self.assertEqual(got["tables"][0]["columns"], [None, "title", None, "date"])
 
+    def test_the_surest_heading_wins(self):
+        got = self.ask("Week\tDate\tAssignment\tDue\n1\tJan 18, 2027\tProblem set 1\tJan 22, 2027", course="Art")
+        self.assertEqual(got["tables"][0]["columns"], [None, None, "title", "date"])
+        self.assertEqual(got["rows"][0]["options"][0]["after"]["dueAt"][:10], "2027-01-22")
+
+    def test_a_class_schedule(self):
+        rows = "Class\tDays\tTime\tRoom\nPhysics\tMWF\t9:00-9:50 AM\tB2\nArt\tTTh\t1-2:15 PM\tHall 1"
+        got = self.ask(rows)
+        self.assertEqual((got["tables"][0]["kind"], got["tables"][0]["columns"]), ("events", ["title", "days", "start", "notes"]))
+        self.assertTrue(all("first or the last day" in r["why"] for r in got["rows"]))
+        got = self.ask(rows, first="1/11/2027", until="May 7, 2027")
+        self.assertEqual([(r["title"], r["options"][0]["events"], r["options"][0]["after"]["startsAt"][:16], r["options"][0]["after"]["notes"]) for r in got["rows"]],
+                         [("Physics", 51, "2027-01-11T09:00", "B2"), ("Art", 34, "2027-01-12T13:00", "Hall 1")])
+        self.ask(rows, 422, first="soon")
+
+    def test_a_status_column(self):
+        got = self.ask("Name,Class,Due,Status\nA,Art,2030-01-02,Not started\nB,Art,2030-01-02,In progress\nC,Art,2030-01-02,Done\nD,Art,2030-01-02,Submitted")
+        self.assertEqual([r["options"][0]["after"]["status"] for r in got["rows"]], ["todo", "todo", "completed", "completed"])
+
+    def test_tables_and_lists_as_text(self):
+        for text in ("| Name | Class | Due |\n|---|:---:|--:|\n| Lab | Art | 2030-01-02 |\n| Quiz 1 | Art | 2030-01-03 |", "Name      Class   Due\nLab       Art     2030-01-02\nQuiz 1    Art     2030-01-03"):
+            got = self.ask(text)
+            self.assertEqual([(r["state"], r["title"], r["options"][0]["after"]["course"]) for r in got["rows"]], [("add", "Lab", "Art"), ("add", "Quiz 1", "Art")], text)
+        for text in ("- [ ] Buy milk\n- [x] Call mom", "1. Buy milk\n2) Call mom", "• Buy milk\n• Call mom", "[ ] Buy milk\n[X] Call mom"):
+            got = self.ask(text)
+            self.assertEqual(self.states(got), [("add", "Buy milk"), ("add", "Call mom")], text)
+            self.assertEqual(got["rows"][1]["options"][0]["after"]["status"], "completed" if "x]" in text.lower() else "todo", text)
+        self.ask("%PDF-1.4\nsome text\nmore", 422)
+
     def test_an_event_without_a_calendar_column_is_compared_with_all(self):
         self.do({"type": "calendar.add", "calendar": CAL}, {"type": "event.add", "event": ev(1, title="Lecture", startsAt="2027-03-05T10:00:00-05:00", endsAt="2027-03-05T11:00:00-05:00", calendarId="c-own")})
         self.assertEqual(self.ask("Event,Date,Starts,Ends\nLecture,3/5/2027,10:00,11:00")["same"], 1)

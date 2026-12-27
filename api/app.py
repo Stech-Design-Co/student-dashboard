@@ -589,8 +589,9 @@ def get_sheet(zone: str, user: int = Depends(current_user)):
 
 
 @app.post("/api/sheet/preview")
-def preview_sheet(zone: str, chosen: str = "{}", course: str = "", data: bytes = Depends(sent), user: int = Depends(current_user)):
-    """chosen: the kind and columns you corrected, as JSON: {"0": {"kind": "exams", "columns": ["title", null, "date"]}}."""
+def preview_sheet(zone: str, chosen: str = "{}", course: str = "", first: str = "", until: str = "", data: bytes = Depends(sent), user: int = Depends(current_user)):
+    """chosen: the kind and columns you corrected, as JSON: {"0": {"kind": "exams", "columns": ["title", null, "date"]}}.
+    first, until: when classes start and end, for a schedule that only names weekdays."""
     try:
         picked = json.loads(chosen)
         assert isinstance(picked, dict) and all(isinstance(t, dict) and t.get("kind") in (None, *sheet.KINDS) for t in picked.values())
@@ -601,7 +602,7 @@ def preview_sheet(zone: str, chosen: str = "{}", course: str = "", data: bytes =
     if not reading.acquire(timeout=5):
         return JSONResponse({"detail": ["The server is busy with another file. Try again in a moment."]}, status_code=429)
     try:
-        return JSONResponse(sheet.preview(data, snap, prefs.get("calendarLooks"), where, 1 if prefs.get("weekStart") == 1 else 0, picked, course))
+        return JSONResponse(sheet.preview(data, snap, prefs.get("calendarLooks"), where, 1 if prefs.get("weekStart") == 1 else 0, picked, course, first, until))
     finally:
         reading.release()
 
