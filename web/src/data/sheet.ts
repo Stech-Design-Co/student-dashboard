@@ -15,8 +15,11 @@ export const MAX_BYTES = 1_000_000 // as api/app.py
 const WAIT_MS = 60_000 // 2,000 rows take the server a while
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-export const previewSheet = (data: Blob, chosen: Chosen, course: string) =>
-  request<Preview>('POST', `/sheet/preview?${new URLSearchParams({ zone: zone(), chosen: JSON.stringify(chosen), ...(course && { course }) })}`, data, false, WAIT_MS)
+/** What the rows themselves don't say, as typed. course: for rows without a class. first, until: for a schedule of weekdays. */
+export interface Extra { course: string; first: string; until: string }
+export const NO_EXTRA: Extra = { course: '', first: '', until: '' }
+export const previewSheet = (data: Blob, chosen: Chosen, extra: Extra) =>
+  request<Preview>('POST', `/sheet/preview?${new URLSearchParams({ zone: zone(), chosen: JSON.stringify(chosen), ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) })}`, data, false, WAIT_MS)
 export const applySheet = (changes: Pick<Option, 'mutations' | 'was'>[]) => request<Applied>('POST', '/sheet/apply', { changes }, false, WAIT_MS)
 
 /** Saves your things as an Excel file. Returns what went wrong, or ''. */

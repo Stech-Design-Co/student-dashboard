@@ -34,7 +34,7 @@
 .pg-chips small { font-size: 1.15rem; font-weight: 400; opacity: 0.7; font-variant-numeric: tabular-nums; }
 .pg-group > .h { margin: 0; padding: 1.6rem 0 0.4rem; }
 .pg-group:first-child > .h { padding-top: 0.6rem; }
-.pg-n { font-weight: 400; opacity: 0.75; }
+.pg-n { font-weight: 400; color: var(--text-2); }
 .pg-none { margin: 0; padding: 1rem 0; font-size: 1.4rem; color: var(--text-2); }
 .pl-more { margin-top: 0.8rem; }
 
@@ -138,7 +138,7 @@
 .im-read, .im-group { margin-top: 1.6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .im-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 1rem; color: var(--text-2); }
 .im .im-pick .fd-btn { min-width: 14rem; min-height: 3.4rem; }
-.im-class { display: flex; padding: 0.8rem 0; .fd { width: min(26rem, 100%); } .gi { min-height: 3.4rem; } }
+.im-extra { display: flex; flex-wrap: wrap; gap: 1rem 3.2rem; padding: 0.8rem 0; .fd { width: 26rem; max-width: 100%; } .gi { min-height: 3.4rem; } }
 .im-table { padding: 0.8rem 0; }
 .im-table + .im-table { border-top: 1px solid var(--line); }
 .im-name b { font-weight: 600; overflow-wrap: anywhere; } .im-name span { color: var(--text-2); margin-left: 0.8rem; }

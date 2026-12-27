@@ -21,7 +21,7 @@ function Row({ on, color, label, onToggle, look }: { on: boolean; color?: string
         <input type="checkbox" className="cm-cb" checked={on} onChange={onToggle} />
         <span className="cm-box" aria-hidden="true">{on && <Check size={11} />}</span>
         {color && !look && <span className="cdot" style={{ background: color }} aria-hidden="true" />}
-        <span className="cm-name">{label}</span>
+        <span className="cm-name" title={label}>{label}</span>
       </label>
       {look && <LookEdit real={look} name={label} color={color!} line={line} />}
     </li>

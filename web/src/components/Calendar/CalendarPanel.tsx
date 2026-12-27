@@ -75,14 +75,21 @@ export function CalendarPanel() {
     setSelected(copy.id); closeAll(false)
     setPending({ key: copy.id, fresh: false, focusOnly: !openCopy })
   }
+  /** Before blocks go: on to the next one that stays, or else the calendar. */
+  const landAfter = (key: string, gone: string[]) => {
+    const all = [...panel.current?.querySelectorAll<HTMLElement>('[data-ek]') ?? []]
+    const next = all.slice(all.findIndex(el => el.dataset.ek === key) + 1).find(el => !gone.includes(el.dataset.ek!))
+    ;(next ?? panel.current?.querySelector<HTMLElement>('.wk-scroll, .mo-grid'))?.focus({ preventScroll: true })
+  }
   // Every delete (popover, right-click menu, key) comes through here; the event is kept for Undo.
   const { openWork, offerUndo } = useWork()
   const remove = (key: string) => {
     const ev = eventOf(key)
     if (!ev) return
+    landAfter(key, [key])
     dispatch({ type: 'event.delete', targetId: key })
     offerUndo({ did: 'Deleted', id: ev.id, title: ev.title, undo: () => dispatch({ type: 'event.add', event: ev }) })
-    setSelected(null); closeAll()
+    setSelected(null); closeAll(false)
   }
   // The pop-up may save a time while it closes, so look at the newest events: one just deleted stays deleted.
   const events = useRef(snapshot.events); events.current = snapshot.events
@@ -101,20 +108,26 @@ export function CalendarPanel() {
   const saveSeries = (id: string, patch: EventPatch, which: Scope) => {
     const all = events.current, ev = all.find(e => e.id === id)
     if (!ev) return
-    const changes = seriesChanges(all, ev, patch, which)
+    const { changes, stays, own } = seriesChanges(all, ev, patch, which)
     if (!changes.length) return
     const back = changes.map(c => ({ targetId: c.targetId, patch: oldValues(all.find(e => e.id === c.targetId)!, c.patch) }))
     dispatch({ type: 'event.updateMany', changes })
-    offerUndo({ did: changes.length > 1 ? `Changed ${changes.length} meetings of` : 'Changed', id, title: ev.title, undo: () => dispatch({ type: 'event.updateMany', changes: back }) })
+    const one = stays === 1
+    offerUndo({
+      did: changes.length > 1 || stays ? `Changed ${changes.length} meeting${changes.length === 1 ? '' : 's'} of` : 'Changed', id, title: ev.title,
+      more: stays ? `; ${stays} ${one ? 'has its' : 'have their'} own ${own.join(' and ')} and ${one ? 'stays' : 'stay'}` : '',
+      undo: () => dispatch({ type: 'event.updateMany', changes: back }),
+    })
   }
   const removeSeries = (id: string, which: Scope) => {
     const ev = events.current.find(e => e.id === id)
     if (!ev) return
     const gone = inScope(events.current, ev, which)
     if (gone.length < 2) return remove(id)
+    landAfter(id, gone.map(e => e.id))
     dispatch({ type: 'event.deleteMany', ids: gone.map(e => e.id) })
     offerUndo({ did: `Deleted ${gone.length} meetings of`, id, title: ev.title, undo: () => dispatch({ type: 'event.addMany', events: gone }) })
-    setSelected(null); closeAll()
+    setSelected(null); closeAll(false)
   }
   /** An event becomes the first meeting of a series. patch: a time changed in the same go. */
   const repeat = (id: string, patch: EventPatch | null, rule: Rule) => {

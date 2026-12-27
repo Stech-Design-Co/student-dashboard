@@ -16,6 +16,7 @@
 .cal-toast-live { position: fixed; left: 2rem; bottom: 2rem; z-index: 60; }
 .cal-toast { display: flex; align-items: center; gap: 1.6rem; max-width: 40rem; padding: 0.8rem 0.8rem 0.8rem 1.8rem; font-size: 1.4rem; color: var(--text); border-radius: calc(1.9rem * var(--rk)); }
 .cal-toast-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-toast-msg.long { white-space: normal; line-height: 1.4; } /* it says what was left as it is: all of it shows */
 .cal-toast button { flex: none;  min-height: 3rem; padding: 0 1.4rem; border: 0; border-radius: calc(1.5rem * var(--rk)); background: var(--glass-3); color: var(--text); font-size: 1.3rem; font-weight: 600; cursor: pointer; }
 .cal-toast button:hover { background: var(--glass-4); }
 .cal-toast button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -222,6 +223,9 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cm-row { position: relative; display: flex; align-items: center; gap: 0.8rem; height: 3.2rem; padding: 0 0.6rem; border-radius: calc(0.525rem * var(--rk)); font-size: var(--fs-sm, 1.3rem); cursor: pointer; transition: background 0.15s; }
 .cm-row:hover { background: var(--glass-2); }
 .cm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The drop-down can grow, so a long name takes a second line; the pane that morphs has its rows' height worked out. */
+.bp-menu .cm-row { height: auto; min-height: 3.2rem; }
+.bp-menu .cm-name { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; padding: 0.3rem 0; }
 .cm-cb { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; clip-path: inset(50%); white-space: nowrap; }
 .cm-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: calc(0.338rem * var(--rk)); border: 1.5px solid var(--line-3); color: var(--accent-ink); transition: background 0.15s, border-color 0.15s; }
 .cm-cb:checked + .cm-box { background: var(--accent); border-color: var(--accent); }

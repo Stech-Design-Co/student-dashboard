@@ -184,6 +184,8 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
   const waiting = useRef<EventPatch>({})
   const keep = (patch: EventPatch) => { waiting.current = { ...waiting.current, ...patch }; setPending(waiting.current) }
   const titleRef = useRef<HTMLInputElement>(null)
+  const calButton = useRef<HTMLButtonElement>(null)
+  const closeList = () => { setPicking(false); calButton.current?.focus({ preventScroll: true }) }
   // Latest drafts, so closing the popover (Esc, click outside) commits what was typed.
   const live = useRef({ title, notes, item, n, scope })
   live.current = { title, notes, item, n, scope }
@@ -257,7 +259,7 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
 
   return (
     <Floating boxRef={boxRef} className="cp" label="Event details"
-      onKeyDown={e => { if (e.key === 'Escape' && (picking || timing)) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); if (picking) setPicking(false); else setTiming(false) } }}>
+      onKeyDown={e => { if (e.key === 'Escape' && (picking || timing)) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); if (picking) closeList(); else setTiming(false) } }}>
       <input ref={titleRef} className="cp-title" aria-label="Title" value={title} spellCheck={false}
         onChange={e => setTitle(e.target.value)} onBlur={commitTitle}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitTitle(); boxRef.current?.focus({ preventScroll: true }) } }} />
@@ -279,7 +281,7 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
           </div>
         )}
       <div className="cp-cal">
-        <button type="button" className="cp-calbtn" aria-expanded={picking} aria-label={`Calendar: ${cal?.name ?? 'none'}`} onClick={() => setPicking(p => !p)}>
+        <button ref={calButton} type="button" className="cp-calbtn" aria-expanded={picking} aria-label={`Calendar: ${cal?.name ?? 'none'}`} onClick={() => setPicking(p => !p)}>
           <span className="cdot" style={{ background: cal?.color }} />
           <span className="cp-calname">{cal?.name ?? 'No calendar'}</span>
           <ChevronDown size={12} />
@@ -289,7 +291,7 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
             {snapshot.calendars.map(c => (
               <li key={c.id} role="option" aria-selected={c.id === calId}>
                 <button type="button" className="cp-calopt" onClick={() => {
-                  setPicking(false)
+                  closeList()
                   if (n > 1) keep({ calendarId: c.id })
                   else if (id && c.id !== calId) dispatch({ type: 'event.update', targetId: id, patch: { calendarId: c.id } })
                 }}>

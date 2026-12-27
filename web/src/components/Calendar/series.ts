@@ -27,6 +27,7 @@ function on(day: Date, like: Times): Times {
 
 /** The meetings after the first one. */
 export function meetings(first: Times, { days, every, until, weekStart }: Rule): { times: Times[] } | { error: string } {
+  if (!days.length) return { error: 'Choose at least one day.' }
   if (unread(until)) return { error: 'Can’t read the Until date. Try a date like Dec 28.' }
   if (!until) return { error: 'Choose the last day in Until.' }
   const from = new Date(first.startsAt), week = startOfWeek(from, weekStart), times: Times[] = []
@@ -45,25 +46,50 @@ export function inScope(events: CalendarEvent[], ev: CalendarEvent, scope: Scope
   return events.filter(e => e.series === ev.series && (scope === 'all' || Date.parse(e.startsAt) >= Date.parse(ev.startsAt)))
 }
 
+/** Each detail a meeting can have on its own, as text to compare. */
+const DETAILS = {
+  time: (e: CalendarEvent) => JSON.stringify(shape(e)),
+  title: (e: CalendarEvent) => e.title,
+  calendar: (e: CalendarEvent) => e.calendarId,
+  notes: (e: CalendarEvent) => e.notes ?? '',
+}
+export type Detail = keyof typeof DETAILS
+
+/** What most of the meetings in scope have. Between equals, what more of the whole series has, then the edited one's. */
+function usual(list: CalendarEvent[], series: CalendarEvent[], of: (e: CalendarEvent) => string, edited: CalendarEvent): string {
+  const tally = (l: CalendarEvent[]) => { const n = new Map<string, number>(); for (const e of l) n.set(of(e), (n.get(of(e)) ?? 0) + 1); return n }
+  const here = tally(list), whole = tally(series)
+  return [...here.keys()].reduce((best, v) => ((here.get(v)! - here.get(best)! || whole.get(v)! - whole.get(best)!) > 0 ? v : best), of(edited))
+}
+
 /** An edit of one meeting, spread over the chosen ones. before: the edited meeting before the edit.
- *  A meeting whose detail already differed was changed on its own, and keeps that detail. */
-export function seriesChanges(events: CalendarEvent[], before: CalendarEvent, patch: EventPatch, scope: Scope): { targetId: string; patch: EventPatch }[] {
-  const after = { ...before, ...patch }, was = JSON.stringify(shape(before))
+ *  Each detail goes to the meetings that have its usual value or the edited one's old value; the others were changed on their own.
+ *  stays: how many of those keep theirs, and own: in which details. */
+export function seriesChanges(events: CalendarEvent[], before: CalendarEvent, patch: EventPatch, scope: Scope) {
+  const after = { ...before, ...patch }, list = inScope(events, before, scope)
   const timed = Date.parse(after.startsAt) !== Date.parse(before.startsAt) || Date.parse(after.endsAt) !== Date.parse(before.endsAt) || after.allDay !== before.allDay
   const moved = dayDiff(new Date(before.startsAt), new Date(after.startsAt))
-  return inScope(events, before, scope).flatMap(e => {
+  const edited = (Object.keys(DETAILS) as Detail[]).filter(d => (d === 'time' ? timed : DETAILS[d](after) !== DETAILS[d](before)))
+  const common = new Map(edited.map(d => [d, usual(list, inScope(events, before, 'all'), DETAILS[d], before)]))
+  const stays = new Set<string>(), own = new Set<Detail>()
+  const changes = list.flatMap(e => {
     const self = e.id === before.id, set: EventPatch = {}
-    const same = (k: 'title' | 'calendarId' | 'notes') => self || (e[k] ?? null) === (before[k] ?? null)
-    const differs = (k: 'title' | 'calendarId' | 'notes') => patch[k] !== undefined && (e[k] ?? null) !== patch[k] && same(k)
-    if (differs('title')) set.title = patch.title
-    if (differs('calendarId')) set.calendarId = patch.calendarId
-    if (differs('notes')) set.notes = patch.notes
-    if (timed && (self || JSON.stringify(shape(e)) === was)) {
-      const t = self ? after : on(addDays(new Date(e.startsAt), moved), after)
-      Object.assign(set, { startsAt: t.startsAt, endsAt: t.endsAt, allDay: t.allDay })
+    for (const d of edited) {
+      const of = DETAILS[d]
+      if (!self && of(e) !== common.get(d) && of(e) !== of(before)) {
+        if (of(e) !== of(after)) { stays.add(e.id); own.add(d) }
+      } else if (d === 'time') {
+        const t = self ? after : on(addDays(new Date(e.startsAt), moved), after)
+        if (self || Date.parse(t.startsAt) !== Date.parse(e.startsAt) || Date.parse(t.endsAt) !== Date.parse(e.endsAt) || t.allDay !== e.allDay) Object.assign(set, { startsAt: t.startsAt, endsAt: t.endsAt, allDay: t.allDay })
+      } else if (of(e) !== of(after)) {
+        if (d === 'title') set.title = patch.title
+        else if (d === 'calendar') set.calendarId = patch.calendarId
+        else set.notes = patch.notes
+      }
     }
     return Object.keys(set).length ? [{ targetId: e.id, patch: set }] : []
   })
+  return { changes, stays: stays.size, own: [...own] }
 }
 
 /** The values a change writes over, so it can be undone. */

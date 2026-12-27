@@ -59,6 +59,7 @@ test('at most 400 meetings, and Until has to make sense', () => {
   assert.match(meetings(first, rule(all, '\u0001blah')).error ?? meetings(first, rule(all, '')).error, /Until/)
   assert.match(meetings(first, rule(all, '2025-12-31')).error, /before the first/)
   assert.match(meetings(first, rule(all, '2026-01-01')).error, /only one meeting/)
+  assert.equal(meetings(first, rule([], '2026-02-01')).error, 'Choose at least one day.')
 })
 
 /** Mondays of September 2026 as one series, the third moved to the afternoon and renamed. */
@@ -78,20 +79,33 @@ test('which meetings a choice covers', () => {
 test('a detail changed on its own is left alone, in that detail only', () => {
   const all = series()
   const named = seriesChanges(all, all[1], { title: 'Physics' }, 'all')
-  assert.equal(ids(named), 'a,b,d')
-  assert.equal(ids(seriesChanges(all, all[1], { notes: 'Room 2' }, 'all')), 'a,b,c,d')
+  assert.equal(ids(named.changes), 'a,b,d')
+  assert.deepEqual([named.stays, named.own], [1, ['title']])
+  const noted = seriesChanges(all, all[1], { notes: 'Room 2' }, 'all')
+  assert.deepEqual([ids(noted.changes), noted.stays], ['a,b,c,d', 0])
   const moved = seriesChanges(all, all[1], { startsAt: at('2026-09-15T11:00'), endsAt: at('2026-09-15T12:30'), allDay: false }, 'later')
-  assert.equal(ids(moved), 'b,d')
-  assert.deepEqual([moved[1].patch.startsAt, moved[1].patch.endsAt], [at('2026-09-29T11:00'), at('2026-09-29T12:30')])
-  assert.equal(moved[1].patch.title, undefined)
-  // The edited one gets its change even though it was the odd one.
-  assert.equal(ids(seriesChanges(all, all[2], { title: 'Lab' }, 'all')), 'c')
-  assert.equal(ids(seriesChanges(all, all[1], { title: 'Physics lecture' }, 'all')), '')
+  assert.deepEqual([ids(moved.changes), moved.stays, moved.own], ['b,d', 1, ['time']])
+  assert.deepEqual([moved.changes[1].patch.startsAt, moved.changes[1].patch.endsAt], [at('2026-09-29T11:00'), at('2026-09-29T12:30')])
+  assert.equal(moved.changes[1].patch.title, undefined)
+  assert.deepEqual(seriesChanges(all, all[1], { title: 'Physics lecture' }, 'all').changes, [])
+})
+
+test('an edit made from the odd meeting reaches the usual ones too', () => {
+  const all = series()
+  const named = seriesChanges(all, all[2], { title: 'Lab' }, 'all')
+  assert.deepEqual([ids(named.changes), named.stays], ['a,b,c,d', 0])
+  const moved = seriesChanges(all, all[2], { startsAt: at('2026-09-21T11:00'), endsAt: at('2026-09-21T12:00'), allDay: false }, 'later')
+  assert.deepEqual([ids(moved.changes), moved.stays], ['c,d', 0])
+  assert.equal(moved.changes[1].patch.startsAt, at('2026-09-28T11:00'))
+  // A third one with a time of its own is neither: it stays.
+  all[3] = { ...all[3], startsAt: at('2026-09-28T18:00'), endsAt: at('2026-09-28T19:00') }
+  const got = seriesChanges(all, all[2], { startsAt: at('2026-09-21T11:00'), endsAt: at('2026-09-21T12:00'), allDay: false }, 'all')
+  assert.deepEqual([ids(got.changes), got.stays], ['a,b,c', 1])
 })
 
 test('a new time over the clock change keeps the clock, and the old values undo it', () => {
   const all = [event('2026-10-26T09:00', '2026-10-26T10:00', { id: 'a', series: 's' }), event('2026-11-02T09:00', '2026-11-02T10:00', { id: 'b', series: 's' })]
-  const got = seriesChanges(all, all[0], { startsAt: at('2026-10-26T13:00'), endsAt: at('2026-10-26T14:00'), allDay: false }, 'all')
+  const got = seriesChanges(all, all[0], { startsAt: at('2026-10-26T13:00'), endsAt: at('2026-10-26T14:00'), allDay: false }, 'all').changes
   assert.equal(got[1].patch.startsAt, '2026-11-02T13:00:00-05:00')
   assert.deepEqual(oldValues(all[1], got[1].patch), { startsAt: all[1].startsAt, endsAt: all[1].endsAt, allDay: false })
   assert.deepEqual(oldValues(all[1], { series: 't', notes: 'x' }), { series: 's', notes: null })

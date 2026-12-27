@@ -72,6 +72,9 @@ try {
   await openBlock(0)
   await button('Change time').click(); await field('Repeats').check()
   ok(await button('Monday').getAttribute('aria-pressed') === 'true', 'the event’s own day is pressed')
+  await button('Monday').click(); await button('Save').click()
+  ok((await p.locator('#cp-time-err').innerText()) === 'Choose at least one day.', `no day chosen: ${await p.locator('#cp-time-err').innerText()}`)
+  await button('Monday').click()
   await button('Wednesday').click(); await button('Friday').click()
   await button('Save').click()
   ok((await p.locator('#cp-time-err').innerText()).includes('Choose the last day'), 'Until missing is said')
@@ -99,6 +102,50 @@ try {
   ok((await events()).every(e => e.title === 'Physics'), 'all renamed')
   ok(await toast() === `Changed ${TOTAL} meetings of “Physics lecture”`, await toast())
   await undo(); await same('undo of rename')
+
+  // From a meeting with a time of its own, All and This and later still reach the usual ones.
+  const retime = async (e, h) => { const d = new Date(e.startsAt); await api('POST', '/mutations', [{ mid: `t-${e.id}-${h}-${Math.random()}`, at: new Date().toISOString(), type: 'event.update', targetId: e.id, patch: { startsAt: iso(d, h), endsAt: iso(d, h + 1) } }]) }
+  const hours = async () => (await events()).map(e => new Date(e.startsAt).getHours())
+  const reload = async () => { await p.reload(); await p.locator('.wev.evt').first().waitFor(); await wait() }
+  const edit = async (n, scope, start, end) => { await openBlock(n); await which(scope); await button('Change time').click(); await field('Start time').fill(start); await field('End time').fill(end); await button('Save time').click(); await close() }
+  const usual = await events()
+  await retime(usual[1], 15); await reload()
+  await edit(1, 'All', '11:00 AM', '12:00 PM')
+  ok((await hours()).every(h => h === 11), `from the odd one, all: ${await hours()}`)
+  ok(await toast() === `Changed ${TOTAL} meetings of “Physics lecture”`, await toast())
+  await undo()
+  await edit(1, 'This and later', '11:00 AM', '12:00 PM')
+  ok((await hours()).filter(h => h === 11).length === TOTAL - 1, `from the odd one, later: ${await hours()}`)
+  await undo()
+  await retime(usual[2], 17); await reload()
+  await edit(1, 'All', '11:00 AM', '12:00 PM')
+  ok((await hours()).filter(h => h === 11).length === TOTAL - 1 && (await hours())[2] === 17, `a third time stays: ${await hours()}`)
+  ok(await toast() === `Changed ${TOTAL - 1} meetings of “Physics lecture”; 1 has its own time and stays`, await toast())
+  ok(await p.locator('.cal-toast-msg').evaluate(e => e.scrollWidth <= e.clientWidth), 'all of the toast shows')
+  await p.screenshot({ path: path.join(out, 'series-stays.png') })
+  await undo()
+  for (const e of [usual[1], usual[2]]) await retime(e, 9)
+  await api('POST', '/mutations', [1, 2].map(i => ({ mid: `back-${i}`, at: new Date().toISOString(), type: 'event.update', targetId: usual[i].id, patch: { startsAt: usual[i].startsAt, endsAt: usual[i].endsAt } })))
+  await reload(); await same('as before')
+
+  // The calendar list hands the focus back.
+  const focus = () => p.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.className)
+  await openBlock(1)
+  await p.locator('.cp-calbtn').click(); await p.keyboard.press('Escape'); await wait()
+  ok((await focus()).startsWith('Calendar: ') && await p.locator('.cp').count() === 1, `focus after Esc: ${await focus()}`)
+  await p.locator('.cp-calbtn').click(); await p.locator('.cp-calopt').first().click(); await wait()
+  ok((await focus()).startsWith('Calendar: '), `focus after choosing: ${await focus()}`)
+  await close()
+
+  // After a delete the focus goes on to the next block, or else to the calendar.
+  const landed = () => p.evaluate(() => { const a = document.activeElement; return a.matches('[data-ek]') ? 'block' : a.matches('.wk-scroll, .mo-grid') ? 'calendar' : a.tagName + ' ' + (a.getAttribute('aria-label') ?? a.textContent) })
+  const gone = async (what, want) => { await wait(900); ok(want.includes(await landed()), `${what}: focus on ${await landed()}`); await undo() }
+  await openBlock(1); await close(); await p.keyboard.press('Delete'); await p.locator('.cmenu').waitFor(); await p.keyboard.press('Enter'); await gone('key menu, this one', ['block'])
+  await openBlock(1); await close(); await p.keyboard.press('Delete'); await p.locator('.cmenu').waitFor(); await p.keyboard.press('End'); await p.keyboard.press('Enter'); await gone('key menu, all', ['calendar'])
+  await block(1).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Delete only this one' }).click(); await gone('right-click menu', ['block'])
+  await openBlock(1); await button('Delete').click(); await gone('the pop-up’s button', ['block'])
+  await openBlock(1); await p.keyboard.press('Delete'); await gone('key with the pop-up open', ['block'])
+  await same('all undone')
 
   // This and later: a new time.
   await openBlock(1); await which('This and later'); await button('Change time').click()
@@ -139,6 +186,20 @@ try {
   await api('POST', '/mutations', [{ mid: 'x1', at: now.toISOString(), type: 'event.delete', targetId: all.find(e => !e.series).id }])
   await p.reload(); await p.locator('.wev.evt').first().waitFor(); await wait()
 
+  // A single event: the same, with the key and with the menu.
+  await api('POST', '/mutations', [{ mid: 'seed-one', at: now.toISOString(), type: 'event.add', event: { ...lecture, id: 'solo', title: 'Solo', startsAt: iso(monday(1), 13), endsAt: iso(monday(1), 14) } }])
+  await p.reload(); await p.locator('.wev.evt', { hasText: 'Solo' }).waitFor(); await wait()
+  const onBlock = () => p.evaluate(() => { const a = document.activeElement; return a.matches('[data-ek], .wk-scroll') ? 'ok' : a.tagName + ' ' + (a.getAttribute('aria-label') ?? a.textContent) })
+  const solo = p.locator('.wev.evt', { hasText: 'Solo' })
+  await solo.click(); await p.locator('.cp').waitFor(); await close(); await p.keyboard.press('Delete'); await wait(900)
+  ok(await onBlock() === 'ok', `single, key: ${await onBlock()}`)
+  await undo()
+  await solo.click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Delete' }).click(); await wait(900)
+  ok(await onBlock() === 'ok', `single, menu: ${await onBlock()}`)
+  await undo()
+  await api('POST', '/mutations', [{ mid: 'solo-off', at: now.toISOString(), type: 'event.delete', targetId: 'solo' }])
+  await p.reload(); await p.locator('.wev.evt').first().waitFor(); await wait()
+
   // By keyboard alone, once through: open, repeat, save.
   await api('POST', '/mutations', [{ mid: 'seed-2', at: now.toISOString(), type: 'event.add', event: { ...lecture, id: 'gym', title: 'Gym', startsAt: iso(monday(1), 17), endsAt: iso(monday(1), 18) } }])
   await p.reload(); await p.locator('.wev.evt', { hasText: 'Gym' }).waitFor(); await wait()
@@ -164,6 +225,17 @@ try {
   await field('New calendar').fill(' lab '); await p.keyboard.press('Enter')
   ok((await p.locator('.cm-said').innerText()).includes('already have'), 'no two of one name')
   await p.keyboard.press('Escape'); await wait()
+  const long = 'Society of Women Engineers, spring outreach committee'
+  await api('POST', '/mutations', [1, 2].map(i => ({ mid: `long-${i}`, at: now.toISOString(), type: 'calendar.add', calendar: { id: `long-${i}`, name: `${long} ${i}`, color: '#a78bfa', source: 'manual' } })))
+  await p.reload(); await p.locator('.cal-title').waitFor(); await wait(800); await p.locator('.cm-btn').click(); await wait()
+  const name = p.locator('#bp-calendars .cm-name', { hasText: `${long} 2` })
+  ok(await name.getAttribute('title') === `${long} 2`, 'the full name on hover')
+  ok(await name.evaluate(e => { const lines = e.clientHeight / parseFloat(getComputedStyle(e).lineHeight); return lines > 1.5 && lines < 2.8 }), 'two lines')
+  ok(await name.evaluate(e => e.scrollHeight <= e.clientHeight + 1), 'the whole name fits in them')
+  await p.screenshot({ path: path.join(out, 'series-names.png') })
+  await p.keyboard.press('Escape'); await wait()
+  for (const i of [1, 2]) await api('POST', '/mutations', [{ mid: `long-off-${i}`, at: now.toISOString(), type: 'calendar.delete', targetId: `long-${i}`, events: 'move' }])
+  await p.reload(); await p.locator('.cal-title').waitFor(); await wait(800)
   const settings = async () => { await p.locator('.bp-me').click(); await wait(250); await p.locator('.bp-profile').getByRole('button', { name: 'All settings', exact: true }).click(); await p.locator('.bp-dialog').getByRole('button', { name: 'Calendar', exact: true }).click(); await p.locator('.cals').waitFor(); await wait() }
   const row = name => p.locator('.cals-row', { hasText: name })
   const cals = async () => (await snap()).calendars.map(c => c.name).sort().join()

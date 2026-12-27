@@ -30,12 +30,18 @@ const GONE = 'something since deleted'
 /** An entry's name. */
 export const nameOf = (e: Entry): string => (e.kind === 'plan' ? e.title : own((e.after ?? e.before)!)) || GONE
 
+/** "Jan 5", with the year when it isn't this one: for dates read out of a file. History says the day alone. */
+export const shortDate = (iso: string): string => {
+  const year = new Date(iso).getFullYear()
+  return year === new Date().getFullYear() ? fmtShortDate(iso) : `${fmtShortDate(iso)}, ${year}`
+}
+type Day = (iso: string) => string
 const planDay = (day: string) => fmtShortDate(`${day}T12:00`)
 const stamp = (iso: string) => `${fmtShortDate(iso)}, ${fmtClock(new Date(iso))}`
 const range = (x: Item) => fmtTimeRange(new Date(x.startsAt), new Date(x.endsAt))
-function time(x: Item): string {
-  if (!x.allDay) return `${fmtShortDate(x.startsAt)}, ${range(x)}`
-  const first = fmtShortDate(x.startsAt), last = fmtShortDate(new Date(Date.parse(x.endsAt) - 1).toISOString()) // the end is the midnight after
+function time(x: Item, day: Day): string {
+  if (!x.allDay) return `${day(x.startsAt)}, ${range(x)}`
+  const first = day(x.startsAt), last = day(new Date(Date.parse(x.endsAt) - 1).toISOString()) // the end is the midnight after
   return first === last ? first : `${first}–${last}`
 }
 
@@ -63,13 +69,13 @@ export const groupName = (g: Entry[]): string => `${nameOf(g[0])}, ${new Set(g.m
 const PLACE = ['sortOrder', 'next', 'place', 'ref', 'id']
 
 /** What a change did, in words. */
-export function words(e: Entry, s: Snapshot): string {
+export function words(e: Entry, s: Snapshot, day: Day = fmtShortDate): string {
   const { kind, before: a, after: b } = e
   if (!a || !b) {
     const x = (b ?? a)!
     if (kind === 'plan') return b ? `planned for ${planDay(x.day)}` : 'taken off the plan'
-    if (kind === 'assignments') return `due ${fmtShortDate(x.dueAt)}`
-    if (kind === 'exams' || kind === 'events') return time(x)
+    if (kind === 'assignments') return `due ${day(x.dueAt)}`
+    if (kind === 'exams' || kind === 'events') return time(x, day)
     return { todos: 'to-do', emails: `email from ${x.from}`, calendars: 'calendar', classes: b ? 'class' : 'class taken off the list' }[kind]
   }
   const differs = (f: string) => (f.endsWith('At') && a[f] && b[f] ? Date.parse(a[f]) !== Date.parse(b[f]) : (a[f] ?? null) !== (b[f] ?? null))
@@ -82,11 +88,11 @@ export function words(e: Entry, s: Snapshot): string {
       case 'completedAt': return fields.includes('status') ? '' : 'changed'
       case 'doneAt': return b.doneAt ? (a.doneAt ? 'changed' : 'ticked') : 'unticked'
       case 'dueAt': {
-        if (a.dueAt && b.dueAt && fmtShortDate(a.dueAt) === fmtShortDate(b.dueAt)) return `due ${from('dueAt', (v: string) => fmtClock(new Date(v)), '')}`
-        return `due ${from('dueAt', fmtShortDate, 'no date')}`
+        if (a.dueAt && b.dueAt && day(a.dueAt) === day(b.dueAt)) return `due ${from('dueAt', (v: string) => fmtClock(new Date(v)), '')}`
+        return `due ${from('dueAt', day, 'no date')}`
       }
       case 'startsAt': case 'endsAt': case 'allDay':
-        return !a.allDay && !b.allDay && fmtShortDate(a.startsAt) === fmtShortDate(b.startsAt) ? `time ${range(a)} → ${range(b)}` : `time ${time(a)} → ${time(b)}`
+        return !a.allDay && !b.allDay && day(a.startsAt) === day(b.startsAt) ? `time ${range(a)} → ${range(b)}` : `time ${time(a, day)} → ${time(b, day)}`
       case 'title': case 'text': case 'subject': case 'name': {
         return a[f] ? `renamed from “${a[f]}”` : 'renamed in the plan'
       }

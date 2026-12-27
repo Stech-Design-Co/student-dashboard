@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useReload, useSnapshot, useSource } from '../../data/DataProvider.tsx'
-import { classNames, fmtShortDate } from '../../data/derive.ts'
-import { nameOf, sign, words, type Entry, type Undone } from '../../data/history.ts'
+import { classNames } from '../../data/derive.ts'
+import { nameOf, shortDate, sign, words, type Entry, type Undone } from '../../data/history.ts'
 import { request } from '../../data/session.ts'
-import { applySheet, exportSheet, MAX_BYTES, previewSheet, rowKey, selection, type Applied, type Choices, type Chosen, type Option, type Preview, type Row, type SheetKind, type Table } from '../../data/sheet.ts'
+import { applySheet, exportSheet, MAX_BYTES, NO_EXTRA, previewSheet, rowKey, selection, type Applied, type Choices, type Chosen, type Extra, type Option, type Preview, type Row, type SheetKind, type Table } from '../../data/sheet.ts'
 import type { Snapshot } from '../../data/types.ts'
 import type { Page } from '../../App.tsx'
 import { Act, Twice } from '../Actions.tsx'
 import { Drift } from '../Blueprint/Drift.tsx'
 import { ComboField } from '../Fields/ComboField.tsx'
+import { DateField } from '../Fields/DateField.tsx'
+import { unread } from '../Fields/parse.ts'
 import { SelectField } from '../Fields/SelectField.tsx'
 import { Panel } from '../Panel.tsx'
 
@@ -18,9 +20,11 @@ import { Panel } from '../Panel.tsx'
 const KINDS: Record<SheetKind, string> = { assignments: 'Assignments', exams: 'Exams', events: 'Events', todos: 'To-dos' }
 const ONE: Record<string, string> = { assignments: 'Assignment', exams: 'Exam', events: 'Event', todos: 'To-do', calendars: 'Calendar' }
 const OFFLINE = 'Import and export need the server, and it can’t be reached. Try again.'
-const CLASS_WAIT_MS = 700
+const PAUSE_MS = 700
 const SHOWN = 100
 const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`
+/** A date field's value as it goes to the server: what couldn't be read goes as typed, and it says why. */
+const typedDate = (v: string) => (unread(v) ? v.slice(1) : v)
 const focusOn = (selector: string) => document.querySelector<HTMLElement>(selector)?.focus()
 
 export function ImportPage({ go }: { go: (p: Page) => void }) {
@@ -29,12 +33,19 @@ export function ImportPage({ go }: { go: (p: Page) => void }) {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [done, setDone] = useState<Applied | null>(null)
   const [round, setRound] = useState(0) // a fresh preview starts with fresh choices
+  const [text, setText] = useState('') // pasted rows stay until they are imported
+  // A file dropped beside the box must not make the browser open it in place of the app.
+  useEffect(() => {
+    const keep = (e: globalThis.DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault() }
+    addEventListener('dragover', keep); addEventListener('drop', keep)
+    return () => { removeEventListener('dragover', keep); removeEventListener('drop', keep) }
+  }, [])
   const again = () => { flushSync(() => { setSource(null); setPreview(null); setDone(null) }); focusOn('.im h3') }
   return (
     <Panel title="Import and export" grow className="pg-main im">
       {done ? <Result done={done} go={go} onMore={again} />
-        : source && preview ? <Review key={round} source={source} first={preview} onBack={again} onDone={got => { flushSync(() => setDone(got)); focusOn('.im h3') }} />
-        : <Start onPreview={(src, got) => { flushSync(() => { setSource(src); setPreview(got); setRound(r => r + 1) }); focusOn('.im h3') }} />}
+        : source && preview ? <Review key={round} source={source} first={preview} onBack={again} onDone={got => { flushSync(() => { setDone(got); setText('') }); focusOn('.im h3') }} />
+        : <Start text={text} setText={setText} onPreview={(src, got) => { flushSync(() => { setSource(src); setPreview(got); setRound(r => r + 1) }); focusOn('.im h3') }} />}
     </Panel>
   )
 }
@@ -45,9 +56,8 @@ function useSend() {
   return async () => !(await source.send?.())
 }
 
-function Start({ onPreview }: { onPreview: (source: { data: Blob; name: string }, got: Preview) => void }) {
+function Start({ text, setText, onPreview }: { text: string; setText: (v: string) => void; onPreview: (source: { data: Blob; name: string }, got: Preview) => void }) {
   const offline = useSource().offline, send = useSend()
-  const [text, setText] = useState('')
   const [said, setSaid] = useState<{ at: 'export' | 'file' | 'paste'; text: string; bad?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
@@ -57,7 +67,7 @@ function Start({ onPreview }: { onPreview: (source: { data: Blob; name: string }
     if (busyNow.current) return
     if (data.size > MAX_BYTES) return setSaid({ at, bad: true, text: `That is ${(data.size / MAX_BYTES).toFixed(1)} MB. The server reads 1 MB at a time: import it in parts.` })
     busyNow.current = true; setBusy(true); setSaid({ at, text: 'Reading…' })
-    const got = (await send()) ? await previewSheet(data, {}, '') : null
+    const got = (await send()) ? await previewSheet(data, {}, NO_EXTRA) : null
     busyNow.current = false; setBusy(false)
     if (got?.ok) return onPreview({ data, name }, got.data)
     setSaid({ at, bad: true, text: !got || !got.status ? OFFLINE : got.text })
@@ -67,18 +77,34 @@ function Start({ onPreview }: { onPreview: (source: { data: Blob; name: string }
     const wrong = await exportSheet()
     setSaid({ at: 'export', bad: !!wrong, text: wrong || 'Saved to your downloads.' })
   }
-  const drop = (e: DragEvent) => {
-    e.preventDefault(); setOver(false)
-    const file = e.dataTransfer.files[0]
-    if (file) void look('file', file, file.name)
+  /** One file, of a kind that can be read. */
+  const take = (files: FileList) => {
+    const file = files[0]
+    if (!file) return
+    if (files.length > 1) return setSaid({ at: 'file', bad: true, text: 'One file at a time.' })
+    if (!/\.(xlsx|csv)$/i.test(file.name)) return setSaid({ at: 'file', bad: true, text: 'Only Excel (.xlsx) and CSV files work here.' })
+    void look('file', file, file.name)
   }
+  // A file dropped anywhere on this screen is taken.
+  const taking = useRef(take); taking.current = take
+  useEffect(() => {
+    const on = (e: globalThis.DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files') || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      setOver(e.type === 'dragover' || (e.type === 'dragleave' && !!e.relatedTarget))
+      if (e.type === 'drop') taking.current(e.dataTransfer.files)
+    }
+    const types = ['dragover', 'dragleave', 'drop'] as const
+    for (const t of types) addEventListener(t, on)
+    return () => { for (const t of types) removeEventListener(t, on) }
+  }, [])
   /** The line under a control: what is happening there, or what went wrong. */
   const line = (at: 'export' | 'file' | 'paste') => (
     <p className={said?.at === at && said.bad ? 'im-err' : 'im-note'} role={said?.at === at && said.bad ? 'alert' : 'status'}>{said?.at === at && said.text}</p>
   )
 
   return (
-    <div className="list-scroll im-area" onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false) }} onDrop={drop}>
+    <div className="list-scroll im-area">
       {offline && <p className="im-warn">Import and export need the server. It can’t be reached just now.</p>}
       <div className="im-start">
         <section>
@@ -91,7 +117,7 @@ function Start({ onPreview }: { onPreview: (source: { data: Blob; name: string }
           <h3 className="h">Import</h3>
           <p>You see what would change first, and nothing is saved until you say so. A spreadsheet never deletes anything.</p>
           <label className={over ? 'im-drop over' : 'im-drop'}>
-            <input type="file" className="sr-only" accept=".xlsx,.csv" aria-describedby="im-file-hint" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void look('file', file, file.name) }} />
+            <input type="file" className="sr-only" accept=".xlsx,.csv" aria-describedby="im-file-hint" onChange={e => { take(e.target.files!); e.target.value = '' }} />
             <span className="im-drop-do">Choose a file</span>
             <span id="im-file-hint">or drop one here: Excel (.xlsx) or CSV, up to 1 MB</span>
           </label>
@@ -126,36 +152,37 @@ function Review({ source, first, onBack, onDone }: { source: { data: Blob; name:
   const [preview, setPreview] = useState(first)
   const [choices, setChoices] = useState<Choices>({ out: new Set(), picks: {} })
   const [shown, setShown] = useState<Record<string, number>>({})
-  const [course, setCourse] = useState('')
+  const [extra, setExtra] = useState(NO_EXTRA)
   const [reading, setReading] = useState(false)
   const [readError, setReadError] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   /** The newest question wins: an older answer that comes late is dropped. */
   const asked = useRef(0)
-  const read = useRef({ chosen: {} as Chosen, course: '' }) // what the preview on screen was read with
+  const read = useRef({ chosen: {} as Chosen, extra: NO_EXTRA }) // what the preview on screen was read with
   const want = useRef(read.current)
   const busy = useRef(false)
 
-  const ask = async (chosen: Chosen, course: string) => {
+  const ask = async (chosen: Chosen, extra: Extra) => {
     const n = ++asked.current
-    want.current = { chosen, course }
+    want.current = { chosen, extra }
     setReading(true); setReadError('')
-    const got = (await send()) ? await previewSheet(source.data, chosen, course) : null
+    const got = (await send()) ? await previewSheet(source.data, chosen, extra) : null
     if (n !== asked.current) return
     setReading(false)
     if (got?.ok) { read.current = want.current; setPreview(got.data); return }
     want.current = read.current
     setReadError(!got || !got.status ? OFFLINE : got.text)
   }
-  // A class is typed a letter at a time: asked once it rests.
+  // Typed a letter at a time: asked once it rests.
   useEffect(() => {
-    const name = course.trim()
-    if (name === want.current.course) return
-    const t = setTimeout(() => void ask(want.current.chosen, name), CLASS_WAIT_MS)
+    const next: Extra = { course: extra.course.trim(), first: typedDate(extra.first), until: typedDate(extra.until) }
+    if (JSON.stringify(next) === JSON.stringify(want.current.extra)) return
+    const t = setTimeout(() => void ask(want.current.chosen, next), PAUSE_MS)
     return () => clearTimeout(t)
-  }, [course]) // eslint-disable-line react-hooks/exhaustive-deps
-  const correct = (i: number, what: Chosen[string]) => void ask({ ...want.current.chosen, [i]: what }, want.current.course)
+  }, [extra]) // eslint-disable-line react-hooks/exhaustive-deps
+  const correct = (i: number, what: Chosen[string]) => void ask({ ...want.current.chosen, [i]: what }, want.current.extra)
+  const fill = (patch: Partial<Extra>) => setExtra(x => ({ ...x, ...patch }))
 
   const { rows, tables, fields } = preview
   const { send: changes, toDecide, leftOut, homeless } = selection(rows, choices)
@@ -177,7 +204,9 @@ function Review({ source, first, onBack, onDone }: { source: { data: Blob; name:
     for (const r of list) if (on) out.delete(rowKey(r)); else out.add(rowKey(r))
     return { ...c, out }
   })
-  const where = (r: Row) => `${tables.length > 1 && r.table ? `${r.table}, ` : ''}row ${r.line}`
+  // The tab's name is left out where it says what the row's kind already does.
+  const where = (r: Row) => `${tables.length > 1 && r.table && r.table !== KINDS[r.kind as SheetKind] ? `${r.table}, ` : ''}row ${r.line}`
+  const needsDays = tables.some(t => t.kind === 'events' && t.columns.includes('days') && !(t.columns.includes('date') && t.columns.includes('until')))
   const oldFile = !preview.exported && tables.some(t => t.own)
   const hasClass = tables.some(t => fields[t.kind].some(([f]) => f === 'course'))
   const stays = [leftOut && `${leftOut.toLocaleString('en-US')} left out`, toDecide && `${toDecide.toLocaleString('en-US')} to decide`].filter(Boolean).join(', ')
@@ -194,12 +223,19 @@ function Review({ source, first, onBack, onDone }: { source: { data: Blob; name:
 
         <section className="im-read" aria-labelledby="im-read-h">
           <h4 className="h" id="im-read-h">How it was read</h4>
-          {hasClass && (
-            <div className="im-pick im-class"><span aria-hidden="true">Class for rows without one</span>
-              <ComboField aria-label="Class for rows without one" listLabel="Classes" maxLength={80} options={classNames(snapshot)} value={course} onChange={setCourse} />
+          {(hasClass || needsDays) && (
+            <div className="im-extra">
+              {hasClass && (
+                <div className="im-pick"><span aria-hidden="true">Class for rows without one</span>
+                  <ComboField aria-label="Class for rows without one" listLabel="Classes" maxLength={80} options={classNames(snapshot)} value={extra.course} onChange={course => fill({ course })} />
+                </div>
+              )}
+              {needsDays && ([['first', 'First day of classes'], ['until', 'Last day']] as const).map(([k, label]) => (
+                <div key={k} className="im-pick"><span aria-hidden="true">{label}</span><DateField aria-label={label} value={extra[k]} onChange={v => fill({ [k]: v })} /></div>
+              ))}
             </div>
           )}
-          {tables.map((t, i) => <TableRead key={i} table={t} n={i} name={t.name || source.name} fields={fields[t.kind]} onChange={what => correct(i, what)} />)}
+          {tables.map((t, i) => (t.own && !t.count ? null : <TableRead key={i} table={t} n={i} name={t.name || source.name} fields={fields[t.kind]} onChange={what => correct(i, what)} />))}
           {readError && <p className="im-err" role="alert">{readError}</p>}
         </section>
 
@@ -291,12 +327,12 @@ function told(kind: Row['kind'], o: Option, snapshot: Snapshot): { name: string;
   const e = entry(kind, o)
   if (o.before) {
     const was = nameOf({ ...e, after: null }), now = nameOf(e)
-    return { name: was, words: words(e, snapshot).replace(`renamed from “${was}”`, `renamed to “${now}”`) }
+    return { name: was, words: words(e, snapshot, shortDate).replace(`renamed from “${was}”`, `renamed to “${now}”`) }
   }
   if (kind === 'calendars') return { name: nameOf(e), words: 'A new calendar' }
   const course = o.after.course ? `${o.after.course}, ` : ''
-  const meetings = o.events ? `, ${many(o.events, 'meeting')}, the last on ${fmtShortDate(o.last!)}` : ''
-  return { name: `${nameOf(e)}${meetings}`, words: `${course}${words(e, snapshot)}` }
+  const meetings = o.events ? `, ${many(o.events, 'meeting')}, the last on ${shortDate(o.last!)}` : ''
+  return { name: `${nameOf(e)}${meetings}`, words: `${course}${words(e, snapshot, shortDate)}` }
 }
 
 const Mark = ({ mark, said }: { mark: string; said: string }) => <><span className="hy-sign" aria-hidden="true">{mark}</span><span className="sr-only">{said} </span></>

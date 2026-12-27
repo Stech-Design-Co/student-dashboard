@@ -99,7 +99,7 @@ let mids = 0
 const send = async (p, ...list) => { const got = await api(p, 'POST', '/mutations', list.map(m => ({ mid: `check-${++mids}-${Math.random()}`, at: new Date().toISOString(), ...m }))); if (got.status !== 200) throw new Error(`mutations: ${JSON.stringify(got.body)}`) }
 
 /* Dates a year on, so they are ahead whenever this runs. */
-const YEAR = new Date().getFullYear() + 1
+const YEAR = new Date().getFullYear() + 1, Y = `, ${YEAR}`
 const iso = (month, day, h = 23, m = 59) => new Date(YEAR, month - 1, day, h, m).toISOString()
 const work = (id, title, month, day, course = 'Physics') => ({ type: 'assignment.add', assignment: { id, title, course, dueAt: iso(month, day), status: 'todo', completedAt: null, sortOrder: 0, source: 'manual' } })
 const fill = p => send(p, work('a1', 'Essay 2', 3, 1, 'English'), work('a2', 'Lab report', 3, 4), work('a3', 'Problem set 4', 3, 6, 'Calculus'),
@@ -153,9 +153,9 @@ const PARTS = {
     await p.locator('.im input[type=file]').setInputFiles(file)
     await p.locator('.im-counts').waitFor()
     ok(await counts(p) === '1 changed, 5 unchanged', `one cell: ${await counts(p)}`)
-    ok((await texts(rows(p, 'change'))).join().includes('Lab report due Mar 4 → Mar 8'), `told: ${await texts(rows(p, 'change'))}`)
-    ok((await texts(rows(p, 'change')))[0].includes('Assignments, row 3'), `where: ${await texts(rows(p, 'change'))}`)
-    ok(!await p.locator('.im-warn').count(), 'no warning with the hidden tab')
+    ok((await texts(rows(p, 'change'))).join().includes(`Lab report due Mar 4${Y} → Mar 8${Y}`), `told: ${await texts(rows(p, 'change'))}`)
+        ok(!await p.locator('.im-warn').count(), 'no warning with the hidden tab')
+    ok((await texts(rows(p, 'change')))[0].includes('Assignment row 3') && !(await texts(rows(p, 'change')))[0].includes('Assignments'), 'the tab’s name isn’t said twice')
     ok(await p.locator('.im-cols').count() === 0, 'our own file hides the columns')
     await button(p, 'Columns of Assignments').click()
     ok(await p.locator('.im-cols li').count() === 6, `the columns button: ${await p.locator('.im-cols li').count()}`)
@@ -239,7 +239,7 @@ const PARTS = {
       ok((await texts(rows(p, 'problem')))[0].includes('Can’t read the date “soonish”') && (await texts(rows(p, 'problem')))[0].includes('row 3'), `problem: ${await texts(rows(p, 'problem'))}`)
       ok(await p.locator('.im-unclear input:checked').count() === 0, 'nothing chosen to begin with')
       const options = await texts(p.locator('.im-unclear fieldset > label'))
-      ok(options.some(o => o.startsWith('Update “Essay 2”, due Mar 1 → Mar 8')) && options.some(o => o.startsWith('Add as new')) && options.at(-1) === 'Skip', `options: ${options}`)
+      ok(options.some(o => o.startsWith(`Update “Essay 2”, due Mar 1${Y} → Mar 8${Y}`)) && options.some(o => o.startsWith('Add as new')) && options.at(-1) === 'Skip', `options: ${options}`)
       ok((await p.locator('.im-stays').innerText()) === '1 to decide' && await importButton(p).innerText() === 'Import 1', 'one to decide')
       await p.locator('.im-unclear fieldset > label', { hasText: label }).click()
       ok((await p.locator('.im-stays').innerText()) === (label === 'Skip' ? '1 left out' : ''), `foot after ${label}: ${await p.locator('.im-stays').innerText()}`)
@@ -251,6 +251,61 @@ const PARTS = {
       if (await again.count()) await again.click()
       await p.locator('.im', { hasText: 'undone' }).waitFor()
     }
+  },
+
+  async 'years, schedules and our own empty tabs'({ w, ok }) {
+    const p = await w.page(); await join(p, w, 'alex'); await open(p)
+    const now = YEAR - 1
+    await paste(p, `Name\tClass\tDue date\nOld\tArt\t1/5/${now - 1}\nNow\tArt\t1/5/${now}\nNext\tArt\t1/5/${now + 1}`)
+    const said = (await texts(rows(p, 'add'))).join(' | ')
+    ok(said.includes(`due Jan 5, ${now - 1}`) && said.includes(`due Jan 5, ${now + 1}`) && /Now Art, due Jan 5 (?!,)/.test(said), `years: ${said}`)
+    await button(p, 'choose something else').click()
+    await paste(p, 'Class\tDays\tTime\tRoom\nPhysics\tMWF\t9:05 AM - 9:55 AM\tHall A')
+    ok(await field(p, 'First day of classes').count() === 1 && await field(p, 'Last day').count() === 1, `both date fields: ${await counts(p)} ${await texts(p.locator('.im-table'))}`)
+    ok((await texts(rows(p, 'problem'))).join().includes('first or the last day is missing'), `without them: ${await texts(rows(p, 'problem'))}`)
+    await field(p, 'First day of classes').fill(`Jan 11, ${YEAR}`); await wait(p, 1200)
+    await field(p, 'Last day').fill(`May 7, ${YEAR}`); await wait(p, 1500)
+    ok((await texts(rows(p, 'add'))).some(t => /Physics, \d+ meetings, the last on May \d/.test(t)), `with them: ${await texts(rows(p, 'add'))} ${await texts(rows(p, 'problem'))}`)
+    ok(await focused(p) === 'Last day', `focus stays in the date: ${await focused(p)}`)
+    await p.keyboard.press('Escape')
+    await importButton(p).click(); await result(p).waitFor()
+    ok((await snapshot(p)).events.length > 40, 'the meetings are there')
+    // Our own export: tabs without rows aren't listed.
+    await open(p)
+    const made = await exported(p, w, 'events-only.xlsx')
+    await p.locator('.im input[type=file]').setInputFiles(made.file); await p.locator('.im-counts').waitFor()
+    ok((await p.locator('.im-name b').allInnerTexts()).join() === 'Events', `tables: ${await p.locator('.im-name b').allInnerTexts()}`)
+  },
+
+  async 'dropped files, kept text and a busy server'({ w, ok }) {
+    const p = await w.page(); await join(p, w, 'alex'); await open(p)
+    /** Drops made-up files on the page body; true if the browser was told not to open them. */
+    const drop = (...names) => p.evaluate(names => {
+      const dt = new DataTransfer()
+      for (const n of names) dt.items.add(new File(['Name\tClass\tDue date\nDropped\tArt\tMay 2'], n))
+      return ['dragover', 'drop'].every(type => { const e = new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }); document.querySelector('.bp-nav').dispatchEvent(e); return e.defaultPrevented })
+    }, names)
+    const alert = () => p.locator('.im [role=alert]').allInnerTexts()
+    ok(await drop('a.csv', 'b.csv') && (await alert()).join() === 'One file at a time.', `two: ${await alert()}`)
+    ok(await drop('notes.txt') && (await alert()).join() === 'Only Excel (.xlsx) and CSV files work here.', `other kind: ${await alert()}`)
+    ok(await drop('list.csv'), 'cancelled'); await p.locator('.im-counts').waitFor()
+    ok((await texts(rows(p, 'add'))).join().includes('Dropped'), 'a drop outside the box is taken')
+    ok(await drop('other.csv'), 'cancelled on the preview too'); await wait(p, 800)
+    ok((await p.locator('.im-counts').innerText()).startsWith('list.csv'), 'and ignored there')
+    await importButton(p).click(); await result(p).waitFor()
+    ok(await drop('other.csv') && await result(p).count() === 1, 'ignored on the result')
+    await button(p, 'import more').click()
+    const box = field(p, 'or paste rows from a table')
+    await paste(p, 'Name\tClass\tDue date\nKept\tArt\tMay 3')
+    await button(p, 'choose something else').click()
+    ok((await box.inputValue()).includes('Kept'), 'the pasted text stays')
+    await button(p, 'Preview').click(); await p.locator('.im-counts').waitFor()
+    await importButton(p).click(); await result(p).waitFor(); await button(p, 'import more').click()
+    ok(await box.inputValue() === '', 'until it is imported')
+    const busy = 'The server is busy with another file. Try again in a moment.'
+    await p.route('**/api/sheet/preview**', r => r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ detail: [busy] }) }))
+    await box.fill('Name\nx'); await button(p, 'Preview').click(); await p.locator('.im [role=alert]').waitFor()
+    ok((await alert()).join() === busy, `busy: ${await alert()}`)
   },
 
   async 'repeating and a new calendar'({ w, ok }) {
@@ -415,6 +470,18 @@ const PARTS = {
       }
       await shot('start')
       await upload(p, 'big.csv', 'a,b\n'.repeat(300_000)); await shot('start-error')
+      await paste(p, `Class\tDays\tTime\tRoom\nPhysics\tMWF\t9:05 AM - 9:55 AM\tHall A`); await shot('schedule')
+      await field(p, 'First day of classes').fill(`Jan 11, ${YEAR}`); await field(p, 'Last day').fill(`May 7, ${YEAR}`); await wait(p, 1500); await p.keyboard.press('Escape'); await shot('schedule-filled')
+      const colour = await p.locator('.pg-n').first().evaluate(e => {
+        const rgb = v => v.match(/[\d.]+/g).map(Number), lum = c => c.slice(0, 3).reduce((s, x, i) => s + [0.2126, 0.7152, 0.0722][i] * (x /= 255, x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4), 0)
+        const over = (top, under) => under.map((u, i) => top[i] * (top[3] ?? 1) + u * (1 - (top[3] ?? 1)))
+        const layers = []; for (let n = e; n; n = n.parentElement) layers.unshift(rgb(getComputedStyle(n).backgroundColor))
+        const back = layers.reduce((under, c) => over(c, under), [255, 255, 255])
+        const [a, b] = [lum(over(rgb(getComputedStyle(e).color), back)), lum(back)]
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+      })
+      ok(colour >= 4.5, `the count’s contrast ${tag}: ${colour.toFixed(2)}`)
+      await button(p, 'choose something else').click(); await field(p, 'or paste rows from a table').fill('')
       await paste(p, mixed); await shot('preview')
       ok(await importButton(p).evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight }), `Import is in view without scrolling: ${tag}`)
       await p.locator('.im-unclear fieldset > label').first().click(); await rows(p, 'add').first().locator('input').uncheck(); await shot('chosen', '.im-unclear')
