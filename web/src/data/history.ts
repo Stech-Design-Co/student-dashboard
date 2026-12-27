@@ -39,6 +39,21 @@ function time(x: Item): string {
   return first === last ? first : `${first}–${last}`
 }
 
+/** The meetings of one repeating event that had the same done to them are told as one. more: what else must match.
+ *  Each group is in the order of the list, earliest meeting first within it; anything else is a group of one. */
+export function bySeries<E extends Entry>(list: E[], more: (e: E) => string = () => ''): E[][] {
+  const groups = new Map<string | number, E[]>()
+  for (const e of list) {
+    const series = e.kind === 'events' && (e.after?.series ?? e.before?.series)
+    const key = series ? `${series}|${!e.before ? '+' : !e.after ? '-' : '~'}|${more(e)}` : e.id
+    groups.set(key, [...(groups.get(key) ?? []), e])
+  }
+  const at = (e: Entry) => Date.parse((e.after ?? e.before)!.startsAt)
+  return [...groups.values()].flatMap(g => (new Set(g.map(e => e.item)).size > 1 ? [g.sort((a, b) => at(a) - at(b))] : g.map(e => [e])))
+}
+/** "Physics lecture, 42 meetings" */
+export const groupName = (g: Entry[]): string => `${nameOf(g[0])}, ${new Set(g.map(e => e.item)).size} meetings`
+
 const PLACE = ['sortOrder', 'next', 'place', 'ref', 'id']
 
 /** What a change did, in words. */
@@ -54,7 +69,7 @@ export function words(e: Entry, s: Snapshot): string {
   const differs = (f: string) => (f.endsWith('At') && a[f] && b[f] ? Date.parse(a[f]) !== Date.parse(b[f]) : (a[f] ?? null) !== (b[f] ?? null))
   const fields = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(f => !PLACE.includes(f) && differs(f))
   const from = <T,>(f: string, say: (v: T) => string, none: string) => `${a[f] == null ? none : say(a[f])} → ${b[f] == null ? none : say(b[f])}`
-  const calendar = (id: string) => s.calendars.find(c => c.id === id)?.name ?? 'another'
+  const calendar = (id: string) => s.calendars.find(c => c.id === id)?.name ?? 'a deleted one'
   const said = fields.map(f => {
     switch (f) {
       case 'status': return b.status === 'completed' ? 'ticked' : 'unticked'
@@ -73,6 +88,7 @@ export function words(e: Entry, s: Snapshot): string {
       case 'location': return `room ${from('location', String, 'none')}`
       case 'notes': return 'notes'
       case 'color': return 'color'
+      case 'series': return fields.length > 1 ? '' : b.series ? 'now repeats' : 'no longer repeats'
       case 'calendarId': return `calendar ${from('calendarId', calendar, 'none')}`
       case 'snoozedUntil': return b.snoozedUntil ? `snoozed until ${stamp(b.snoozedUntil)}` : 'no longer snoozed'
       case 'day': return `planned for ${planDay(b.day)}`

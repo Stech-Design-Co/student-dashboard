@@ -13,6 +13,7 @@ import { isHex, remember } from '../Blueprint/accent.ts'
 import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
 import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
+import { CalendarsSection } from './CalendarsSection.tsx'
 import { ClassesSection } from './ClassesSection.tsx'
 import { SignInSection } from './SignInSection.tsx'
 import './settings.css'
@@ -363,6 +364,7 @@ function CalendarSection() {
             options={[{ id: 'on', label: 'On', ariaLabel: 'On' }, { id: 'off', label: 'Off', ariaLabel: 'Off' }]} />
         </Row>
       </div>
+      <CalendarsSection from={FROM} />
     </>
   )
 }

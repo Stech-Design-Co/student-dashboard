@@ -9,7 +9,7 @@
     "build": "tsc -p . && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p .",
-    "test": "node --test scripts/data.test.mjs scripts/time.test.mjs scripts/plan.test.mjs scripts/lanes.test.mjs scripts/layout.test.mjs scripts/drift.test.mjs scripts/nav.test.mjs scripts/accent.test.mjs scripts/class-names.test.mjs scripts/fields.test.mjs",
+    "test": "node --test scripts/data.test.mjs scripts/time.test.mjs scripts/plan.test.mjs scripts/lanes.test.mjs scripts/layout.test.mjs scripts/drift.test.mjs scripts/nav.test.mjs scripts/accent.test.mjs scripts/class-names.test.mjs scripts/fields.test.mjs scripts/series.test.mjs",
     "fields:check": "node scripts/fields-check.mjs",
     "contracts:check": "node scripts/contracts-check.mjs",
     "screenshots": "node scripts/screenshots.mjs",
@@ -25,6 +25,7 @@
     "real:check": "node scripts/real-check.mjs",
     "login:check": "node scripts/login-check.mjs",
     "history:check": "node scripts/history-check.mjs",
+    "series:check": "node scripts/series-check.mjs",
     "speed:check": "node scripts/speed-check.mjs",
     "api:seed": "node scripts/api-seed.mjs"
   },

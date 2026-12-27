@@ -7,6 +7,10 @@ import { heldBack, keepDamaged, readJson, writeJson } from './storage.ts'
 const str = (v: unknown) => typeof v === 'string'
 const ref = (v: unknown) => str(v) && /^(assignment|exam|todo|email):./.test(v as string)
 const date = (v: unknown) => str(v) && !Number.isNaN(Date.parse(v as string))
+const list = <T,>(v: unknown, ok: (x: T) => unknown) => Array.isArray(v) && v.length > 0 && v.every(x => !!x && ok(x as T))
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const newEvent = (e: any) => str(e?.id) && str(e.title) && date(e.startsAt) && date(e.endsAt)
+const eventPatch = (p: any) => !!p && typeof p === 'object' && ['startsAt', 'endsAt'].every(k => p[k] === undefined || date(p[k])) && (p.title === undefined || str(p.title))
 
 /** Enough of contracts/mutation.schema.json that applying it and drawing the result can't throw. */
 export function isMutation(v: unknown): v is Mutation {
@@ -19,8 +23,14 @@ export function isMutation(v: unknown): v is Mutation {
     case 'exam.add': return str(m.exam?.id) && str(m.exam.title) && str(m.exam.course) && str(m.exam.status) && date(m.exam.startsAt) && date(m.exam.endsAt)
     case 'assignment.update': case 'exam.update': return str(m.targetId) && !!m.patch && typeof m.patch === 'object' && ['dueAt', 'startsAt', 'endsAt'].every(k => m.patch[k] === undefined || date(m.patch[k])) && ['title', 'course'].every(k => m.patch[k] === undefined || str(m.patch[k]))
     case 'todo.add': return str(m.todo?.id) && str(m.todo.text)
-    case 'event.add': return str(m.event?.id) && str(m.event.title) && date(m.event.startsAt) && date(m.event.endsAt)
-    case 'event.update': return str(m.targetId) && !!m.patch && typeof m.patch === 'object' && ['startsAt', 'endsAt'].every(k => m.patch[k] === undefined || date(m.patch[k])) && (m.patch.title === undefined || str(m.patch.title))
+    case 'event.add': return newEvent(m.event)
+    case 'event.update': return str(m.targetId) && eventPatch(m.patch)
+    case 'event.addMany': return list(m.events, newEvent)
+    case 'event.updateMany': return list(m.changes, (c: any) => str(c.targetId) && eventPatch(c.patch))
+    case 'event.deleteMany': return list(m.ids, str)
+    case 'calendar.add': return str(m.calendar?.id) && str(m.calendar.name) && str(m.calendar.color)
+    case 'calendar.update': return str(m.targetId) && !!m.patch && typeof m.patch === 'object' && ['name', 'color'].every(k => m.patch[k] === undefined || str(m.patch[k]))
+    case 'calendar.delete': return str(m.targetId) && (m.events === 'delete' || m.events === 'move')
     case 'event.delete': case 'assignment.delete': case 'exam.delete': case 'todo.delete': return str(m.targetId)
     case 'email.snooze': return str(m.targetId) && (m.until === null || date(m.until))
     case 'plan.put': return ref(m.ref) && /^\d{4}-\d\d-\d\d$/.test(m.day) && date(m.day) && (m.before === null || ref(m.before))

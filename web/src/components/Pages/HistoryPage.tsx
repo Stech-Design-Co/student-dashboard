@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useNow, useReload, useSnapshot, useSource } from '../../data/DataProvider.tsx'
-import { dayDiff, fmtClock } from '../../data/derive.ts'
-import { counts, nameOf, sign, who, words, type Deleted, type Entry, type Keep, type Run, type Undone } from '../../data/history.ts'
+import { dayDiff, fmtClock, fmtShortDate } from '../../data/derive.ts'
+import { bySeries, counts, groupName, nameOf, sign, who, words, type Deleted, type Entry, type Keep, type Run, type Undone } from '../../data/history.ts'
 import { request } from '../../data/session.ts'
 import { Act, landing, Twice } from '../Actions.tsx'
 import { Drift } from '../Blueprint/Drift.tsx'
@@ -26,6 +26,14 @@ function dayName(iso: string, now: Date): string {
   return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
 }
 const clock = (iso: string) => fmtClock(new Date(iso))
+/** A single meeting inside a folded series is told apart by its day. */
+const meeting = (e: Entry) => `${nameOf(e)}, ${fmtShortDate((e.after ?? e.before)!.startsAt)}`
+/** Which folded series are open. */
+function useFolds() {
+  const [open, setOpen] = useState<number[]>([])
+  return { isOpen: (g: Entry[]) => open.includes(g[0].id), flip: (g: Entry[]) => setOpen(o => (o.includes(g[0].id) ? o.filter(x => x !== g[0].id) : [...o, g[0].id])) }
+}
+const Fold = ({ name, open, onClick }: { name: string; open: boolean; onClick: () => void }) => <button type="button" className="hy-fold" aria-expanded={open} onClick={onClick}>{name}</button>
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`
 
 interface Said { text: string; left?: Undone['left'] }
@@ -95,6 +103,7 @@ function Changes() {
   const [failed, setFailed] = useState('')
   /** A shorter time that would remove something waits for a yes. */
   const [ask, setAsk] = useState<{ days: number; n: number } | null>(null)
+  const folds = useFolds()
   const on = useRef({ list, open }); on.current = { list, open }
   const foot = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null)
 
@@ -169,6 +178,20 @@ function Changes() {
       <span className="hy-do"><Act label="undo" name={`Undo: ${name}, ${words(e, snapshot)}`} onClick={() => void undo({ ids: [e.id] })} /></span>
     </li>
   )
+  const groupRow = (g: Entry[], undoing: boolean) => {
+    if (g.length < 2) return entryRow(g[0], undoing)
+    const name = groupName(g), said = words(g[0], snapshot), shown = folds.isOpen(g)
+    return (
+      <li key={g[0].id}>
+        <div className="row hy-row hy-entry">
+          <span className="hy-title"><Sign of={g[0]} undo={undoing} /><Fold name={name} open={shown} onClick={() => folds.flip(g)} /></span>
+          <span className="hy-words">{said}</span>
+          <span className="hy-do"><Act label="undo" name={`Undo: ${name}, ${said}`} onClick={() => void undo({ ids: g.map(e => e.id) })} /></span>
+        </div>
+        {shown && <ul className="hy-entries hy-meetings">{g.map(e => entryRow(e, undoing, meeting(e)))}</ul>}
+      </li>
+    )
+  }
   const runRow = (r: Run) => {
     const entries = open[r.run], name = r.entry && nameOf(r.entry)
     const what: ReactNode = r.entry ? <><Sign of={r.entry} undo={r.via === 'undo'} />{name}, {words(r.entry, snapshot)}</> : counts(r)
@@ -184,7 +207,7 @@ function Changes() {
               onArm={on => say({ text: on ? `Takes back these ${r.count} changes. What was changed again since stays.` : '' })} /> : <Act label="undo" name={label} onClick={() => void undo({ run: r.run, last: r.last })} />}
           </span>
         </div>
-        {r.run in open && (entries ? <ul className="hy-entries">{entries.map(e => entryRow(e, r.via === 'undo'))}</ul> : <p className="pg-none" role="status">Loading</p>)}
+        {r.run in open && (entries ? <ul className="hy-entries">{bySeries(entries).map(g => groupRow(g, r.via === 'undo'))}</ul> : <p className="pg-none" role="status">Loading</p>)}
       </li>
     )
   }
@@ -245,6 +268,44 @@ function DeletedItems() {
     land()
   }
   const erase = (path: string) => change('nothing was erased', 'DELETE', path, undefined, () => ({ text: ERASED }))
+  const restoreAll = async (g: Deleted[], button: HTMLElement) => {
+    const land = landing(button)
+    await change<Undone>('nothing was restored', 'POST', '/history/undo', { ids: g.map(e => e.id) }, got => (got.undone === g.length ? { text: `Restored: ${groupName(g)}` } : report(got)))
+    land()
+  }
+  const folds = useFolds()
+  const gone = (e: Deleted, name = nameOf(e)) => (
+    <li key={e.id} className="row hy-row hy-gone">
+      <span className="hy-title">{name}</span>
+      {meta(e)}
+      <span className="hy-do">
+        <Act label="restore" name={`Restore: ${name}`} onClick={b => void restore(e, b.currentTarget)} />
+        <Twice label="erase" name={`Erase: ${name}`} onGo={() => erase(`/deleted/${e.id}`)} onArm={on => say({ text: on ? `Erases “${name}” and its history. This can’t be undone.` : '' })} />
+      </span>
+    </li>
+  )
+  const meta = (e: Deleted) => (
+    <span className="hy-meta">
+      <span className="hy-kind">{KINDS[e.kind]}</span>
+      <span className="hy-when">{dayName(e.at, now)}, {clock(e.at)}</span>
+      <span className="hy-who">{who(e)}</span>
+    </span>
+  )
+  // Meetings deleted in one go: the same moment, by the same hand.
+  const gonesRow = (g: Deleted[]) => {
+    if (g.length < 2) return gone(g[0])
+    const name = groupName(g), shown = folds.isOpen(g)
+    return (
+      <li key={g[0].id}>
+        <div className="row hy-row hy-gone">
+          <span className="hy-title"><Fold name={name} open={shown} onClick={() => folds.flip(g)} /></span>
+          {meta(g[0])}
+          <span className="hy-do"><Act label="restore" name={`Restore: ${name}`} onClick={b => void restoreAll(g, b.currentTarget)} /></span>
+        </div>
+        {shown && <ul className="hy-meetings">{g.map(e => gone(e, meeting(e)))}</ul>}
+      </li>
+    )
+  }
 
   return (
     <>
@@ -255,20 +316,7 @@ function DeletedItems() {
           <section className="pg-group">
             <h3 className="h" tabIndex={-1}>Deleted items</h3>
             <ul>
-              {items.map(e => (
-                <li key={e.id} className="row hy-row hy-gone">
-                  <span className="hy-title">{nameOf(e)}</span>
-                  <span className="hy-meta">
-                    <span className="hy-kind">{KINDS[e.kind]}</span>
-                    <span className="hy-when">{dayName(e.at, now)}, {clock(e.at)}</span>
-                    <span className="hy-who">{who(e)}</span>
-                  </span>
-                  <span className="hy-do">
-                    <Act label="restore" name={`Restore: ${nameOf(e)}`} onClick={b => void restore(e, b.currentTarget)} />
-                    <Twice label="erase" name={`Erase: ${nameOf(e)}`} onGo={() => erase(`/deleted/${e.id}`)} onArm={on => say({ text: on ? `Erases “${nameOf(e)}” and its history. This can’t be undone.` : '' })} />
-                  </span>
-                </li>
-              ))}
+              {bySeries(items, e => `${e.at}|${who(e)}`).map(gonesRow)}
             </ul>
             {!items.length && <p className="pg-none">Nothing deleted.</p>}
           </section>

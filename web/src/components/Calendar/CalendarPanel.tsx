@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from '../icons.tsx'
 import { useCalendarItems, useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { uid } from '../../data/storage.ts'
 import type { CalendarEvent, EventPatch } from '../../data/types.ts'
+import { inScope, meetings, oldValues, seriesChanges, type Rule, type Scope } from './series.ts'
 import { addDays, addMonths, dayTitle, isoLocal, monthTitle, rangeTitle, weekTitle } from './dates.ts'
 import { useMotion } from '../../motion.ts'
 import { WeekView } from './WeekView.tsx'
@@ -66,9 +67,10 @@ export function CalendarPanel() {
 
   const eventOf = (key: string): CalendarEvent | undefined => snapshot.events.find(e => e.id === key)
 
-  const duplicate = (key: string, openCopy: boolean) => {
+  const duplicate = (key: string, openCopy: boolean, patch?: EventPatch) => {
     const ev = eventOf(key); if (!ev) return
-    const copy: CalendarEvent = { ...ev, id: uid(), source: 'manual' }
+    const copy: CalendarEvent = { ...ev, ...patch, id: uid(), source: 'manual' }
+    delete copy.series // the copy is on its own
     dispatch({ type: 'event.add', event: copy })
     setSelected(copy.id); closeAll(false)
     setPending({ key: copy.id, fresh: false, focusOnly: !openCopy })
@@ -90,6 +92,47 @@ export function CalendarPanel() {
     dispatch({ type: 'event.update', targetId: id, patch })
     const { startsAt, endsAt, allDay } = ev
     offerUndo({ did: 'Changed the time of', id, title: ev.title, undo: () => dispatch({ type: 'event.update', targetId: id, patch: { startsAt, endsAt, allDay } }) })
+  }
+  /** How many meetings an event is one of; 1 for an event on its own. */
+  const count = (ev: CalendarEvent | undefined) => (ev?.series ? snapshot.events.filter(e => e.series === ev.series).length : 1)
+  /** The choice in the open pop-up, for the Delete key. */
+  const scope = useRef<Scope>('one')
+  /** An edit of a meeting, over the meetings chosen. */
+  const saveSeries = (id: string, patch: EventPatch, which: Scope) => {
+    const all = events.current, ev = all.find(e => e.id === id)
+    if (!ev) return
+    const changes = seriesChanges(all, ev, patch, which)
+    if (!changes.length) return
+    const back = changes.map(c => ({ targetId: c.targetId, patch: oldValues(all.find(e => e.id === c.targetId)!, c.patch) }))
+    dispatch({ type: 'event.updateMany', changes })
+    offerUndo({ did: changes.length > 1 ? `Changed ${changes.length} meetings of` : 'Changed', id, title: ev.title, undo: () => dispatch({ type: 'event.updateMany', changes: back }) })
+  }
+  const removeSeries = (id: string, which: Scope) => {
+    const ev = events.current.find(e => e.id === id)
+    if (!ev) return
+    const gone = inScope(events.current, ev, which)
+    if (gone.length < 2) return remove(id)
+    dispatch({ type: 'event.deleteMany', ids: gone.map(e => e.id) })
+    offerUndo({ did: `Deleted ${gone.length} meetings of`, id, title: ev.title, undo: () => dispatch({ type: 'event.addMany', events: gone }) })
+    setSelected(null); closeAll()
+  }
+  /** An event becomes the first meeting of a series. patch: a time changed in the same go. */
+  const repeat = (id: string, patch: EventPatch | null, rule: Rule) => {
+    const ev = events.current.find(e => e.id === id)
+    if (!ev) return
+    const first = { ...ev, ...patch }, made = meetings(first, rule)
+    if ('error' in made) return
+    const series = uid(), change: EventPatch = { ...patch, series }
+    const more = made.times.map((t): CalendarEvent => ({ id: uid(), title: first.title, calendarId: first.calendarId, notes: first.notes ?? null, kind: first.kind, source: 'manual', series, ...t }))
+    dispatch({ type: 'event.update', targetId: id, patch: change })
+    dispatch({ type: 'event.addMany', events: more })
+    const back = oldValues(ev, change)
+    offerUndo({ did: `Added ${more.length} meetings of`, id, title: ev.title, undo: () => { dispatch({ type: 'event.deleteMany', ids: more.map(e => e.id) }); dispatch({ type: 'event.update', targetId: id, patch: back }) } })
+  }
+  const deleteItems = (key: string) => {
+    const n = count(eventOf(key))
+    if (n < 2) return [{ label: 'Delete', danger: true, leaves: true, run: () => remove(key) }]
+    return ([['one', 'Delete only this one'], ['later', 'Delete this and later'], ['all', `Delete all ${n}`]] as const).map(([which, label]) => ({ label, danger: true, leaves: true, run: () => removeSeries(key, which) }))
   }
   // After an add, open (or just focus) the new block once it has rendered.
   useLayoutEffect(() => {
@@ -122,7 +165,7 @@ export function CalendarPanel() {
       const item = items.find(i => keyOf(i) === key)
       if (!item) return
       clearTimeout(waiting.current); setSelected(key); setPop(null)
-      rowMenu.block(item, x, y, el, item.kind !== 'event' ? [] : [{ label: 'Duplicate', run: () => duplicate(key, false) }, { label: 'Delete', danger: true, leaves: true, run: () => remove(key) }])
+      rowMenu.block(item, x, y, el, item.kind !== 'event' ? [] : [{ label: 'Duplicate', run: () => duplicate(key, false) }, ...deleteItems(key)])
     },
     create: (start, allDay) => {
       const hidden = new Set(ui.hiddenCalendars)
@@ -150,7 +193,14 @@ export function CalendarPanel() {
       if (document.querySelector('dialog[open]')) return // Blueprint's Settings: the calendar behind it is out of reach
       if (e.key === 'Escape' && pop) { closeAll(); return }
       if ((e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey)) && selected && !typing(e.target) && !e.repeat && eventOf(selected)) {
-        e.preventDefault(); remove(selected)
+        e.preventDefault()
+        if (count(eventOf(selected)) < 2) return remove(selected)
+        if (pop?.key === selected) return removeSeries(selected, scope.current) // the choice is on screen there
+        // Which ones: asked beside the meeting.
+        const el = findEl(selected), item = items.find(i => keyOf(i) === selected)
+        if (!el || !item) return
+        const r = el.getBoundingClientRect()
+        rowMenu.block(item, r.left + 8, r.top + 8, el, deleteItems(selected))
       }
     }
     document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey)
@@ -201,7 +251,8 @@ export function CalendarPanel() {
       <AnimatePresence>
         {pop && popItem && (
           <EventPopover key={pop.key} item={popItem} snapshot={snapshot} anchor={pop.el} fresh={pop.fresh}
-            onDuplicate={() => duplicate(pop.key, true)} onDelete={() => remove(pop.key)} onTime={setTime}
+            onDuplicate={patch => duplicate(pop.key, true, patch)} onDelete={which => removeSeries(pop.key, which)} onTime={setTime}
+            onSeries={saveSeries} onRepeat={repeat} onScope={which => { scope.current = which }}
             onEdit={() => { if (popItem.kind !== 'event') { closeAll(false); openWork(popItem.kind, popItem.id, pop.el) } }} />
         )}
       </AnimatePresence>
