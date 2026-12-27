@@ -315,6 +315,106 @@ class SheetTest(unittest.TestCase):
             got = self.ask(f"Name\tClass\tDue\tLink\nLab\tArt\t2030-01-02\t{link}")["rows"][0]
             self.assertEqual(got["options"][0]["after"]["url"] if got["options"] else None, want, link)
 
+    # --- Found by a review ---
+
+    def test_a_copy_above_its_original_or_below_is_a_new_one(self):
+        self.fill()
+
+        def copy(at):
+            def change(tabs):
+                row = list(tabs["Assignments"][1])
+                row[2] = date(YEAR, 3, 12)
+                tabs["Assignments"].insert(at, row)
+            return change
+
+        for at in (1, 4):
+            got = self.ask(self.edit(copy(at)))
+            self.assertEqual([r["state"] for r in got["rows"]], ["add"], at)
+        got = self.ask(self.edit(lambda t: t["Assignments"].insert(1, list(t["Assignments"][1]))))
+        self.assertEqual(got["rows"], [])  # copied and not changed: nothing to add
+
+    def test_classes_that_differ_only_in_signs(self):
+        for n, name in enumerate(("C", "C++", "C#", "CS 101", "CS101"), 1):
+            self.do({"type": "assignment.add", "assignment": hw(n, course=name)})
+        self.assertEqual(self.ask(self.export())["rows"], [])
+        got = self.ask("Name,Class,Due\nX,c++,2030-01-01\nY,C,2030-01-01\nZ,CS101,2030-01-01\nW,cs-101,2030-01-01")
+        self.assertEqual([r["options"][0]["after"]["course"] for r in got["rows"]], ["C++", "C", "CS101", "CS 101"])
+
+    def times_after(self, event, **cells):
+        """What an event becomes when these cells of its row change."""
+        store.DATA_DIR = Path(tempfile.mkdtemp(dir=self.dir.name))
+        kind = "Events" if "calendarId" in event else "Exams"
+        self.do({"type": "event.add", "event": event} if kind == "Events" else {"type": "exam.add", "exam": event})
+        columns = [name for name, _ in sheet.FIELDS[kind.lower()].values()]
+        got = self.ask(self.edit(lambda t: [t[kind][1].__setitem__(columns.index(c.replace("_", " ")), v) for c, v in cells.items()]))
+        self.assertEqual([r["state"] for r in got["rows"]], ["change"], got["rows"])
+        x = got["rows"][0]["options"][0]["after"]
+        return x["startsAt"][5:16], x["endsAt"][5:16]
+
+    def test_the_end_day_follows_the_times(self):
+        e = lambda a, b, **more: ev(1, startsAt=f"2027-{a}:00-05:00", endsAt=f"2027-{b}:00-05:00", calendarId="cal-personal", **more)
+        night, late, camp = e("03-05T23:00", "03-06T01:00"), e("03-05T21:00", "03-06T00:00"), e("03-05T09:00", "03-06T17:00")
+        for event, cells, want in [(night, {"Ends": time(23, 45)}, ("03-05T23:00", "03-05T23:45")), (night, {"Starts": time(14), "Ends": time(15)}, ("03-05T14:00", "03-05T15:00")), (night, {"Ends": time(2)}, ("03-05T23:00", "03-06T02:00")),
+                                   (night, {"Date": date(2027, 3, 8)}, ("03-08T23:00", "03-09T01:00")), (late, {"All_day": "yes"}, ("03-05T00:00", "03-06T00:00")), (late, {"Starts": time(22)}, ("03-05T22:00", "03-06T00:00")),
+                                   (camp, {"Starts": time(10)}, ("03-05T10:00", "03-06T17:00")), (camp, {"Date": date(2027, 3, 8)}, ("03-08T09:00", "03-09T17:00")), (e("03-05T09:00", "03-07T00:00"), {"All_day": "yes"}, ("03-05T00:00", "03-07T00:00"))]:
+            self.assertEqual(self.times_after(event, **cells), want, cells)
+        x = ex(1, startsAt="2027-03-05T09:00:00-05:00", endsAt="2027-03-07T17:00:00-05:00")
+        self.assertEqual(self.times_after(x, Starts=time(10)), ("03-05T10:00", "03-07T17:00"))
+
+    def test_a_time_typed_into_another_cell_counts(self):
+        self.do({"type": "assignment.add", "assignment": hw(1, dueAt="2027-03-05T23:59:00-05:00")}, {"type": "event.add", "event": ev(1, startsAt="2027-03-05T10:00:00-05:00", endsAt="2027-03-05T15:00:00-05:00", calendarId="cal-personal")})
+
+        def change(tabs):
+            tabs["Assignments"][1][2] = "3/5/2027 5pm"
+            tabs["Events"][1][3] = "1-2pm"
+
+        got = self.ask(self.edit(change))
+        x, y = (r["options"][0]["after"] for r in got["rows"])
+        self.assertEqual((x["dueAt"][11:16], y["startsAt"][11:16], y["endsAt"][11:16]), ("17:00", "13:00", "14:00"))
+        got = self.ask("Name\tClass\tDue\tDue time\nA\tArt\t3/5/2027 5pm\t6pm\nB\tArt\t3/5/2027 5pm\t5 PM")
+        self.assertEqual([r["state"] for r in got["rows"]], ["problem", "add"])
+
+    def test_plain_lines_are_all_there(self):
+        for text, want in [("Laundry\nCall mom\nWork\nBuy milk", ["Laundry", "Call mom", "Work", "Buy milk"]), ("Buy milk, eggs and bread\nCall mom\nLaundry", ["Buy milk, eggs and bread", "Call mom", "Laundry"]), ("Buy milk, eggs and bread", ["Buy milk, eggs and bread"]),
+                           ("Task\nCall mom", ["Call mom"])]:
+            got = self.ask(text)
+            self.assertEqual((got["tables"][0]["kind"], [r["title"] for r in got["rows"]]), ("todos", want), text)
+
+    def test_a_tick_on_something_you_have(self):
+        self.do({"type": "assignment.add", "assignment": hw(1, title="Lab", course="Art", dueAt="2027-03-05T23:59:00-05:00")})
+        got = self.ask("Name,Class,Due date,Done\nLab,Art,3/5/2027,yes")
+        self.assertEqual([r["state"] for r in got["rows"]], ["unclear"])
+        self.apply(got, lambda row: 0)
+        self.assertEqual([a["status"] for a in self.snap()["assignments"]], ["completed"])
+
+    def test_numbers_that_are_no_years(self):
+        got = self.ask("Name,Class,Due date\nProblem set 1,3110,3/5\nFinal for May 12,1920,3/9")
+        self.assertEqual([(r["state"], r["options"][0]["after"]["course"]) for r in got["rows"]], [("add", "3110"), ("add", "1920")])
+
+    def test_which_kind_a_table_is(self):
+        for heads, row, want in [("Title,Date,Starts,Ends", "Physics lecture,3/5/2027,10:00,11:00", "events"), ("Title,Date,Time,Location", "Talk,3/5/2027,10:00-11:00,Hall", "events"), ("Name,Done,Dashboard id", "Milk,,t1", "todos"), ("Name,Class,Date", "A,Art,3/5/2027", "assignments"),
+                                 ("Class,Exam,Date,Start,End,Room", "Art,Final,3/5/2027,9 AM,11 AM,B2", "exams"), ("Subject,Start Date,Start Time,End Date,End Time,All Day Event,Description,Location", "Talk,03/05/2027,10:00 AM,03/05/2027,11:00 AM,False,,Hall", "events")]:
+            got = self.ask(f"{heads}\n{row}")
+            self.assertEqual((got["tables"][0]["kind"], [r["state"] for r in got["rows"]]), (want, ["add"]), heads)
+
+    def test_a_syllabus_table(self):
+        got = self.ask("Week,Topic,Points,Due\n1,Intro,0,3/5/2027\n2,Limits,1,3/12/2027", course="Calculus")
+        self.assertEqual(got["tables"][0]["columns"], [None, "title", None, "date"])
+        self.assertEqual([(r["title"], r["options"][0]["after"]["course"], r["options"][0]["after"]["status"]) for r in got["rows"]], [("Intro", "Calculus", "todo"), ("Limits", "Calculus", "todo")])
+        got = self.ask("1\tIntro\t0\t3/5/2027\n2\tLimits\t1\t3/12/2027")
+        self.assertEqual(got["tables"][0]["columns"], [None, "title", None, "date"])
+
+    def test_an_event_without_a_calendar_column_is_compared_with_all(self):
+        self.do({"type": "calendar.add", "calendar": CAL}, {"type": "event.add", "event": ev(1, title="Lecture", startsAt="2027-03-05T10:00:00-05:00", endsAt="2027-03-05T11:00:00-05:00", calendarId="c-own")})
+        self.assertEqual(self.ask("Event,Date,Starts,Ends\nLecture,3/5/2027,10:00,11:00")["same"], 1)
+
+    def test_added_back_once_is_enough(self):
+        self.fill()
+        old = self.export()
+        self.do({"type": "assignment.delete", "targetId": "a1"})
+        self.apply(self.ask(old), lambda row: 0)
+        self.assertEqual(self.ask(old)["rows"], [])
+
     # --- Applying ---
 
     def test_looking_saves_nothing(self):

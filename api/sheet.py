@@ -69,7 +69,8 @@ def cells(kind: str, x: dict, zone: ZoneInfo, calendars: dict) -> dict:
         c = {"title": clean(x["title"]), "date": f"{a.date()}", "start": f"{a:%H:%M}", "end": f"{b:%H:%M}"}
         if kind == "exams":
             return {**c, "course": clean(x["course"]), "room": clean(x["location"] or ""), "done": _tick(x["status"] == "completed")}
-        last = b.date() - timedelta(days=1) if x["allDay"] else b.date()
+        midnight = c["end"] == "00:00" and b.date() - a.date() == timedelta(days=1)  # ends as its day does
+        last = b.date() - timedelta(days=x["allDay"] or midnight)
         if x["allDay"]:
             c.update(start="", end="")
         return {**c, "last": f"{last}" if last > a.date() else "", "allDay": _tick(x["allDay"]), "calendar": clean(calendars.get(x["calendarId"], "")), "notes": clean(x.get("notes") or "")}
@@ -251,8 +252,8 @@ def _workbook(data: bytes) -> tuple[list, dict]:
         raise Bad("The file is damaged or locked with a password.") from e
 
 
-def _text(data: bytes) -> list:
-    """The rows of a CSV file or of something pasted."""
+def _text(data: bytes) -> tuple[list, bool]:
+    """The rows of a CSV file or of something pasted, and whether commas parted them."""
     if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
         text = data.decode("utf-16", "replace")
     else:
@@ -263,7 +264,10 @@ def _text(data: bytes) -> list:
     if re.search(r"[\x00-\x08\x0e-\x1f]", text):
         raise Bad("That isn’t a table. Use an Excel (.xlsx) or CSV file, or paste the rows.")
     lines = [x for x in text.splitlines()[:20] if x.strip()]
-    split = "\t" if any("\t" in x for x in lines) else max(",;", key=lambda d: sum(d in x for x in lines))
+    often = {d: sum(d in x for x in lines) for d in ",;"}
+    split = max(often, key=often.get)
+    if any("\t" in x for x in lines) or often[split] * 2 < len(lines):  # a comma now and then belongs to the text
+        split = "\t"
     try:
         rows = [r for r in csv.reader(io.StringIO(text, newline=""), delimiter=split, skipinitialspace=True)]
     except csv.Error as e:
@@ -271,9 +275,9 @@ def _text(data: bytes) -> list:
     if split == ",":  # "Dec 28, 2026" without quotes falls apart
         for r in rows:
             for n in range(len(r) - 1, 0, -1):
-                if re.fullmatch(r"\s*\d{4}\s*", r[n], re.ASCII) and re.search(r"[a-z]{3,}\.?\s+\d{1,2}(st|nd|rd|th)?\s*$", r[n - 1], re.I | re.ASCII):
+                if re.fullmatch(r"\s*(19[7-9]\d|20\d\d)\s*", r[n], re.ASCII) and re.search(r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(st|nd|rd|th)?\s*$", r[n - 1], re.I | re.ASCII):
                     r[n - 1:n + 1] = [f"{r[n - 1]}, {r[n].strip()}"]
-    return rows
+    return rows, split == ","
 
 
 def as_text(v) -> str:
@@ -360,23 +364,41 @@ def _columns(kind: str, row: list) -> list:
     return out
 
 
-def _guess(kind: str, rows: list, today: date, courses: set) -> list:
-    """Without headings: what the cells themselves look like."""
+NEEDS = {"assignments": ("title", "course", "date"), "exams": ("title", "course", "date", "start"), "events": ("title", "date"), "todos": ("title",)}
+
+
+def _head(kind: str, full: list, today: date) -> tuple[tuple, int | None]:
+    """The row of headings for this kind, if there is one, and how well it fits. full: [(line, row)]."""
+    best, at = (-9, -9), None
+    for n, (_, row) in enumerate(full[:10]):
+        named, texts = [f for f in _columns(kind, row) if f and f != "id"], [as_text(v) for v in row if as_text(v)]
+        if len(full[0][1]) == 1 and max(len(r) for _, r in full) == 1:
+            sure = n == 0 and typed.key(texts[0]) in ("name", "title", "task", "tasks", "todo", "todos")  # in a plain list "Work" is a line like any other
+        else:  # one known word is enough in a first row that holds nothing but words
+            sure = len(named) >= 2 or (n == 0 and named and len(texts) > 1 and not any(re.fullmatch(r"[\W\d]+", t) or when(t, today) for t in texts))
+        missing = sum(f not in named for f in NEEDS[kind])
+        if sure and (len(named) - missing, -missing) > best:
+            best, at = (len(named) - missing, -missing), n
+    return best, at
+
+
+def _guess(kind: str, rows: list, today: date, courses: set, known: list = ()) -> list:
+    """What the cells themselves look like. known: what the headings said; then only a missing name is looked for."""
     wide = max(map(len, rows), default=0)
     columns = [[as_text(r[n]) for r in rows[:50] if n < len(r) and as_text(r[n])] for n in range(wide)]
     most = lambda n, test: columns[n] and sum(bool(test(v)) for v in columns[n]) >= 0.6 * len(columns[n])
-    out: list = [None] * wide
+    out: list = [*known, *[None] * (wide - len(known))]
     clock = lambda v: (":" in v or re.search(r"\d\s*[ap]\.?m?\.?$|^noon$|^midnight$", v, re.I)) and hours(v)
     tests = [("date", lambda v: when(v, today)), ("start", clock), ("end", clock), ("last", lambda v: when(v, today)), ("url", lambda v: re.match(r"https?://", v)),
-             ("done", lambda v: typed.key(v) in YES | NO), ("course", lambda v: typed.key(v) in courses)]
-    for f, test in tests:
+             ("done", lambda v: typed.key(v) in (YES | NO) - {"1", "0"}), ("course", lambda v: typed.key(v) in courses)]
+    for f, test in tests if not known else ():
         if f in FIELDS[kind] and (n := next((n for n in range(wide) if not out[n] and most(n, test)), None)) is not None:
             out[n] = f
     left = sorted((n for n in range(wide) if not out[n] and columns[n]), key=lambda n: -len(set(columns[n])) / len(columns[n]) * sum(map(len, columns[n])) / len(columns[n]))
-    if left:
-        out[left[0]] = "title"
-    if len(left) > 1 and "course" in FIELDS[kind] and "course" not in out:
-        out[left[1]] = "course"
+    if left and "title" not in out:
+        out[left.pop(0)] = "title"
+    if left and not known and "course" in FIELDS[kind] and "course" not in out and most(left[0], lambda v: re.search(r"[^\W\d]", v)):
+        out[left[0]] = "course"
     return out
 
 
@@ -384,7 +406,12 @@ def tables(data: bytes, chosen: dict, today: date, courses: set) -> tuple[list, 
     """Every table in it: its kind, headings, columns and rows. chosen: what you corrected, by the table's number: {"kind", "columns"}."""
     if data[:4] == b"\xd0\xcf\x11\xe0":
         raise Bad("That is an old Excel file, or one locked with a password. Save it as .xlsx without a password.")
-    sheets, marks = _workbook(data) if data[:4] == b"PK\x03\x04" else ([("", _text(data))], {})
+    commas = False
+    if data[:4] == b"PK\x03\x04":
+        sheets, marks = _workbook(data)
+    else:
+        rows, commas = _text(data)
+        sheets, marks = [("", rows)], {}
     out = []
     for name, rows in sheets:
         full = [(n, r) for n, r in enumerate(rows, 1) if any(as_text(v) for v in r)]
@@ -392,12 +419,15 @@ def tables(data: bytes, chosen: dict, today: date, courses: set) -> tuple[list, 
             continue
         mine = chosen.get(str(len(out))) or {}
         named = next((k for k in KINDS if typed.key(name) in (typed.key(TABS[k]), k, k[:-1])), None)
-        heads = {k: max(((sum(map(bool, _columns(k, r))), -i) for i, (_, r) in enumerate(full[:10])), default=(0, 0)) for k in KINDS}
-        kind = mine.get("kind") or named or max(KINDS, key=lambda k: (heads[k][0] >= 2) * heads[k][0])
-        found, at = heads[kind]
-        at = -at if found >= 2 or (found == 1 and max(len(r) for _, r in full) == 1) else None
+        heads = {k: _head(k, full, today) for k in KINDS}
+        kind = mine.get("kind") or named or max(KINDS, key=lambda k: heads[k][0])
+        if not mine.get("kind") and not named and heads[kind][1] is None:  # no headings: with a date it is work, without one a plain list
+            kind = "assignments" if "date" in _guess("assignments", [r for _, r in full], today, courses) else "todos"
+        at = heads[kind][1]
         head, body = (full[at][1], full[at + 1:]) if at is not None else ([], full)
-        columns = _columns(kind, head) if head else _guess(kind, [r for _, r in body], today, courses)
+        if kind == "todos" and commas and not head and not mine.get("columns"):
+            body = [(n, [", ".join(as_text(v) for v in r if as_text(v))]) for n, r in body]
+        columns = _guess(kind, [r for _, r in body], today, courses, _columns(kind, head) if head else ())
         if isinstance(mine.get("columns"), list):
             ids = [n for n, f in enumerate(columns) if f == "id"]
             columns = [f if isinstance(f, str) and f in FIELDS[kind] and f not in mine["columns"][:n] else None for n, f in enumerate(mine["columns"])]
@@ -426,22 +456,48 @@ class Preview:
         self.calendar_ids: dict = {}
         for i, n in (*self.calendars.items(), *((c["id"], c["name"]) for c in snap["calendars"])):  # the name you see comes first
             self.calendar_ids.setdefault(typed.key(n), i)
-        self.courses = {typed.key(c): c for c in [*(x["course"] for k in ("assignments", "exams") for x in snap[k]), *snap["classes"]] if c}
+        self.names = {x["course"] for k in ("assignments", "exams") for x in snap[k]} | set(snap["classes"])
+        self.courses = {typed.key(c): c for c in sorted(self.names, reverse=True) if c}
         self.items = {k: {x["id"]: x for x in snap[k]} for k in KINDS}
         # What a row without an id is compared with: yours, then the new ones above it. (item or None, its cells, where)
         self.known = {k: [(x, cells(k, x, zone, self.calendars), "") for x in snap[k]] for k in KINDS}
         self.colors = cycle([c for c in COLORS if c not in {x["color"].lower() for x in snap["calendars"]}] or COLORS)
-        self.rows, self.same, self.seen = [], 0, set()
+        self.rows, self.same, self.marks = [], 0, {}
 
     def run(self, found: list, marks: dict) -> None:
+        self.marks = {(kind, tid): dict(zip(FIELDS[kind], m)) for (kind, tid), m in marks.items() if kind in FIELDS}
         for t in found:
+            owner = self.owners(t)
             for line, values in t["rows"]:
                 self.table, self.line, self.kind = t["name"], line, t["kind"]
                 try:
-                    self.row(t["kind"], *self.take(t, values), marks)
+                    c, tid = self.take(t, values)
+                    if c:
+                        self.row(t["kind"], c, *((tid, "") if owner.get(tid) == line else ("", tid)))
                 except Bad as e:
                     first = next((as_text(v) for v, f in zip(values, t["columns"]) if f == "title"), "")
                     self.say("problem", first, str(e))
+
+    def untouched(self, kind: str, tid: str, f: str, text: str) -> bool:
+        """As it was exported or, if the file doesn't remember that, as it is now."""
+        if was := self.marks.get((kind, tid)):
+            return _mark(f, text) == was.get(f)
+        item = self.items[kind].get(tid)
+        return bool(item) and cells(kind, item, self.zone, self.calendars).get(f, "") == text
+
+    def owners(self, t: dict) -> dict:
+        """id -> the line it belongs to. Of a row and its copies, that is the one changed least."""
+        best: dict = {}
+        for line, values in t["rows"]:
+            row = dict(zip(t["columns"], values))
+            if tid := str(row.pop("id", "") or ""):
+                changed = sum(not self.untouched(t["kind"], tid, f, as_text(v)) for f, v in row.items() if f)
+                best[tid] = min(best.get(tid, (changed, line)), (changed, line))
+        return {tid: line for tid, (_, line) in best.items()}
+
+    def class_(self, name: str) -> str:
+        """The class you have, if this is only another way to write it."""
+        return name if name in self.names else self.courses.setdefault(typed.key(name), name)
 
     def take(self, t: dict, values: list) -> tuple[dict, str]:
         """The row's cells by field, and its id."""
@@ -459,35 +515,33 @@ class Preview:
         if wrong:
             raise wrong
         for f in ("start", "end"):  # times that stood in the date's cell, or behind the start
-            if (more := c.pop(f + "?", "")) and not c.get(f) and f in FIELDS[t["kind"]]:
+            if (more := c.pop(f + "?", "")) and f in FIELDS[t["kind"]]:
+                if c.get(f) not in (None, "", more) and not (tid and self.untouched(t["kind"], tid, f, c[f])):
+                    raise Bad(f"It has two different times: {c[f]} and {more}.")
                 c[f] = more
         if self.course and "course" in FIELDS[t["kind"]] and not c.get("course") and not tid:
             c["course"] = self.course
-        if c.get("course"):
-            c["course"] = self.courses.setdefault(typed.key(c["course"]), c["course"])
         return c, tid
 
     def say(self, state: str, title: str, why: str = "", options: list = ()) -> None:
         self.rows.append({"n": len(self.rows), "table": self.table, "line": self.line, "kind": self.kind, "state": state, "title": title[:200], "why": why, "options": list(options)})
 
-    def row(self, kind: str, c: dict, tid: str, marks: dict) -> None:
-        if not c:
-            return
-        if tid and (kind, tid) not in self.seen and (item := self.items[kind].get(tid)):
-            self.seen.add((kind, tid))
-            return self.edited(kind, item, c, marks.get((kind, tid)))
-        if tid and (kind, tid) not in self.seen and (kind, tid) in marks:
-            self.seen.add((kind, tid))
-            was = dict(zip(FIELDS[kind], marks[kind, tid]))
+    def row(self, kind: str, c: dict, tid: str, copy: str) -> None:
+        """tid: the item it is. copy: the item whose row it was copied from."""
+        if tid and (item := self.items[kind].get(tid)):
+            return self.edited(kind, item, c)
+        if tid and (kind, tid) in self.marks:
             new = self.new(kind, c)
-            touched = any(_mark(f, v) != was.get(f) for f, v in c.items())
+            if (found := self.closest(kind, c, cells(kind, new["after"], self.zone, self.calendars), "")) and not found[0]:
+                self.same += 1  # added back already
+                return
+            touched = any(not self.untouched(kind, tid, f, v) for f, v in c.items())
             return self.say("unclear", c.get("title", ""), "You deleted this in the dashboard after exporting" + (", and changed it in the file." if touched else "."), [new])
-        self.unknown(kind, c)
+        self.unknown(kind, c, copy)
 
     # An item of the export
-    def edited(self, kind: str, item: dict, c: dict, marks: list | None) -> None:
-        now = cells(kind, item, self.zone, self.calendars)
-        was = dict(zip(FIELDS[kind], marks)) if marks else {}
+    def edited(self, kind: str, item: dict, c: dict) -> None:
+        now, was = cells(kind, item, self.zone, self.calendars), self.marks.get((kind, item["id"]), {})
         mine = {f: v for f, v in c.items() if f not in ONLY_NEW and v != now.get(f, "") and _mark(f, v) != was.get(f)}
         if any(c.get(f) for f in ONLY_NEW):
             raise Bad("Only a new row can repeat. Empty the repeat columns, or add it as a row of its own.")
@@ -507,17 +561,25 @@ class Preview:
         c, one, new = {**now, **mine}, kind[:-1], dict(item)
         self.check(kind, mine)
         text = "text" if kind == "todos" else "title"
-        for f, to in (("title", text), ("course", "course")):
-            if f in mine:
-                new[to] = mine[f]
+        if "title" in mine:
+            new[text] = mine["title"]
+        if "course" in mine:
+            new["course"] = self.class_(mine["course"])
         for f, to in (("url", "url"), ("room", "location"), ("notes", "notes")):
             if f in mine:
                 new[to] = mine[f] or None
         if "calendar" in mine:
             new["calendarId"] = self.calendar(mine["calendar"])
         if mine.keys() & {"date", "start", "end", "last", "allDay"}:
-            if kind == "events" and "last" not in mine and c.get("last"):  # the first day moved: the last one moves along
-                c["last"] = f"{date.fromisoformat(c['last']) + (date.fromisoformat(c['date']) - date.fromisoformat(now['date']))}" if c.get("date") else c["last"]
+            a, b = (datetime.fromisoformat(item[f]).astimezone(self.zone) for f in ("startsAt", "endsAt")) if kind != "assignments" else (None, None)
+            nights = (b.date() - a.date()).days if b else 0
+            if nights and "last" not in mine and not item.get("allDay"):
+                if nights == 1 and now["end"] <= now["start"]:  # one night: the new times say which day it ends on
+                    c["last"] = c["last"] if kind == "events" and not mine.keys() & {"start", "end", "allDay"} else ""
+                else:  # over several days: as many as before
+                    c["last"] = f"{a.date() + timedelta(days=nights - (now['end'] == '00:00' and bool(c.get('allDay'))))}"
+            if "last" not in mine and c.get("last") and c.get("date"):  # the first day moved: the last one moves along
+                c["last"] = f"{date.fromisoformat(c['last']) + (date.fromisoformat(c['date']) - date.fromisoformat(now['date']))}"
             if kind == "events" and "allDay" in mine and not mine["allDay"] and not c.get("start"):
                 raise Bad("It isn’t all day any more, so it needs a start.")
             over = kind != "assignments" and now["end"] <= now["start"]
@@ -550,6 +612,8 @@ class Preview:
         """The id of the calendar with this name; one you don't have yet becomes a row of its own."""
         if not name:
             return OWN_CALENDAR
+        if exact := next((i for i, n in self.calendars.items() if n == name), None):
+            return exact
         if typed.key(name) not in self.calendar_ids:
             new = {"id": uuid4().hex, "name": name, "color": next(self.colors), "source": "manual"}
             self.calendar_ids[typed.key(name)] = new["id"]
@@ -560,27 +624,35 @@ class Preview:
         return self.calendar_ids[typed.key(name)]
 
     # A row the dashboard doesn't know
-    def unknown(self, kind: str, c: dict) -> None:
-        new = self.new(kind, c)
-        full = cells(kind, new["after"], self.zone, self.calendars)
+    def closest(self, kind: str, c: dict, full: dict, copy: str) -> tuple | None:
+        """The nearest thing you have or that stands above it: (in how many details it differs, days apart, _, item, its cells, where)."""
         group, given = {"events": "calendar"}.get(kind, "course"), {f for f in c if c[f]} - {"done", *ONLY_NEW}
         close, tried = [], 0
         for item, theirs, where in self.known[kind]:
-            if group in FIELDS[kind] and typed.key(theirs[group]) != typed.key(full[group]):
+            if group in FIELDS[kind] and (group == "course" or c.get(group)) and typed.key(theirs[group]) != typed.key(full[group]):
                 continue
             if kind == "events" and theirs["date"] != full["date"]:  # a lecture has the same name every time
                 continue
             if theirs["title"] != full["title"] and ((tried := tried + 1) > 1000 or not typed.alike(theirs["title"], full["title"])):
                 continue
             away = abs(date.fromisoformat(theirs["date"]) - date.fromisoformat(full["date"])).days if kind != "todos" else 0
-            close.append((sum(theirs.get(f, "") != full.get(f, "") for f in given), away, len(close), item, theirs, where))
-        if not close:
+            differs = sum(theirs.get(f, "") != full.get(f, "") for f in given)
+            if differs and item and item["id"] == copy:
+                continue  # it was copied to become another one
+            close.append((differs, away, len(close), item, theirs, where))
+        return min(close, default=None)
+
+    def unknown(self, kind: str, c: dict, copy: str) -> None:
+        new = self.new(kind, c)
+        full = cells(kind, new["after"], self.zone, self.calendars)
+        if not (found := self.closest(kind, c, full, copy)):
             self.known[kind].append((None, full, f"row {self.line}"))
             return self.say("add", full["title"], "", [new])
-        differs, _, _, item, theirs, where = min(close)
+        differs, _, _, item, theirs, where = found
         done = kind == "todos" and theirs["done"] and not c.get("done")
+        tick = c.get("done") and not theirs.get("done")
         there = {(x["title"], datetime.fromisoformat(x["startsAt"])) for x in self.snap["events"]} if "events" in new else set()
-        if item and not differs and not done and all((x["title"], datetime.fromisoformat(x["startsAt"])) in there for x in new["mutations"][0].get("events", [])):
+        if item and not differs and not done and not tick and all((x["title"], datetime.fromisoformat(x["startsAt"])) in there for x in new["mutations"][0].get("events", [])):
             self.same += 1
             return
         if item is None:
@@ -588,10 +660,12 @@ class Preview:
         options = [new]
         if "events" not in new and (update := self.update(kind, item, theirs, {f: c[f] for f in c if c[f] and f not in ONLY_NEW and c[f] != theirs.get(f, "")}))["mutations"]:
             options.insert(0, update)
-        self.say("unclear", full["title"], "You have this on your list already, done." if done else "Looks like one you already have.", options)
+        self.say("unclear", full["title"], "You have this on your list already, done." if done else "You have this, but not done." if tick and not differs else "Looks like one you already have.", options)
 
     def new(self, kind: str, c: dict) -> dict:
         c = {"title": "", **({"course": ""} if "course" in FIELDS[kind] else {}), **c}
+        if c.get("course"):
+            c["course"] = self.class_(c["course"])
         self.check(kind, c)
         at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         base = {"id": uuid4().hex, "source": "manual"}

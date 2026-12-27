@@ -80,8 +80,8 @@ LETTERS = {"m": 0, "t": 1, "tu": 1, "w": 2, "th": 3, "r": 3, "f": 4, "sa": 5, "s
 # --- Names: is this the same thing, written a little differently? ---------------------------------
 
 def key(name: str) -> str:
-    """Without case, spaces and punctuation. A name of only signs keeps them."""
-    return "".join(c for c in name.casefold() if c.isalnum()) or name.strip().casefold()
+    """Without case, spaces and punctuation, but C, C++ and C# stay three. A name of only signs keeps them."""
+    return "".join(c for c in name.casefold() if c.isalnum() or c in "+#") or name.strip().casefold()
 
 
 def numbers(name: str) -> list[str]:
