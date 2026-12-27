@@ -133,3 +133,39 @@
 /* On a phone the section names take rows of their own above. Blueprint's dialog must stop at the screen there, or a long page is cut off. */
 @media (max-width: 720px) { .pop .pop-body:has(.cls) { max-height: calc(var(--pop-h) - 14rem); } .bp-dialog .bp-dialog-in { max-height: var(--dh); } }
 @media (max-width: 720px) { .cls-btn.gb { width: 4rem; height: 4rem; } .cls-row { grid-template-columns: minmax(0, 1fr) 4rem 4rem; } }
+
+/* Sign-in and devices: ruled rows with words on the left, and what you can do in brackets on the right. A long list scrolls in the pane. */
+.pop .pop-body:has(.sig) { max-height: calc(var(--pop-h) - 8rem); overflow-y: auto; margin-inline: -0.6rem; padding-inline: 0.6rem; }
+.sig-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.2rem; min-height: 5.2rem; padding: 0.6rem 0; box-sizing: border-box; border-bottom: 1px solid var(--line); }
+.sig-text { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
+.sig-title { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.8rem; font-size: 1.35rem; line-height: 1.4; }
+.sig-sub { font-size: 1.2rem; line-height: 1.45; color: var(--text-2); }
+.sig-do, .sig-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem; margin-left: auto; }
+.sig-end { padding-top: 0.6rem; }
+.sig-do .fd-btn { min-height: 3rem; height: 3rem; min-width: 10.5rem; padding: 0 0.8rem; font-size: 1.25rem; }
+.sig-act { min-height: 3rem; padding: 0 0.6rem; border: 0; border-radius: var(--radius-control); background: none; color: var(--text); font: 450 1.2rem/1 var(--mono); text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.sig-act::before, .sig-this::before { content: '[ ' / ''; color: var(--text-dim); }
+.sig-act::after, .sig-this::after { content: ' ]' / ''; color: var(--text-dim); }
+.sig-act:hover { background: var(--glass-3); }
+.sig-act.danger { color: var(--red); }
+.sig-this { font: 450 1.2rem/1.4 var(--mono); text-transform: uppercase; color: var(--accent-text); white-space: nowrap; }
+.sig-this::before, .sig-this::after { color: var(--accent-text); }
+.sig-pen { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; margin: -0.4rem 0; padding: 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--text-dim); cursor: pointer; }
+.sig-pen:hover { color: var(--text); background: var(--glass-3); }
+:is(.sig-act, .sig-pen):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sig-name.gi { width: 100%; min-height: 3.2rem; box-sizing: border-box; }
+.sig-form, .sig-made { display: flex; flex-direction: column; gap: 1.2rem; padding: 1.2rem 0 1.4rem; border-bottom: 1px solid var(--line); }
+.sig-form .gi { min-height: 3.6rem; }
+.sig-made p { margin: 0; font-size: 1.3rem; }
+.sig-key.gi { flex: none; font: 1.25rem var(--mono); min-height: 3.6rem; width: 100%; box-sizing: border-box; }
+.sig-may { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+.sig-may .set-note { margin: 0; }
+.sig-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.8rem; }
+.sig-foot .gb.accent[aria-disabled="true"] { opacity: 0.6; }
+.sig-remove { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-right: auto; }
+@media (max-width: 720px) {
+  .sig-act, .sig-do .fd-btn { min-height: 4.4rem; }
+  .sig-pen { width: 4.4rem; height: 4.4rem; }
+  .sig-form .gi, .sig-key.gi { min-height: 4.4rem; }
+  .sig-foot .sbtn, .so-ask .sbtn { min-height: 4.4rem; }
+}

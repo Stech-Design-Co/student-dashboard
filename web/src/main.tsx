@@ -8,25 +8,33 @@ import { DataProvider } from './data/DataProvider.tsx'
 import { WorkProvider } from './components/Lists/WorkForm.tsx'
 import { MenuProvider } from './components/Lists/RowMenu.tsx'
 import { MockSource } from './data/mock/source.ts'
-import { HttpSource } from './data/http/source.ts'
+import type { DataSource } from './data/source.ts'
+import { Gate } from './components/SignIn/Gate.tsx'
+import { takeLink } from './data/session.ts'
 import { watchZoom } from './zoom.ts'
+
+// The one place the data source is chosen (VITE_DATA_SOURCE=mock|http, default mock).
+// Both implement the same interface (src/data/source.ts). The server's also has accounts, so it stands behind a sign-in.
+const accounts = import.meta.env.VITE_DATA_SOURCE === 'http'
+// Before anything else: a sign-in link's token leaves the address bar.
+const link = accounts ? takeLink() : null
 
 watchZoom()
 
-// The one place the data source is chosen (VITE_DATA_SOURCE=mock|http, default mock).
-// Both implement the same interface (src/data/source.ts); nothing else changes.
-const source = import.meta.env.VITE_DATA_SOURCE === 'http' ? new HttpSource() : new MockSource()
+const dashboard = (source: DataSource) => (
+  <DataProvider source={source}>
+    <WorkProvider>
+      <MenuProvider>
+        <App />
+      </MenuProvider>
+    </WorkProvider>
+  </DataProvider>
+)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
-      <DataProvider source={source}>
-        <WorkProvider>
-          <MenuProvider>
-            <App />
-          </MenuProvider>
-        </WorkProvider>
-      </DataProvider>
+      {accounts ? <Gate link={link} dashboard={dashboard} /> : dashboard(new MockSource())}
     </MotionConfig>
   </StrictMode>,
 )

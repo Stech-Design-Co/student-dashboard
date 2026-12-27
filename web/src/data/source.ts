@@ -30,6 +30,8 @@ export interface DataSource {
   subscribe(onChange: () => void): () => void
   /** Forget the local mutation log (mock: the stored log; http: the unsent outbox). */
   clear(): void
+  /** Sends what is waiting; how many changes are still not with the backend. */
+  send?(): Promise<number>
   /** The last profile the backend gave; null before the first. A source without one leaves your name in this browser. */
   readonly profile?: Profile | null
   /** null when saved, otherwise why not, in plain words. */

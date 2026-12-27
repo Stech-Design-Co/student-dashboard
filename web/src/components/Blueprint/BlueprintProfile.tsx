@@ -1,10 +1,11 @@
-import { useUi } from '../../data/DataProvider.tsx'
-import { ChevronDown, Gear } from '../icons.tsx'
+import { useSource, useUi } from '../../data/DataProvider.tsx'
+import { ChevronDown, Gear, SignOutIcon } from '../icons.tsx'
 import { BlueprintMode, NameInput } from '../Settings/SettingsMenu.tsx'
+import { useSignOut } from '../SignIn/SignOut.tsx'
 
 /** Your name at the foot of the sidebar, and what opens from it. The browser closes the menu on Esc or a click elsewhere. */
 export function BlueprintProfile({ open, onSettings }: { open: boolean; onSettings: () => void }) {
-  const { ui } = useUi()
+  const { ui } = useUi(), accounts = useSource().name === 'http'
   return (
     <>
       <button type="button" className="bp-item bp-me" popoverTarget="bp-me" aria-label={ui.name ? `Profile, ${ui.name}` : 'Profile'} title={open ? undefined : ui.name || 'Profile'}>
@@ -16,7 +17,18 @@ export function BlueprintProfile({ open, onSettings }: { open: boolean; onSettin
         </label>
         <div className="bp-look"><BlueprintMode /></div>
         <button type="button" className="cm-item" onClick={e => { e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover(); onSettings() }}><Gear size={16} />All settings</button>
+        {accounts && <SignOutRow />}
       </div>
+    </>
+  )
+}
+
+function SignOutRow() {
+  const out = useSignOut()
+  return (
+    <>
+      <button type="button" className="cm-item" aria-disabled={out.busy} onClick={out.go}><SignOutIcon size={16} />Sign out</button>
+      {out.note}
     </>
   )
 }

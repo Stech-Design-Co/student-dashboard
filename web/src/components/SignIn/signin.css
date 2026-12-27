@@ -1,0 +1,61 @@
+/* The sign-in page, Blueprint only: the frame's lines run to the window's edges, and one square cell stands over the moving characters.
+   The fields are shared with Settings > Sign-in and devices. */
+html[data-theme="blueprint"] {
+  .si {
+    --l: linear-gradient(var(--line), var(--line)) no-repeat;
+    position: relative; min-height: 100dvh; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: calc(var(--gutter) + 2rem);
+    background: var(--l) 0 var(--gutter) / 100% 1px, var(--l) 0 calc(100% - var(--gutter)) / 100% 1px, var(--l) var(--gutter) 0 / 1px 100%, var(--l) calc(100% - var(--gutter)) 0 / 1px 100%;
+  }
+  .si > .drift { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; mask: none; }
+  .si > .bp-x.x-tm, .si > .bp-x.x-bm { display: none; }
+  .si > .bp-x.x-tr, .si > .bp-x.x-br { right: var(--gutter); }
+
+  .si-card { position: relative; z-index: 1; width: min(44rem, 100%); box-sizing: border-box; padding: 3.6rem; display: flex; flex-direction: column; gap: 1.6rem; background: var(--bg); border: 1px solid var(--line-3); font-size: 1.4rem; line-height: 1.5;
+    h1 { margin: 0 0 0.4rem; font-size: 2.4rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
+    p { margin: 0; color: var(--text-2); overflow-wrap: anywhere; b { color: var(--text); font-weight: 500; } }
+    form { display: flex; flex-direction: column; gap: 1.6rem; }
+    .gi { min-height: 4.8rem; }
+    .si-go { width: 100%; min-height: 4.8rem; font-size: 1.4rem; }
+    form > .si-go[type="submit"] { margin-top: 0.4rem; }
+  }
+  .si-cmd { display: block; padding: 1.2rem 1.4rem; border: 1px solid var(--line-3); font: 450 1.3rem/1.6 var(--mono); user-select: all; overflow-wrap: anywhere; }
+
+  .si-f { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; text-align: left;
+    label { color: var(--text-2); font-size: 1.3rem; }
+    .gi { flex: none; width: 100%; box-sizing: border-box; min-height: 4rem; }
+    .gi[aria-invalid="true"] { border-color: var(--red); color: var(--text); }
+    .gi:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  }
+  .si-box { position: relative; display: flex; }
+  .si-box:has(.si-show) .gi { padding-right: 9ch; }
+  .si-show { position: absolute; top: 1px; bottom: 1px; right: 1px; min-width: 9ch; padding: 0 1rem; border: 0; border-radius: var(--radius-control); background: none; color: var(--text-2); font: 450 1.2rem/1 var(--mono); text-transform: uppercase; cursor: pointer; }
+  .si-show::before, .si-br::before { content: '[ ' / ''; color: var(--accent-text); }
+  .si-show::after, .si-br::after { content: ' ]' / ''; color: var(--accent-text); }
+  .si-show:hover { color: var(--text); }
+  :is(.si-show, .si-link, .si-go):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .si-br { margin-left: 0.8ch; font-family: var(--mono); &::before, &::after { color: var(--text-dim); } }
+  .gb.si-go[aria-disabled="true"] { cursor: default; scale: none; }
+  .gb.si-go[aria-disabled="true"]:not(.accent) { color: var(--text-2); background: none; }
+  .si-err { margin: 0; font-size: 1.3rem; line-height: 1.45; color: var(--red); overflow-wrap: anywhere; }
+  .si-card .si-err { color: var(--red); }
+  .si-hint { margin: 0; font-size: 1.25rem; line-height: 1.45; color: var(--text-dim); }
+
+  /* The other ways in: one highlight slides between them (BlueprintHover.tsx). */
+  .si-alt { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 1.2rem; }
+  .si-alt form { gap: 1.2rem; }
+  @media (hover: hover) { .si-alt .gb:hover, .si-link:hover { background: none; } } /* the sliding highlight is the hover */
+  .si-or { display: flex; align-items: center; gap: 1.6rem; font-size: 1.2rem; &::before, &::after { content: ''; flex: 1; height: 1px; background: var(--line-3); } }
+  .si-link { align-self: flex-start; min-height: 3.6rem; margin: 0 0 -0.8rem -1rem; padding: 0 1rem; border: 0; border-radius: var(--radius-control); background: none; color: var(--text-2); font: inherit; font-size: 1.3rem; cursor: pointer; &:hover { color: var(--text); } }
+
+  @media (max-width: 720px) {
+    .si-f .gi { min-height: 4.4rem; }
+    .si { padding: calc(var(--gutter) + 1.2rem); }
+    .si-card { padding: 2.4rem 2rem; .gi { min-height: 4.8rem; font-size: 1.6rem; } }
+    .si-link, .si-show { min-height: 4.4rem; }
+  }
+}
+
+/* Asked before changes are lost, in the menu under your name and in Settings. */
+.so-ask { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.8rem; padding: 0.8rem 1rem; white-space: normal;
+  p { flex: 1 0 100%; margin: 0; font-size: 1.25rem; line-height: 1.45; } }
+.so-err { padding: 0.6rem 1rem; }
