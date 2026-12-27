@@ -693,9 +693,11 @@ class PageTest(unittest.TestCase):
         self.assertEqual(page.headers["cache-control"], "no-cache")
         script = page.text.split('src="/assets/')[1].split('"')[0]
         self.assertIn("immutable", http.get(f"/assets/{script}").headers["cache-control"])
-        for missing in ("/assets/gone.js", "/api/nope", "/../api/app.py", "/%2e%2e/%2e%2e/api/app.py"):
+        for missing in ("/assets/gone.js", "/%2e%2e/%2e%2e/api/app.py"):
             r = http.get(missing, headers={"accept": "text/html"})
             self.assertEqual((r.status_code, "immutable" in r.headers.get("cache-control", "")), (404, False), missing)
+        for unknown in ("/api/nope", "/../api/app.py"):  # a stranger isn't told what there is
+            self.assertEqual(http.get(unknown, headers={"accept": "text/html"}).status_code, 401, unknown)
 
 
 if __name__ == "__main__":

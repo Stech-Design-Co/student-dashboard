@@ -191,6 +191,7 @@ To restore, run these from the `student-dashboard` folder:
    ```bash
    docker compose exec dashboard python -m login signout --all
    ```
+   Two things this doesn't end: passkeys and accounts removed since that copy work again. Remove them once more, in Settings > Sign-in and devices and with `docker compose exec dashboard python -m login remove alex`.
 
 ## Update
 
@@ -234,6 +235,6 @@ Start with the app's own messages: `docker compose logs --tail 50`
 | No passkey button | The address in the bar is not exactly `DASHBOARD_URL` |
 | Forgot the password | `docker compose exec dashboard python -m login reset your-name` |
 | Can't connect from another device | Expected without Tailscale Serve or `ssh -L`: the app only answers the server itself |
-| `port is already allocated` | Something else uses 8787. In `compose.yaml` change the line to `"127.0.0.1:9000:8787"`, and use 9000 in your addresses and in `tailscale serve` |
+| `port is already allocated` | Something else uses 8787. In `compose.yaml` change the line to `"127.0.0.1:9000:8787"`, use 9000 in your addresses and in `tailscale serve`, and if you had no `DASHBOARD_URL` in `.env`, add `DASHBOARD_URL=http://localhost:9000`. Then `docker compose up -d` |
 | The app says the database is damaged | It is left untouched. Restore a copy, as above |
 | The build stops or is killed on a small server | It probably ran out of memory. Add swap space, or use a larger machine |

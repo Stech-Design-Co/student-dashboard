@@ -350,10 +350,11 @@ class LoginTest(unittest.TestCase):
 
     def test_many_at_once_gain_nothing(self):
         self.join("alex")
-        checked = mock.Mock(side_effect=lambda *_: False)
-        with mock.patch.object(login, "fits", checked), ThreadPoolExecutor(20) as pool:
+        # A seat for everyone, so that only the count of tries can stop them.
+        with mock.patch.object(login, "hasher") as hasher, mock.patch.object(login, "seats", threading.BoundedSemaphore(60)), ThreadPoolExecutor(20) as pool:
+            hasher.verify.return_value = False
             codes = list(pool.map(lambda _: self.sign_in("alex", OTHER)[1].status_code, range(60)))
-        self.assertEqual((codes.count(401), codes.count(429), checked.call_count), (5, 55, 5))
+        self.assertEqual((codes.count(401), codes.count(429), hasher.verify.call_count), (5, 55, 5))
 
     def test_too_many_hashes_are_sent_away(self):
         for _ in range(4):
@@ -962,6 +963,45 @@ class LoginTest(unittest.TestCase):
         with self.assertRaises(LookupError):  # a request that was under way
             store.save(1, st)
         self.assertEqual(self.sql("SELECT count(*) FROM items"), [(0,)])
+
+    def test_a_busy_server_is_not_a_wrong_password(self):
+        alex = self.join("alex")
+        held = [login.seats.acquire(blocking=False) for _ in range(4)]
+        try:
+            for _ in range(login.Tries.FREE + 1):
+                self.assertEqual(self.browser().post("/api/session", json={"username": "alex", "password": GOOD}).json()["wait"], 2)
+                self.assertEqual(alex.post("/api/keys", json={"password": GOOD, "name": "k", "may": "usage"}).json()["wait"], 2)
+        finally:
+            for _ in held:
+                login.seats.release()
+        self.assertEqual(self.browser().post("/api/session", json={"username": "alex", "password": GOOD}).status_code, 200)
+        self.assertEqual(alex.post("/api/keys", json={"password": GOOD, "name": "k", "may": "usage"}).status_code, 200)
+
+    def test_two_at_once_can_start_or_upgrade_a_database(self):
+        def old(folder):
+            with closing(sqlite3.connect(folder / "dashboard.db")) as con:
+                con.executescript("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO users (name) VALUES ('Alex'); PRAGMA user_version = 3;")
+
+        def layout(file):
+            with closing(sqlite3.connect(file)) as con:
+                return con.execute("PRAGMA user_version").fetchone()[0]
+
+        def go(gate):
+            gate.wait()
+            with store.db() as con:
+                return con.execute("SELECT count(*) FROM users").fetchone()[0]
+
+        for n in range(10):
+            for before in (None, old):
+                store.DATA_DIR = Path(tempfile.mkdtemp(dir=self.dir.name))
+                if before:
+                    before(store.DATA_DIR)
+                gate = threading.Barrier(4)
+                with ThreadPoolExecutor(4) as pool:
+                    self.assertEqual([f.result() for f in [pool.submit(go, gate) for _ in range(4)]], [1 if before else 0] * 4)
+                self.assertEqual(layout(store.path()), store.VERSION)
+                self.assertEqual([layout(c) for c in store.backups()], [3] if before else [])  # the copy for the older app is still the old layout
+                self.assertEqual(list(store.DATA_DIR.glob("backups/*.tmp")), [])
 
     def test_the_upgrade_keeps_everything(self):
         store.add_user()

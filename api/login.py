@@ -159,10 +159,13 @@ one_at_a_time = threading.Lock()  # each needs 64 MB for a moment
 seats = threading.BoundedSemaphore(4)  # working or waiting; more than that are sent away, or they would hold up everyone
 
 
-def _hashing(work):
+def _hashing(work, name=None):
+    """name: whose try this is. It counts only once there is a seat, so a busy server is never a wrong password."""
     if not seats.acquire(blocking=False):
         raise Wait(2)
     try:
+        if name is not None:
+            tries.start(name)
         with one_at_a_time:
             return work()
     finally:
@@ -179,13 +182,14 @@ def make_hash(password: str) -> str:
 NOBODY = hasher.hash(secret())  # checked when there is no such account, so the answer takes as long
 
 
-def fits(known: str | None, password: str) -> bool:
+def fits(known: str | None, password: str, name) -> bool:
+    """One try at this password, counted for name."""
     def work():
         try:
             return hasher.verify(known or NOBODY, unicodedata.normalize("NFKC", password)) and known is not None
         except (Argon2Error, InvalidHashError):
             return False
-    return _hashing(work)
+    return _hashing(work, name)
 
 
 class Wait(Exception):
@@ -222,10 +226,9 @@ tries = Tries()
 
 def confirm(user: int, password: str) -> str:
     """The current password again, before something that would let a borrowed session stay."""
-    tries.start(("confirm", user))
     with store.db() as con:
         (known,) = con.execute("SELECT password_hash FROM users WHERE id = ?", (user,)).fetchone()
-    if not fits(known, password):
+    if not fits(known, password, ("confirm", user)):
         raise stop(403, "that is not your current password")
     tries.right(("confirm", user))
     return known
@@ -383,6 +386,7 @@ def too_soon(what: str, user: int, every: int) -> float:
 def send_reset(name: str) -> None:
     """In the background: only here is it looked up whether there is such a person with an address."""
     with store.db() as con:
+        con.execute("BEGIN IMMEDIATE")  # the address can't change between this look and the link
         row = con.execute("SELECT id, username, email FROM users WHERE username = ?", (name,)).fetchone()
         if not row or not row[2]:
             return
@@ -439,10 +443,9 @@ def get_session(request: Request):
 @open_to_all
 def sign_in(body: SignIn, request: Request):
     name = body.username.strip().lower()
-    tries.start(name)
     with store.db() as con:
         user, known = con.execute("SELECT id, password_hash FROM users WHERE username = ?", (name,)).fetchone() or (None, None)
-    if not fits(known, body.password):
+    if not fits(known, body.password, name):
         raise stop(401, "that username and password don't match")
     tries.right(name)
     with store.db() as con:

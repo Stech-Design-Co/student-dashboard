@@ -70,6 +70,22 @@ def _damaged(why: str) -> Damaged:
     return Damaged(f"{path().name} {why}; it was left as it is. Copies you can put in its place, newest last: {copies}")
 
 
+def _lay_out(con: sqlite3.Connection) -> None:
+    """Makes the tables, or brings older ones up to date. Whoever comes second, another process too, waits here and finds it done."""
+    con.execute("BEGIN IMMEDIATE")
+    version = con.execute("PRAGMA user_version").fetchone()[0]
+    if version >= VERSION:
+        return
+    if version:
+        _copy(version)  # as it was, for the older app, which won't open the new layout
+    elif con.execute("SELECT 1 FROM sqlite_master").fetchone():
+        raise _damaged("is not a dashboard database")
+    # One by one: executescript would end the transaction. No statement has a ; inside.
+    for statement in ("".join(UPGRADE[v] for v in range(version, VERSION)) if version else SCHEMA).split(";"):
+        con.execute(statement)
+    con.execute(f"PRAGMA user_version = {VERSION}")
+
+
 @contextmanager
 def db():
     """A connection of its own each time, so none is shared between threads, and one transaction: all or nothing."""
@@ -82,13 +98,9 @@ def db():
             version = con.execute("PRAGMA user_version").fetchone()[0]
             if version > VERSION:
                 raise _damaged("was made by a newer version")
-            if not version:
-                if con.execute("SELECT 1 FROM sqlite_master").fetchone():
-                    raise _damaged("is not a dashboard database")
-                con.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {VERSION}; COMMIT;")
-            elif version < VERSION:
-                _copy(version)  # as it was, for the older app, which won't open the new layout
-                con.executescript(f"BEGIN; {' '.join(UPGRADE[v] for v in range(version, VERSION))} PRAGMA user_version = {VERSION}; COMMIT;")
+            if version < VERSION:
+                with con:
+                    _lay_out(con)
             with con:
                 yield con
     except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.ProgrammingError):
@@ -212,12 +224,13 @@ def _copy(version: int = 0) -> None:
     if (f.exists() and not version) or not path().exists():
         return
     f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".tmp")  # a half-made copy must never count as one
+    tmp = f.with_suffix(f".{secrets.token_hex(4)}.tmp")  # a half-made copy must never count as one; two at once each have their own
     try:
         with closing(sqlite3.connect(path())) as src, closing(sqlite3.connect(tmp)) as dst:
             src.backup(dst)
             sound = dst.execute("PRAGMA quick_check").fetchone()[0] == "ok"
     except sqlite3.OperationalError:
+        tmp.unlink(missing_ok=True)
         raise  # busy or no rights: not damage
     except sqlite3.DatabaseError:
         sound = False
@@ -226,7 +239,7 @@ def _copy(version: int = 0) -> None:
         raise _damaged("is damaged")
     os.replace(tmp, f)
     for old in backups()[:-KEEP]:
-        old.unlink()
+        old.unlink(missing_ok=True)
 
 
 def seed(snapshot: dict, force: bool = False) -> None:
