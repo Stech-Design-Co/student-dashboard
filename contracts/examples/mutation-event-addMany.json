@@ -1,0 +1,31 @@
+{
+  "mid": "m-event-addMany",
+  "at": "2026-12-28T15:00:00-05:00",
+  "type": "event.addMany",
+  "events": [
+    {
+      "id": "ev-s1",
+      "startsAt": "2027-01-11T10:00:00-05:00",
+      "endsAt": "2027-01-11T10:50:00-05:00",
+      "title": "Physics lecture",
+      "allDay": false,
+      "calendarId": "cal-spring",
+      "notes": null,
+      "kind": "class",
+      "source": "manual",
+      "series": "s-1"
+    },
+    {
+      "id": "ev-s2",
+      "startsAt": "2027-01-13T10:00:00-05:00",
+      "endsAt": "2027-01-13T10:50:00-05:00",
+      "title": "Physics lecture",
+      "allDay": false,
+      "calendarId": "cal-spring",
+      "notes": null,
+      "kind": "class",
+      "source": "manual",
+      "series": "s-1"
+    }
+  ]
+}

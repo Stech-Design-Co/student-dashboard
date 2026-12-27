@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 import app as api
 import history
 import store
-from test_app import AT, ev, ex, hw, no_login, todo
+from test_app import AT, CAL, ev, ex, hw, no_login, todo
 
 DAY = 86400
 
@@ -92,6 +92,8 @@ class HistoryTest(unittest.TestCase):
             ({"type": "assignment.add", "assignment": a}, "assignments"), ({"type": "assignment.update", "targetId": "a1", "patch": {"title": "N"}}, "assignments"), ({"type": "assignment.setStatus", "targetId": "a1", "status": "completed"}, "assignments"),
             ({"type": "exam.add", "exam": x}, "exams"), ({"type": "exam.update", "targetId": "e1", "patch": {"title": "N"}}, "exams"), ({"type": "exam.setStatus", "targetId": "e1", "status": "completed"}, "exams"),
             ({"type": "event.add", "event": e}, "events"), ({"type": "event.update", "targetId": e["id"], "patch": {"title": "N"}}, "events"),
+            ({"type": "event.addMany", "events": [ev(8, calendarId="cal-personal"), ev(9, calendarId="cal-personal")]}, "events"), ({"type": "event.updateMany", "changes": [{"targetId": "e8", "patch": {"title": "N"}}]}, "events"), ({"type": "event.deleteMany", "ids": ["e8", "e9"]}, "events"),
+            ({"type": "calendar.add", "calendar": CAL}, "calendars"), ({"type": "calendar.update", "targetId": "c-own", "patch": {"name": "N"}}, "calendars"), ({"type": "calendar.delete", "targetId": "c-own", "events": "move"}, "calendars"),
             ({"type": "todo.add", "todo": t}, "todos"), ({"type": "todo.rename", "targetId": "t1", "text": "N"}, "todos"), ({"type": "todo.setStatus", "targetId": "t1", "status": "completed"}, "todos"),
             ({"type": "email.setStatus", "targetId": "m1", "status": "completed"}, "emails"), ({"type": "email.snooze", "targetId": "m1", "until": AT}, "emails"),
             ({"type": "class.add", "name": "Art"}, "classes"), ({"type": "class.rename", "from": "Art", "to": "Music"}, "classes"), ({"type": "class.remove", "name": "Music"}, "classes"),
@@ -233,6 +235,23 @@ class HistoryTest(unittest.TestCase):
         self.assertIsNone(self.item("calendars", "c9"))
         self.undo(run=gone)
         self.assertTrue(self.item("events", ev(1)["id"]))
+
+    def test_a_calendar_of_your_own_deleted_and_back(self):
+        self.do({"type": "calendar.add", "calendar": CAL}, {"type": "event.addMany", "events": [ev(n, calendarId="c-own", series="s1") for n in (1, 2)]})
+        start = bare(self.snap())
+        for events in ("delete", "move"):
+            had = {e["id"] for e in self.all()}
+            self.do({"type": "calendar.delete", "targetId": "c-own", "events": events})
+            self.assertEqual([e["calendarId"] for e in self.snap()["events"]], [] if events == "delete" else ["cal-personal"] * 2)
+            self.assertEqual(self.undo(ids=[e["id"] for e in self.all() if e["id"] not in had])["left"], [])
+            self.assertEqual(bare(self.snap()), start)
+
+    def test_an_event_of_mine_on_a_calendar_i_deleted_goes_to_personal(self):
+        self.do({"type": "calendar.add", "calendar": CAL}, {"type": "event.add", "event": ev(1, calendarId="c-own")}, {"type": "event.delete", "targetId": "e1"})
+        gone = self.all()[0]["id"]
+        self.do({"type": "calendar.delete", "targetId": "c-own", "events": "delete"})
+        self.undo(ids=[gone])
+        self.assertEqual(self.item("events", "e1")["calendarId"], "cal-personal")
 
     def test_undoing_everything_gives_back_the_start(self):
         """Made-up weeks: changes and imports in any order, then all of it taken back."""

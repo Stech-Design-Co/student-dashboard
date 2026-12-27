@@ -1,0 +1,7 @@
+{
+  "mid": "m-calendar-delete",
+  "at": "2026-12-28T15:00:00-05:00",
+  "type": "calendar.delete",
+  "targetId": "cal-spring",
+  "events": "move"
+}

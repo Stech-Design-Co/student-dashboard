@@ -108,6 +108,30 @@ def apply_mutation(s: dict, m: dict) -> None:
     elif t in ("event.delete", "assignment.delete", "exam.delete", "todo.delete"):
         k = t.split(".")[0] + "s"
         s[k] = [e for e in s[k] if e["id"] != m["targetId"]]
+    elif t == "event.addMany":
+        have = {x["id"] for x in s["events"]}
+        s["events"].extend({x["id"]: x for x in m["events"] if x["id"] not in have}.values())
+    elif t == "event.updateMany":
+        patches = {c["targetId"]: c["patch"] for c in m["changes"]}  # the same event twice: the last one counts
+        for e in s["events"]:
+            e.update(patches.get(e["id"], {}))
+    elif t == "event.deleteMany":
+        s["events"] = [e for e in s["events"] if e["id"] not in m["ids"]]
+    elif t == "calendar.add":
+        if all(c["id"] != m["calendar"]["id"] for c in s["calendars"]):
+            s["calendars"].append(m["calendar"])
+    elif t == "calendar.update":
+        for c in s["calendars"]:
+            if c["id"] == m["targetId"]:
+                c.update(m["patch"])
+    elif t == "calendar.delete":
+        if m["targetId"] != OWN_CALENDAR and any(c["id"] == m["targetId"] for c in s["calendars"]):
+            s["calendars"] = [c for c in s["calendars"] if c["id"] != m["targetId"]]
+            if m["events"] == "delete":
+                s["events"] = [e for e in s["events"] if e["calendarId"] != m["targetId"]]
+            for e in s["events"]:
+                if e["calendarId"] == m["targetId"]:
+                    e["calendarId"] = OWN_CALENDAR
     elif t == "class.add":
         if m["name"] not in s["classes"]:
             s["classes"].append(m["name"])
@@ -225,6 +249,10 @@ def bring_calendars(st: dict) -> None:
         revive(st, {"type": "calendar.use", "targetId": e["calendarId"]})
         if all(c["id"] != e["calendarId"] for c in calendars) and (old := remembered(st, "calendars", e["calendarId"])):
             calendars.append(dict(old["item"]))
+    known = {c["id"] for c in calendars}
+    for e in st["snapshot"]["events"]:  # yours, on a calendar you deleted since; a source's may still be on its way
+        if e["calendarId"] not in known and not remembered(st, "events", e["id"]):
+            e["calendarId"] = OWN_CALENDAR
 
 
 def prefixed(body: list, key: str, source: str) -> list:
@@ -247,6 +275,12 @@ def revive(st: dict, m: dict) -> None:
                 for f in [*kinds.get("assignments", {}).values(), *kinds.get("exams", {}).values()]:
                     if f.get("gone") and f.get("course", f["item"]["course"]) == m["from"]:
                         f["course"] = m["to"]
+        return
+    if m["type"].endswith("Many"):
+        for e in m.get("events", []):
+            revive(st, {"type": "event.add", "event": e})
+        for i in m.get("ids") or [c["targetId"] for c in m.get("changes", [])]:
+            revive(st, {"type": "event.update", "targetId": i})
         return
     key = m["type"].split(".")[0] + "s"
     if m["type"] == "assignment.reorder":  # only its place changed, so it stays away, but remembers the new one

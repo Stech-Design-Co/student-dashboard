@@ -1,0 +1,19 @@
+{
+  "mid": "m-event-updateMany",
+  "at": "2026-12-28T15:00:00-05:00",
+  "type": "event.updateMany",
+  "changes": [
+    {
+      "targetId": "ev-s1",
+      "patch": {
+        "title": "Physics"
+      }
+    },
+    {
+      "targetId": "ev-s2",
+      "patch": {
+        "title": "Physics"
+      }
+    }
+  ]
+}

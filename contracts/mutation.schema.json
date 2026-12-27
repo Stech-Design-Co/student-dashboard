@@ -1,6 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://dashboard.example/mutation.schema.json",
+  "$defs": {
+    "eventPatch": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string" },
+        "startsAt": { "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime" },
+        "endsAt": { "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime" },
+        "allDay": { "type": "boolean" },
+        "calendarId": { "$ref": "https://dashboard.example/common.schema.json#/$defs/id" },
+        "notes": { "type": ["string", "null"] },
+        "series": { "type": ["string", "null"], "minLength": 1 }
+      }
+    }
+  },
   "type": "object",
   "required": [
     "mid",
@@ -252,34 +268,7 @@
         "targetId": {
           "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         },
-        "patch": {
-          "type": "object",
-          "minProperties": 1,
-          "additionalProperties": false,
-          "properties": {
-            "title": {
-              "type": "string"
-            },
-            "startsAt": {
-              "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime"
-            },
-            "endsAt": {
-              "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime"
-            },
-            "allDay": {
-              "type": "boolean"
-            },
-            "calendarId": {
-              "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
-            },
-            "notes": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          }
-        }
+        "patch": { "$ref": "#/$defs/eventPatch" }
       },
       "required": [
         "targetId",
@@ -298,6 +287,69 @@
       "required": [
         "targetId"
       ]
+    },
+    {
+      "properties": {
+        "type": { "const": "event.addMany" },
+        "events": { "type": "array", "minItems": 1, "maxItems": 400, "items": { "$ref": "https://dashboard.example/event.schema.json" } }
+      },
+      "required": ["events"]
+    },
+    {
+      "properties": {
+        "type": { "const": "event.updateMany" },
+        "changes": {
+          "type": "array", "minItems": 1, "maxItems": 400,
+          "items": {
+            "type": "object",
+            "required": ["targetId", "patch"],
+            "additionalProperties": false,
+            "properties": {
+              "targetId": { "$ref": "https://dashboard.example/common.schema.json#/$defs/id" },
+              "patch": { "$ref": "#/$defs/eventPatch" }
+            }
+          }
+        }
+      },
+      "required": ["changes"]
+    },
+    {
+      "properties": {
+        "type": { "const": "event.deleteMany" },
+        "ids": { "type": "array", "minItems": 1, "maxItems": 400, "items": { "$ref": "https://dashboard.example/common.schema.json#/$defs/id" } }
+      },
+      "required": ["ids"]
+    },
+    {
+      "properties": {
+        "type": { "const": "calendar.add" },
+        "calendar": { "$ref": "https://dashboard.example/calendar.schema.json" }
+      },
+      "required": ["calendar"]
+    },
+    {
+      "properties": {
+        "type": { "const": "calendar.update" },
+        "targetId": { "$ref": "https://dashboard.example/common.schema.json#/$defs/id" },
+        "patch": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "maxLength": 80, "pattern": "\\S" },
+            "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+          }
+        }
+      },
+      "required": ["targetId", "patch"]
+    },
+    {
+      "properties": {
+        "type": { "const": "calendar.delete" },
+        "targetId": { "$ref": "https://dashboard.example/common.schema.json#/$defs/id" },
+        "events": { "enum": ["delete", "move"] }
+      },
+      "required": ["targetId", "events"]
     },
     {
       "properties": {

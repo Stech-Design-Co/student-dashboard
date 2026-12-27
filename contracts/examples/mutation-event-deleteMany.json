@@ -1,0 +1,9 @@
+{
+  "mid": "m-event-deleteMany",
+  "at": "2026-12-28T15:00:00-05:00",
+  "type": "event.deleteMany",
+  "ids": [
+    "ev-s1",
+    "ev-s2"
+  ]
+}

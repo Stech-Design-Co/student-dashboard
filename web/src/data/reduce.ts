@@ -17,6 +17,9 @@ const update = <T extends { id: string }>(list: T[], id: string, patch: Partial<
 }
 const drop = <T extends { id: string }>(list: T[], id: string): T[] => list.filter(x => x.id !== id)
 
+/** Everyone's first calendar. It can't be deleted. */
+export const OWN_CALENDAR = 'cal-personal'
+
 /** Pure: fold one mutation into a snapshot. Unknown targets are ignored. */
 export function applyMutation(s: Snapshot, m: Mutation): Snapshot {
   switch (m.type) {
@@ -58,5 +61,18 @@ export function applyMutation(s: Snapshot, m: Mutation): Snapshot {
     case 'email.setStatus': return { ...s, emails: setStatus(s.emails, m.targetId, m.status, m.at) }
     case 'email.snooze': return { ...s, emails: s.emails.map(e => (e.id === m.targetId ? { ...e, snoozedUntil: m.until } : e)) }
     case 'event.delete': return { ...s, events: drop(s.events, m.targetId) }
+    case 'event.addMany': return { ...s, events: m.events.reduce(add, s.events) }
+    case 'event.updateMany': {
+      const patches = new Map(m.changes.map(c => [c.targetId, c.patch]))
+      return { ...s, events: s.events.map(e => (patches.has(e.id) ? update([e], e.id, patches.get(e.id)!)[0] : e)) }
+    }
+    case 'event.deleteMany': return { ...s, events: s.events.filter(e => !m.ids.includes(e.id)) }
+    case 'calendar.add': return { ...s, calendars: add(s.calendars, m.calendar) }
+    case 'calendar.update': return { ...s, calendars: update(s.calendars, m.targetId, m.patch) }
+    case 'calendar.delete': {
+      if (m.targetId === OWN_CALENDAR || !s.calendars.some(c => c.id === m.targetId)) return s
+      const on = (e: { calendarId: string }) => e.calendarId === m.targetId
+      return { ...s, calendars: drop(s.calendars, m.targetId), events: m.events === 'delete' ? s.events.filter(e => !on(e)) : s.events.map(e => (on(e) ? { ...e, calendarId: OWN_CALENDAR } : e)) }
+    }
   }
 }

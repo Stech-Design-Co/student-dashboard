@@ -38,6 +38,12 @@ export function describe(m: Mutation, s: Snapshot): string {
     case 'class.rename': return `Rename the class “${m.from}” to “${m.to}”`
     case 'class.remove': return `Take the class “${m.name}” out of your list`
     case 'event.add': return `Add the event “${m.event.title}”`
+    case 'event.addMany': return `Add “${m.events[0].title}”, ${m.events.length} times`
+    case 'event.updateMany': return `Change ${m.changes.length} meetings of ${named(s.events, m.changes[0].targetId, 'event')}`
+    case 'event.deleteMany': return `Delete ${m.ids.length} meetings of ${named(s.events, m.ids[0], 'event')}`
+    case 'calendar.add': return `Add the calendar “${m.calendar.name}”`
+    case 'calendar.update': return `Change the calendar “${s.calendars.find(c => c.id === m.targetId)?.name ?? 'that is gone'}”`
+    case 'calendar.delete': return `Delete the calendar “${s.calendars.find(c => c.id === m.targetId)?.name ?? 'that is gone'}”`
     case 'event.delete': return `Delete ${named(s.events, m.targetId, 'event')}`
     case 'event.update': {
       const e = named(s.events, m.targetId, 'event'), p = m.patch

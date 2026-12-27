@@ -47,6 +47,13 @@
         "string",
         "null"
       ]
+    },
+    "series": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
     }
   }
 }

@@ -17,11 +17,11 @@ export interface Calendar { id: Id; name: string; color: string; source: Source 
 /** All-day convention: startsAt = local midnight of the first day, endsAt = local midnight AFTER the last day (exclusive). */
 export interface CalendarEvent {
   id: Id; title: string; startsAt: DateTime; endsAt: DateTime; allDay: boolean
-  calendarId: Id; notes?: string | null
+  calendarId: Id; notes?: string | null; /** The meetings of one repeating event share it. */ series?: string | null
   kind: 'class' | 'personal' | 'other'; source: Source
 }
 export interface EventPatch {
-  title?: string; startsAt?: DateTime; endsAt?: DateTime; allDay?: boolean; calendarId?: Id; notes?: string | null
+  title?: string; startsAt?: DateTime; endsAt?: DateTime; allDay?: boolean; calendarId?: Id; notes?: string | null; series?: string | null
 }
 export type AssignmentPatch = Partial<Pick<Assignment, 'title' | 'course' | 'dueAt' | 'url'>>
 export type ExamPatch = Partial<Pick<Exam, 'title' | 'course' | 'startsAt' | 'endsAt' | 'location'>>
@@ -69,6 +69,12 @@ export type Mutation = MutationBase & (
   | { type: 'event.add'; event: CalendarEvent }
   | { type: 'event.update'; targetId: Id; patch: EventPatch }
   | { type: 'event.delete'; targetId: Id }
+  | { type: 'event.addMany'; events: CalendarEvent[] }
+  | { type: 'event.updateMany'; changes: { targetId: Id; patch: EventPatch }[] }
+  | { type: 'event.deleteMany'; ids: Id[] }
+  | { type: 'calendar.add'; calendar: Calendar }
+  | { type: 'calendar.update'; targetId: Id; patch: { name?: string; color?: string } }
+  | { type: 'calendar.delete'; targetId: Id; events: 'delete' | 'move' }
   | { type: 'plan.put'; ref: Ref; day: string; before: Ref | null }
   | { type: 'plan.remove'; ref: Ref }
   | { type: 'plan.length'; ref: Ref; minutes: number | null }

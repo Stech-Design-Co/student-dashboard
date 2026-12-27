@@ -288,6 +288,10 @@ class ApiTest(unittest.TestCase):
             todo(1), todo(1), todo(2), {"type": "todo.setStatus", "targetId": "t1", "status": "completed"}, {"type": "todo.reorder", "ids": ["t2", "t1"]},
             {"type": "event.update", "targetId": e["id"], "patch": {"title": "New", "notes": None}},
             {"type": "event.add", "event": {**e, "id": "copy"}}, {"type": "event.add", "event": e}, {"type": "event.delete", "targetId": e["id"]}, {"type": "event.delete", "targetId": e["id"]},
+            {"type": "calendar.add", "calendar": CAL}, {"type": "calendar.add", "calendar": {**CAL, "name": "twice"}}, {"type": "calendar.update", "targetId": "c-own", "patch": {"color": "#000000"}}, {"type": "calendar.update", "targetId": "unknown", "patch": {"name": "New"}},
+            {"type": "event.addMany", "events": [ev(n, calendarId="c-own", series="s1") for n in (21, 22, 23, 22)]}, {"type": "event.updateMany", "changes": [{"targetId": i, "patch": {"title": i, "notes": None}} for i in ("e21", "unknown", "e22")] + [{"targetId": "e21", "patch": {"title": "last"}}]},
+            {"type": "event.deleteMany", "ids": ["e22", "unknown"]}, {"type": "calendar.delete", "targetId": "c-own", "events": "move"}, {"type": "calendar.delete", "targetId": "c-own", "events": "delete"}, {"type": "calendar.delete", "targetId": "cal-personal", "events": "delete"},
+            {"type": "calendar.add", "calendar": CAL}, {"type": "event.add", "event": ev(24, calendarId="c-own")}, {"type": "calendar.delete", "targetId": "c-own", "events": "delete"},
             {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-01", "before": f"assignment:{a}"}, {"type": "plan.put", "ref": f"exam:{x}", "day": "2026-11-01", "before": "todo:unknown"},
             {"type": "plan.length", "ref": f"exam:{x}", "minutes": 45}, {"type": "plan.setDone", "ref": f"exam:{x}", "done": True}, {"type": "plan.put", "ref": f"exam:{x}", "day": "2026-11-01", "before": "todo:t1"},
             {"type": "plan.setDone", "ref": "todo:t1", "done": True}, {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-02", "before": None}, {"type": "plan.put", "ref": "todo:t2", "day": "2026-11-02", "before": "todo:t2"},
@@ -305,6 +309,9 @@ class ApiTest(unittest.TestCase):
         for m in muts:
             api.apply_mutation(snap, m)
         self.assertEqual(json.loads(out.stdout), snap)
+
+
+CAL = {"id": "c-own", "name": "Spring", "color": "#60a5fa", "source": "manual"}
 
 
 def ev(n, **over):
