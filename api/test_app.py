@@ -100,9 +100,12 @@ class ApiTest(unittest.TestCase):
         copy = store.backups()[0].name
         for junk in (b"not a database " * 100, b""):
             store.path().write_bytes(junk)
-            for r in (self.http.get("/api/snapshot"), self.http.post("/api/mutations", json=[todo(2)]), self.http.post("/api/ingest/events", json=[])):
+            for method, url, body in (("get", "/api/snapshot", None), ("post", "/api/mutations", [todo(2)]), ("post", "/api/ingest/events", [])):
+                with self.assertLogs("uvicorn.error") as log:
+                    r = self.http.request(method, url, json=body)
                 self.assertEqual(r.status_code, 503, r.text)
-                self.assertIn(copy, r.json()["detail"][0])
+                self.assertIn(copy, log.output[0])
+                self.assertNotIn(copy, r.text)  # a stranger may be asking
             self.assertEqual(store.path().read_bytes(), junk)
 
     def test_a_save_cut_off_halfway_changes_nothing(self):

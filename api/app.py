@@ -312,10 +312,9 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*HOSTS, urlsplit(login.
 
 
 @app.exception_handler(store.Damaged)
-def damaged(request: Request, e: store.Damaged):
-    logging.getLogger("uvicorn.error").error("%s", e)
-    known = getattr(request.state, "user", None) is not None  # file names are not for strangers
-    return JSONResponse({"detail": [str(e) if known else "the database can't be used; the reason is in the app's log"]}, status_code=503)
+def damaged(_request: Request, e: store.Damaged):
+    logging.getLogger("uvicorn.error").error("%s", e)  # not in the answer: it names files, and a stranger may be asking
+    return JSONResponse({"detail": ["the database can't be used; the reason is in the app's log"]}, status_code=503)
 
 
 @app.exception_handler(login.Wait)
