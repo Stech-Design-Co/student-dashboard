@@ -77,7 +77,9 @@ function Password({ passkeys, name, setName, enter, forgot }: { passkeys: boolea
     if (got.wait) { setNow(Date.now()); setHeld({ name: v.username.trim().toLowerCase(), until: Date.now() + got.wait * 1000 }) }
     // Wrong: the password is typed again, so the field starts empty.
     if (got.status === 401 || got.wait) (f.form.current!.elements.namedItem('password') as HTMLInputElement).value = ''
-    return got.status === 401 || got.wait ? { ...got, field: 'password' } : got
+    // The button counts the wait down, so the line names no number that would stand still.
+    if (got.wait) return { ...got, field: 'password', text: 'Too many tries. Wait a moment.' }
+    return got.status === 401 ? { ...got, field: 'password' } : got
   })
   // Once the wait is over its line goes.
   useEffect(() => { if (held && now >= held.until) { setHeld(null); f.setFailed(null) } }, [held, now]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { cancelled, getSession, makePasskey, passkeysWork, request, type Answer, type Failed, type Session } from '../../data/session.ts'
 import { SelectField } from '../Fields/SelectField.tsx'
 import { Pencil } from '../icons.tsx'
@@ -70,15 +71,34 @@ const Act = ({ label, name, onClick, expanded }: { label: string; name?: string;
   <button type="button" className="sig-act" aria-label={name} aria-expanded={expanded} onClick={onClick}>{label}</button>
 )
 
+/** For a button that may take its own row away: afterwards the focus is on the next row, or on the section's heading. */
+function landing(from: HTMLElement) {
+  const section = from.closest('.pop-section')!, rows = [...section.querySelectorAll('.sig-row')], row = from.closest('.sig-row')
+  const next = row ? rows.slice(rows.indexOf(row) + 1) : []
+  return () => {
+    if (from.isConnected || document.activeElement !== document.body) return
+    (next.find(r => r.isConnected)?.querySelector('button') ?? section.querySelector('h3'))?.focus()
+  }
+}
+
 /** Takes something away, so it asks once, by a second press. */
-function Twice({ label, name, onGo }: { label: string; name?: string; onGo: () => void }) {
+function Twice({ label, name, onGo }: { label: string; name?: string; onGo: () => unknown }) {
   const [armed, setArmed] = useState(false)
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t) }, [armed])
-  return (
-    <button type="button" className={armed ? 'sig-act danger' : 'sig-act'} aria-label={armed ? undefined : name} onClick={() => { if (armed) { setArmed(false); onGo() } else setArmed(true) }}>
+  const full = name ?? label, again = `Click again to ${full.charAt(0).toLowerCase()}${full.slice(1)}`
+  const press = async (button: HTMLElement) => {
+    if (!armed) return setArmed(true)
+    setArmed(false)
+    const land = landing(button)
+    await onGo()
+    land()
+  }
+  return (<>
+    <button type="button" className={armed ? 'sig-act danger' : 'sig-act'} aria-label={armed ? again : name} onClick={e => void press(e.currentTarget)}>
       {armed ? 'click again' : label}
     </button>
-  )
+    <span className="sig-said" role="status">{armed && again}</span>
+  </>)
 }
 
 /** A change with no form of its own: says what went wrong, under the thing it was about. */
@@ -87,7 +107,7 @@ function useAct(keep: Keep) {
   const act = async (method: string, path: string, body?: unknown) => {
     setError('')
     const got = await request<Account>(method, path, body)
-    if (got.ok) keep(got.data)
+    if (got.ok) flushSync(() => keep(got.data)) // drawn before the caller looks for where the focus goes
     else setError(got.text)
     return got.ok
   }
@@ -127,7 +147,13 @@ function SigningIn({ account, session, keep }: { account: Account; session: Sess
   const [open, setOpen] = useState<'password' | 'passkey' | 'email' | null>(null)
   const [said, setSaid] = useState('')
   const show = (what: typeof open) => { setSaid(''); setOpen(o => (o === what ? null : what)) }
-  const done = () => setOpen(null)
+  const section = useRef<HTMLDivElement>(null)
+  /** Closes the form and goes back to the button that opened it. */
+  const done = () => {
+    const opener = section.current?.querySelector<HTMLElement>('.sig-act[aria-expanded="true"]')
+    setOpen(null)
+    opener?.focus()
+  }
   const passkeys = useAct(keep)
   const can = passkeysWork(session.url)
   const here = account.devices.find(d => d.current)?.name ?? ''
@@ -160,8 +186,8 @@ function SigningIn({ account, session, keep }: { account: Account; session: Sess
   const user = <input type="text" name="username" autoComplete="username" value={account.username} readOnly hidden />
 
   return (
-    <div className="pop-section">
-      <h3 className="h">Signing in</h3>
+    <div className="pop-section" ref={section}>
+      <h3 className="h" tabIndex={-1}>Signing in</h3>
       <Row title="Password" sub="Changing it signs out every other device">
         <Act label="change" name="Change password" expanded={open === 'password'} onClick={() => show('password')} />
       </Row>
@@ -178,7 +204,7 @@ function SigningIn({ account, session, keep }: { account: Account; session: Sess
       </Row>
       {account.passkeys.map(k => (
         <Row key={k.id} title={k.name} sub={cap(ago(k.used))}>
-          <Twice label="remove" name={`Remove passkey ${k.name}`} onGo={() => void passkeys.act('DELETE', `/passkeys/${encodeURIComponent(k.id)}`)} />
+          <Twice label="remove" name={`Remove passkey ${k.name}`} onGo={() => passkeys.act('DELETE', `/passkeys/${encodeURIComponent(k.id)}`)} />
         </Row>
       ))}
       {passkeys.error}
@@ -229,36 +255,43 @@ function Devices({ account, keep }: { account: Account; keep: Keep }) {
     const name = value.trim()
     if (name && name !== d.name) change(d, { name })
   }
+  /** Enter or Esc on the name: back to its pencil. Leaving it any other way has already put the focus somewhere. */
+  const leave = (input: HTMLInputElement) => {
+    const title = input.parentElement!
+    flushSync(() => input.blur())
+    title.querySelector<HTMLElement>('.sig-pen')?.focus()
+  }
   // This one first, then the one used last.
   const devices = [...account.devices].sort((a, b) => Number(b.current) - Number(a.current) || (b.used ?? '').localeCompare(a.used ?? ''))
   return (
     <div className="pop-section">
-      <h3 className="h">Devices</h3>
+      <h3 className="h" tabIndex={-1}>Devices</h3>
       <div className="sig-row">
-        <div className="sig-text"><div className="sig-title">New devices stay signed in for</div></div>
-        <Segmented small ariaLabel="New devices stay signed in for" value={String(account.days)} onChange={v => void act('PATCH', '/account', { days: v === 'null' ? null : Number(v) })}
+        <div className="sig-text"><div className="sig-title">Sign new devices out when unused for</div></div>
+        <Segmented small ariaLabel="Sign new devices out when unused for" value={String(account.days)} onChange={v => void act('PATCH', '/account', { days: v === 'null' ? null : Number(v) })}
           options={DAYS.map(d => ({ id: String(d), label: d === 7 || d === 30 ? String(d) : daysText(d), ariaLabel: daysText(d) }))} />
       </div>
-      <p className="set-note">With no limit, a lost device stays signed in until you remove it.</p>
+      <p className="set-note">The days count from the last use. With no limit, a lost device stays signed in until you remove it.</p>
       {devices.map(d => (
         <Row key={d.id}
           title={naming === d.id
             ? <input className="gi sig-name" aria-label={`New name for ${d.name}`} defaultValue={d.name} maxLength={60} autoComplete="off" spellCheck={false} autoFocus onFocus={e => e.currentTarget.select()}
                 onBlur={e => rename(d, e.currentTarget.value)}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur()
-                  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); e.currentTarget.value = d.name; e.currentTarget.blur() }
+                  // preventDefault: the Enter must not go on to press the pencil.
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); leave(e.currentTarget) }
+                  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); e.currentTarget.value = d.name; leave(e.currentTarget) }
                 }} />
             : <><span>{d.name}</span><button type="button" className="sig-pen" aria-label={`Rename ${d.name}`} title="Rename" onClick={() => setNaming(d.id)}><Pencil /></button>{d.current && <span className="sig-this">this one</span>}</>}
           sub={d.current ? 'Active now' : cap(ago(d.used))}>
-          <SelectField label={`How long ${d.name} stays signed in`} value={String(d.days)} onChange={v => change(d, { days: v === 'null' ? null : Number(v) })}
+          <SelectField label={`Sign ${d.name} out when unused for`} value={String(d.days)} onChange={v => change(d, { days: v === 'null' ? null : Number(v) })}
             options={[...(DAYS.includes(d.days) ? DAYS : [d.days, ...DAYS])].map(n => ({ value: String(n), label: daysText(n) }))} />
-          <Twice label="sign out" name={`Sign out ${d.name}`} onGo={() => { if (d.current) out.go(); else void act('DELETE', `/devices/${d.id}`) }} />
+          <Twice label="sign out" name={`Sign out ${d.name}`} onGo={() => (d.current ? out.go() : act('DELETE', `/devices/${d.id}`))} />
         </Row>
       ))}
       {out.note}
       {error}
-      {devices.length > 1 && <div className="sig-end"><Twice label="sign out all others" onGo={() => void act('DELETE', '/devices')} /></div>}
+      {devices.length > 1 && <div className="sig-end"><Twice label="sign out all others" onGo={() => act('DELETE', '/devices')} /></div>}
     </div>
   )
 }
@@ -270,6 +303,9 @@ function Keys({ account, keep }: { account: Account; keep: Keep }) {
   /** The key just made: the only time it can be seen. */
   const [made, setMade] = useState<string | null>(null)
   const [copied, setCopied] = useState('')
+  const section = useRef<HTMLDivElement>(null)
+  /** Draws the change, then puts the focus on the first of these. */
+  const then = (change: () => void, find: string) => { flushSync(change); section.current?.querySelector<HTMLElement>(find)?.focus() }
   const create = async (v: Record<string, string>) => {
     if (!v.name.trim()) return need('name', 'Give it a name.')
     if (!v.password) return need('password', 'Enter your current password.')
@@ -279,12 +315,12 @@ function Keys({ account, keep }: { account: Account; keep: Keep }) {
   }
   const copy = () => navigator.clipboard.writeText(made!).then(() => setCopied('Copied.'), () => setCopied('Couldn’t copy. Select it and copy it yourself.'))
   return (
-    <div className="pop-section">
-      <h3 className="h">Keys for scripts and agents</h3>
+    <div className="pop-section" ref={section}>
+      <h3 className="h" tabIndex={-1}>Keys for scripts and agents</h3>
       {!account.keys.length && <p className="set-note">No keys yet.</p>}
       {account.keys.map(k => (
         <Row key={k.id} title={k.name} sub={`${CAN[k.may]} ${cap(ago(k.used))}`}>
-          <Twice label="remove" name={`Remove key ${k.name}`} onGo={() => void act('DELETE', `/keys/${k.id}`)} />
+          <Twice label="remove" name={`Remove key ${k.name}`} onGo={() => act('DELETE', `/keys/${k.id}`)} />
         </Row>
       ))}
       {error}
@@ -294,13 +330,13 @@ function Keys({ account, keep }: { account: Account; keep: Keep }) {
           <input className="gi sig-key" aria-label="Your new key" readOnly value={made} onFocus={e => e.currentTarget.select()} />
           <div className="sig-foot">
             {copied && <span className="sig-sub">{copied}</span>}
-            <button type="button" className="gb sbtn" onClick={() => setMade(null)}>Done</button>
+            <button type="button" className="gb sbtn" onClick={() => then(() => setMade(null), '.sig-end .sig-act')}>Done</button>
             <button type="button" className="gb sbtn accent" onClick={() => void copy()}>Copy</button>
           </div>
         </div>
       )}
       {open ? (
-        <Form name="New key" submit="Make key" onSend={create} onDone={() => setOpen(false)}>{error => <>
+        <Form name="New key" submit="Make key" onSend={create} onDone={() => then(() => setOpen(false), '.sig-key, .sig-end .sig-act')}>{error => <>
           <Field label="Name" name="name" autoCapitalize="sentences" maxLength={60} autoFocus error={error('name')} />
           <div className="sig-may">
             <Segmented small ariaLabel="What the key may do" value={may} onChange={setMay} options={[{ id: 'usage', label: 'Claude usage', ariaLabel: 'Claude usage' }, { id: 'import', label: 'Import', ariaLabel: 'Import' }]} />

@@ -56,6 +56,6 @@ docs/           running it locally, what an import may change, the plan for goin
 `web/src/main.tsx` constructs one `DataSource` (`web/src/data/source.ts`). The mock source serves fixtures
 dated relative to today and keeps every user action as a mutation in `localStorage["sd.mutations.v1"]`.
 `VITE_DATA_SOURCE=http` switches to `HttpSource`, which loads from the local API, queues mutations in
-`localStorage["sd.outbox.v1"]` and posts them, showing the last real data if the API is down (with none saved yet, it says it can’t load). Any source
+`localStorage["sd.<id>.outbox.v1"]` (one per account) and posts them, showing the last real data if the API is down (with none saved yet, it says it can’t load). Any source
 implements the `DataSource` interface; the UI and the reducer (`web/src/data/reduce.ts`)
 stay as they are. Run steps: `docs/dev.md`. Field definitions and rules: `contracts/README.md`.

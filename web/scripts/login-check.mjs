@@ -80,6 +80,11 @@ async function signIn(p, name, password = PASS) {
 const menu = async (p, item) => { await p.locator('.bp-me').click(); await wait(p, 250); await p.locator('.bp-profile').getByRole('button', { name: item }).click() }
 const settings = async p => { await menu(p, 'All settings'); await p.locator('.pop-nav >> text=Sign-in and devices').click(); await p.getByRole('heading', { name: 'Devices' }).waitFor(); await wait(p) }
 
+/** Where the keyboard is, by its name; after an action it must never be nowhere (BODY). */
+const at = p => p.evaluate(() => { const a = document.activeElement; return a === document.body ? 'BODY' : a.getAttribute('aria-label') || (a.matches('.sig-key') ? 'the key' : a.textContent) })
+const focus = async (p, ok, name, after) => { await wait(p, 300); const is = await at(p); ok(is === name, `focus after ${after}: ${is}, not ${name}`) }
+const armed = p => p.locator('.sig-act.danger')
+
 const PARTS = {
   async 'invite to dashboard'({ w, ok }) {
     const p = await w.page()
@@ -125,7 +130,7 @@ const PARTS = {
     await shot('wrong', q)
     for (let i = 2; i <= 6; i++) { await field(q, 'Password').fill(OTHER); const done = q.waitForResponse(r => r.url().endsWith('/api/session') && r.request().method() === 'POST'); await field(q, 'Password').press('Enter'); await done; await wait(q, 100) }
     const go = q.locator('button[type=submit]').first()
-    ok(/Too many tries\. Try again in \d+ seconds\./.test(await q.getByRole('alert').innerText()), await q.getByRole('alert').innerText())
+    ok(await q.getByRole('alert').innerText() === 'Too many tries. Wait a moment.', `the line keeps no number of its own: ${await q.getByRole('alert').innerText()}`)
     ok(await go.getAttribute('aria-disabled') === 'true' && /Sign in\s*0:[23]\d/.test(await go.innerText()), `counts down: ${await go.innerText()}`)
     const before = await go.innerText(); await wait(q, 2100); ok(await go.innerText() !== before, 'the seconds go by'); await shot('wait', q)
     const n = sent; await field(q, 'Password').fill(PASS); await field(q, 'Password').press('Enter'); await wait(q); ok(sent === n, 'nothing is sent while waiting')
@@ -160,7 +165,20 @@ const PARTS = {
     await ask.getByText('1 change can’t be sent. Signing out loses it.').waitFor()
     await ask.getByRole('button', { name: 'Stay' }).click()
     ok(await p.locator('.cal-title').count() === 1 && await who(p) === id, 'stays signed in')
-    await p.locator('.bp-profile').getByRole('button', { name: 'Sign out' }).click()
+    await focus(p, ok, 'Sign out', 'Stay')
+    const open = () => p.locator('.bp-profile:popover-open').count()
+    await p.locator('.bp-profile').getByRole('button', { name: 'Sign out', exact: true }).click(); await ask.waitFor(); await p.keyboard.press('Escape'); await wait(p, 300)
+    ok(await open() === 1 && await ask.count() === 0, 'Esc on the question is Stay: the menu stays open, the question goes')
+    await focus(p, ok, 'Sign out', 'Esc on the question')
+    // In Settings too.
+    if (!await open()) await p.locator('.bp-me').click()
+    await p.keyboard.press('Escape'); await wait(p, 300); await settings(p)
+    const here = p.locator('.sig-act[aria-label^="Sign out "]').first(); await here.click(); await armed(p).click(); await ask.waitFor()
+    await p.keyboard.press('Escape'); await wait(p, 600)
+    ok(await p.locator('.sig').count() === 1 && await ask.count() === 0, 'Esc on the question in Settings leaves Settings open')
+    if (await p.locator('.sig').count()) { ok((await at(p)).startsWith('Sign out '), `focus after Esc in Settings: ${await at(p)}`); await p.keyboard.press('Escape'); await wait(p) }
+    await p.locator('.bp-me').click(); await wait(p, 250)
+    await p.locator('.bp-profile').getByRole('button', { name: 'Sign out', exact: true }).click()
     await ask.getByRole('button', { name: 'Sign out anyway' }).click()
     await heading(p, 'Sign in'); await heading(tab, 'Sign in'); await wait(p, 1000)
     const left = await kept(p)
@@ -263,6 +281,7 @@ const PARTS = {
     await form.getByText('That is not your current password.').waitFor()
     await form.getByLabel('Current password', { exact: true }).fill(PASS); await form.getByRole('button', { name: 'Add passkey' }).click()
     await p.locator('.sig-title', { hasText: 'Alex’s laptop' }).waitFor()
+    await focus(p, ok, 'Add a passkey', 'adding a passkey')
     await p.keyboard.press('Escape'); await wait(p)
     await menu(p, 'Sign out'); await heading(p, 'Sign in'); await shot('passkey', p)
     // Closing the system's dialog is not an error.
@@ -275,7 +294,9 @@ const PARTS = {
     await settings(p)
     const remove = button(p, 'Remove passkey Alex’s laptop'); await remove.click()
     ok(await p.locator('.sig-title', { hasText: 'Alex’s laptop' }).count() === 1, 'one press only asks')
-    await button(p, 'click again').click(); await p.locator('.sig-title', { hasText: 'Alex’s laptop' }).waitFor({ state: 'detached' })
+    ok(await armed(p).getAttribute('aria-label') === 'Click again to remove passkey Alex’s laptop', `armed, it keeps its name: ${await armed(p).getAttribute('aria-label')}`)
+    await armed(p).click(); await p.locator('.sig-title', { hasText: 'Alex’s laptop' }).waitFor({ state: 'detached' })
+    await wait(p, 300); ok(await at(p) !== 'BODY', 'focus after removing a passkey')
   },
 
   async 'devices and keys'({ w, ok, shot }) {
@@ -286,11 +307,24 @@ const PARTS = {
     ok(!(await p.locator('.sig').innerText()).includes('Email'), 'no email row without mail')
     await button(p, 'Rename Safari on iPhone').click(); await field(p, 'New name for Safari on iPhone').fill('Alex’s phone'); await p.keyboard.press('Enter')
     await button(p, 'Sign out Alex’s phone').waitFor()
-    await p.getByRole('combobox', { name: 'How long Alex’s phone stays signed in' }).click(); await p.getByRole('option', { name: '7 days', exact: true }).click()
-    await p.getByRole('combobox', { name: 'How long Alex’s phone stays signed in' }).filter({ hasText: '7 days' }).waitFor()
-    await p.getByRole('group', { name: 'New devices stay signed in for' }).getByRole('button', { name: 'No limit' }).click(); await wait(p)
+    await focus(p, ok, 'Rename Alex’s phone', 'Enter on a new name')
+    await button(p, 'Rename Alex’s phone').click(); await p.keyboard.press('Escape')
+    await focus(p, ok, 'Rename Alex’s phone', 'Esc on the name')
+    // As long a name as fits: the pencil stays beside it.
+    const long = 'Alex’s very long phone name '.padEnd(60, 'x')
+    await button(p, 'Rename Alex’s phone').click(); await field(p, 'New name for Alex’s phone').fill(long); await p.keyboard.press('Enter'); await button(p, `Rename ${long}`).waitFor()
+    ok(await button(p, `Rename ${long}`).evaluate(pen => { const a = pen.previousElementSibling.getBoundingClientRect(), b = pen.getBoundingClientRect(); return b.left >= a.right - 1 && b.top < a.bottom && b.bottom > a.top }), 'the pencil stays beside a long name')
+    await shot('long-name', p)
+    await button(p, `Rename ${long}`).click(); await field(p, `New name for ${long}`).fill('Alex’s phone'); await p.keyboard.press('Enter'); await button(p, 'Sign out Alex’s phone').waitFor()
+    const days = p.getByRole('combobox', { name: /Alex’s phone/ })
+    await days.click(); await p.getByRole('option', { name: '7 days', exact: true }).click()
+    await days.filter({ hasText: '7 days' }).waitFor()
+    await p.getByRole('group', { name: /new devices/i }).getByRole('button', { name: 'No limit' }).click(); await wait(p)
     await p.getByRole('button', { name: 'new key' }).click()
     const form = p.getByRole('form', { name: 'New key' })
+    await p.keyboard.press('Escape'); await focus(p, ok, 'new key', 'Esc on the key form')
+    await p.getByRole('button', { name: 'new key' }).click(); await form.getByRole('button', { name: 'Cancel' }).click(); await focus(p, ok, 'new key', 'Cancel on the key form')
+    await p.getByRole('button', { name: 'new key' }).click()
     await form.getByLabel('Name', { exact: true }).fill('Usage script'); await form.getByLabel('Current password', { exact: true }).fill(PASS)
     // At the end of the scrolled pane the form gives way to the shorter key, which moves everything: the brackets must stay on their option, not glide after it.
     await p.locator('.pop-body').evaluate(e => { e.scrollTop = 9999 }); await wait(p, 100)
@@ -302,6 +336,7 @@ const PARTS = {
     await form.getByRole('button', { name: 'Make key' }).click()
     const key = await p.locator('.sig-key').inputValue()
     ok(key.startsWith('sd_') && (await p.locator('.sig-made').innerText()).includes('won’t be shown again'), 'shown once')
+    await focus(p, ok, 'Your new key', 'Make key')
     ok(!JSON.stringify(await kept(p)).includes(key), 'and not stored in the browser')
     const read = await fetch(`${w.origin}/api/snapshot`, { headers: { Authorization: `Bearer ${key}` } })
     ok(read.status === 403, `a key can’t read: ${read.status}`)
@@ -309,21 +344,53 @@ const PARTS = {
     ok(await off < 3, `the brackets left their option by ${await off}px`)
     await shot('settings', p)
     await button(p, 'Done').click(); ok(await p.locator('.sig-key').count() === 0, 'gone after Done')
-    await button(p, 'Remove key Usage script').click(); await button(p, 'click again').click(); await p.getByText('No keys yet.').waitFor()
-    await button(p, 'Sign out Alex’s phone').click(); await button(p, 'click again').click(); await button(p, 'Sign out Alex’s phone').waitFor({ state: 'detached' })
+    await focus(p, ok, 'new key', 'Done')
+    await button(p, 'Remove key Usage script').click()
+    ok(await armed(p).getAttribute('aria-label') === 'Click again to remove key Usage script' && await p.getByRole('status').filter({ hasText: 'Click again to remove key Usage script' }).count() === 1, 'armed, it keeps its name and says so')
+    await armed(p).click(); await p.getByText('No keys yet.').waitFor()
+    await focus(p, ok, 'Keys for scripts and agents', 'removing the last key')
+    await button(p, 'Sign out Alex’s phone').click(); await armed(p).click(); await button(p, 'Sign out Alex’s phone').waitFor({ state: 'detached' })
+    await wait(p, 300); ok(await at(p) !== 'BODY', 'focus after signing a device out')
     await task(phone, 'From a removed phone'); await heading(phone, 'Sign in')
     await signIn(phone, 'alex'); await ready(phone)
+    await button(p, 'Change password').click(); await p.keyboard.press('Escape'); await focus(p, ok, 'Change password', 'Esc on the password form')
     await button(p, 'Change password').click()
     const change = p.getByRole('form', { name: 'Change password' })
     await change.getByLabel('Current password', { exact: true }).fill(PASS); await change.getByLabel('New password', { exact: true }).fill(OTHER); await change.getByRole('button', { name: 'Save' }).click()
     await p.getByText('Password changed. Other devices are signed out.').waitFor()
+    await focus(p, ok, 'Change password', 'saving a new password')
     await task(phone, 'After the password changed'); await heading(phone, 'Sign in')
     await signIn(phone, 'alex', OTHER); await ready(phone)
     await p.keyboard.press('Escape'); await wait(p); await settings(p)
-    await button(p, 'sign out all others').click(); await button(p, 'click again').click(); await wait(p, 800)
+    await button(p, 'sign out all others').click(); await armed(p).click(); await wait(p, 800)
+    await focus(p, ok, 'Devices', 'signing out all others')
     ok(await p.locator('.sig-this').count() === 1 && await p.locator('.sig-pen').count() === 1, 'only this one is left')
-    await button(p, 'Sign out Edge on Windows').click(); await button(p, 'click again').click(); await heading(p, 'Sign in')
+    await button(p, 'Sign out Edge on Windows').click(); await armed(p).click(); await heading(p, 'Sign in')
     ok(!('sd.who' in await kept(p)), 'signing out this one signs out')
+  },
+
+  /** Atrium and Liquid are put away, but Settings > Sign-in and devices shares its fields with the sign-in page. */
+  async 'settings forms in the other themes'({ w, ok, shot }) {
+    const p = await w.page(); await p.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('sd.themes', '1') })
+    await join(p, w, 'alex')
+    const nav = name => p.locator('.pop-nav button', { hasText: name }).click()
+    await menu(p, 'All settings')
+    for (const theme of ['Atrium', 'Liquid']) {
+      await nav('Appearance'); await p.locator('button.sw', { hasText: theme }).click(); await wait(p, 1200)
+      // The new theme draws its own dashboard and gear.
+      if (!await p.locator('.pop-nav').count()) await p.getByRole('button', { name: 'Settings', exact: true }).click()
+      await nav('Sign-in and devices'); await button(p, 'Change password').click()
+      const form = p.getByRole('form', { name: 'Change password' }); await form.getByRole('button', { name: 'Save' }).click(); await form.getByRole('alert').waitFor(); await wait(p, 300)
+      const bad = await form.evaluate(f => {
+        const css = (s, k) => getComputedStyle(f.querySelector(s))[k], box = s => f.querySelector(s).getBoundingClientRect()
+        const red = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color: var(--red)' })), want = getComputedStyle(red).color; red.remove()
+        return Object.entries({ 'label above its field': box('label').bottom <= box('input.gi').top, 'show sits in the field': box('.si-show').right <= box('input.gi').right + 1 && box('.si-show').left > box('input.gi').left,
+          'show has no grey box': css('.si-show', 'backgroundColor') === 'rgba(0, 0, 0, 0)', 'the error is red': css('.si-err', 'color') === want, 'the typed text is not': css('input.gi[aria-invalid]', 'color') !== want }).filter(([, is]) => !is).map(([what]) => what)
+      })
+      ok(!bad.length, `${theme} is not styled: ${bad}`)
+      await shot(`settings-${theme.toLowerCase()}`, p)
+      await form.getByRole('button', { name: 'Cancel' }).click()
+    }
   },
 
   /** The server here sends no mail and is reached over localhost, so what depends on either is played by the browser. */

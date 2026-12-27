@@ -138,9 +138,10 @@
 .pop .pop-body:has(.sig) { max-height: calc(var(--pop-h) - 8rem); overflow-y: auto; margin-inline: -0.6rem; padding-inline: 0.6rem; }
 .sig-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.2rem; min-height: 5.2rem; padding: 0.6rem 0; box-sizing: border-box; border-bottom: 1px solid var(--line); }
 .sig-text { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
-.sig-title { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.8rem; font-size: 1.35rem; line-height: 1.4; }
+.sig-title { display: flex; align-items: center; column-gap: 0.8rem; font-size: 1.35rem; line-height: 1.4; }
+.sig-title > span:first-child { min-width: 0; } /* a long name wraps in its own box, and the pencil stays beside it */
 .sig-sub { font-size: 1.2rem; line-height: 1.45; color: var(--text-2); }
-.sig-do, .sig-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem; margin-left: auto; }
+.sig-do, .sig-end { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem; margin-left: auto; }
 .sig-end { padding-top: 0.6rem; }
 .sig .sig-row + .set-note { margin-bottom: 0.8rem; }
 .sig-do .fd-btn { min-height: 3rem; height: 3rem; min-width: 10.5rem; padding: 0 0.8rem; font-size: 1.25rem; }
@@ -149,9 +150,10 @@
 .sig-act::after, .sig-this::after { content: ' ]' / ''; color: var(--text-dim); }
 .sig-act:hover { background: var(--glass-3); }
 .sig-act.danger { color: var(--red); }
-.sig-this { font: 450 1.2rem/1.4 var(--mono); text-transform: uppercase; color: var(--accent-text); white-space: nowrap; }
+.sig-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* for a screen reader */
+.sig-this { flex: none; font: 450 1.2rem/1.4 var(--mono); text-transform: uppercase; color: var(--accent-text); white-space: nowrap; }
 .sig-this::before, .sig-this::after { color: var(--accent-text); }
-.sig-pen { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; margin: -0.4rem 0; padding: 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--text-dim); cursor: pointer; }
+.sig-pen { flex: none; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; margin: -0.4rem 0; padding: 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--text-dim); cursor: pointer; }
 .sig-pen:hover { color: var(--text); background: var(--glass-3); }
 :is(.sig-act, .sig-pen):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .sig-name.gi { width: 100%; min-height: 3.2rem; box-sizing: border-box; }
