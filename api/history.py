@@ -133,9 +133,20 @@ def planned(con, user: int, but: list[int]) -> dict:
 
 
 def entries(con, user: int, where: str, args: tuple) -> list[dict]:
-    """Newest first."""
+    """Newest first. A planned thing has only a ref, so it gets the name of what it stands for: as it is, or as it last was."""
     rows = con.execute(f"SELECT id, at, kind, item, before, after FROM history WHERE user_id = ? AND {where} ORDER BY id DESC", (user, *args)).fetchall()
-    return [{"id": i, "at": when(at), "kind": k, "item": t, "before": b and json.loads(b), "after": a and json.loads(a)} for i, at, k, t, b, a in rows]
+    found = [{"id": i, "at": when(at), "kind": k, "item": t, "before": b and json.loads(b), "after": a and json.loads(a)} for i, at, k, t, b, a in rows]
+    names: dict = {}
+    for e in found:
+        if e["kind"] == "plan":
+            ref = e["item"]
+            if ref not in names:
+                kind, _, tid = ref.partition(":")
+                x = (con.execute("SELECT shown FROM items WHERE user_id = ? AND kind = ? AND id = ? AND shown IS NOT NULL", (user, kind + "s", tid)).fetchone()
+                     or con.execute("SELECT coalesce(after, before) FROM history WHERE user_id = ? AND kind = ? AND item = ? ORDER BY id DESC LIMIT 1", (user, kind + "s", tid)).fetchone())
+                names[ref] = x and next((v for f in ("title", "text", "subject") if (v := json.loads(x[0]).get(f))), None)
+            e["title"] = (e["after"] or e["before"]).get("title") or names[ref]
+    return found
 
 
 # --- Looking, erasing, and how long it is kept ----------------------------------------------------
@@ -144,7 +155,8 @@ def entries(con, user: int, where: str, args: tuple) -> list[dict]:
 def runs(request: Request, before: int = 2**62):
     with store.db() as con:
         rows = con.execute("""SELECT run, max(id) AS last, min(at), max(at), via, name, count(*), sum(before IS NULL), sum(after IS NULL),
-            sum(before IS NOT NULL AND json_extract(after, '$.status') = 'completed' AND json_extract(before, '$.status') = 'todo')
+            sum(before IS NOT NULL AND after IS NOT NULL AND ((json_extract(after, '$.status') = 'completed' AND json_extract(before, '$.status') = 'todo')
+              OR (json_extract(after, '$.doneAt') IS NOT NULL AND json_extract(before, '$.doneAt') IS NULL)))
             FROM history WHERE user_id = ? GROUP BY run HAVING last < ? ORDER BY last DESC LIMIT ?""", (request.state.user, min(before, 2**62), PAGE + 1)).fetchall()
         only = {e["id"]: e for e in entries(con, request.state.user, f"id IN ({','.join(str(r[1]) for r in rows if r[6] == 1)})", ())}
     return {"runs": [{"run": r, "from": when(a), "to": when(b), "via": via, "name": name, "count": n, "added": add, "deleted": gone, "done": done or 0, "changed": n - add - gone - (done or 0),

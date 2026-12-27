@@ -121,7 +121,7 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 
 `Run`: `{"run", "from", "to", "via", "name", "count", "added", "changed", "deleted", "done", "entry"}`. Changes by the same hand less than 10 minutes apart. `via`: `device`, `key`, `import`, `undo` or `server`, and `name` is the device's or key's, as it was then (`"Hermes, canvas"` for an import that names a source). Each import and each undo is a run of its own. `done`: ticked, not counted under `changed`. `entry`: the entry itself when there is only one, else null.
 
-`Entry`: `{"id", "at", "kind", "item", "before", "after"}`. `kind`: `assignments`, `exams`, `events`, `calendars`, `todos`, `emails`, `plan` (`item` is a ref such as `todo:t1`) or `classes` (`item` is the name). `before` null: added; `after` null: deleted. `sortOrder`, `next` and `place` in them say where it stood.
+`Entry`: `{"id", "at", "kind", "item", "before", "after"}`, and for `plan` also `title`, the name of what is planned (null if nothing knows it any more). `kind`: `assignments`, `exams`, `events`, `calendars`, `todos`, `emails`, `plan` (`item` is a ref such as `todo:t1`) or `classes` (`item` is the name). `before` null: added; `after` null: deleted. `sortOrder`, `next` and `place` in them say where it stood.
 
 **Undo** goes from the newest entry to the oldest, detail by detail: what you changed since stays yours, and `left` says what was left alone and why. It is itself a run, so it can be undone too.
 

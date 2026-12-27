@@ -1,12 +1,12 @@
 /* What the server keeps of every change (api/README.md, "History"), and how it reads in words. */
 import { fmtClock, fmtShortDate, fmtTimeRange } from './derive.ts'
-import { fmtMinutes, tasks } from './plan.ts'
+import { fmtMinutes } from './plan.ts'
 import type { Snapshot } from './types.ts'
 
 export type Kind = 'assignments' | 'exams' | 'events' | 'calendars' | 'todos' | 'emails' | 'plan' | 'classes'
 type Item = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 /** One item before and after one change. No before: added. No after: deleted. */
-export interface Entry { id: number; at: string; kind: Kind; item: string; before: Item | null; after: Item | null }
+export interface Entry { id: number; at: string; kind: Kind; item: string; before: Item | null; after: Item | null; /** Of a planned thing: the name of what is planned. */ title?: string | null }
 export interface Hand { via: 'device' | 'key' | 'import' | 'undo' | 'server'; name: string }
 export interface Run extends Hand { run: number; to: string; count: number; added: number; changed: number; deleted: number; done: number; entry: Entry | null }
 export type Deleted = Entry & Hand
@@ -24,17 +24,8 @@ export const sign = (e: Entry): [string, string] => (!e.before ? ['+', 'added'] 
 
 const own = (x: Item): string | undefined => x.title || x.text || x.subject || x.name
 const GONE = 'something since deleted'
-/** An entry's name. A planned thing has none of its own: it's looked up in what there is now, or among the entries beside it. */
-export function namer(s: Snapshot, near: Entry[] = []) {
-  const listed = new Map(tasks(s).map(t => [t.ref as string, t.title]))
-  return (e: Entry): string => {
-    const x = (e.after ?? e.before)!
-    if (e.kind !== 'plan') return own(x) ?? GONE
-    const colon = e.item.indexOf(':'), kind = `${e.item.slice(0, colon)}s`, id = e.item.slice(colon + 1)
-    const beside = near.find(o => o.kind === kind && o.item === id)
-    return x.title || listed.get(e.item) || (beside && own((beside.after ?? beside.before)!)) || GONE
-  }
-}
+/** An entry's name. */
+export const nameOf = (e: Entry): string => (e.kind === 'plan' ? e.title : own((e.after ?? e.before)!)) || GONE
 
 const planDay = (day: string) => fmtShortDate(`${day}T12:00`)
 const stamp = (iso: string) => `${fmtShortDate(iso)}, ${fmtClock(new Date(iso))}`
@@ -73,8 +64,7 @@ export function words(e: Entry, s: Snapshot): string {
       case 'startsAt': case 'endsAt': case 'allDay':
         return !a.allDay && !b.allDay && fmtShortDate(a.startsAt) === fmtShortDate(b.startsAt) ? `time ${range(a)} → ${range(b)}` : `time ${time(a)} → ${time(b)}`
       case 'title': case 'text': case 'subject': case 'name': {
-        const old = a[f] || (kind === 'plan' && namer(s)({ ...e, after: null, before: { ...a, title: null } }))
-        return old ? `renamed from “${old}”` : 'renamed'
+        return a[f] ? `renamed from “${a[f]}”` : 'renamed in the plan'
       }
       case 'course': return `class ${from('course', String, 'none')}`
       case 'location': return `room ${from('location', String, 'none')}`

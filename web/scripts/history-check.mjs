@@ -170,7 +170,7 @@ const PARTS = {
     await history(p)
     const mine = runs(p).first(); await open(mine)
     const all = await mine.locator('.hy-entry').evaluateAll(rows => rows.map(r => r.textContent.replace(/undo$/, '')))
-    for (const want of [`~changed Study hall`, `renamed from “Study group”`, 'time 10–11 AM → 2–3 PM', 'notes', 'room Hall A → Hall B', '−deleted Old flyer', `+added Write to the tutor`, `planned for ${day(1)}`, 'length 45 min', 'renamed from “Write to the tutor”', 'taken off the plan', '+added Organic chemistry', '−deleted Chemistry'])
+    for (const want of [`~changed Study hall`, `renamed from “Study group”`, 'time 10–11 AM → 2–3 PM', 'notes', 'room Hall A → Hall B', '−deleted Old flyer', `+added Write to the tutor`, `planned for ${day(1)}`, 'length 45 min', 'renamed in the plan', 'taken off the plan', '+added Organic chemistry', '−deleted Chemistry'])
       ok(all.some(t => t.includes(want)), `no entry says ${JSON.stringify(want)}: ${JSON.stringify(all)}`)
     const text = await p.locator('.hy').innerText()
     ok(!/check-\d|todo:t|cal-personal|[{}]|changed Tutor mail changed/.test(text), 'no ids or JSON')

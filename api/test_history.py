@@ -142,6 +142,18 @@ class HistoryTest(unittest.TestCase):
         self.send("assignments", [hw(1)])
         self.assertEqual(len(self.all()), n)
 
+    def test_a_tick_in_the_plan_is_done_and_a_planned_thing_keeps_its_name(self):
+        self.do({"type": "todo.add", "todo": todo(1)["todo"]}, {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-01", "before": None})
+        with mock.patch.object(store.time, "time", return_value=time.time() + store.RUN + 5):
+            self.do({"type": "plan.setDone", "ref": "todo:t1", "done": True})
+        ticked = self.runs()[0]
+        self.assertEqual((ticked["done"], ticked["changed"], ticked["entry"]["title"]), (1, 0, todo(1)["todo"]["text"]))
+        with mock.patch.object(store.time, "time", return_value=time.time() + 3 * store.RUN):
+            self.do({"type": "todo.rename", "targetId": "t1", "text": "Its last name"}, {"type": "todo.delete", "targetId": "t1"})
+        self.assertEqual([r["entry"]["title"] for r in self.runs() if r["run"] == ticked["run"]], ["Its last name"])
+        self.assertEqual({e["title"] for e in self.all() if e["kind"] == "plan"}, {"Its last name"})
+        self.assertTrue(all("title" not in e for e in self.all() if e["kind"] != "plan"))
+
     # --- Undoing ---
 
     def test_undoing_someones_change_leaves_mine(self):

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useNow, useReload, useSnapshot, useSource } from '../../data/DataProvider.tsx'
 import { dayDiff, fmtClock } from '../../data/derive.ts'
-import { counts, namer, sign, who, words, type Deleted, type Entry, type Keep, type Run, type Undone } from '../../data/history.ts'
+import { counts, nameOf, sign, who, words, type Deleted, type Entry, type Keep, type Run, type Undone } from '../../data/history.ts'
 import { request } from '../../data/session.ts'
 import { Act, landing, Twice } from '../Actions.tsx'
 import { Drift } from '../Blueprint/Drift.tsx'
@@ -162,7 +162,7 @@ function Changes() {
     if (byDay.at(-1)?.[0] === day) byDay.at(-1)![1].push(r); else byDay.push([day, [r]])
   }
 
-  const entryRow = (e: Entry, name: string) => (
+  const entryRow = (e: Entry, name = nameOf(e)) => (
     <li key={e.id} className="row hy-row hy-entry">
       <span className="hy-title"><Sign of={e} /><span>{name}</span></span>
       <span className="hy-words">{words(e, snapshot)}</span>
@@ -170,10 +170,9 @@ function Changes() {
     </li>
   )
   const runRow = (r: Run) => {
-    const entries = open[r.run], name = r.entry && namer(snapshot, entries ?? [])(r.entry)
+    const entries = open[r.run], name = r.entry && nameOf(r.entry)
     const what: ReactNode = r.entry ? <><Sign of={r.entry} />{name}, {words(r.entry, snapshot)}</> : counts(r)
     const label = `Undo: ${name ?? `${who(r)}, ${clock(r.to)}, ${counts(r)}`}`
-    const nameOf = entries && namer(snapshot, entries)
     return (
       <li key={r.run} className="hy-run">
         <div className="row hy-row">
@@ -184,7 +183,7 @@ function Changes() {
             {r.count > 1 ? <Twice label="undo" name={label} onGo={() => undo({ run: r.run })} /> : <Act label="undo" name={label} onClick={() => void undo({ run: r.run })} />}
           </span>
         </div>
-        {r.run in open && (entries ? <ul className="hy-entries">{entries.map(e => entryRow(e, nameOf!(e)))}</ul> : <p className="pg-none" role="status">Loading</p>)}
+        {r.run in open && (entries ? <ul className="hy-entries">{entries.map(e => entryRow(e))}</ul> : <p className="pg-none" role="status">Loading</p>)}
       </li>
     )
   }
@@ -229,7 +228,7 @@ const KINDS = { assignments: 'Assignment', exams: 'Exam', events: 'Event', todos
 const ERASED = 'Erased for good. Daily copies keep it for up to 14 days.'
 
 function DeletedItems() {
-  const snapshot = useSnapshot(), now = useNow()
+  const now = useNow()
   const [items, setItems] = useState<Deleted[] | null>(null)
   const [failed, setFailed] = useState('')
   const load = useCallback(async () => {
@@ -238,10 +237,9 @@ function DeletedItems() {
   }, [])
   useList(load)
   const { change, said } = useChange(load)
-  const name = namer(snapshot)
   const restore = async (e: Deleted, button: HTMLElement) => {
     const land = landing(button)
-    await change<Undone>('nothing was restored', 'POST', '/history/undo', { ids: [e.id] }, got => (got.undone ? { text: `Restored: ${name(e)}` } : report(got)))
+    await change<Undone>('nothing was restored', 'POST', '/history/undo', { ids: [e.id] }, got => (got.undone ? { text: `Restored: ${nameOf(e)}` } : report(got)))
     land()
   }
   const erase = (path: string) => change('nothing was erased', 'DELETE', path, undefined, () => ({ text: ERASED }))
@@ -257,15 +255,15 @@ function DeletedItems() {
             <ul>
               {items.map(e => (
                 <li key={e.id} className="row hy-row hy-gone">
-                  <span className="hy-title">{name(e)}</span>
+                  <span className="hy-title">{nameOf(e)}</span>
                   <span className="hy-meta">
                     <span className="hy-kind">{KINDS[e.kind]}</span>
                     <span className="hy-when">{dayName(e.at, now)}, {clock(e.at)}</span>
                     <span className="hy-who">{who(e)}</span>
                   </span>
                   <span className="hy-do">
-                    <Act label="restore" name={`Restore: ${name(e)}`} onClick={b => void restore(e, b.currentTarget)} />
-                    <Twice label="erase" name={`Erase: ${name(e)}`} onGo={() => erase(`/deleted/${e.id}`)} />
+                    <Act label="restore" name={`Restore: ${nameOf(e)}`} onClick={b => void restore(e, b.currentTarget)} />
+                    <Twice label="erase" name={`Erase: ${nameOf(e)}`} onGo={() => erase(`/deleted/${e.id}`)} />
                   </span>
                 </li>
               ))}
