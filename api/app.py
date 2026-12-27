@@ -27,7 +27,7 @@ from store import FED, now
 HERE = Path(__file__).resolve().parent
 CONTRACTS = HERE.parent / "contracts"
 DIST = HERE.parent / "web" / "dist"  # the built app; without it this is only the API
-BASE = "https://sid.local/dashboard/"
+BASE = "https://dashboard.example/"
 
 registry = Registry().with_resources(
     (s["$id"], Resource.from_contents(s, DRAFT202012))

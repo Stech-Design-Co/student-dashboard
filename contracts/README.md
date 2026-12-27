@@ -1,6 +1,6 @@
 # Data contract
 
-JSON Schema draft 2020-12. Every schema has an `$id` under `https://sid.local/dashboard/` and cross-references
+JSON Schema draft 2020-12. Every schema has an `$id` under `https://dashboard.example/` and cross-references
 `common.schema.json` by that id. `web/scripts/contracts-check.mjs` validates `examples/` and the live mock
 fixtures; run `npm run contracts:check` from `web/`. `web/src/data/types.ts` mirrors these by hand.
 

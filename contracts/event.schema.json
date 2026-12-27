@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sid.local/dashboard/event.schema.json",
+  "$id": "https://dashboard.example/event.schema.json",
   "type": "object",
   "required": [
     "id",
@@ -15,16 +15,16 @@
   "additionalProperties": false,
   "properties": {
     "id": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
     },
     "title": {
       "type": "string"
     },
     "startsAt": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime"
     },
     "endsAt": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime"
     },
     "allDay": {
       "type": "boolean"
@@ -37,10 +37,10 @@
       ]
     },
     "source": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/source"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/source"
     },
     "calendarId": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
     },
     "notes": {
       "type": [

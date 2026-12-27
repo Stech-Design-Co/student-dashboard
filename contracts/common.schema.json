@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sid.local/dashboard/common.schema.json",
+  "$id": "https://dashboard.example/common.schema.json",
   "$defs": {
     "id": { "type": "string", "minLength": 1 },
     "day": { "type": "string", "format": "date" },

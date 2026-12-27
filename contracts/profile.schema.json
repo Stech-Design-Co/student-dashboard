@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sid.local/dashboard/profile.schema.json",
+  "$id": "https://dashboard.example/profile.schema.json",
   "type": "object",
   "required": ["name", "school", "timeZone"],
   "additionalProperties": false,

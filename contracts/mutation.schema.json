@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sid.local/dashboard/mutation.schema.json",
+  "$id": "https://dashboard.example/mutation.schema.json",
   "type": "object",
   "required": [
     "mid",
@@ -13,7 +13,7 @@
       "minLength": 1
     },
     "at": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime"
     }
   },
   "oneOf": [
@@ -23,7 +23,7 @@
           "const": "assignment.add"
         },
         "assignment": {
-          "$ref": "https://sid.local/dashboard/assignment.schema.json"
+          "$ref": "https://dashboard.example/assignment.schema.json"
         }
       },
       "required": ["assignment"]
@@ -34,7 +34,7 @@
           "const": "assignment.update"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         },
         "patch": {
           "type": "object",
@@ -43,7 +43,7 @@
           "properties": {
             "title": { "type": "string", "minLength": 1 },
             "course": { "type": "string", "minLength": 1 },
-            "dueAt": { "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime" },
+            "dueAt": { "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime" },
             "url": { "type": ["string", "null"] }
           }
         }
@@ -56,7 +56,7 @@
           "const": "assignment.delete"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         }
       },
       "required": ["targetId"]
@@ -67,7 +67,7 @@
           "const": "exam.add"
         },
         "exam": {
-          "$ref": "https://sid.local/dashboard/exam.schema.json"
+          "$ref": "https://dashboard.example/exam.schema.json"
         }
       },
       "required": ["exam"]
@@ -78,7 +78,7 @@
           "const": "exam.update"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         },
         "patch": {
           "type": "object",
@@ -87,8 +87,8 @@
           "properties": {
             "title": { "type": "string", "minLength": 1 },
             "course": { "type": "string", "minLength": 1 },
-            "startsAt": { "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime" },
-            "endsAt": { "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime" },
+            "startsAt": { "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime" },
+            "endsAt": { "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime" },
             "location": { "type": ["string", "null"] }
           }
         }
@@ -101,7 +101,7 @@
           "const": "exam.delete"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         }
       },
       "required": ["targetId"]
@@ -112,10 +112,10 @@
           "const": "assignment.setStatus"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         },
         "status": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/status"
         }
       },
       "required": [
@@ -131,7 +131,7 @@
         "ids": {
           "type": "array",
           "items": {
-            "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+            "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
           }
         }
       },
@@ -145,10 +145,10 @@
           "const": "exam.setStatus"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         },
         "status": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/status"
         }
       },
       "required": [
@@ -162,7 +162,7 @@
           "const": "todo.add"
         },
         "todo": {
-          "$ref": "https://sid.local/dashboard/todo.schema.json"
+          "$ref": "https://dashboard.example/todo.schema.json"
         }
       },
       "required": [
@@ -175,10 +175,10 @@
           "const": "todo.setStatus"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         },
         "status": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/status"
         }
       },
       "required": [
@@ -194,7 +194,7 @@
         "ids": {
           "type": "array",
           "items": {
-            "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+            "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
           }
         }
       },
@@ -205,7 +205,7 @@
     {
       "properties": {
         "type": { "const": "todo.delete" },
-        "targetId": { "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id" }
+        "targetId": { "$ref": "https://dashboard.example/common.schema.json#/$defs/id" }
       },
       "required": ["targetId"]
     },
@@ -237,7 +237,7 @@
           "const": "event.add"
         },
         "event": {
-          "$ref": "https://sid.local/dashboard/event.schema.json"
+          "$ref": "https://dashboard.example/event.schema.json"
         }
       },
       "required": [
@@ -250,7 +250,7 @@
           "const": "event.update"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         },
         "patch": {
           "type": "object",
@@ -261,16 +261,16 @@
               "type": "string"
             },
             "startsAt": {
-              "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"
+              "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime"
             },
             "endsAt": {
-              "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"
+              "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime"
             },
             "allDay": {
               "type": "boolean"
             },
             "calendarId": {
-              "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+              "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
             },
             "notes": {
               "type": [
@@ -292,7 +292,7 @@
           "const": "event.delete"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         }
       },
       "required": [
@@ -305,15 +305,15 @@
           "const": "plan.put"
         },
         "ref": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/ref"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/ref"
         },
         "day": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/day"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/day"
         },
         "before": {
           "anyOf": [
             {
-              "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/ref"
+              "$ref": "https://dashboard.example/common.schema.json#/$defs/ref"
             },
             {
               "type": "null"
@@ -333,7 +333,7 @@
           "const": "plan.remove"
         },
         "ref": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/ref"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/ref"
         }
       },
       "required": [
@@ -346,10 +346,10 @@
           "const": "plan.length"
         },
         "ref": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/ref"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/ref"
         },
         "minutes": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/minutes"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/minutes"
         }
       },
       "required": [
@@ -363,7 +363,7 @@
           "const": "plan.rename"
         },
         "ref": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/ref"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/ref"
         },
         "title": {
           "type": ["string", "null"]
@@ -380,7 +380,7 @@
           "const": "todo.rename"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         },
         "text": {
           "type": "string",
@@ -398,7 +398,7 @@
           "const": "plan.setDone"
         },
         "ref": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/ref"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/ref"
         },
         "done": {
           "type": "boolean"
@@ -415,10 +415,10 @@
           "const": "email.setStatus"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         },
         "status": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/status"
         }
       },
       "required": [
@@ -432,10 +432,10 @@
           "const": "email.snooze"
         },
         "targetId": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
         },
         "until": {
-          "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"
+          "$ref": "https://dashboard.example/common.schema.json#/$defs/nullableDateTime"
         }
       },
       "required": [

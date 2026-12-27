@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sid.local/dashboard/plan.schema.json",
+  "$id": "https://dashboard.example/plan.schema.json",
   "type": "object",
   "required": [
     "ref",
@@ -11,19 +11,19 @@
   "additionalProperties": false,
   "properties": {
     "ref": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/ref"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/ref"
     },
     "day": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/day"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/day"
     },
     "title": {
       "type": ["string", "null"]
     },
     "minutes": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/minutes"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/minutes"
     },
     "doneAt": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/nullableDateTime"
     }
   }
 }
