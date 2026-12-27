@@ -51,3 +51,33 @@ Details:
 - Your version hides the feed's. If you moved a class and it then really moves, you keep seeing your time.
 
 The code is `merge` in `api/app.py`; each row above has a test in `api/test_app.py`.
+
+## Spreadsheets
+
+This is you changing things, not a feed, so the rule above doesn't apply: what you import counts as your own change, and no feed takes it back.
+
+**Export** gives an Excel file with a tab each for assignments, exams, events and to-dos. **Import** takes that file back, any other `.xlsx` or CSV file, or rows you paste. You always see what would change first, and nothing is saved until you say so.
+
+| Row | What happens |
+|---|---|
+| From an export, and you changed something | Those details change, and nothing else |
+| From an export, unchanged | Nothing, also if you changed the item in the dashboard since |
+| You changed the same detail in both places | It asks |
+| Deleted in the dashboard since the export | It asks whether to add it again |
+| New, and nothing like it is there | It's added |
+| New, but exactly like something you have | Nothing |
+| New, and close to something you have: same class, nearly the same name | It asks: update that one, add a new one, or neither |
+| A copy of an exported row | It's a new one |
+| Something in it can't be read | It's left out, with the reason. The other rows aren't affected |
+| Taken out of the file | Nothing. A spreadsheet never deletes |
+
+- **What the file remembers.** A hidden column holds each item's id, and a hidden tab a mark of every cell as it was exported. That is how it knows what you changed. A program that drops the hidden tab still works, but then every cell is compared with what's in the dashboard now, so an old file can bring old values back. The preview says so.
+- **Names.** "PHYSICS" and "physics " are the class you have. "Homework 3" and "Homework 4" are never taken for each other. Events with the same name are only compared on the same day.
+- **Dates** can be written like `12/28`, `Dec 28` or `2026-12-28`, with a time behind it if you like. `3/4` is March 4. Without a year it's the coming one, or the one that went by in the last 30 days. An assignment without a time is due at 11:59 PM.
+- **Repeating events** are for new rows: "Repeats on" (`Mon, Wed` or `MWF`), "Every" (1 or 2 weeks) and "Until". Each meeting becomes an event of its own, at most 400.
+- **Headings** are recognized in many wordings ("Course", "Due", "Location"). Without headings the columns are guessed from what's in them. You can correct every column.
+- **A calendar you don't have yet** is added along with its events.
+- **Undo:** one import is one entry in History, so one undo takes all of it back.
+- Limits: 1 MB and 2,000 rows at a time.
+
+The code is `api/sheet.py`; each row above has a test in `api/test_sheet.py`.

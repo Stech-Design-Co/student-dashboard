@@ -41,8 +41,14 @@ the log via `DataSource.pending()` and applies the same semantics:
 | `class.rename` | `from`, `to` (up to 80, not blank) | every assignment and exam of `from` is now of `to`, and so is the list entry; onto an existing name the two become one; unknown `from` ignored |
 | `class.remove` | `name` | takes it out of the list; work keeps its class |
 | `event.add` | `event` (client id from `uid()`, `source: manual`, `calendarId` of an existing calendar) | appends; duplicate id ignored |
-| `event.update` | `targetId`, `patch` (`title?`, `startsAt?`, `endsAt?`, `allDay?`, `calendarId?`, `notes?`; at least one key) | merges the patch into the event (any event, mock or manual); `undefined` keys are skipped, `notes: null` clears; unknown `targetId` ignored |
+| `event.update` | `targetId`, `patch` (`title?`, `startsAt?`, `endsAt?`, `allDay?`, `calendarId?`, `notes?`, `series?`; at least one key) | merges the patch into the event (any event, mock or manual); `undefined` keys are skipped, `notes: null` clears; unknown `targetId` ignored |
 | `event.delete` | `targetId` | removes the event; unknown `targetId` ignored |
+| `event.addMany` | `events` (1 to 400) | as `event.add` for each. The meetings of a repeating event share a `series` id |
+| `event.updateMany` | `changes`: 1 to 400 of `targetId` and `patch` | as `event.update` for each |
+| `event.deleteMany` | `ids` (1 to 400) | as `event.delete` for each |
+| `calendar.add` | `calendar` (client id, `source: manual`) | appends; duplicate id ignored |
+| `calendar.update` | `targetId`, `patch` (`name?`, `color?`) | merges; unknown `targetId` ignored |
+| `calendar.delete` | `targetId`, `events` (`delete` or `move`) | removes it, and its events too or puts them on `cal-personal`, which itself can't be deleted |
 | `plan.put` | `ref`, `day`, `before` (a ref or null) | plans it, or moves it, right before `before`; at the end when that isn't in the plan. Keeps its length and title and clears `doneAt`: planning it again means there's more to do |
 | `plan.remove`, `plan.length`, `plan.rename`, `plan.setDone` | `ref`, and `minutes`, `title` or `done` | takes it out, sets its rough length, names it (null: its own name again), marks today's piece of it as done |
 | `todo.rename` | `targetId`, `text` | changes the text |
@@ -50,9 +56,11 @@ the log via `DataSource.pending()` and applies the same semantics:
 
 **Duplicating an event is UI-side, not a mutation:** the UI dispatches `event.add` with a copy of the event (new `uid()` id, same times, title unchanged, `source: manual`).
 
+**An event of yours never stands without a calendar:** if its calendar was deleted meanwhile, the API puts it on `cal-personal`.
+
 The API keeps what each mutation changed, old and new, so all of them can be undone (`api/README.md`, "History"). A new type needs nothing for that: a test checks that every type leaves its mark.
 
-Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mutation-event-delete.json`, `mutation-assignment-add.json`, `mutation-assignment-update.json`, `mutation-exam-add.json`, `mutation-exam-update.json`, `mutation-todo-delete.json`, `mutation-class-add.json`, `mutation-class-rename.json`, `mutation-class-remove.json` (the checker maps `mutation-*.json` to the mutation schema).
+Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mutation-event-delete.json`, `mutation-assignment-add.json`, `mutation-assignment-update.json`, `mutation-exam-add.json`, `mutation-exam-update.json`, `mutation-todo-delete.json`, `mutation-class-add.json`, `mutation-class-rename.json`, `mutation-class-remove.json`, `mutation-event-addMany.json`, `mutation-event-updateMany.json`, `mutation-event-deleteMany.json`, `mutation-calendar-add.json`, `mutation-calendar-update.json`, `mutation-calendar-delete.json` (the checker maps `mutation-*.json` to the mutation schema).
 
 ## Display rules (implemented in `web/src/data/derive.ts`)
 
@@ -71,3 +79,5 @@ Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mut
 - **All-day convention:** `allDay: true`, `startsAt` = local midnight of the first day, `endsAt` = local midnight **after** the last day (end is exclusive). One day: midnight to next midnight. Fall break over two days: day 1 00:00 to day 3 00:00.
 - **Multi-day all-day events in `calendarItems`:** one `CalendarItem` per covered day (each midnight to next midnight, `allDay: true`), id `${eventId}#${i}`; a single-day one keeps `id = eventId`. `CalendarItem.eventId` is always the real event id (use it for edit/delete/duplicate); `calendarId`/`color` are null for assignments and exams.
 - Timed events may cross midnight (`Late study session`, 23:00 to 00:30); they stay one item and the UI clips them per day.
+
+`typed.json` isn't a schema: it lists dates and times as people type them, and what both the web app (`Fields/parse.ts`) and the API (`typed.py`) must make of them. Both test against it.

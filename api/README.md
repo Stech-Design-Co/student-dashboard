@@ -125,6 +125,20 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 
 **Undo** goes from the newest entry to the oldest, detail by detail: what you changed since stays yours, and `left` says what was left alone and why. It is itself a run, so it can be undone too.
 
+## Spreadsheets
+
+`sheet.py`, with dates, times and names read by `typed.py`. What a row does is in `docs/imports.md`, "Spreadsheets". Needs a sign-in, never a key. `zone` is the time zone the times are written in, such as `America/New_York`.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/sheet?zone=` | | the Excel file |
+| `POST /api/sheet/preview?zone=` | the file itself (`.xlsx`, CSV) or pasted text, up to 1 MB. Optional in the address: `course`, a class for rows without one, and `chosen`, corrections as JSON by table number: `{"0": {"kind": "exams", "columns": ["title", null, "date"]}}` | `{"rows": [Row], "same", "counts", "exported", "tables", "fields"}`. Saves nothing. 422 with one sentence if the file can't be read |
+| `POST /api/sheet/apply` | `{"changes": [{"mutations", "was"}]}`: the options you picked, as the preview gave them | `{"done": 20, "left": [{"title", "why"}], "run"}`. `run` goes into `/api/history/undo`; null when nothing was new |
+
+`Row`: `{"n", "table", "line", "kind", "state", "title", "why", "options"}`. `state`: `add`, `change`, `unclear` (yours to decide) or `problem` (no options). `Option`: `{"do": "add" or "update", "mutations", "was", "before", "after"}`, and for a repeating event `events` (how many) and `last` (when the last one starts). `was` holds the details about to change, as they were: if one is different by the time it's applied, the row is left alone.
+
+`tables`: `{"name", "kind", "heads", "columns", "own", "sample", "count"}` for each table found; `own`: it has the ids of an export. `fields`: every kind's fields with their headings. `exported`: the hidden tab was there.
+
 ## Data
 
 One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git-ignored. `store.py` owns it.
