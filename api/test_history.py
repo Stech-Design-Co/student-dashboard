@@ -345,7 +345,7 @@ class HistoryTest(unittest.TestCase):
         self.do({"type": "assignment.delete", "targetId": "a1"}, *({"type": "todo.delete", "targetId": f"x{n}"} for n in range(80)))
         self.send("assignments", [hw(1, title="Secret import"), hw(3)])  # a2 is dropped by the feed
         with closing(sqlite3.connect(store.path())) as con:  # what a version before this one could leave in the file's empty pages
-            con.executescript("CREATE TABLE old (x); INSERT INTO old VALUES ('Secret of old' || hex(zeroblob(3000))); DROP TABLE old;")
+            con.executescript("PRAGMA secure_delete = OFF; CREATE TABLE old (x); INSERT INTO old VALUES ('Secret of old' || hex(zeroblob(3000))); DROP TABLE old;")
         self.assertIn(b"Secret of old", store.path().read_bytes())
         self.http.delete("/api/deleted")
         self.assertNotIn(b"Secret", store.path().read_bytes())
