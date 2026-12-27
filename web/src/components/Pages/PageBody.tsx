@@ -1,11 +1,12 @@
 import { useRef, type MouseEvent } from 'react'
 import { AssignmentsPage } from './AssignmentsPage.tsx'
 import { EmailsPage } from './EmailsPage.tsx'
+import { HistoryPage } from './HistoryPage.tsx'
 import { PlannerPage } from './PlannerPage.tsx'
 import '../Lists/lists.css'
 import './pages.css'
 
-const BODY: Record<string, () => React.JSX.Element> = { assignments: AssignmentsPage, emails: EmailsPage, planner: PlannerPage }
+const BODY: Record<string, () => React.JSX.Element> = { assignments: AssignmentsPage, emails: EmailsPage, planner: PlannerPage, history: HistoryPage }
 
 /** A click this soon after another on the same spot is the tail of a double-click (ms). */
 const AGAIN_MS = 400

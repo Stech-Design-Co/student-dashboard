@@ -144,6 +144,8 @@ interface Ctx {
   source: DataSource
   dispatch: (m: MutationInput) => void
   now: Date
+  /** The source's data again, at once: for a change made past dispatch, as an undo on History is. */
+  reload: () => void
   ui: UiPrefs
   setUsageStyle: (s: UsageStyle) => void
   setCalendarView: (v: CalendarView) => void
@@ -256,6 +258,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
 
   const value = useMemo<Ctx | null>(() => snapshot && ({
     snapshot, source, dispatch, now,
+    reload: () => load(true),
     ui: source.profile ? { ...ui, name: source.profile.name ?? '' } : ui,
     profile: source.saveProfile ? source.profile ?? { name: ui.name || null, school: null, timeZone: null } : null,
     saveProfile: async patch => {
@@ -287,7 +290,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setDayHours: (dayStartHour, dayEndHour) => setUi(u => ({ ...u, dayStartHour, dayEndHour })),
     setNowLine: nowLine => setUi(u => ({ ...u, nowLine })),
     setUsageThresholds: (usageWarn, usageCrit) => setUi(u => ({ ...u, usageWarn, usageCrit })),
-  }), [snapshot, source, dispatch, now, ui, changed]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [snapshot, source, dispatch, now, load, ui, changed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!value) return ui.theme === 'blueprint' ? <BlueprintBoot bp={ui.themes.blueprint} failed={failed} onRetry={() => load()} /> : failed ? <LoadError ui={ui} onRetry={() => load()} /> : null
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>
@@ -297,6 +300,7 @@ const use = (): Ctx => { const c = useContext(DataCtx); if (!c) throw new Error(
 export const useSnapshot = (): Snapshot => use().snapshot
 export const useDispatch = (): Ctx['dispatch'] => use().dispatch
 export const useNow = (): Date => use().now
+export const useReload = (): Ctx['reload'] => use().reload
 export const useUi = () => { const { snapshot: _s, source: _o, dispatch: _d, now: _n, ...rest } = use(); void _s; void _o; void _d; void _n; return rest }
 /** The active DataSource (name, pending, clear). Re-renders with the snapshot, so counts refresh after commits. */
 export const useSource = (): DataSource => use().source

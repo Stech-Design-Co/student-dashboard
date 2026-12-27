@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { cancelled, getSession, makePasskey, passkeysWork, request, type Answer, type Failed, type Session } from '../../data/session.ts'
+import { Act, Twice } from '../Actions.tsx'
 import { SelectField } from '../Fields/SelectField.tsx'
 import { Pencil } from '../icons.tsx'
 import { Segmented } from '../Segmented.tsx'
@@ -67,40 +68,6 @@ function Row({ title, sub, children }: { title: ReactNode; sub?: ReactNode; chil
     </div>
   )
 }
-const Act = ({ label, name, onClick, expanded }: { label: string; name?: string; onClick: () => void; expanded?: boolean }) => (
-  <button type="button" className="sig-act" aria-label={name} aria-expanded={expanded} onClick={onClick}>{label}</button>
-)
-
-/** For a button that may take its own row away: afterwards the focus is on the next row, or on the section's heading. */
-function landing(from: HTMLElement) {
-  const section = from.closest('.pop-section')!, rows = [...section.querySelectorAll('.sig-row')], row = from.closest('.sig-row')
-  const next = row ? rows.slice(rows.indexOf(row) + 1) : []
-  return () => {
-    if (from.isConnected || document.activeElement !== document.body) return
-    (next.find(r => r.isConnected)?.querySelector('button') ?? section.querySelector('h3'))?.focus()
-  }
-}
-
-/** Takes something away, so it asks once, by a second press. */
-function Twice({ label, name, onGo }: { label: string; name?: string; onGo: () => unknown }) {
-  const [armed, setArmed] = useState(false)
-  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t) }, [armed])
-  const full = name ?? label, again = `Click again to ${full.charAt(0).toLowerCase()}${full.slice(1)}`
-  const press = async (button: HTMLElement) => {
-    if (!armed) return setArmed(true)
-    setArmed(false)
-    const land = landing(button)
-    await onGo()
-    land()
-  }
-  return (<>
-    <button type="button" className={armed ? 'sig-act danger' : 'sig-act'} aria-label={armed ? again : name} onClick={e => void press(e.currentTarget)}>
-      {armed ? 'click again' : label}
-    </button>
-    <span className="sig-said" role="status">{armed && again}</span>
-  </>)
-}
-
 /** A change with no form of its own: says what went wrong, under the thing it was about. */
 function useAct(keep: Keep) {
   const [error, setError] = useState('')

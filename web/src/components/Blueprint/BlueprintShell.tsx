@@ -59,7 +59,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         )}
         <div className="bp-foot">
           <DataNote />
-          <BlueprintProfile open={open} onSettings={() => setSettings(true)} />
+          <BlueprintProfile open={open} onSettings={() => setSettings(true)} onHistory={() => go('history')} />
         </div>
       </aside>
       <BlueprintNavEdge />
