@@ -291,13 +291,22 @@ const PARTS = {
     await p.getByRole('group', { name: 'New devices stay signed in for' }).getByRole('button', { name: 'No limit' }).click(); await wait(p)
     await p.getByRole('button', { name: 'new key' }).click()
     const form = p.getByRole('form', { name: 'New key' })
-    await form.getByLabel('Name', { exact: true }).fill('Usage script'); await form.getByLabel('Current password', { exact: true }).fill(PASS); await form.getByRole('button', { name: 'Make key' }).click()
+    await form.getByLabel('Name', { exact: true }).fill('Usage script'); await form.getByLabel('Current password', { exact: true }).fill(PASS)
+    // At the end of the scrolled pane the form gives way to the shorter key, which moves everything: the brackets must stay on their option, not glide after it.
+    await p.locator('.pop-body').evaluate(e => { e.scrollTop = 9999 }); await wait(p, 100)
+    const off = p.evaluate(async () => {
+      let most = 0
+      for (const until = performance.now() + 1500; performance.now() < until; await new Promise(requestAnimationFrame)) { const [a, b] = ['.sg-pill', '.on'].map(s => document.querySelector(`.sig .seg ${s}`).getBoundingClientRect()); most = Math.max(most, Math.abs(a.top + a.height / 2 - b.top - b.height / 2)) }
+      return Math.round(most)
+    })
+    await form.getByRole('button', { name: 'Make key' }).click()
     const key = await p.locator('.sig-key').inputValue()
     ok(key.startsWith('sd_') && (await p.locator('.sig-made').innerText()).includes('won’t be shown again'), 'shown once')
     ok(!JSON.stringify(await kept(p)).includes(key), 'and not stored in the browser')
     const read = await fetch(`${w.origin}/api/snapshot`, { headers: { Authorization: `Bearer ${key}` } })
     ok(read.status === 403, `a key can’t read: ${read.status}`)
     await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await button(p, 'Copy').click(); await p.getByText('Copied.').waitFor()
+    ok(await off < 3, `the brackets left their option by ${await off}px`)
     await shot('settings', p)
     await button(p, 'Done').click(); ok(await p.locator('.sig-key').count() === 0, 'gone after Done')
     await button(p, 'Remove key Usage script').click(); await button(p, 'click again').click(); await p.getByText('No keys yet.').waitFor()

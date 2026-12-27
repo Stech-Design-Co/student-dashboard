@@ -142,6 +142,7 @@
 .sig-sub { font-size: 1.2rem; line-height: 1.45; color: var(--text-2); }
 .sig-do, .sig-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem; margin-left: auto; }
 .sig-end { padding-top: 0.6rem; }
+.sig .sig-row + .set-note { margin-bottom: 0.8rem; }
 .sig-do .fd-btn { min-height: 3rem; height: 3rem; min-width: 10.5rem; padding: 0 0.8rem; font-size: 1.25rem; }
 .sig-act { min-height: 3rem; padding: 0 0.6rem; border: 0; border-radius: var(--radius-control); background: none; color: var(--text); font: 450 1.2rem/1 var(--mono); text-transform: uppercase; white-space: nowrap; cursor: pointer; }
 .sig-act::before, .sig-this::before { content: '[ ' / ''; color: var(--text-dim); }

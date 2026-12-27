@@ -512,13 +512,13 @@ export function SettingsPages({ section, setSection, pill }: { section: SectionI
           </button>
         ))}
       </nav>
-      <div className="pop-body">
+      <motion.div className="pop-body" layoutScroll>{/* it can scroll: without this a chosen option's pill would glide in from where it was before */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={section} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
             <Body />
           </motion.div>
         </AnimatePresence>
-      </div>
+      </motion.div>
     </div>
   )
 }
