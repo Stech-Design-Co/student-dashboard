@@ -105,6 +105,26 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 
 **Ingest semantics.** The feed may only change what you haven't touched. The rule, case by case: `docs/imports.md`. Refused lists change nothing: 422 if unreadable or invalid, 409 if empty or probably cut off (`?force=true` allows the second). `usage` is simply replaced. It does not check that event `calendarId`s exist in `calendars`; push calendars first.
 
+## History
+
+`history.py`. `store.save` compares what was loaded with what it saves, so every way in leaves its mark, now or later. Not Claude's usage, display settings, sample data, or order alone. All of it needs a sign-in, never a key.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/history?before=` | | `{"runs": [Run], "next"}`, newest first, 30 at a time; `next` goes into `before`, null at the end |
+| `GET /api/history/{run}` | | `{"entries": [Entry]}`, newest first; 404 |
+| `POST /api/history/undo` | `run`, or `ids` (entries) | `{"undone": 3, "left": [{"title", "why"}]}`; 404 if one isn't there |
+| `GET /api/deleted` | | `{"items": [Entry + via, name]}`: assignments, exams, events, to-dos and emails that are gone. Undoing the entry (`ids`) restores it |
+| `DELETE /api/deleted/{entry}`, `DELETE /api/deleted` | | `{"erased": 1}`: one, or all of them, gone from the history for good, with their place in the plan |
+| `GET /api/history/settings` | | `{"days", "removes": {"90": 12, "365": 0}}`: how long it is kept (null: forever), and how many entries each choice would take out now |
+| `PATCH /api/history/settings` | `days`: 90, 365 or null | the same; older entries go at once |
+
+`Run`: `{"run", "from", "to", "via", "name", "count", "added", "changed", "deleted", "done", "entry"}`. Changes by the same hand less than 10 minutes apart. `via`: `device`, `key`, `import`, `undo` or `server`, and `name` is the device's or key's, as it was then (`"Hermes, canvas"` for an import that names a source). Each import and each undo is a run of its own. `done`: ticked, not counted under `changed`. `entry`: the entry itself when there is only one, else null.
+
+`Entry`: `{"id", "at", "kind", "item", "before", "after"}`. `kind`: `assignments`, `exams`, `events`, `calendars`, `todos`, `emails`, `plan` (`item` is a ref such as `todo:t1`) or `classes` (`item` is the name). `before` null: added; `after` null: deleted. `sortOrder`, `next` and `place` in them say where it stood.
+
+**Undo** goes from the newest entry to the oldest, detail by detail: what you changed since stays yours, and `left` says what was left alone and why. It is itself a run, so it can be undone too.
+
 ## Data
 
 One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git-ignored. `store.py` owns it.
@@ -115,6 +135,7 @@ One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git
 | `items` | per person: every record as you see it and as its source last sent it |
 | `plan` | per person: the planned items, in order |
 | `changes` | per person: the `mid`s already applied |
+| `history` | per person: every change, one item before and after, who and when. Never rewritten; only erasing and the keeping time take entries out |
 | `sessions`, `links`, `keys`, `passkeys` | who may come in, and until when. Of secrets only a hash |
 
 - **Saving** replaces one person's rows in a single transaction: all or nothing.
@@ -126,4 +147,4 @@ One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git
 
 ## Not built
 
-Pagination, and snapshot history. When you change a mutation in `reduce.ts`, change `apply_mutation` in `app.py` too; `python -m unittest` (in `api/`) checks that the two agree.
+Pagination. When you change a mutation in `reduce.ts`, change `apply_mutation` in `app.py` too; `python -m unittest` (in `api/`) checks that the two agree.

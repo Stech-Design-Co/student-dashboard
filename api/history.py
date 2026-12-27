@@ -1,0 +1,225 @@
+"""History: what changed, undoing it, and what was deleted. store.py writes the entries while it saves, so nothing gets round them.
+
+An entry is one item before and after one change; an empty before means added, an empty after deleted. Entries are never rewritten:
+an undo is a change like any other, with entries of its own. Only erasing takes them away. The routes are listed in README.md.
+"""
+import json
+import time
+from datetime import datetime
+
+from fastapi import APIRouter, Request
+from pydantic import Field
+
+import store
+from login import Body, stop, when
+
+routes = APIRouter()
+PAGE = 30  # runs in one answer
+DAY = 86400
+CHOICES = (90, 365)  # days; and forever
+# Fields that only make sense together: change one and the group is yours.
+GROUPS = (("startsAt", "endsAt", "allDay"), ("status", "completedAt"))
+KEEPABLE = ("assignments", "exams", "events", "todos", "emails")  # what "deleted" lists; classes and plans come back by undoing
+
+
+# --- Comparing two versions of an item ----------------------------------------------------------
+
+def groups(*items: dict):
+    fields = dict.fromkeys(f for x in items for f in x if f not in store.PLACE)
+    return [g for g in GROUPS if fields.keys() & set(g)] + [(f,) for f in fields if not any(f in g for g in GROUPS)]
+
+
+def _moment(field: str, v):
+    """The same moment can be written with another offset: that isn't an edit."""
+    return datetime.fromisoformat(v) if field.endswith("At") and isinstance(v, str) else v
+
+
+def differs(a: dict, b: dict, group: tuple) -> bool:
+    return any(a.get(f) != b.get(f) and _moment(f, a.get(f)) != _moment(f, b.get(f)) for f in group)
+
+
+def _same(a: dict, b: dict) -> bool:
+    return not any(differs(a, b, g) for g in groups(a, b))
+
+
+# --- Undo ---------------------------------------------------------------------------------------
+
+WORDS = {("startsAt", "endsAt", "allDay"): "time", ("status", "completedAt"): "done or not", ("dueAt",): "due date", ("calendarId",): "calendar", ("course",): "class"}
+
+
+def title(kind: str, item: str, x: dict, snap: dict) -> str:
+    if kind == "plan":
+        where, _, tid = item.partition(":")
+        x = {"title": x.get("title")} if x.get("title") else next((y for y in snap[where + "s"] if y["id"] == tid), {})
+    return x.get("title") or x.get("text") or x.get("subject") or x.get("name") or "something since deleted"
+
+
+def _place(rows: list, x: dict, key: str) -> None:
+    """Back before what it stood before, if that is still there."""
+    after = x.pop("next", None)
+    rows.insert(next((n for n, y in enumerate(rows) if y[key] == after), len(rows)), x)
+
+
+def undo(st: dict, entries: list[dict], planned: dict) -> tuple[int, list[dict]]:
+    """Takes entries back, given newest first. What was changed again since stays as it is: how many were undone, and what was left alone and why.
+    planned: ref -> the last entry, other than these, that put it in the plan."""
+    snap, done, left = st["snapshot"], 0, []
+    for e in entries:
+        kind, item, before, after = e["kind"], e["item"], e["before"], e["after"]
+        why = None
+        if kind == "classes":
+            names = snap["classes"]
+            if (item in names) == bool(before):
+                why = "it is there again" if before else "it is gone already"
+            elif before:
+                names.insert(min(before["place"], len(names)), item)
+            else:
+                names.remove(item)
+        else:
+            key, rows = "ref" if kind == "plan" else "id", snap[kind]
+            now = next((x for x in rows if x[key] == item), None)
+            if not after:  # it was deleted
+                if now:
+                    why = "it is there again"
+                elif kind == "plan":
+                    _place(rows, dict(before), key)
+                else:
+                    rows.append(dict(before))
+                    for kinds in st["feed"].values():  # dropped by its feed: from now on it stays, though the feed doesn't have it
+                        f = kinds.get(kind, {}).get(item)
+                        if f and f.pop("gone", False):
+                            f.pop("order", None), f.pop("course", None)
+                            f["kept"] = True
+            elif now is None:
+                why = "it was deleted since" if before else "it is gone already"
+            elif not before:  # it was added
+                if not _same(now, after):
+                    why = "it was changed since"
+                elif planned.get(ref := f"{kind[:-1]}:{item}", 0) > e["id"] and any(p["ref"] == ref for p in snap["plan"]):
+                    why = "it is in your plan"
+                elif kind == "calendars" and any(x["calendarId"] == item for x in snap["events"]):
+                    why = "it still has events"
+                else:
+                    rows.remove(now)
+            else:
+                moved, kept = False, []
+                for g in groups(before, after):
+                    if not differs(before, after, g) or not differs(now, before, g):
+                        continue
+                    if differs(now, after, g):
+                        kept.append(WORDS.get(g, g[0]))
+                        continue
+                    for f in g:
+                        now.pop(f, None)
+                        if f in before:
+                            now[f] = before[f]
+                    moved = True
+                if kind == "plan" and moved and before["day"] != after["day"]:
+                    rows.remove(now)
+                    _place(rows, {**now, "next": before.get("next")}, key)
+                if kept:
+                    left.append({"title": title(kind, item, now, snap), "why": f"changed since: {', '.join(kept)}"})
+                if not moved:
+                    continue
+        if why:
+            left.append({"title": title(kind, item, after or before, snap), "why": why})
+        else:
+            done += 1
+    return done, left
+
+
+def planned(con, user: int, but: list[int]) -> dict:
+    return dict(con.execute("SELECT item, max(id) FROM history WHERE user_id = ? AND kind = 'plan' AND after IS NOT NULL AND id NOT IN (SELECT value FROM json_each(?)) GROUP BY item", (user, json.dumps(but))))
+
+
+def entries(con, user: int, where: str, args: tuple) -> list[dict]:
+    """Newest first."""
+    rows = con.execute(f"SELECT id, at, kind, item, before, after FROM history WHERE user_id = ? AND {where} ORDER BY id DESC", (user, *args)).fetchall()
+    return [{"id": i, "at": when(at), "kind": k, "item": t, "before": b and json.loads(b), "after": a and json.loads(a)} for i, at, k, t, b, a in rows]
+
+
+# --- Looking, erasing, and how long it is kept ----------------------------------------------------
+
+@routes.get("/api/history")
+def runs(request: Request, before: int = 2**62):
+    with store.db() as con:
+        rows = con.execute("""SELECT run, max(id) AS last, min(at), max(at), via, name, count(*), sum(before IS NULL), sum(after IS NULL),
+            sum(before IS NOT NULL AND json_extract(after, '$.status') = 'completed' AND json_extract(before, '$.status') = 'todo')
+            FROM history WHERE user_id = ? GROUP BY run HAVING last < ? ORDER BY last DESC LIMIT ?""", (request.state.user, min(before, 2**62), PAGE + 1)).fetchall()
+        only = {e["id"]: e for e in entries(con, request.state.user, f"id IN ({','.join(str(r[1]) for r in rows if r[6] == 1)})", ())}
+    return {"runs": [{"run": r, "from": when(a), "to": when(b), "via": via, "name": name, "count": n, "added": add, "deleted": gone, "done": done or 0, "changed": n - add - gone - (done or 0),
+                      "entry": only.get(last)} for r, last, a, b, via, name, n, add, gone, done in rows[:PAGE]],
+            "next": rows[PAGE - 1][1] if len(rows) > PAGE else None}
+
+
+class Keep(Body):
+    days: int | None = Field(ge=1)
+
+
+def _older(con, user: int, days: int) -> int:
+    return con.execute("SELECT count(*) FROM history WHERE user_id = ? AND at < ?", (user, int(time.time()) - days * DAY)).fetchone()[0]
+
+
+@routes.get("/api/history/settings")
+def settings(request: Request):
+    user = request.state.user
+    with store.db() as con:
+        (days,) = con.execute("SELECT history_days FROM users WHERE id = ?", (user,)).fetchone()
+        return {"days": days, "removes": {str(d): _older(con, user, d) for d in CHOICES}}
+
+
+@routes.patch("/api/history/settings")
+def change_settings(body: Keep, request: Request):
+    if body.days not in (*CHOICES, None):
+        raise stop(422, "days: 90, 365 or null")
+    with store.lock, store.db() as con:
+        con.execute("UPDATE users SET history_days = ? WHERE id = ?", (body.days, request.state.user))
+        store.forget_old(con, request.state.user)
+    return settings(request)
+
+
+@routes.get("/api/history/{run}")
+def one_run(run: int, request: Request):
+    with store.db() as con:
+        found = entries(con, request.state.user, "run = ?", (min(run, 2**62),))
+    if not found:
+        raise stop(404, "no such run")
+    return {"entries": found}
+
+
+LAST = "id IN (SELECT max(id) FROM history WHERE user_id = ? GROUP BY kind, item) AND after IS NULL AND kind IN ('" + "', '".join(KEEPABLE) + "')"
+
+
+@routes.get("/api/deleted")
+def deleted(request: Request):
+    user = request.state.user
+    with store.db() as con:
+        found = entries(con, user, LAST, (user,))
+        who = {i: {"via": via, "name": name} for i, via, name in con.execute(f"SELECT id, via, name FROM history WHERE user_id = ? AND {LAST}", (user, user))}
+    return {"items": [{**e, **who[e["id"]]} for e in found]}
+
+
+def _erase(con, user: int, found: list[dict]) -> dict:
+    con.execute("PRAGMA secure_delete = ON")  # overwritten in the file, not just let go
+    for e in found:
+        ref = f"{e['kind'][:-1]}:{e['item']}"
+        con.execute("DELETE FROM history WHERE user_id = ? AND ((kind = ? AND item = ?) OR (kind = 'plan' AND item = ?))", (user, e["kind"], e["item"], ref))
+        con.execute("DELETE FROM plan WHERE user_id = ? AND json_extract(item, '$.ref') = ?", (user, ref))
+    return {"erased": len(found)}
+
+
+@routes.delete("/api/deleted")
+def erase_all(request: Request):
+    user = request.state.user
+    with store.lock, store.db() as con:
+        return _erase(con, user, entries(con, user, LAST, (user,)))
+
+
+@routes.delete("/api/deleted/{entry}")
+def erase(entry: int, request: Request):
+    user = request.state.user
+    with store.lock, store.db() as con:
+        found = entries(con, user, f"id = ? AND {LAST}", (min(entry, 2**62), user))
+        if not found:
+            raise stop(404, "no such deleted item")
+        return _erase(con, user, found)

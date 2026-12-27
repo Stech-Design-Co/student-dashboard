@@ -84,7 +84,7 @@ def guard(request: Request) -> None:
         return
     given = request.headers.get("authorization")
     if given is not None:
-        request.state.user = by_key(given, request.method, path)
+        request.state.user, request.state.who = by_key(given, request.method, path)
         return
     found = session_of(request)
     if not found:
@@ -92,21 +92,21 @@ def guard(request: Request) -> None:
     # A tab still open as someone else must not send that person's changes here.
     if request.headers.get(PERSON) != found["tag"]:
         raise stop(409, "this page belongs to another account; load it again")
-    request.state.user, request.state.session = found["user"], found["id"]
+    request.state.user, request.state.session, request.state.who = found["user"], found["id"], ("device", found["name"])
 
 
-def by_key(given: str, method: str, path: str) -> int:
+def by_key(given: str, method: str, path: str) -> tuple[int, tuple[str, str]]:
     kind, _, token = given.partition(" ")
     now = int(time.time())
     with store.db() as con:
-        row = con.execute("SELECT id, user_id, may, used FROM keys WHERE hash = ?", (hashed(token.strip()),)).fetchone() if kind.lower() == "bearer" else None
+        row = con.execute("SELECT id, user_id, may, used, name FROM keys WHERE hash = ?", (hashed(token.strip()),)).fetchone() if kind.lower() == "bearer" else None
         if not row:
             raise stop(401, "unknown key")
         if method != "POST" or row[2] not in MAY or not MAY[row[2]].fullmatch(path):
             raise stop(403, "this key is not allowed to do that")
         if not row[3] or now - row[3] >= 60:
             con.execute("UPDATE keys SET used = ? WHERE id = ?", (now, row[0]))
-    return row[1]
+    return row[1], ("key", row[4])
 
 
 def session_of(request: Request) -> dict | None:
@@ -116,13 +116,13 @@ def session_of(request: Request) -> dict | None:
         return None
     now = int(time.time())
     with store.db() as con:
-        row = con.execute("SELECT s.id, s.user_id, s.days, s.used, u.tag, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ?", (hashed(token),)).fetchone()
+        row = con.execute("SELECT s.id, s.user_id, s.days, s.used, u.tag, u.username, s.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ?", (hashed(token),)).fetchone()
         if not row or now - row[3] >= (row[2] or MAX_COOKIE_DAYS) * DAY:
             return None
         if now - row[3] >= RENEW:
             con.execute("UPDATE sessions SET used = ? WHERE id = ?", (now, row[0]))
             request.state.renew = token, row[2]  # app.py's middleware sends the cookie again
-    return {"id": row[0], "user": row[1], "tag": row[4], "username": row[5]}
+    return {"id": row[0], "user": row[1], "tag": row[4], "username": row[5], "name": row[6]}
 
 
 def set_cookie(answer, token: str, days: int | None) -> None:
@@ -630,7 +630,7 @@ def remove_key(id: str, request: Request):
 # --- Commands ----------------------------------------------------------------------------------
 
 # What a person has, besides their row in users. Every table with a user_id.
-OWNED = ("items", "plan", "changes", "sessions", "links", "keys", "passkeys")
+OWNED = ("items", "plan", "changes", "history", "sessions", "links", "keys", "passkeys")
 
 
 def find(con: sqlite3.Connection, username: str) -> tuple[int, str]:

@@ -1,6 +1,6 @@
-"""Do the login tests really test? Takes one protection away at a time, on a copy, and expects them to fail.
+"""Do the tests of login and history really test? Takes one protection away at a time, on a copy, and expects them to fail.
 
-python break_login.py [word ...]    all, or those whose name holds a word
+python break_it.py [word ...]    all, or those whose name holds a word
 """
 import os
 import shutil
@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BREAKS = {  # what is taken away: (file, the code, what stands there instead)
+BREAKS = {  # what is taken away: (file, the code, what stands there instead); test_login unless a fourth names another
     "the guard": ("login.py", 'raise stop(401, "sign in first")\n    # A tab', "return\n    # A tab"),
     "a route left open": ("login.py", '@routes.get("/api/account")', '@routes.get("/api/account")\n@open_to_all'),
     "whose page it is": ("login.py", 'request.headers.get(PERSON) != found["tag"]', "False"),
@@ -38,11 +38,22 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead)
     "no framing": ("app.py", "frame-ancestors 'none'", "frame-ancestors *"),
     "body size": ("app.py", "MAX_BODY, MAX_LISTS = 1_000_000", "MAX_BODY, MAX_LISTS = 1_000_000 if __name__ == 'x' else 10**9"),
     "a password is not echoed": ("app.py", "@app.exception_handler(RequestValidationError)\n", ""),
+    "history is written": ("store.py", '        _remember(con, user, st["steps"], *who)\n', "", "test_history"),
+    "one entry per change": ("app.py", '            store.step(st, m["at"])\n', "", "test_history"),
+    "imports stand alone": ("store.py", 'alone = via in ("import", "undo")', "alone = False", "test_history"),
+    "a detail I changed since": ("history.py", "if differs(now, after, g):", "if False:", "test_history"),
+    "an item I changed since": ("history.py", "if not _same(now, after):", "if False:", "test_history"),
+    "an item I planned since": ("history.py", 'any(p["ref"] == ref for p in snap["plan"])', "False", "test_history"),
+    "restored stays restored": ("app.py", ' or feed[x["id"]].get("kept")', "", "test_history"),
+    "only your own history": ("history.py", 'FROM history WHERE user_id = ? AND {where} ORDER BY id DESC", (user, *args))', 'FROM history WHERE {where} ORDER BY id DESC", args)', "test_history"),
+    "only what is deleted can be erased": ("history.py", 'f"id = ? AND {LAST}", (min(entry, 2**62), user)', '"id = ?", (min(entry, 2**62),)', "test_history"),
+    "erased is overwritten": ("history.py", "PRAGMA secure_delete = ON", "PRAGMA secure_delete = OFF", "test_history"),
+    "how long it is kept": ("store.py", '    forget_old(con, user)\n\n\ndef forget_old', "\n\ndef forget_old", "test_history"),
 }
 
 
 def holds(item) -> tuple[str, str]:
-    name, (file, code, instead) = item
+    name, (file, code, instead, *suite) = item
     text = (HERE / file).read_text("utf-8")
     if text.count(code) != 1:
         return name, f"the code to break is there {text.count(code)} times, not once: update this script"
@@ -52,7 +63,7 @@ def holds(item) -> tuple[str, str]:
             shutil.copy(f, Path(tmp, "api"))
         shutil.copytree(HERE.parent / "contracts", Path(tmp, "contracts"))
         Path(tmp, "api", file).write_text(text.replace(code, instead), "utf-8")
-        run = subprocess.run([sys.executable, "-W", "ignore", "-m", "unittest", "-f", "test_login"], cwd=Path(tmp, "api"), capture_output=True, text=True, timeout=300)
+        run = subprocess.run([sys.executable, "-W", "ignore", "-m", "unittest", "-f", *(suite or ["test_login"])], cwd=Path(tmp, "api"), capture_output=True, text=True, timeout=300)
     if run.returncode == 0:
         return name, "NOT NOTICED: the tests pass without it"
     if "ImportError" in run.stderr or "SyntaxError" in run.stderr or "Ran 0 tests" in run.stderr:

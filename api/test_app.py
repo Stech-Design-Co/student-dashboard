@@ -1,6 +1,7 @@
 """python -m unittest (in api/). Uses a temporary state folder, never data/."""
 import json
 import sqlite3
+import shutil
 import subprocess
 import tempfile
 import types
@@ -9,6 +10,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 import app as api
@@ -23,7 +25,10 @@ def todo(n):
 
 def no_login(test):
     """These tests are about the data; who may ask is tested in test_login.py."""
-    api.app.dependency_overrides.update({api.login.guard: lambda: None, api.current_user: lambda: store.first_user() or store.add_user()})
+    def let_in(request: Request):
+        request.state.user, request.state.who = api.app.dependency_overrides[api.current_user](), ("device", "Edge on Windows")
+
+    api.app.dependency_overrides.update({api.login.guard: let_in, api.current_user: lambda: store.first_user() or store.add_user()})
     test.addCleanup(api.app.dependency_overrides.clear)
 
 
@@ -114,7 +119,7 @@ class ApiTest(unittest.TestCase):
         before = store.load(user)
         st = store.load(user)
         st["snapshot"]["todos"] = []
-        st["snapshot"]["plan"] = [{"bad": object()}]  # fails after the old rows are deleted
+        st["snapshot"]["plan"] = [{"ref": "todo:t1", "bad": object()}]  # fails after the old rows are deleted
         with self.assertRaises(TypeError):
             store.save(user, st)
         self.assertEqual(store.load(user), before)
@@ -154,8 +159,10 @@ class ApiTest(unittest.TestCase):
         self.assertNotIn("a1", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
 
     def test_older_databases_upgrade_and_keep_everything(self):
-        for commit, version in (("72ddf01", 1), ("a5e8e82", 2)):  # the last of version 1, and version 2
+        for commit, version in (("e52b1ac", 1), ("9c69b39", 2), ("bc80731", 3), ("8f56969", 4)):  # the last of each version
             with self.subTest(version=version):
+                if not shutil.which("git"):
+                    self.skipTest("needs git")
                 code = subprocess.run(["git", "show", f"{commit}:api/store.py"], cwd=api.HERE, capture_output=True, encoding="utf-8")
                 if code.returncode:
                     self.skipTest("needs the repository's history")
@@ -180,7 +187,7 @@ class ApiTest(unittest.TestCase):
 
                 first = store.first_user()
                 got = store.load(first)
-                self.assertEqual(got, {**st, "snapshot": {"classes": [], **st["snapshot"]}})
+                self.assertEqual({k: got[k] for k in st}, {**st, "snapshot": {"classes": [], **st["snapshot"]}})
                 self.assertEqual((store.profile(first), store.prefs(first)), (me, {}))
                 self.assertEqual(len(store.load(first + 1)["snapshot"]["calendars"]), 1)
                 with closing(sqlite3.connect(next(f for f in store.backups() if "layout" in f.name))) as con:  # kept as it was, for the older app
@@ -267,6 +274,7 @@ class ApiTest(unittest.TestCase):
         store.seed(sample, force=True)
         self.assertNotIn("Task 1", self.texts())
 
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
     def test_reducer_matches_the_web_app(self):
         snap = json.loads((api.CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
         a, e, x = snap["assignments"][0]["id"], snap["events"][0], snap["exams"][0]["id"]

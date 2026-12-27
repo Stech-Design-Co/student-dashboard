@@ -1007,7 +1007,7 @@ class LoginTest(unittest.TestCase):
         store.add_user()
         store.add_user()
         with closing(sqlite3.connect(store.path())) as con:  # back to layout 3
-            con.executescript("DROP INDEX usernames; " + "".join(f"DROP TABLE {t}; " for t in ("sessions", "links", "keys", "passkeys")) + "".join(f"ALTER TABLE users DROP COLUMN {c}; " for c in ("username", "tag", "session_days")) + "UPDATE users SET name = 'Alex', prefs = '{\"a\": 1}' WHERE id = 1; PRAGMA user_version = 3;")
+            con.executescript("DROP INDEX usernames; " + "".join(f"DROP TABLE {t}; " for t in ("sessions", "links", "keys", "passkeys", "history")) + "".join(f"ALTER TABLE users DROP COLUMN {c}; " for c in ("username", "tag", "session_days", "history_days")) + "UPDATE users SET name = 'Alex', prefs = '{\"a\": 1}' WHERE id = 1; PRAGMA user_version = 3;")
             before = {t: con.execute(f"SELECT * FROM {t}").fetchall() for t in ("users", "items", "plan", "changes")}
         with store.db() as con:
             after = {t: con.execute(f"SELECT * FROM {t}").fetchall() for t in before}

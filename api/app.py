@@ -3,7 +3,6 @@ import json
 import logging
 import os
 import re
-import threading
 import zoneinfo
 from datetime import datetime
 from pathlib import Path
@@ -14,12 +13,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from jsonschema import Draft202012Validator, FormatChecker
+from pydantic import Field
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
+import history
 import login
 import passkeys
 import store
+from history import differs, groups
 from store import FED, now
 
 HERE = Path(__file__).resolve().parent
@@ -60,10 +62,6 @@ MAX_PREFS = 200_000  # bytes; far above what the app's settings come to
 # Display settings merged key by key this many levels down (web/src/data/prefs.ts does the same). Everything else is replaced whole.
 DEEPER = {"themes": 2, "order": 1}
 OWN_CALENDAR = "cal-personal"  # yours: no source can take it, and any source's event may name it
-# Fields that only make sense together: change one and the group is yours.
-GROUPS = (("startsAt", "endsAt", "allDay"), ("status", "completedAt"))
-
-lock = threading.Lock()  # one load-change-save at a time
 
 
 # --- Python port of web/src/data/reduce.ts (keep in sync) -------------------------------------
@@ -150,20 +148,6 @@ def apply_mutation(s: dict, m: dict) -> None:
 
 # --- Imports: the rule is in docs/imports.md ---------------------------------------------------
 
-def _groups(*items: dict):
-    fields = dict.fromkeys(f for x in items for f in x if f != "sortOrder")
-    return [g for g in GROUPS if fields.keys() & set(g)] + [(f,) for f in fields if not any(f in g for g in GROUPS)]
-
-
-def _moment(field: str, v):
-    """The same moment can be written with another offset: that isn't an edit."""
-    return datetime.fromisoformat(v) if field.endswith("At") and isinstance(v, str) else v
-
-
-def _mine(old: dict, x: dict, group: tuple) -> bool:
-    return any(old.get(f) != x.get(f) and _moment(f, old.get(f)) != _moment(f, x.get(f)) for f in group)
-
-
 def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozenset(), ordered: bool = False) -> tuple[list, int]:
     """What to show after an import, and how many items it removed. Updates `feed` in place.
 
@@ -177,15 +161,15 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
     for x in shown:
         old, now_ = feed.get(x["id"], {}).get("item"), sent.get(x["id"])
         if old is None or now_ is None:
-            if old is None or x["id"] in in_use or any(_mine(old, x, g) for g in _groups(old, x)):
+            if old is None or x["id"] in in_use or feed[x["id"]].get("kept") or any(differs(old, x, g) for g in groups(old, x)):
                 out.append(x)
             else:
                 removed += 1
                 feed[x["id"]].update(gone=True, order=x.get("sortOrder") if ordered else None)
             continue
         merged = dict(now_)
-        for g in _groups(old, x, now_):
-            if _mine(old, x, g):
+        for g in groups(old, x, now_):
+            if differs(old, x, g):
                 for f in g:
                     merged.pop(f, None)
                     if f in x:
@@ -285,6 +269,7 @@ def revive(st: dict, m: dict) -> None:
 app = FastAPI(title="student-dashboard API", dependencies=[Depends(login.guard)], docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(login.routes)
 app.include_router(passkeys.routes)
+app.include_router(history.routes)
 
 
 @app.middleware("http")
@@ -336,6 +321,12 @@ def not_valid(_request: Request, e: RequestValidationError):
     return JSONResponse({"detail": [f"{'/'.join(map(str, x['loc'][1:])) or '(root)'}: {x['msg']}"[:300] for x in e.errors()[:10]]}, status_code=422)
 
 
+def by(request: Request, via: str | None = None, source: str = DEFAULT_SOURCE) -> tuple[str, str]:
+    """Who is changing something, for the history."""
+    how, name = request.state.who
+    return via or how, name if source == DEFAULT_SOURCE else f"{name}, {source}"
+
+
 def current_user(request: Request) -> int:
     """Whose data a request gets. Every route asks here and nowhere else; login.guard has checked it."""
     return request.state.user
@@ -365,7 +356,7 @@ async def body_of(request: Request, v: Draft202012Validator):
 
 @app.get("/api/snapshot")
 def get_snapshot(user: int = Depends(current_user)):
-    with lock:
+    with store.lock:
         return store.load(user)["snapshot"]
 
 
@@ -377,7 +368,7 @@ def real_zone(name: str) -> bool:
 
 @app.get("/api/profile")
 def get_profile(user: int = Depends(current_user)):
-    with lock:
+    with store.lock:
         return store.profile(user)
 
 
@@ -389,7 +380,7 @@ async def patch_profile(request: Request, user: int = Depends(current_user)):
     body = {k: v.strip() or None if isinstance(v, str) else v for k, v in body.items()}  # only spaces: cleared
     if body.get("timeZone") and not real_zone(body["timeZone"]):
         return JSONResponse({"detail": ["timeZone: not a time zone such as America/New_York"]}, status_code=422)
-    with lock:
+    with store.lock:
         p = {**store.profile(user), **body}
         if body:
             store.set_profile(user, p)
@@ -409,7 +400,7 @@ def too_large():
 # The display settings. What they mean is the web app's business: it checks them as it reads them.
 @app.get("/api/prefs")
 def get_prefs(user: int = Depends(current_user)):
-    with lock:
+    with store.lock:
         return JSONResponse({"prefs": store.prefs(user)})
 
 
@@ -422,7 +413,7 @@ async def patch_prefs(request: Request, user: int = Depends(current_user)):
         return err
     if not isinstance(body, dict):
         return JSONResponse({"detail": ["preferences: send a JSON object"]}, status_code=422)
-    with lock:
+    with store.lock:
         old = store.prefs(user)
         new = {**old, **{k: merged(old.get(k), v, DEEPER.get(k, 0)) for k, v in body.items()}}
         if len(json.dumps(new, ensure_ascii=False).encode()) > MAX_PREFS:
@@ -437,7 +428,7 @@ async def post_mutations(request: Request, user: int = Depends(current_user)):
     body, err = await body_of(request, MUTATIONS_V)
     if err:
         return err
-    with lock:
+    with store.lock:
         st = store.load(user)
         applied = set(st["applied"])
         for m in body:
@@ -447,10 +438,11 @@ async def post_mutations(request: Request, user: int = Depends(current_user)):
             apply_mutation(st["snapshot"], m)
             applied.add(m["mid"])
             st["applied"].append(m["mid"])
+            store.step(st, m["at"])
         bring_calendars(st)
         if body:
             st["snapshot"]["generatedAt"] = now()
-            store.save(user, st)
+            store.save(user, st, who=by(request))
     return {"acknowledged": [m["mid"] for m in body]}
 
 
@@ -467,7 +459,7 @@ async def ingest(kind: str, request: Request, force: bool = False, source: str =
     removed = added = 0
     if key in FED and len({x["id"] for x in body}) < len(body):
         return JSONResponse({"detail": ["the same id appears twice; nothing was changed"]}, status_code=422)
-    with lock:
+    with store.lock:
         st = store.load(user)
         drop_sample(st)
         snap = st["snapshot"]
@@ -490,8 +482,32 @@ async def ingest(kind: str, request: Request, force: bool = False, source: str =
                 return JSONResponse({"detail": [f"this would remove {removed} items and bring only {len(items)}, so it is probably cut off; nothing was changed. If it is right, send it again with ?force=true"]}, status_code=409)
         bring_calendars(st)
         snap["generatedAt"] = now()
-        store.save(user, st)
+        store.save(user, st, who=by(request, "import", source))
     return {"imported": kind, "count": len(body) if isinstance(body, list) else 1, "added": added, "removed": removed}
+
+
+class Undo(login.Body):
+    run: int | None = None
+    ids: list[int] | None = Field(None, min_length=1, max_length=10_000)
+
+
+@app.post("/api/history/undo")
+def undo(body: Undo, request: Request, user: int = Depends(current_user)):
+    if (body.run is None) == (body.ids is None):
+        return JSONResponse({"detail": ["send run or ids"]}, status_code=422)
+    with store.lock:
+        with store.db() as con:
+            found = history.entries(con, user, "run = ?", (min(body.run, 2**62),)) if body.ids is None else history.entries(con, user, "id IN (SELECT value FROM json_each(?))", (json.dumps(body.ids),))
+            planned = history.planned(con, user, [e["id"] for e in found])
+        if len(found) < len(set(body.ids or [1])):
+            return JSONResponse({"detail": ["no such change"]}, status_code=404)
+        st = store.load(user)
+        done, left = history.undo(st, found, planned)
+        bring_calendars(st)
+        if done or left:
+            st["snapshot"]["generatedAt"] = now()
+            store.save(user, st, who=by(request, "undo"))
+    return {"undone": done, "left": left}
 
 
 if DIST.is_dir():

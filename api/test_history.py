@@ -1,0 +1,322 @@
+"""History and undo, from outside over HTTP where it can be. python -m unittest test_history"""
+import copy
+import json
+import os
+import random
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from fastapi.testclient import TestClient
+
+import app as api
+import history
+import store
+from test_app import AT, ev, ex, hw, no_login, todo
+
+DAY = 86400
+
+
+def bare(snap):
+    """What undo promises to bring back: everything but the order, which it doesn't keep."""
+    rows = {(k, x["id"]): {f: v for f, v in x.items() if f != "sortOrder"} for k in store.LISTS for x in snap[k]}
+    return {**rows, "plan": sorted(json.dumps(x, sort_keys=True) for x in snap["plan"]), "classes": sorted(snap["classes"])}
+
+
+class HistoryTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        store.DATA_DIR = Path(self.dir.name) / "data"
+        self.http = TestClient(api.app, base_url="http://localhost")
+        no_login(self)
+        self.n = 0
+
+    def act_as(self, user):
+        api.app.dependency_overrides[api.current_user] = lambda: user
+
+    def do(self, *muts, at="2020-01-01T00:00:00Z"):
+        """Each a mutation without its mid, sent together. Such an old time isn't believed, so the server's own clock counts."""
+        out = []
+        for m in muts:
+            self.n += 1
+            out.append({"at": at, **m, "mid": f"m{self.n}"})
+        r = self.http.post("/api/mutations", json=out)
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def send(self, kind, items, source="import"):
+        r = self.http.post(f"/api/ingest/{kind}?source={source}&force=true", json=items)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def snap(self):
+        return self.http.get("/api/snapshot").json()
+
+    def item(self, kind, tid):
+        return next((x for x in self.snap()[kind] if x["id"] == tid), None)
+
+    def runs(self):
+        return self.http.get("/api/history").json()["runs"]
+
+    def all(self):
+        """Every entry, newest first."""
+        return sorted((e for r in self.runs() for e in self.http.get(f"/api/history/{r['run']}").json()["entries"]), key=lambda e: -e["id"])
+
+    def undo(self, **what):
+        r = self.http.post("/api/history/undo", json=what)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    # --- Keeping ---
+
+    def test_a_change_keeps_old_and_new_who_and_when(self):
+        self.do({"type": "assignment.add", "assignment": hw(1)}, {"type": "assignment.update", "targetId": "a1", "patch": {"title": "New"}})
+        new, old = self.all()
+        self.assertEqual((old["before"], old["after"]["title"], new["before"]["title"], new["after"]["title"]), (None, hw(1)["title"], hw(1)["title"], "New"))
+        (run,) = self.runs()
+        self.assertEqual([run[k] for k in ("via", "name", "count", "added", "changed", "deleted", "done")], ["device", "Edge on Windows", 2, 1, 1, 0, 0])
+        self.assertLess(abs(time.time() - history.datetime.fromisoformat(run["to"]).timestamp()), 60)
+
+    def test_every_kind_of_change_leaves_its_mark(self):
+        """All the types in the contract, so a new one can't be forgotten. Order alone leaves none."""
+        a, e, x, t, m = hw(1), ev(1, calendarId="cal-personal"), ex(1), todo(1)["todo"], {"id": "m1", "sender": "Sam", "subject": "Hi", "summary": "", "receivedAt": AT, "source": "hermes", "status": "todo", "completedAt": None, "snoozedUntil": None}
+        user = store.first_user() or store.add_user()
+        st = store.load(user)
+        st["snapshot"]["emails"] = [m]
+        store.save(user, st)
+        steps = [
+            ({"type": "assignment.add", "assignment": a}, "assignments"), ({"type": "assignment.update", "targetId": "a1", "patch": {"title": "N"}}, "assignments"), ({"type": "assignment.setStatus", "targetId": "a1", "status": "completed"}, "assignments"),
+            ({"type": "exam.add", "exam": x}, "exams"), ({"type": "exam.update", "targetId": "e1", "patch": {"title": "N"}}, "exams"), ({"type": "exam.setStatus", "targetId": "e1", "status": "completed"}, "exams"),
+            ({"type": "event.add", "event": e}, "events"), ({"type": "event.update", "targetId": e["id"], "patch": {"title": "N"}}, "events"),
+            ({"type": "todo.add", "todo": t}, "todos"), ({"type": "todo.rename", "targetId": "t1", "text": "N"}, "todos"), ({"type": "todo.setStatus", "targetId": "t1", "status": "completed"}, "todos"),
+            ({"type": "email.setStatus", "targetId": "m1", "status": "completed"}, "emails"), ({"type": "email.snooze", "targetId": "m1", "until": AT}, "emails"),
+            ({"type": "class.add", "name": "Art"}, "classes"), ({"type": "class.rename", "from": "Art", "to": "Music"}, "classes"), ({"type": "class.remove", "name": "Music"}, "classes"),
+            ({"type": "plan.put", "ref": "todo:t1", "day": "2026-11-01", "before": None}, "plan"), ({"type": "plan.length", "ref": "todo:t1", "minutes": 30}, "plan"), ({"type": "plan.rename", "ref": "todo:t1", "title": "N"}, "plan"),
+            ({"type": "plan.setDone", "ref": "todo:t1", "done": True}, "plan"), ({"type": "plan.remove", "ref": "todo:t1"}, "plan"),
+            ({"type": "assignment.reorder", "ids": ["a1"]}, None), ({"type": "todo.reorder", "ids": ["t1"]}, None),
+            ({"type": "assignment.delete", "targetId": "a1"}, "assignments"), ({"type": "exam.delete", "targetId": "e1"}, "exams"), ({"type": "event.delete", "targetId": e["id"]}, "events"), ({"type": "todo.delete", "targetId": "t1"}, "todos"),
+        ]
+        known = {b["properties"]["type"].get("const") or tuple(b["properties"]["type"]["enum"]) for b in json.loads((api.CONTRACTS / "mutation.schema.json").read_text("utf-8"))["oneOf"]}
+        known = {t for k in known for t in ([k] if isinstance(k, str) else k)}
+        self.assertEqual({m["type"] for m, _ in steps}, known)
+        for m, kind in steps:
+            before = {e["id"] for e in self.all()}
+            self.do(m)
+            new = [e["kind"] for e in self.all() if e["id"] not in before]
+            self.assertEqual(set(new), {kind} if kind else set(), m)
+
+    def test_changes_made_offline_are_entries_of_their_own_at_their_own_time(self):
+        then = history.when(int(time.time()) - 3 * DAY)
+        self.do({"type": "assignment.add", "assignment": hw(1)}, *({"type": "assignment.update", "targetId": "a1", "patch": {"title": f"T{n}"}} for n in range(3)), at=then)
+        self.assertEqual([e["after"]["title"] for e in self.all()], ["T2", "T1", "T0", hw(1)["title"]])
+        self.assertEqual({e["at"] for e in self.all()}, {then})
+
+    def test_runs(self):
+        self.do({"type": "assignment.add", "assignment": hw(1)})
+        self.do({"type": "assignment.add", "assignment": hw(2)})
+        self.send("assignments", [hw(7), hw(8)], "canvas")
+        self.do({"type": "assignment.add", "assignment": hw(3)})  # still the same sitting, whatever came in between
+        with mock.patch.object(store.time, "time", return_value=time.time() + store.RUN + 5):
+            self.do({"type": "assignment.add", "assignment": hw(4)})
+        self.assertEqual([(r["name"], r["added"]) for r in self.runs()], [("Edge on Windows", 1), ("Edge on Windows", 3), ("Edge on Windows, canvas", 2)])
+        self.assertEqual(self.runs()[0]["entry"]["item"], "a4")
+
+    def test_pages(self):
+        for n in range(history.PAGE + 5):
+            with mock.patch.object(store.time, "time", return_value=time.time() + n * 2 * store.RUN):
+                self.do({"type": "todo.add", "todo": {**todo(1)["todo"], "id": f"x{n}"}})
+        first = self.http.get("/api/history").json()
+        rest = self.http.get(f"/api/history?before={first['next']}").json()
+        self.assertEqual((len(first["runs"]), len(rest["runs"]), rest["next"]), (history.PAGE, 5, None))
+        self.assertEqual(len({r["run"] for r in first["runs"] + rest["runs"]}), history.PAGE + 5)
+
+    def test_neither_usage_nor_sample_data_nor_a_repeat(self):
+        snap = json.loads((api.CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
+        store.seed(copy.deepcopy(snap))
+        self.http.post("/api/ingest/usage", json=snap["usage"])
+        self.assertEqual([e for e in self.all() if (e["before"] or e["after"]).get("source") == "mock"], [])
+        self.send("assignments", [hw(1)])
+        n = len(self.all())
+        self.send("assignments", [hw(1)])
+        self.assertEqual(len(self.all()), n)
+
+    # --- Undoing ---
+
+    def test_undoing_someones_change_leaves_mine(self):
+        """The due date goes back, my tick stays."""
+        self.send("assignments", [hw(1)])
+        self.send("assignments", [hw(1, dueAt="2026-12-08T23:59:00Z")])
+        moved = self.runs()[0]["run"]
+        self.do({"type": "assignment.setStatus", "targetId": "a1", "status": "completed"})
+        self.assertEqual(self.undo(run=moved), {"undone": 1, "left": []})
+        self.assertEqual((self.item("assignments", "a1")["dueAt"], self.item("assignments", "a1")["status"]), (hw(1)["dueAt"], "completed"))
+
+    def test_what_i_changed_since_is_left_alone_and_named(self):
+        self.send("assignments", [hw(1), hw(2), hw(3), hw(4)])
+        added = self.runs()[0]["run"]
+        self.do({"type": "assignment.update", "targetId": "a1", "patch": {"title": "Mine"}}, {"type": "plan.put", "ref": "assignment:a2", "day": "2026-11-01", "before": None}, {"type": "assignment.delete", "targetId": "a3"})
+        got = self.undo(run=added)
+        self.assertEqual(got["undone"], 1)
+        self.assertEqual(sorted(x["why"] for x in got["left"]), ["it is gone already", "it is in your plan", "it was changed since"])
+        self.assertEqual({a["id"] for a in self.snap()["assignments"]}, {"a1", "a2"})
+
+    def test_the_same_detail_changed_again_stays(self):
+        self.do({"type": "assignment.add", "assignment": hw(1)}, {"type": "assignment.update", "targetId": "a1", "patch": {"title": "Theirs", "course": "Art"}}, {"type": "assignment.update", "targetId": "a1", "patch": {"title": "Mine"}})
+        got = self.undo(ids=[self.all()[1]["id"]])
+        self.assertEqual(got, {"undone": 1, "left": [{"title": "Mine", "why": "changed since: title"}]})
+        self.assertEqual((self.item("assignments", "a1")["title"], self.item("assignments", "a1")["course"]), ("Mine", hw(1)["course"]))
+
+    def test_a_deleted_item_comes_back_with_its_place_in_the_plan(self):
+        self.do({"type": "todo.add", "todo": todo(1)["todo"]}, {"type": "todo.add", "todo": todo(2)["todo"]}, *({"type": "plan.put", "ref": f"todo:t{n}", "day": "2026-11-01", "before": None} for n in (1, 2)))
+        before = self.snap()
+        self.do({"type": "plan.remove", "ref": "todo:t1"}, {"type": "todo.delete", "targetId": "t1"})
+        self.assertEqual([x["item"] for x in self.http.get("/api/deleted").json()["items"]], ["t1"])
+        self.undo(ids=[e["id"] for e in self.all()[:2]])
+        after = self.snap()
+        self.assertEqual((bare(after), after["plan"]), (bare(before), before["plan"]))
+        self.assertEqual(self.http.get("/api/deleted").json()["items"], [])
+
+    def test_an_undo_can_be_undone(self):
+        self.do({"type": "assignment.add", "assignment": hw(1)}, {"type": "assignment.update", "targetId": "a1", "patch": {"title": "New"}})
+        last = self.all()[0]["id"]
+        self.undo(ids=[last])
+        undone = self.runs()[0]
+        self.assertEqual((undone["via"], undone["name"], self.item("assignments", "a1")["title"]), ("undo", "Edge on Windows", hw(1)["title"]))
+        self.undo(run=undone["run"])
+        self.assertEqual(self.item("assignments", "a1")["title"], "New")
+        self.assertIn(last, [e["id"] for e in self.all()])  # nothing is rewritten
+
+    def test_imports_respect_an_undo(self):
+        self.send("assignments", [hw(1), hw(2)])
+        self.undo(run=self.runs()[0]["run"])
+        self.send("assignments", [hw(1), hw(2), hw(3)])  # still in the feed: what I undid stays away
+        self.assertEqual([a["id"] for a in self.snap()["assignments"]], ["a3"])
+
+    def test_something_its_feed_dropped_stays_once_restored(self):
+        self.send("assignments", [hw(1), hw(2)])
+        self.send("assignments", [hw(2)])
+        self.assertIsNone(self.item("assignments", "a1"))
+        self.undo(run=self.runs()[0]["run"])
+        self.send("assignments", [hw(2)])
+        self.assertEqual(self.item("assignments", "a1")["title"], hw(1)["title"])
+        self.send("assignments", [hw(1, title="Back in the feed"), hw(2)])  # and it follows the feed again when that has it
+        self.assertEqual(self.item("assignments", "a1")["title"], "Back in the feed")
+        self.send("assignments", [hw(2)])
+        self.assertIsNone(self.item("assignments", "a1"))
+
+    def test_a_calendar_with_events_stays_and_an_event_brings_its_calendar(self):
+        work = {"id": "c9", "name": "Work", "color": "#445566", "source": "icloud"}
+        self.send("calendars", [work])
+        added = self.runs()[0]["run"]
+        self.send("events", [ev(1, calendarId="c9")])
+        events = self.runs()[0]["run"]
+        self.assertEqual(self.undo(run=added)["left"], [{"title": "Work", "why": "it still has events"}])
+        self.undo(run=events)
+        gone = self.runs()[0]["run"]
+        self.undo(run=added)
+        self.assertIsNone(self.item("calendars", "c9"))
+        self.undo(run=gone)
+        self.assertTrue(self.item("events", ev(1)["id"]))
+
+    def test_undoing_everything_gives_back_the_start(self):
+        """Made-up weeks: changes and imports in any order, then all of it taken back."""
+        for seed in range(int(os.environ.get("WEEKS", 8))):
+            with self.subTest(seed=seed):
+                r = random.Random(seed)
+                store.DATA_DIR = Path(tempfile.mkdtemp(dir=self.dir.name))
+                self.send("calendars", [{"id": "c1", "name": "School", "color": "#112233", "source": "icloud"}])
+                self.send("assignments", [hw(n) for n in range(4)])
+                self.do({"type": "todo.add", "todo": todo(1)["todo"]}, {"type": "class.add", "name": "Art"}, {"type": "plan.put", "ref": "assignment:a1", "day": "2026-11-01", "before": None})
+                start, had = self.snap(), {e["id"] for e in self.all()}
+                for _ in range(25):
+                    n, d = r.randrange(8), f"2026-11-{r.randrange(1, 28):02}"
+                    r.choice([
+                        lambda: self.do({"type": "assignment.add", "assignment": hw(n)}), lambda: self.do({"type": "assignment.delete", "targetId": f"a{n}"}),
+                        lambda: self.do({"type": "assignment.update", "targetId": f"a{n}", "patch": {"title": f"T{r.random()}", "dueAt": f"{d}T23:59:00Z"}}),
+                        lambda: self.do({"type": "assignment.setStatus", "targetId": f"a{n}", "status": r.choice(["todo", "completed"])}),
+                        lambda: self.do({"type": "class.rename", "from": r.choice(["Art", "Music", hw(1)["course"]]), "to": r.choice(["Art", "Music"])}), lambda: self.do({"type": "class.remove", "name": "Art"}),
+                        lambda: self.do({"type": "todo.add", "todo": todo(n)["todo"]}), lambda: self.do({"type": "todo.delete", "targetId": f"t{n}"}),
+                        lambda: self.do({"type": "plan.put", "ref": r.choice(["assignment:a", "todo:t"]) + str(n), "day": d, "before": None}), lambda: self.do({"type": "plan.remove", "ref": f"assignment:a{n}"}),
+                        lambda: self.do({"type": "event.add", "event": ev(n)}), lambda: self.do({"type": "event.delete", "targetId": ev(n)["id"]}),
+                        lambda: self.send("assignments", [hw(k, title=f"F{r.randrange(3)}") for k in r.sample(range(8), r.randrange(1, 7))]),
+                        lambda: self.send("events", [ev(k) for k in r.sample(range(8), r.randrange(1, 7))]),
+                    ])()
+                got = self.undo(ids=[e["id"] for e in self.all() if e["id"] not in had] or [0])
+                self.assertEqual(got["left"], [])
+                self.assertEqual(bare(self.snap()), bare(start))
+
+    # --- Erasing and keeping time ---
+
+    def test_erasing(self):
+        self.do({"type": "todo.add", "todo": {**todo(1)["todo"], "text": "Very secret"}}, {"type": "todo.add", "todo": todo(2)["todo"]}, {"type": "todo.rename", "targetId": "t1", "text": "Also secret"},
+                {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-01", "before": None}, {"type": "todo.delete", "targetId": "t1"}, {"type": "todo.delete", "targetId": "t2"})
+        one = next(x for x in self.http.get("/api/deleted").json()["items"] if x["item"] == "t1")
+        self.assertEqual((one["before"]["text"], one["name"]), ("Also secret", "Edge on Windows"))
+        older = next(e for e in self.all() if e["item"] == "t1" and e["kind"] == "todos" and not e["before"])
+        self.assertEqual(self.http.delete(f"/api/deleted/{older['id']}").status_code, 404)  # not the entry that deleted it
+        self.assertEqual(self.http.delete(f"/api/deleted/{one['id']}").json(), {"erased": 1})
+        self.assertNotIn(b"secret", store.path().read_bytes())
+        self.assertEqual({e["item"] for e in self.all()}, {"t2"})
+        self.assertEqual(self.http.delete("/api/deleted").json(), {"erased": 1})
+        self.assertEqual((self.http.get("/api/deleted").json()["items"], self.runs()), ([], []))
+
+    def test_what_is_still_there_cannot_be_erased(self):
+        self.do({"type": "todo.add", "todo": todo(1)["todo"]})
+        self.assertEqual(self.http.delete(f"/api/deleted/{self.all()[0]['id']}").status_code, 404)
+
+    def test_how_long_it_is_kept(self):
+        ago = lambda d: mock.patch.object(store.time, "time", return_value=time.time() - d * DAY)
+        for d in (400, 100, 10):
+            with ago(d):
+                self.do({"type": "todo.add", "todo": {**todo(1)["todo"], "id": f"d{d}"}})
+        self.assertEqual(self.http.get("/api/history/settings").json(), {"days": None, "removes": {"90": 2, "365": 1}})
+        self.do({"type": "todo.add", "todo": todo(2)["todo"]})
+        self.assertEqual(len(self.all()), 4)  # forever: nothing goes
+        other = store.add_user()
+        self.act_as(other)
+        with ago(400):
+            self.do({"type": "todo.add", "todo": todo(1)["todo"]})
+        self.act_as(1)
+        self.assertEqual(self.http.patch("/api/history/settings", json={"days": 365}).json()["days"], 365)
+        self.assertEqual({e["item"] for e in self.all()}, {"d100", "d10", "t2"})
+        with mock.patch.object(store.time, "time", return_value=time.time() + 300 * DAY):
+            self.do({"type": "todo.add", "todo": todo(3)["todo"]})  # and from then on by itself
+        self.assertEqual({e["item"] for e in self.all()}, {"d10", "t2", "t3"})
+        self.act_as(other)
+        self.assertEqual(len(self.all()), 1)
+        for bad in (1, 0, -5, 91, "x"):
+            self.assertEqual(self.http.patch("/api/history/settings", json={"days": bad}).status_code, 422, bad)
+
+    # --- Two people ---
+
+    def test_nobody_reaches_anothers_history(self):
+        self.do({"type": "todo.add", "todo": todo(1)["todo"]}, {"type": "todo.delete", "targetId": "t1"})
+        run, entry = self.runs()[0]["run"], self.all()[0]["id"]
+        self.act_as(store.add_user())
+        self.assertEqual((self.runs(), self.http.get("/api/deleted").json()["items"]), ([], []))
+        for method, url, body in (("get", f"/api/history/{run}", None), ("post", "/api/history/undo", {"run": run}), ("post", "/api/history/undo", {"ids": [entry]}), ("delete", f"/api/deleted/{entry}", None)):
+            self.assertEqual(self.http.request(method, url, json=body).status_code, 404, url)
+        self.assertEqual(self.http.delete("/api/deleted").json(), {"erased": 0})
+        self.act_as(1)
+        self.assertEqual(len(self.all()), 2)
+
+    def test_what_cannot_be(self):
+        self.do({"type": "todo.add", "todo": todo(1)["todo"]})
+        for bad in ({}, {"run": 1, "ids": [1]}, {"ids": []}, {"ids": ["x"]}):
+            self.assertEqual(self.http.post("/api/history/undo", json=bad).status_code, 422, bad)
+        for none in ({"run": 999}, {"ids": [1, 999]}, {"run": 2**80}, {"ids": [2**80]}):
+            self.assertEqual(self.http.post("/api/history/undo", json=none).status_code, 404, none)
+        self.assertEqual(self.http.get(f"/api/history/{2**80}").status_code, 404)
+
+    def test_a_heavy_semester_saves_quickly(self):
+        self.send("assignments", [hw(n) for n in range(80)])
+        self.send("events", [ev(n) for n in range(400)])
+        began = time.perf_counter()
+        self.do(*({"type": "assignment.update", "targetId": f"a{n % 80}", "patch": {"title": f"T{n}"}} for n in range(100)))
+        self.assertLess(time.perf_counter() - began, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

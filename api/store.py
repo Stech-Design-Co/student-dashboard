@@ -11,16 +11,21 @@ import os
 import secrets
 import sqlite3
 import sys
+import threading
+import time
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parent / "data")
-VERSION = 4  # of the layout below (PRAGMA user_version); db() upgrades an older one
+VERSION = 5  # of the layout below (PRAGMA user_version); db() upgrades an older one
 KEEP = 14  # daily copies
 SAMPLE = ".sample"  # the source of made-up data; no real source can have this name
 FED = ("assignments", "exams", "events", "calendars")
 LISTS = (*FED, "todos", "emails")
+PLACE = ("sortOrder", "next", "place")  # where something stands: kept with it in the history, but moving it is no change
+RUN = 600  # seconds between two changes by the same hand that still belong together
+lock = threading.Lock()  # one load-change-save at a time
 # Sessions, links, keys and passkeys: see login.py. Times are in seconds; a hash is of the secret, which is never kept.
 LOGIN = """
 CREATE UNIQUE INDEX usernames ON users (username COLLATE NOCASE);
@@ -29,22 +34,30 @@ CREATE TABLE links (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id INTEGER, 
 CREATE TABLE keys (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, may TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER);
 CREATE TABLE passkeys (id BLOB PRIMARY KEY, user_id INTEGER NOT NULL, public_key BLOB NOT NULL, count INTEGER NOT NULL, name TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER);
 """
+# What changed: one item before and after, and by whom; see history.py. run: the entries that belong together, by the id of the first. at: seconds.
+HISTORY = """
+CREATE TABLE history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, run INTEGER NOT NULL, at INTEGER NOT NULL, via TEXT NOT NULL, name TEXT NOT NULL,
+  kind TEXT NOT NULL, item TEXT NOT NULL, before TEXT, after TEXT);
+CREATE INDEX history_runs ON history (user_id, run);
+CREATE INDEX history_items ON history (user_id, kind, item, id);
+"""
 # touched: holds more than sample data. username: null until someone takes the account. tag: the person's public id, never used again.
-# session_days: how long a new device stays signed in without being used; null is no limit.
+# session_days: how long a new device stays signed in without being used; null is no limit. history_days: how long history is kept; null is forever.
 SCHEMA = """
 CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, time_zone TEXT, school TEXT, ordered INTEGER NOT NULL DEFAULT 0,
   touched INTEGER NOT NULL DEFAULT 0, generated_at TEXT NOT NULL, email TEXT, password_hash TEXT, classes TEXT NOT NULL DEFAULT '[]', prefs TEXT,
-  username TEXT COLLATE NOCASE, tag TEXT, session_days INTEGER DEFAULT 30);
+  username TEXT COLLATE NOCASE, tag TEXT, session_days INTEGER DEFAULT 30, history_days INTEGER);
 CREATE TABLE items (user_id INTEGER NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, place INTEGER, source TEXT, shown TEXT, sent TEXT, memo TEXT,
   PRIMARY KEY (user_id, kind, id));
 CREATE TABLE plan (user_id INTEGER NOT NULL, place INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY (user_id, place));
 CREATE TABLE changes (user_id INTEGER NOT NULL, mid TEXT NOT NULL, PRIMARY KEY (user_id, mid));
-""" + LOGIN
+""" + LOGIN + HISTORY
 UPGRADE = {  # from this version to the next
     1: "ALTER TABLE users ADD COLUMN classes TEXT NOT NULL DEFAULT '[]';",
     2: "ALTER TABLE users ADD COLUMN prefs TEXT;",
     3: "ALTER TABLE users ADD COLUMN username TEXT COLLATE NOCASE; ALTER TABLE users ADD COLUMN tag TEXT; UPDATE users SET tag = lower(hex(randomblob(8)));"
        "ALTER TABLE users ADD COLUMN session_days INTEGER DEFAULT 30;" + LOGIN,
+    4: "ALTER TABLE users ADD COLUMN history_days INTEGER;" + HISTORY,
 }
 
 
@@ -159,7 +172,7 @@ def load(user: int) -> dict:
             if sent:
                 memory(feed, source)[kind][tid] = {"item": json.loads(sent), **json.loads(memo)}
         applied = [m for (m,) in con.execute("SELECT mid FROM changes WHERE user_id = ?", (user,))]
-    return {"snapshot": snap, "applied": applied, "feed": feed, "ordered": bool(ordered)}
+    return {"snapshot": snap, "applied": applied, "feed": feed, "ordered": bool(ordered), "was": _view(snap), "steps": []}
 
 
 def profile(user: int) -> dict:
@@ -190,10 +203,57 @@ def set_prefs(user: int, p: dict) -> None:
         con.execute("UPDATE users SET prefs = ? WHERE id = ?", (json.dumps(p), user))
 
 
-def save(user: int, st: dict, touched: bool = True) -> None:
+def _view(snap: dict) -> dict:
+    """Everything the history is about, by kind and id. Not Claude's usage, nor sample data."""
+    rows = {(k, x["id"]): dict(x) for k in LISTS for x in snap[k]}
+    for n, p in enumerate(snap["plan"]):
+        kind, _, tid = p["ref"].partition(":")
+        if rows.get((kind + "s", tid), {}).get("source") != "mock":
+            rows["plan", p["ref"]] = {**p, "next": snap["plan"][n + 1]["ref"] if n + 1 < len(snap["plan"]) else None}
+    rows.update((("classes", c), {"name": c, "place": n}) for n, c in enumerate(snap["classes"]))
+    return {k: x for k, x in rows.items() if x.get("source") != "mock"}
+
+
+def step(st: dict, at: str | None = None) -> None:
+    """Notes what changed since the last step. at: when it was made, if that was earlier, as after a spell offline."""
+    was, now_, stamp = st["was"], _view(st["snapshot"]), int(time.time())
+    if at and stamp - 30 * 86400 < (made := int(datetime.fromisoformat(at).timestamp())) < stamp:  # a clock that is far off isn't believed
+        stamp = made
+    bare = lambda x: {k: v for k, v in x.items() if k not in PLACE}
+    for key in dict.fromkeys((*was, *now_)):
+        a, b = was.get(key), now_.get(key)
+        if a != b and (a is None or b is None or bare(a) != bare(b)):
+            st["steps"].append((stamp, *key, a, b))
+    st["was"] = now_
+
+
+def save(user: int, st: dict, touched: bool = True, who: tuple[str, str] = ("server", "")) -> None:
+    """who: device, key, import, undo or server, and its name."""
     _copy()
+    if "was" not in st:  # made from nothing, not loaded
+        st.update(was=load(user)["was"], steps=[])
+    step(st)
     with db() as con:
         _write(con, user, st, touched)
+        _remember(con, user, st["steps"], *who)
+    st["steps"] = []
+
+
+def _remember(con: sqlite3.Connection, user: int, steps: list, via: str, name: str) -> None:
+    alone = via in ("import", "undo")  # a run of its own, which nothing joins later
+    last = None if alone else con.execute("SELECT run, at FROM history WHERE user_id = ? AND via = ? AND name = ? ORDER BY id DESC LIMIT 1", (user, via, name)).fetchone()
+    for at, kind, item, before, after in steps:
+        run = last[0] if last and (alone or abs(at - last[1]) < RUN) else None
+        new = con.execute("INSERT INTO history (user_id, run, at, via, name, kind, item, before, after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                          (user, run or 0, at, via, name, kind, item, before and json.dumps(before), after and json.dumps(after))).lastrowid
+        if not run:
+            con.execute("UPDATE history SET run = id WHERE id = ?", (new,))
+        last = run or new, at
+    forget_old(con, user)
+
+
+def forget_old(con: sqlite3.Connection, user: int) -> None:
+    con.execute("DELETE FROM history WHERE user_id = ? AND at < ? - 86400 * (SELECT history_days FROM users WHERE id = ?)", (user, int(time.time()), user))  # no limit: compares with null, so nothing goes
 
 
 def _write(con: sqlite3.Connection, user: int, st: dict, touched: bool) -> None:
