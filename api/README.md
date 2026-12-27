@@ -81,6 +81,10 @@ Errors are `{"detail": ["reason", ...]}`. After five wrong passwords: 429 with `
 
 `Device`: `{"id", "name", "made", "used", "days", "current"}`. `Key`: `{"id", "name", "may", "made", "used"}`. `Passkey`: `{"id", "name", "made", "used"}`. Times are ISO; `used` can be null; `days` null means no limit. Another person's id answers 404, like one that doesn't exist.
 
+Also: a new password (changed or by link) cancels reset and confirm links already sent, and leaves passkeys and keys as they are. More than one address to confirm in a minute: 429. More than 20 keys, or a passkey that can't be checked: 422; one that is there already: 409. Bodies over 1 MB (20 MB for mutations and imports): 413.
+
+Settings, all from the environment: `DASHBOARD_URL`, `ALLOWED_HOSTS`, `DATA_DIR`, and for mail `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`. The commands (`python -m login`) print their own help.
+
 Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKEN`: what stands after `#` is never sent to a server.
 
 ## Endpoints
@@ -107,18 +111,19 @@ One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git
 
 | Table | Holds |
 |---|---|
-| `users` | each person: name, school, time zone, display settings, and empty fields for a later login |
+| `users` | each person: name, school, time zone, display settings, and username, password (Argon2id hash) and confirmed email |
 | `items` | per person: every record as you see it and as its source last sent it |
 | `plan` | per person: the planned items, in order |
 | `changes` | per person: the `mid`s already applied |
+| `sessions`, `links`, `keys`, `passkeys` | who may come in, and until when. Of secrets only a hash |
 
 - **Saving** replaces one person's rows in a single transaction: all or nothing.
 - **Copies:** the first save of a day first copies the database to `backups/dashboard-<date>.db`; the last 14 are kept. An upgrade of the layout makes one of its own, `dashboard-<date>-layout<old version>.db`. They cover a bad import, not a dead disk.
-- **Damaged:** the API answers 503, names the copies and leaves the file alone. To go back, stop the API and put a copy in place of `dashboard.db`.
+- **Damaged:** the API answers 503, names the copies in its log and leaves the file alone. To go back, stop the API and put a copy in place of `dashboard.db`.
 - **Reset:** stop the API and delete `dashboard.db`.
 - **Layout version:** `PRAGMA user_version`; a later layout upgrades from it.
 - **Sample data:** `npm run api:seed` (`python -m store seed`) refuses a database that holds real changes unless given `--force`. It leaves with the first real import.
 
 ## Not built
 
-Auth, pagination, and snapshot history. When you change a mutation in `reduce.ts`, change `apply_mutation` in `app.py` too; `python -m unittest` (in `api/`) checks that the two agree.
+Pagination, and snapshot history. When you change a mutation in `reduce.ts`, change `apply_mutation` in `app.py` too; `python -m unittest` (in `api/`) checks that the two agree.

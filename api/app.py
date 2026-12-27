@@ -18,6 +18,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 import login
+import passkeys
 import store
 from store import FED, now
 
@@ -54,6 +55,7 @@ INGEST = {  # kind -> (validator, snapshot key)
 
 SOURCE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")  # a source's name; its ids become "<name>:<id>"
 DEFAULT_SOURCE = "import"  # its ids stay as they are
+MAX_BODY, MAX_LISTS = 1_000_000, 20_000_000  # bytes; lists: what changes and imports may send
 MAX_PREFS = 200_000  # bytes; far above what the app's settings come to
 # Display settings merged key by key this many levels down (web/src/data/prefs.ts does the same). Everything else is replaced whole.
 DEEPER = {"themes": 2, "order": 1}
@@ -282,6 +284,7 @@ def revive(st: dict, m: dict) -> None:
 # The guard stands before every route, also those added later. No /docs: it would list the routes to strangers.
 app = FastAPI(title="student-dashboard API", dependencies=[Depends(login.guard)], docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(login.routes)
+app.include_router(passkeys.routes)
 
 
 @app.middleware("http")
@@ -291,6 +294,11 @@ async def own_page_only(request: Request, call_next):
         site, origin = request.headers.get("sec-fetch-site"), request.headers.get("origin")
         if site != "same-origin" if site else origin is not None and urlsplit(origin).netloc != request.headers.get("host"):
             return JSONResponse({"detail": ["changes are only taken from the dashboard's own page"]}, status_code=403)
+        # Bodies are read before the guard runs, so this holds for strangers too.
+        if "transfer-encoding" in request.headers:
+            return JSONResponse({"detail": ["send the body's length with it"]}, status_code=411)
+        if int(request.headers.get("content-length") or 0) > (MAX_LISTS if request.url.path.startswith(("/api/ingest/", "/api/mutations")) else MAX_BODY):
+            return JSONResponse({"detail": ["too large"]}, status_code=413)
     answer = await call_next(request)
     if not request.url.path.startswith("/api/"):  # a built file's name changes with its content, so it can be kept; the page itself can't
         kept = request.url.path.startswith("/assets/") and answer.status_code == 200

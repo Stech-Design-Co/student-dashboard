@@ -76,6 +76,15 @@ $env:VITE_DATA_SOURCE = "http"
 npm run dev
 ```
 
+The API wants you to sign in. From `api`, with the same `DATA_DIR` if you set one, print a link for your account; `DASHBOARD_URL` makes it point at the dev server:
+
+```powershell
+$env:DASHBOARD_URL = "http://localhost:5173"
+python -m login invite
+```
+
+Passkeys only work when the API itself was started with that `DASHBOARD_URL` too.
+
 (macOS/Linux: `VITE_DATA_SOURCE=http npm run dev`.) Vite proxies `/api` to `http://127.0.0.1:8787`, where the routes are under `/api` too. To make it permanent, copy `web/.env.example` to `web/.env.local` and set `VITE_DATA_SOURCE=http`.
 
 | Behavior | Detail |

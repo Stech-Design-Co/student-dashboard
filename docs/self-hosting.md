@@ -2,9 +2,7 @@
 
 Student Dashboard shows your week, assignments, exams and to-dos on one screen. This guide runs it on your own machine, such as a home server or a VPS (a rented server).
 
-> **There is no login yet.** Whoever can reach the address can read and change everything. Do not put it on the internet.
-
-> **Alpha.** Expect rough edges. The container has not yet been built or tried on a real server.
+> **Alpha.** Expect rough edges. Everyone has an account of their own, but keep it on a private network (see below) rather than open to the internet.
 
 It starts empty. You add your own things. Importing from Canvas is not built yet. Your Claude limits can come in by themselves: [claude-usage.md](claude-usage.md).
 
@@ -40,15 +38,42 @@ If `docker` says permission denied, put `sudo` in front of the `docker` commands
 
 It starts again by itself after a reboot, as long as Docker starts at boot.
 
+## Make the first account
+
+Nobody can sign up from the page. You make a link for each person, on the server.
+
+1. Print a link. The first one takes over any data already there, so use it yourself.
+   ```bash
+   docker compose exec dashboard python -m login invite
+   ```
+2. Open it in your browser and choose a username and a password of at least 12 characters. The link starts with `http://localhost:8787` until you set your own address, [below](#open-it-on-your-own-devices).
+
+Run the same command again for each person you want to let in. Each sees only their own things.
+
+| To | Run after `docker compose exec dashboard` |
+|---|---|
+| Invite someone | `python -m login invite` (the link works once, for 7 days) |
+| Give someone a new password | `python -m login reset alex` (once, for an hour) |
+| See who has an account | `python -m login list` |
+| Sign someone out everywhere and remove their keys | `python -m login signout alex` |
+| The same for everyone | `python -m login signout --all` |
+| Delete someone and all their data | `python -m login remove alex` |
+
+Scripts that send data need a key: Settings > Sign-in and devices.
+
+If someone knew your password, a new one signs out every other device but keeps passkeys and keys. Look through both in the same place, and remove any you don't know.
+
+Whoever can run commands on the server can also open the database, so a login does not protect anyone from the host.
+
 ## Check that it works
 
 1. Wait about half a minute, then look for `healthy` in the status.
    ```bash
    docker compose ps
    ```
-2. Ask the app for your profile, which should print a short block of data and no error.
+2. Ask the app how it is, which should print `{"ok":true}`.
    ```bash
-   curl http://localhost:8787/api/profile
+   curl http://localhost:8787/api/health
    ```
 
 The address `http://localhost:8787` works only on the server itself. If the server has no screen, run this on your own computer and then open the same address there:
@@ -62,24 +87,40 @@ ssh -L 8787:localhost:8787 user@my-server
 All optional. Put them in a file named `.env` next to `compose.yaml`, then run `docker compose up -d` again. Example:
 
 ```
-# Host names you type to reach the app, besides localhost. Commas, no spaces, no http://
-ALLOWED_HOSTS=my-server.example.ts.net
+# The address you open in the browser. Links, emails and passkeys use it.
+DASHBOARD_URL=https://my-server.example.ts.net
+
+# Only if you also reach it by other host names. Commas, no spaces, no https://
+ALLOWED_HOSTS=other-name.example.ts.net
+
+# Only if it should send password-reset links by email.
+SMTP_HOST=mail.example.com
+SMTP_PORT=587
+SMTP_USER=dashboard@example.com
+SMTP_PASSWORD=the-mail-password
+SMTP_FROM=dashboard@example.com
 
 # User and group the app runs as. They must be able to write to api/data.
 PUID=1000
 PGID=1000
 ```
 
+**Settle `DASHBOARD_URL` before anyone adds a passkey** (Windows Hello, Face ID, Touch ID): a passkey belongs to one address and has to be added again after a change.
+
+Without the mail settings you hand out reset links yourself, with the command above. Mail is only ever sent encrypted.
+
 ## Open it on your own devices
+
+Signing in needs an `https://` address, or `http://localhost`. Over plain `http://` with any other name the browser refuses to keep you signed in. Safari may refuse on `localhost` too.
 
 [Tailscale](https://tailscale.com) puts your devices on a private network, called a tailnet. Tailscale Serve gives the app an HTTPS address that only that network can reach.
 
-Everyone on your tailnet, and anyone you share this machine with, gets full access. Add only people you trust with your data.
+Everyone on your tailnet, and anyone you share this machine with, can reach the sign-in page.
 
 1. [Install Tailscale](https://tailscale.com/download) on the server and on each device, and sign in, so they can see each other.
-2. Put the server's full Tailscale name in `.env`, because the app refuses names it doesn't know. The Tailscale admin page shows it; it ends in `.ts.net`.
+2. Put the server's full Tailscale address in `.env`, because the app refuses names it doesn't know. The Tailscale admin page shows the name; it ends in `.ts.net`.
    ```
-   ALLOWED_HOSTS=my-server.example.ts.net
+   DASHBOARD_URL=https://my-server.example.ts.net
    ```
 3. Restart the app and turn on Serve.
    ```bash
@@ -102,12 +143,9 @@ Details: [Tailscale's Serve reference](https://tailscale.com/docs/reference/tail
 
 ## On a VPS
 
-A VPS has a public address. Either:
+A VPS has a public address. Keep the app private all the same: use Tailscale Serve as above, or the `ssh -L` command. The login is new, and nobody outside the project has tested it yet.
 
-- wait until the app has a login, or
-- keep it private: use Tailscale Serve as above, or the `ssh -L` command.
-
-Leave `127.0.0.1:` in `compose.yaml`. Without it the app is open to anyone who finds the server, and a firewall such as `ufw` may not stop that, because Docker adds its own rules.
+Leave `127.0.0.1:` in `compose.yaml`. Without it anyone who finds the server reaches the app, without HTTPS, and a firewall such as `ufw` may not stop that, because Docker adds its own rules.
 
 ## Back up and restore
 
@@ -149,6 +187,10 @@ To restore, run these from the `student-dashboard` folder:
    sudo chown 1000:1000 api/data/dashboard.db
    docker compose start
    ```
+4. An old copy also brings back old passwords, removed devices and removed keys. End them all, then sign in again and make new keys. If a password was changed because someone knew it, reset that one too.
+   ```bash
+   docker compose exec dashboard python -m login signout --all
+   ```
 
 ## Update
 
@@ -162,6 +204,8 @@ To restore, run these from the `student-dashboard` folder:
    docker compose build --pull
    docker compose up -d
    ```
+
+**Coming from a version without accounts?** The page asks you to sign in after this. Your data is still there: [make the first account](#make-the-first-account), and it takes everything over. Scripts need a key from then on.
 
 Your data stays in `api/data`. Do not run `git clean -x` in this folder: it deletes your data and `.env`.
 
@@ -184,7 +228,11 @@ Start with the app's own messages: `docker compose logs --tail 50`
 | What you see | Likely cause and fix |
 |---|---|
 | `unable to open database file`, `readonly database` or `Permission denied` | The app can't write to `api/data`. Run `sudo chown -R 1000:1000 api/data` (or your `PUID` and `PGID`), then `docker compose restart` |
-| The page says `Invalid host header` | The name in your address bar is not in `ALLOWED_HOSTS`. Add it to `.env`, then `docker compose up -d` |
+| The page says `Invalid host header` | The name in your address bar is not the one in `DASHBOARD_URL`. Correct it in `.env` (or add the name to `ALLOWED_HOSTS`), then `docker compose up -d` |
+| Signing in works, then the sign-in page is back | The address is not `https://` or `localhost`, so the browser drops the sign-in |
+| "Too many tries" | Five wrong passwords start a wait of 30 seconds that doubles up to 15 minutes. Devices already signed in and passkeys keep working |
+| No passkey button | The address in the bar is not exactly `DASHBOARD_URL` |
+| Forgot the password | `docker compose exec dashboard python -m login reset your-name` |
 | Can't connect from another device | Expected without Tailscale Serve or `ssh -L`: the app only answers the server itself |
 | `port is already allocated` | Something else uses 8787. In `compose.yaml` change the line to `"127.0.0.1:9000:8787"`, and use 9000 in your addresses and in `tailscale serve` |
 | The app says the database is damaged | It is left untouched. Restore a copy, as above |

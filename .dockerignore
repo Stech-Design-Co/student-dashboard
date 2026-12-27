@@ -6,6 +6,7 @@ api/*
 !api/*.py
 !api/requirements.txt
 api/test_*.py
+api/break_*.py
 !contracts
 !web
 web/node_modules

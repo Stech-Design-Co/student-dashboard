@@ -196,7 +196,8 @@ def _write(con: sqlite3.Connection, user: int, st: dict, touched: bool) -> None:
             for tid, f in entries.items():
                 row = rows.setdefault((kind, tid), [None] * 5)
                 row[1], row[3], row[4] = source, json.dumps(f["item"]), json.dumps({k: v for k, v in f.items() if k != "item"})
-    con.execute("UPDATE users SET generated_at = ?, ordered = ?, touched = ?, classes = ? WHERE id = ?", (snap["generatedAt"], st["ordered"], touched, json.dumps(snap["classes"]), user))
+    if not con.execute("UPDATE users SET generated_at = ?, ordered = ?, touched = ?, classes = ? WHERE id = ?", (snap["generatedAt"], st["ordered"], touched, json.dumps(snap["classes"]), user)).rowcount:
+        raise LookupError("this person was removed meanwhile")  # or their data would come back without them
     for table in ("items", "plan"):
         con.execute(f"DELETE FROM {table} WHERE user_id = ?", (user,))
     con.executemany("INSERT INTO items (user_id, kind, id, place, source, shown, sent, memo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [(user, *k, *v) for k, v in rows.items()])

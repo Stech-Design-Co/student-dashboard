@@ -26,6 +26,8 @@ An import is a feed (calendar, assignments) sending its newest list to the API. 
 
 ## Sources
 
+A script signs its requests with a key made in Settings > Sign-in and devices, as `Authorization: Bearer sd_...`. It belongs to one person, can only send, and can be removed at any time.
+
 `POST /api/ingest/{kind}?source=name` says who is sending. Each source has a memory of its own, so the table above is about that source's items only: one can't remove or change another's, and the "empty list" and "cut off" checks count only its own.
 
 - A name is up to 32 of `a-z`, `0-9` and `-`, not starting with `-`. Without one it's `import`.

@@ -16,9 +16,14 @@
    ```bash
    python3 tools/claude_usage.py
    ```
-2. Send them once, with your own address, and reload the dashboard:
+2. Make a key in the dashboard, Settings > Sign-in and devices, that may send Claude usage. It can do nothing else. Save it in a file only you can read:
    ```bash
-   python3 tools/claude_usage.py http://localhost:8787
+   (umask 077; cat > ~/.dashboard-key)
+   ```
+   Paste the key, press Enter, then Ctrl+D.
+3. Send the numbers once, with your own address, and reload the dashboard:
+   ```bash
+   python3 tools/claude_usage.py http://localhost:8787 --key-file ~/.dashboard-key
    ```
 
 The first time you send anything, sample data leaves the dashboard. What you added stays.
@@ -26,7 +31,7 @@ The first time you send anything, sample data leaves the dashboard. What you add
 If Claude Code runs inside a container or sandbox, say how to reach it:
 
 ```bash
-python3 tools/claude_usage.py http://localhost:8787 --claude "docker exec my-box claude"
+python3 tools/claude_usage.py http://localhost:8787 --key-file ~/.dashboard-key --claude "docker exec my-box claude"
 ```
 
 ## Every 10 minutes, on Linux
@@ -41,7 +46,7 @@ Asking much more often gains nothing: an open dashboard looks for new numbers ev
    [Service]
    Type=oneshot
    User=alex
-   ExecStart=/usr/bin/python3 /home/alex/student-dashboard/tools/claude_usage.py http://localhost:8787 --claude /home/alex/.local/bin/claude
+   ExecStart=/usr/bin/python3 /home/alex/student-dashboard/tools/claude_usage.py http://localhost:8787 --key-file /home/alex/.dashboard-key --claude /home/alex/.local/bin/claude
    ```
 2. `/etc/systemd/system/claude-usage.timer`:
    ```ini
