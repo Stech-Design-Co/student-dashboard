@@ -8,6 +8,7 @@ One person's state in memory, as app.py uses it:
 """
 import json
 import os
+import secrets
 import sqlite3
 import sys
 from contextlib import closing, contextmanager
@@ -15,20 +16,36 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parent / "data")
-VERSION = 3  # of the layout below (PRAGMA user_version); db() upgrades an older one
+VERSION = 4  # of the layout below (PRAGMA user_version); db() upgrades an older one
 KEEP = 14  # daily copies
 SAMPLE = ".sample"  # the source of made-up data; no real source can have this name
 FED = ("assignments", "exams", "events", "calendars")
 LISTS = (*FED, "todos", "emails")
-# email and password_hash stay empty until there is a login. touched: holds more than sample data.
+# Sessions, links, keys and passkeys: see login.py. Times are in seconds; a hash is of the secret, which is never kept.
+LOGIN = """
+CREATE UNIQUE INDEX usernames ON users (username COLLATE NOCASE);
+CREATE TABLE sessions (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER NOT NULL, days INTEGER);
+CREATE TABLE links (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id INTEGER, email TEXT, ends INTEGER NOT NULL);
+CREATE TABLE keys (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, may TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER);
+CREATE TABLE passkeys (id BLOB PRIMARY KEY, user_id INTEGER NOT NULL, public_key BLOB NOT NULL, count INTEGER NOT NULL, name TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER);
+"""
+# touched: holds more than sample data. username: null until someone takes the account. tag: the person's public id, never used again.
+# session_days: how long a new device stays signed in without being used; null is no limit.
 SCHEMA = """
 CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, time_zone TEXT, school TEXT, ordered INTEGER NOT NULL DEFAULT 0,
-  touched INTEGER NOT NULL DEFAULT 0, generated_at TEXT NOT NULL, email TEXT, password_hash TEXT, classes TEXT NOT NULL DEFAULT '[]', prefs TEXT);
+  touched INTEGER NOT NULL DEFAULT 0, generated_at TEXT NOT NULL, email TEXT, password_hash TEXT, classes TEXT NOT NULL DEFAULT '[]', prefs TEXT,
+  username TEXT COLLATE NOCASE, tag TEXT, session_days INTEGER DEFAULT 30);
 CREATE TABLE items (user_id INTEGER NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, place INTEGER, source TEXT, shown TEXT, sent TEXT, memo TEXT,
   PRIMARY KEY (user_id, kind, id));
 CREATE TABLE plan (user_id INTEGER NOT NULL, place INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY (user_id, place));
 CREATE TABLE changes (user_id INTEGER NOT NULL, mid TEXT NOT NULL, PRIMARY KEY (user_id, mid));
-"""
+""" + LOGIN
+UPGRADE = {  # from this version to the next
+    1: "ALTER TABLE users ADD COLUMN classes TEXT NOT NULL DEFAULT '[]';",
+    2: "ALTER TABLE users ADD COLUMN prefs TEXT;",
+    3: "ALTER TABLE users ADD COLUMN username TEXT COLLATE NOCASE; ALTER TABLE users ADD COLUMN tag TEXT; UPDATE users SET tag = lower(hex(randomblob(8)));"
+       "ALTER TABLE users ADD COLUMN session_days INTEGER DEFAULT 30;" + LOGIN,
+}
 
 
 class Damaged(Exception):
@@ -69,10 +86,9 @@ def db():
                 if con.execute("SELECT 1 FROM sqlite_master").fetchone():
                     raise _damaged("is not a dashboard database")
                 con.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {VERSION}; COMMIT;")
-            elif version < VERSION:  # 1: before the class list; 2: before the display settings
+            elif version < VERSION:
                 _copy(version)  # as it was, for the older app, which won't open the new layout
-                classes = "ALTER TABLE users ADD COLUMN classes TEXT NOT NULL DEFAULT '[]';" if version == 1 else ""
-                con.executescript(f"BEGIN; {classes} ALTER TABLE users ADD COLUMN prefs TEXT; PRAGMA user_version = {VERSION}; COMMIT;")
+                con.executescript(f"BEGIN; {' '.join(UPGRADE[v] for v in range(version, VERSION))} PRAGMA user_version = {VERSION}; COMMIT;")
             with con:
                 yield con
     except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.ProgrammingError):
@@ -103,11 +119,15 @@ def first_user() -> int | None:
         return con.execute("SELECT min(id) FROM users").fetchone()[0]
 
 
+def new_user(con: sqlite3.Connection, st: dict | None = None) -> int:
+    user = con.execute("INSERT INTO users (generated_at, tag) VALUES (?, ?)", (now(), secrets.token_hex(8))).lastrowid
+    _write(con, user, st or empty(), touched=False)
+    return user
+
+
 def add_user(st: dict | None = None) -> int:
     with db() as con:
-        user = con.execute("INSERT INTO users (generated_at) VALUES (?)", (now(),)).lastrowid
-        _write(con, user, st or empty(), touched=False)
-    return user
+        return new_user(con, st)
 
 
 def load(user: int) -> dict:

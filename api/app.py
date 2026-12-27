@@ -1,5 +1,6 @@
-"""The student dashboard's API. No login yet: bind to loopback only. See README.md."""
+"""The student dashboard's API. Who may ask is decided in login.py. See README.md."""
 import json
+import logging
 import os
 import re
 import threading
@@ -9,12 +10,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
+import login
 import store
 from store import FED, now
 
@@ -276,7 +279,9 @@ def revive(st: dict, m: dict) -> None:
 
 # --- HTTP -------------------------------------------------------------------------------------
 
-app = FastAPI(title="student-dashboard API")
+# The guard stands before every route, also those added later. No /docs: it would list the routes to strangers.
+app = FastAPI(title="student-dashboard API", dependencies=[Depends(login.guard)], docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(login.routes)
 
 
 @app.middleware("http")
@@ -290,22 +295,43 @@ async def own_page_only(request: Request, call_next):
     if not request.url.path.startswith("/api/"):  # a built file's name changes with its content, so it can be kept; the page itself can't
         kept = request.url.path.startswith("/assets/") and answer.status_code == 200
         answer.headers["Cache-Control"] = "public, max-age=31536000, immutable" if kept else "no-cache"
+    else:
+        answer.headers["Cache-Control"] = "no-store"  # nobody's data stays behind in a browser's cache
+        if renew := getattr(request.state, "renew", None):
+            if "set-cookie" not in answer.headers:
+                login.set_cookie(answer, *renew)
+    answer.headers["Content-Security-Policy"] = "frame-ancestors 'none'"  # no other site can show it inside a page of its own
+    answer.headers["X-Content-Type-Options"] = "nosniff"
+    answer.headers["Referrer-Policy"] = "same-origin"
     return answer
 
 
 # The names it answers to, without ports: a website can't point a name of its own at this machine and be let in.
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=[h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()])
+HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*HOSTS, urlsplit(login.URL).hostname])
 
 
 @app.exception_handler(store.Damaged)
-def damaged(_request: Request, e: store.Damaged):
-    return JSONResponse({"detail": [str(e)]}, status_code=503)
+def damaged(request: Request, e: store.Damaged):
+    logging.getLogger("uvicorn.error").error("%s", e)
+    known = getattr(request.state, "user", None) is not None  # file names are not for strangers
+    return JSONResponse({"detail": [str(e) if known else "the database can't be used; the reason is in the app's log"]}, status_code=503)
 
 
-def current_user() -> int:
-    """Whose data a request gets. Every route asks here and nowhere else; login will change only this."""
-    with lock:
-        return store.first_user() or store.add_user()
+@app.exception_handler(login.Wait)
+def wait(_request: Request, e: login.Wait):
+    return JSONResponse({"detail": [f"too many tries; wait {e.seconds} seconds"], "wait": e.seconds}, status_code=429, headers={"Retry-After": str(e.seconds)})
+
+
+@app.exception_handler(RequestValidationError)
+def not_valid(_request: Request, e: RequestValidationError):
+    """Like the other 422s, and without FastAPI's copy of what was sent: that can hold a password."""
+    return JSONResponse({"detail": [f"{'/'.join(map(str, x['loc'][1:])) or '(root)'}: {x['msg']}"[:300] for x in e.errors()[:10]]}, status_code=422)
+
+
+def current_user(request: Request) -> int:
+    """Whose data a request gets. Every route asks here and nowhere else; login.guard has checked it."""
+    return request.state.user
 
 
 def explain(e):

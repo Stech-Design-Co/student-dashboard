@@ -21,13 +21,19 @@ def todo(n):
     return {"mid": f"m{n}", "at": AT, "type": "todo.add", "todo": {"id": f"t{n}", "text": f"Task {n}", "status": "todo", "completedAt": None, "sortOrder": 0, "createdAt": AT, "source": "manual"}}
 
 
+def no_login(test):
+    """These tests are about the data; who may ask is tested in test_login.py."""
+    api.app.dependency_overrides.update({api.login.guard: lambda: None, api.current_user: lambda: store.first_user() or store.add_user()})
+    test.addCleanup(api.app.dependency_overrides.clear)
+
+
 class ApiTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
         self.http = TestClient(api.app, base_url="http://localhost")
-        self.addCleanup(api.app.dependency_overrides.clear)
+        no_login(self)
 
     def act_as(self, user):
         api.app.dependency_overrides[api.current_user] = lambda: user
@@ -310,6 +316,7 @@ class ImportTest(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
         self.http = TestClient(api.app, base_url="http://localhost")
+        no_login(self)
         self.mid = 0
         store.add_user()
         self.send("calendars", [{"id": "c1", "name": "School", "color": "#112233", "source": "icloud"}])
