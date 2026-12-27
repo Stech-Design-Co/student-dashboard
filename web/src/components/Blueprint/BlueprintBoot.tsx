@@ -13,7 +13,7 @@ export function applyBlueprint({ mode, accent, texture, glass }: BlueprintSettin
   root.dataset.accent = isHex(accent) ? 'custom' : accent
   delete root.dataset.backdrop
   root.style.setProperty('--texture', String(texture / 100))
-  root.style.setProperty('--glass-level', String(0.5 + (glass / 100) * 0.5)) // the slider's 0% is the old halfway frost; it reaches full at 100%
+  root.style.setProperty('--glass-level', String((glass - 50) / (glass < 50 ? 250 : 50))) // 0 in the middle, 1 at 100%; a shorter way down, so words stay readable at 0%
   for (const p of ['--accent', '--accent-ink', '--accent-text', '--away', '--accent-fill', '--pane', '--pane-overlay', '--gi', '--lq-base', '--lq-tray', '--g']) root.style.removeProperty(p)
   const own = isHex(accent) ? accentValues(accent, mode) : null
   if (own) for (const [p, v] of [['--accent', own.fill], ['--accent-ink', own.ink], ['--accent-text', own.text], ['--away', own.away]]) root.style.setProperty(p, v)
