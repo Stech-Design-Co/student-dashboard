@@ -1,11 +1,17 @@
 import { useEffect, useRef } from 'react'
-import { useUi } from '../../data/DataProvider.tsx'
+import { useUi, type BlueprintSettings } from '../../data/DataProvider.tsx'
 import { cell, CHARS, grain, LEVELS, type Art } from './drift.ts'
 
 /** Fills room that would be empty with quiet, moving characters. Blueprint only. Every one of these is a window onto the same sheet (drift.ts).
  *  It rests while the tab or the window itself is out of sight, and stands still for people who ask for less motion. */
 export function Drift() {
-  const { ui } = useUi(), { art, speed, mode, texture } = ui.themes.blueprint, ref = useRef<HTMLCanvasElement>(null), on = ui.theme === 'blueprint'
+  const { ui } = useUi()
+  return <DriftLook {...ui.themes.blueprint} on={ui.theme === 'blueprint'} />
+}
+
+/** The same window for a page with nobody's settings yet (the sign-in page): it is told how to look. */
+export function DriftLook({ art, speed, mode, texture, on = true }: Pick<BlueprintSettings, 'art' | 'speed' | 'mode' | 'texture'> & { on?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => (on ? open(ref.current!) : undefined), [on])
   useEffect(() => { if (on) { sheet.art = art; sheet.speed = speed / 100; run() } }, [on, art, speed, mode, texture])
   return on ? <canvas ref={ref} className="drift" aria-hidden="true" /> : null

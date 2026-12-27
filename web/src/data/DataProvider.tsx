@@ -4,7 +4,7 @@ import type { DataSource, Profile } from './source.ts'
 import type { Calendar, Mutation, MutationInput, Snapshot } from './types.ts'
 import { applyMutation } from './reduce.ts'
 import { calendarItems, type CalendarItem } from './derive.ts'
-import { readJson, uid, writeJson } from './storage.ts'
+import { me, mine, readJson, uid, writeJson } from './storage.ts'
 import { same, UI_KEY, type Prefs } from './prefs.ts'
 import { isHex, validRecent, type Hex } from '../components/Blueprint/accent.ts'
 import { NAV_DEFAULT, validNavWidth } from '../components/Blueprint/nav.ts'
@@ -55,10 +55,12 @@ const BACK_MS = 15_000
 /** How old the data may get while the tab is on screen. */
 const FRESH_MS = 5 * 60_000
 const UI_KEY_V1 = 'sd.ui.v1'
+/** How it looked last on this device, for the sign-in page. Nothing personal in it. */
+export const LOOK_KEY = 'sd.look'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {}, layout: null }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', layout: null }
 const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', recentAccents: [], navOpen: true, navWidth: NAV_DEFAULT, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null }
-const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
+export const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',
   accent: v?.accent && (isHex(v.accent) || ['blue', 'crimson', 'gray'].includes(v.accent)) ? v.accent : 'orange', recentAccents: validRecent(v?.recentAccents),
   navOpen: v?.navOpen !== false, navWidth: validNavWidth(v?.navWidth),
@@ -117,9 +119,9 @@ const shared = (v: Prefs): Prefs => { const { name: _n, doneOpen: _d, ...rest } 
 
 /** v2 wins if present; otherwise migrate v1 (left untouched); otherwise defaults. doneOpen is never restored. */
 function loadUi(): UiPrefs {
-  const v2 = readJson<Partial<UiPrefs> | null>(UI_KEY, null)
+  const v2 = readJson<Partial<UiPrefs> | null>(mine(UI_KEY), null)
   if (v2) return readUi(v2)
-  const v1 = readJson<UiV1 | null>(UI_KEY_V1, null)
+  const v1 = readJson<UiV1 | null>(mine(UI_KEY_V1), null)
   if (v1) {
     const { usageStyle, calendarView, accent, usageMode } = v1
     const defined = { usageStyle, calendarView, accent, usageMode }
@@ -228,11 +230,17 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     return fresh.length ? [...l, ...fresh] : l
   })), [source])
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t) }, [])
-  useEffect(() => { const { doneOpen: _d, ...persisted } = ui; void _d; writeJson(UI_KEY, persisted); source.savePrefs?.() }, [ui, source])
+  useEffect(() => {
+    const { doneOpen: _d, ...persisted } = ui; void _d
+    writeJson(mine(UI_KEY), persisted)
+    source.savePrefs?.()
+    const { mode, accent, art, texture, speed } = ui.themes.blueprint
+    if (me()) writeJson(LOOK_KEY, { mode, accent, art, texture, speed })
+  }, [ui, source])
   // The saved copy was changed, by another tab or by the server's answer: take it, or the next change here would undo it.
   useEffect(() => {
     const adopt = () => setUi(u => { const next = { ...loadUi(), doneOpen: u.doneOpen }; return same(next, u) ? u : next })
-    const other = (e: StorageEvent) => { if (e.key === UI_KEY) adopt() }
+    const other = (e: StorageEvent) => { if (e.key === mine(UI_KEY)) adopt() }
     addEventListener('storage', other)
     const stop = source.syncPrefs?.(shared, adopt)
     return () => { removeEventListener('storage', other); stop?.() }

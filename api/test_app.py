@@ -21,13 +21,19 @@ def todo(n):
     return {"mid": f"m{n}", "at": AT, "type": "todo.add", "todo": {"id": f"t{n}", "text": f"Task {n}", "status": "todo", "completedAt": None, "sortOrder": 0, "createdAt": AT, "source": "manual"}}
 
 
+def no_login(test):
+    """These tests are about the data; who may ask is tested in test_login.py."""
+    api.app.dependency_overrides.update({api.login.guard: lambda: None, api.current_user: lambda: store.first_user() or store.add_user()})
+    test.addCleanup(api.app.dependency_overrides.clear)
+
+
 class ApiTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
         self.http = TestClient(api.app, base_url="http://localhost")
-        self.addCleanup(api.app.dependency_overrides.clear)
+        no_login(self)
 
     def act_as(self, user):
         api.app.dependency_overrides[api.current_user] = lambda: user
@@ -94,9 +100,12 @@ class ApiTest(unittest.TestCase):
         copy = store.backups()[0].name
         for junk in (b"not a database " * 100, b""):
             store.path().write_bytes(junk)
-            for r in (self.http.get("/api/snapshot"), self.http.post("/api/mutations", json=[todo(2)]), self.http.post("/api/ingest/events", json=[])):
+            for method, url, body in (("get", "/api/snapshot", None), ("post", "/api/mutations", [todo(2)]), ("post", "/api/ingest/events", [])):
+                with self.assertLogs("uvicorn.error") as log:
+                    r = self.http.request(method, url, json=body)
                 self.assertEqual(r.status_code, 503, r.text)
-                self.assertIn(copy, r.json()["detail"][0])
+                self.assertIn(copy, log.output[0])
+                self.assertNotIn(copy, r.text)  # a stranger may be asking
             self.assertEqual(store.path().read_bytes(), junk)
 
     def test_a_save_cut_off_halfway_changes_nothing(self):
@@ -310,6 +319,7 @@ class ImportTest(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
         self.http = TestClient(api.app, base_url="http://localhost")
+        no_login(self)
         self.mid = 0
         store.add_user()
         self.send("calendars", [{"id": "c1", "name": "School", "color": "#112233", "source": "icloud"}])
@@ -683,9 +693,11 @@ class PageTest(unittest.TestCase):
         self.assertEqual(page.headers["cache-control"], "no-cache")
         script = page.text.split('src="/assets/')[1].split('"')[0]
         self.assertIn("immutable", http.get(f"/assets/{script}").headers["cache-control"])
-        for missing in ("/assets/gone.js", "/api/nope", "/../api/app.py", "/%2e%2e/%2e%2e/api/app.py"):
+        for missing in ("/assets/gone.js", "/%2e%2e/%2e%2e/api/app.py"):
             r = http.get(missing, headers={"accept": "text/html"})
             self.assertEqual((r.status_code, "immutable" in r.headers.get("cache-control", "")), (404, False), missing)
+        for unknown in ("/api/nope", "/../api/app.py"):  # a stranger isn't told what there is
+            self.assertEqual(http.get(unknown, headers={"accept": "text/html"}).status_code, 401, unknown)
 
 
 if __name__ == "__main__":

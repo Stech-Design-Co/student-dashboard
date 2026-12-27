@@ -2,7 +2,7 @@
 
 Local-only FastAPI app that mirrors `contracts/`. The web app uses it when built with `VITE_DATA_SOURCE=http`; by default the app still uses the mock source and never calls this.
 
-**No auth.** It binds to `127.0.0.1` and must stay that way until there is a login. Do not expose it.
+Every route is closed to strangers (`login.py`). A session cookie needs HTTPS or `localhost`.
 
 ## Run
 
@@ -40,9 +40,52 @@ A fresh start is empty: one calendar, `cal-personal`, and no usage. For sample d
 | Changes (all but GET, HEAD, OPTIONS) | a browser only from the app's own page: `Sec-Fetch-Site: same-origin`, or without that header an `Origin` matching `Host`; otherwise 403. Tools send neither and pass |
 | Other websites reading | no CORS, so they can't |
 
-This is not a login: anyone who can reach the address can use it.
+Then who is asking, checked by `login.guard` before every route: see [Signing in](#signing-in).
 
 If `web/dist` exists, the API serves it too, so the app and the API share one address. Build it with `VITE_DATA_SOURCE=http`, or the page shows sample data. To host it, see `docs/self-hosting.md`.
+
+## Signing in
+
+| Asks with | Gets |
+|---|---|
+| the cookie `__Host-dashboard`, plus `X-Dashboard-User: <user.id>` naming the person the page shows | everything of that person. Without the header, or with another person's id: 409. Ended or unknown session: 401 |
+| `Authorization: Bearer sd_...`, a key | only `POST /api/ingest/usage` (kind `usage`) or `POST /api/ingest/*` (kind `import`); anything else 403, unknown key 401 |
+| nothing | the routes marked *open* |
+
+Errors are `{"detail": ["reason", ...]}`. After five wrong passwords: 429 with `{"detail", "wait": seconds}`, 30 s and doubling to 15 minutes. "Password again" means the body holds `password`, the current one: wrong is 403, and the same waits count.
+
+`User` is `{"id", "username", "first"}`. `id` is a made-up tag that is never used again; `first` is true for the account that took over the data from before there were accounts.
+
+| Endpoint | Body | Answer |
+|---|---|---|
+| `GET /api/health` *open* | | `{"ok": true}`, or 503 |
+| `GET /api/session` *open* | | `{"user": User or null, "accounts": any yet?, "url": DASHBOARD_URL, "email": can it send mail?}` |
+| `POST /api/session` *open* | `username`, `password` | `{"user"}` and the cookie; 401 |
+| `DELETE /api/session` *open* | | signs out this browser |
+| `POST /api/links/look` *open* | `token` | `{"kind": "invite", "reset" or "email", "username": or null}`; 410 when used or too old |
+| `POST /api/links/use` *open* | `token`, and `username` + `password` (invite, optional `email`) or `password` (reset) | `{"user"}` and the cookie. `email`: `{"confirmed": true}`, no sign-in. 410; 422; 409 name taken (the link still works) |
+| `POST /api/forgot` *open* | `username` | always 202 `{"ok": true}`; 404 when mail isn't set up |
+| `POST /api/passkeys/ask` *open* | | `{"id", "options"}`; options as for `navigator.credentials.get`, bytes as base64url |
+| `POST /api/passkeys/sign-in` *open* | `id`, `credential` | `{"user"}` and the cookie; 401 |
+| `GET /api/account` | | `{"username", "email", "emailWaiting", "days", "devices": [Device], "passkeys": [Passkey], "keys": [Key]}` |
+| `PATCH /api/account` | `days`: 1 to 400, or null for no limit | the account; new devices only |
+| `PUT /api/account/password` | password again, `newPassword` | the account; every other device is signed out |
+| `PUT /api/account/email` | password again, `email` or null | the account; a new address waits until its link is opened |
+| `PATCH /api/devices/{id}` | `name`, `days` | the account |
+| `DELETE /api/devices/{id}`, `DELETE /api/devices` | | the account; the second signs out all but this one |
+| `POST /api/keys` | password again, `name`, `may`: `usage` or `import` | the account plus `"key"`, shown this once |
+| `DELETE /api/keys/{id}` | | the account |
+| `POST /api/passkeys/new` | password again | `{"id", "options"}`; options as for `navigator.credentials.create` |
+| `POST /api/passkeys` | `id`, `credential`, `name` | the account |
+| `DELETE /api/passkeys/{id}` | | the account; id as base64url |
+
+`Device`: `{"id", "name", "made", "used", "days", "current"}`. `Key`: `{"id", "name", "may", "made", "used"}`. `Passkey`: `{"id", "name", "made", "used"}`. Times are ISO; `used` can be null; `days` null means no limit. Another person's id answers 404, like one that doesn't exist.
+
+Also: a new password (changed or by link) cancels reset and confirm links already sent, and leaves passkeys and keys as they are. More than one address to confirm in a minute: 429. More than 20 keys, or a passkey that can't be checked: 422; one that is there already: 409. Bodies over 1 MB (20 MB for mutations and imports): 413.
+
+Settings, all from the environment: `DASHBOARD_URL`, `ALLOWED_HOSTS`, `DATA_DIR`, and for mail `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`. The commands (`python -m login`) print their own help.
+
+Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKEN`: what stands after `#` is never sent to a server.
 
 ## Endpoints
 
@@ -68,18 +111,19 @@ One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git
 
 | Table | Holds |
 |---|---|
-| `users` | each person: name, school, time zone, display settings, and empty fields for a later login |
+| `users` | each person: name, school, time zone, display settings, and username, password (Argon2id hash) and confirmed email |
 | `items` | per person: every record as you see it and as its source last sent it |
 | `plan` | per person: the planned items, in order |
 | `changes` | per person: the `mid`s already applied |
+| `sessions`, `links`, `keys`, `passkeys` | who may come in, and until when. Of secrets only a hash |
 
 - **Saving** replaces one person's rows in a single transaction: all or nothing.
 - **Copies:** the first save of a day first copies the database to `backups/dashboard-<date>.db`; the last 14 are kept. An upgrade of the layout makes one of its own, `dashboard-<date>-layout<old version>.db`. They cover a bad import, not a dead disk.
-- **Damaged:** the API answers 503, names the copies and leaves the file alone. To go back, stop the API and put a copy in place of `dashboard.db`.
+- **Damaged:** the API answers 503, names the copies in its log and leaves the file alone. To go back, stop the API and put a copy in place of `dashboard.db`.
 - **Reset:** stop the API and delete `dashboard.db`.
 - **Layout version:** `PRAGMA user_version`; a later layout upgrades from it.
 - **Sample data:** `npm run api:seed` (`python -m store seed`) refuses a database that holds real changes unless given `--force`. It leaves with the first real import.
 
 ## Not built
 
-Auth, pagination, and snapshot history. When you change a mutation in `reduce.ts`, change `apply_mutation` in `app.py` too; `python -m unittest` (in `api/`) checks that the two agree.
+Pagination, and snapshot history. When you change a mutation in `reduce.ts`, change `apply_mutation` in `app.py` too; `python -m unittest` (in `api/`) checks that the two agree.

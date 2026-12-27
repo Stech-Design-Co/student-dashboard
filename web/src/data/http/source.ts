@@ -2,7 +2,8 @@ import type { DataSource, Offline, Profile, Refused } from '../source.ts'
 import type { Mutation, Snapshot } from '../types.ts'
 import { appendLog, readLog, watchLog } from '../log.ts'
 import { applyMutation } from '../reduce.ts'
-import { readJson, writeJson } from '../storage.ts'
+import { mine, readJson, writeJson } from '../storage.ts'
+import { BASE, call } from '../session.ts'
 import { diff, isObject, overlay, same, UI_KEY, type Prefs } from '../prefs.ts'
 
 const OUTBOX_KEY = 'sd.outbox.v1'
@@ -47,8 +48,9 @@ const filled = (s: Snapshot): Snapshot => ({ ...s, emails: Array.isArray(s.email
 export class HttpSource implements DataSource {
   readonly name = 'http'
   offline: Offline | null = null
-  private base = (import.meta.env?.VITE_API_BASE as string | undefined) || '/api'
-  private flushing = false
+  /** This person's keys: the page is theirs for as long as it lasts. */
+  private keys = { outbox: mine(OUTBOX_KEY), refused: mine(REFUSED_KEY), last: mine(LAST_KEY), profile: mine(PROFILE_KEY), prefs: mine(PREFS_KEY), ui: mine(UI_KEY) }
+  private sending: Promise<void> | null = null
   private listeners = new Set<() => void>()
   /** Every change acknowledged since the page opened: a load that was already under way may miss the newest. */
   private acked: Mutation[] = []
@@ -56,7 +58,7 @@ export class HttpSource implements DataSource {
   /** The `touched` this tab wrote last. */
   private stamp = 0
 
-  profile: Profile | null = (p => (isProfile(p) ? p : null))(readJson<unknown>(PROFILE_KEY, null))
+  profile: Profile | null = (p => (isProfile(p) ? p : null))(readJson<unknown>(this.keys.profile, null))
   /** Counts your saves, so a slower read can't put back what you just changed. */
   private saves = 0
 
@@ -70,7 +72,7 @@ export class HttpSource implements DataSource {
 
   constructor() {
     const kept = this.local()
-    if (kept && !isObject(readJson<unknown>(UI_KEY, null))) writeJson(UI_KEY, kept) // before the app starts from its defaults
+    if (kept && !isObject(readJson<unknown>(this.keys.ui, null))) writeJson(this.keys.ui, kept) // before the app starts from its defaults
     setInterval(() => { if (navigator.onLine) { void this.flush(); void this.sync() } }, RETRY_MS)
     addEventListener('online', () => { void this.flush(); void this.sync() })
     addEventListener('pointerdown', () => { this.held = true }, true)
@@ -78,8 +80,8 @@ export class HttpSource implements DataSource {
     addEventListener('pagehide', () => this.leave())
     addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.leave() })
     addEventListener('storage', e => {
-      if (e.key === REFUSED_KEY) this.tell()
-      const p = e.key === PROFILE_KEY ? readJson<unknown>(PROFILE_KEY, null) : null // changed in another tab
+      if (e.key === this.keys.refused) this.tell()
+      const p = e.key === this.keys.profile ? readJson<unknown>(this.keys.profile, null) : null // changed in another tab
       if (isProfile(p)) { this.profile = p; this.tell() }
     })
     void this.flush()
@@ -88,14 +90,14 @@ export class HttpSource implements DataSource {
   async load(): Promise<Snapshot> {
     const seen = this.acked.length, began = Date.now()
     try {
-      const res = await fetch(`${this.base}/snapshot`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+      const res = await call('/snapshot', { signal: AbortSignal.timeout(TIMEOUT_MS) })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const body: unknown = await res.json()
       if (!isSnapshot(body)) throw new Error('not a snapshot')
       const snapshot = this.acked.slice(seen).reduce(applyMutation, filled(body))
       // Another tab may have added a change this answer is too old to know: then its copy stays.
       const touched = this.last()?.touched ?? 0
-      if (touched < began || touched === this.stamp) writeJson(LAST_KEY, { at: new Date().toISOString(), snapshot } satisfies Last)
+      if (touched < began || touched === this.stamp) writeJson(this.keys.last, { at: new Date().toISOString(), snapshot } satisfies Last)
       this.setOffline(null)
       if (this.pending().length) void this.flush()
       void this.loadProfile()
@@ -103,7 +105,7 @@ export class HttpSource implements DataSource {
       return snapshot
     } catch (e) {
       const last = this.last()
-      console.warn(`[http source] GET ${this.base}/snapshot failed (${String(e)}); ${last ? `showing data from ${last.at}` : 'nothing saved to show'}`)
+      console.warn(`[http source] GET ${BASE}/snapshot failed (${String(e)}); ${last ? `showing data from ${last.at}` : 'nothing saved to show'}`)
       this.setOffline({ since: last?.at ?? null })
       if (!last) throw e
       return last.snapshot
@@ -111,7 +113,7 @@ export class HttpSource implements DataSource {
   }
 
   private async askProfile(patch?: Partial<Profile>): Promise<Profile> {
-    const res = await fetch(`${this.base}/profile`, {
+    const res = await call('/profile', {
       ...(patch && { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }), signal: AbortSignal.timeout(TIMEOUT_MS),
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -119,19 +121,19 @@ export class HttpSource implements DataSource {
     if (!isProfile(body)) throw new Error('not a profile')
     return body
   }
-  private keepProfile(p: Profile): void { this.profile = p; writeJson(PROFILE_KEY, p); this.tell() }
+  private keepProfile(p: Profile): void { this.profile = p; writeJson(this.keys.profile, p); this.tell() }
   private async loadProfile(): Promise<void> {
     const seen = this.saves
     try {
       let got = await this.askProfile()
       // First visit from this browser: give the server what it lacks and we have. Not later, or a cleared name would come back.
       if (!this.profile) {
-        const mine = readJson<{ name?: unknown } | null>(UI_KEY, null)?.name, name = typeof mine === 'string' ? mine.trim() : ''
+        const here = readJson<{ name?: unknown } | null>(this.keys.ui, null)?.name, name = typeof here === 'string' ? here.trim() : ''
         const patch: Partial<Profile> = { ...(got.name === null && name && { name }), ...(got.timeZone === null && { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) }
         if (Object.keys(patch).length) got = await this.askProfile(patch)
       }
       if (this.saves === seen) this.keepProfile(got)
-    } catch (e) { console.warn(`[http source] ${this.base}/profile failed (${String(e)})`) }
+    } catch (e) { console.warn(`[http source] ${BASE}/profile failed (${String(e)})`) }
   }
   async saveProfile(patch: Partial<Profile>): Promise<string | null> {
     this.saves++
@@ -143,7 +145,7 @@ export class HttpSource implements DataSource {
   syncPrefs(clean: Clean, changed: () => void): () => void {
     this.clean = clean
     this.changed = changed
-    if (!this.kept(clean)) writeJson(PREFS_KEY, { base: this.mine(clean), synced: false }) // what's changed from here on wins over the server's first answer
+    if (!this.kept(clean)) writeJson(this.keys.prefs, { base: this.mine(clean), synced: false }) // what's changed from here on wins over the server's first answer
     void this.sync(true)
     return () => { this.clean = null }
   }
@@ -153,16 +155,16 @@ export class HttpSource implements DataSource {
   }
   /** This browser's copy. Lost or unreadable: the server's last known one, not the defaults, or those would be sent as your choice. */
   private local(): Prefs | null {
-    const v = readJson<unknown>(UI_KEY, null), last = isObject(v) ? v : readJson<{ base?: unknown } | null>(PREFS_KEY, null)?.base
+    const v = readJson<unknown>(this.keys.ui, null), last = isObject(v) ? v : readJson<{ base?: unknown } | null>(this.keys.prefs, null)?.base
     return isObject(last) ? last : null
   }
   private mine(clean: Clean): Prefs { return clean(this.local() ?? {}) }
   private kept(clean: Clean): { base: Prefs; synced: boolean } | null {
-    const v = readJson<{ base?: unknown; synced?: unknown } | null>(PREFS_KEY, null)
+    const v = readJson<{ base?: unknown; synced?: unknown } | null>(this.keys.prefs, null)
     return v && isObject(v.base) ? { base: clean(v.base), synced: v.synced === true } : null
   }
   private async askPrefs(patch: Prefs | null, leaving: boolean): Promise<Prefs> {
-    const res = await fetch(`${this.base}/prefs`, {
+    const res = await call('/prefs', {
       ...(patch && { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }),
       keepalive: leaving, signal: AbortSignal.timeout(TIMEOUT_MS),
     })
@@ -188,13 +190,13 @@ export class HttpSource implements DataSource {
       // The server's, plus what was changed here while it answered. What the server was never told stays as it is here, and is sent.
       const theirs = clean(got), now = this.mine(clean), since = patch ? sent : kept.base
       const mine = clean(overlay(overlay(now, got), diff(since, now) ?? {}))
-      writeJson(PREFS_KEY, { base: theirs, synced: true })
-      if (!same(mine, now)) { writeJson(UI_KEY, { ...readJson<Prefs>(UI_KEY, {}), ...mine }); this.changed() }
+      writeJson(this.keys.prefs, { base: theirs, synced: true })
+      if (!same(mine, now)) { writeJson(this.keys.ui, { ...readJson<Prefs>(this.keys.ui, {}), ...mine }); this.changed() }
       if (diff(theirs, mine)) this.savePrefs()
     } catch (e) {
-      console.warn(`[http source] ${this.base}/prefs failed (${String(e)})`)
+      console.warn(`[http source] ${BASE}/prefs failed (${String(e)})`)
       // Refused for what's in it: sending it again can't help, so it stays in this browser.
-      if (/HTTP (413|422)/.test(String(e))) writeJson(PREFS_KEY, { base: sent, synced: true })
+      if (/HTTP (413|422)/.test(String(e))) writeJson(this.keys.prefs, { base: sent, synced: true })
       this.again = false
     } finally { this.syncing = false }
     if (this.again) { this.again = false; void this.sync() }
@@ -209,28 +211,35 @@ export class HttpSource implements DataSource {
   }
 
   async commit(m: Mutation): Promise<void> {
-    appendLog(OUTBOX_KEY, m)
+    appendLog(this.keys.outbox, m)
     await this.flush()
   }
 
-  pending(): Mutation[] { return readLog(OUTBOX_KEY) }
-  clear(): void { writeJson(OUTBOX_KEY, []) }
-  watch(onChange: (log: Mutation[]) => void): () => void { return watchLog(OUTBOX_KEY, onChange) }
+  pending(): Mutation[] { return readLog(this.keys.outbox) }
+  clear(): void { writeJson(this.keys.outbox, []) }
+  watch(onChange: (log: Mutation[]) => void): () => void { return watchLog(this.keys.outbox, onChange) }
+  /** Before signing out: sends what is waiting, and says how many changes couldn't be. */
+  async send(): Promise<number> {
+    clearTimeout(this.pause)
+    await this.sync()
+    await this.flush()
+    return this.pending().length + this.refused().length
+  }
   subscribe(onChange: () => void): () => void { this.listeners.add(onChange); return () => { this.listeners.delete(onChange) } }
 
-  refused(): Refused[] { return (readLog(REFUSED_KEY) as Refused[]).map(m => ({ ...m, why: Array.isArray(m.why) ? m.why.map(String) : [] })) }
+  refused(): Refused[] { return (readLog(this.keys.refused) as Refused[]).map(m => ({ ...m, why: Array.isArray(m.why) ? m.why.map(String) : [] })) }
   async retry(mid: string): Promise<void> {
     const found = this.refused().find(m => m.mid === mid)
     if (!found) return
     const { why: _why, ...m } = found; void _why
     // First in, then out, and only out once it's really stored: closing the page in between must not lose it.
-    if (appendLog(OUTBOX_KEY, m as Mutation)) this.unrefuse([mid])
+    if (appendLog(this.keys.outbox, m as Mutation)) this.unrefuse([mid])
     else this.tell()
     await this.flush()
   }
   discard(mid: string): void { this.drop([mid]); this.unrefuse([mid]) }
 
-  private unrefuse(mids: string[]): void { writeJson(REFUSED_KEY, readLog(REFUSED_KEY).filter(m => !mids.includes(m.mid))); this.tell() }
+  private unrefuse(mids: string[]): void { writeJson(this.keys.refused, readLog(this.keys.refused).filter(m => !mids.includes(m.mid))); this.tell() }
 
   private tell(): void { for (const f of this.listeners) f() }
   private setOffline(o: Offline | null): void {
@@ -239,13 +248,13 @@ export class HttpSource implements DataSource {
     this.tell()
   }
   private last(): Last | null {
-    const v = readJson<Last | null>(LAST_KEY, null)
+    const v = readJson<Last | null>(this.keys.last, null)
     return v && !Number.isNaN(Date.parse(v.at)) && isSnapshot(v.snapshot) ? { ...v, snapshot: filled(v.snapshot) } : null
   }
 
   /** The acknowledged mids, or why the API refuses the content (a retry can't help). Throws on anything else. */
   private async post(list: Mutation[]): Promise<{ acked: string[] } | { why: string[] }> {
-    const res = await fetch(`${this.base}/mutations`, {
+    const res = await call('/mutations', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(list), signal: AbortSignal.timeout(TIMEOUT_MS),
     })
@@ -260,7 +269,7 @@ export class HttpSource implements DataSource {
   /** Reads the outbox again first: this tab or another may have added to it while the request was out. */
   private drop(mids: string[]): void {
     const gone = new Set(mids)
-    writeJson(OUTBOX_KEY, readLog(OUTBOX_KEY).filter(m => !gone.has(m.mid)))
+    writeJson(this.keys.outbox, readLog(this.keys.outbox).filter(m => !gone.has(m.mid)))
   }
 
   /** The API has these now: they leave the outbox and join the saved copy. */
@@ -268,14 +277,17 @@ export class HttpSource implements DataSource {
     const done = sent.filter(m => mids.includes(m.mid)), last = this.last()
     this.acked.push(...done)
     if (last) this.stamp = Date.now()
-    if (last) writeJson(LAST_KEY, { ...last, touched: this.stamp, snapshot: done.reduce(applyMutation, last.snapshot) } satisfies Last)
+    if (last) writeJson(this.keys.last, { ...last, touched: this.stamp, snapshot: done.reduce(applyMutation, last.snapshot) } satisfies Last)
     this.drop(mids)
     if (this.refused().some(m => mids.includes(m.mid))) this.unrefuse(mids) // see retry()
   }
 
-  private async flush(): Promise<void> {
-    if (this.flushing) return
-    this.flushing = true
+  /** One at a time; asking while one runs waits for that one. */
+  private flush(): Promise<void> {
+    if (this.sending) return this.sending
+    return this.pending().length ? (this.sending = this.postAll()) : Promise.resolve()
+  }
+  private async postAll(): Promise<void> {
     try {
       for (let sent = this.pending(); sent.length; sent = this.pending()) {
         const all = await this.post(sent)
@@ -290,16 +302,16 @@ export class HttpSource implements DataSource {
           const one = await this.post([m])
           if ('acked' in one) { this.accept([m], [m.mid]); continue }
           // No room to set it aside: it stays in the outbox too, or closing the page would lose it.
-          if (appendLog(REFUSED_KEY, { ...m, why: one.why } as Refused)) this.drop([m.mid])
+          if (appendLog(this.keys.refused, { ...m, why: one.why } as Refused)) this.drop([m.mid])
           else stuck = true
-          console.warn(`[http source] the API refused a ${m.type}; kept in ${REFUSED_KEY}`)
+          console.warn(`[http source] the API refused a ${m.type}; kept in ${this.keys.refused}`)
           this.tell()
         }
         if (stuck) return // wait for the next retry
       }
     } catch (e) {
-      console.warn(`[http source] POST ${this.base}/mutations failed (${String(e)}); ${this.pending().length} queued, retrying`)
+      console.warn(`[http source] POST ${BASE}/mutations failed (${String(e)}); ${this.pending().length} queued, retrying`)
       this.setOffline({ since: this.last()?.at ?? null })
-    } finally { this.flushing = false }
+    } finally { this.sending = null } // at once, not a tick later: a change made right after starts a send of its own
   }
 }

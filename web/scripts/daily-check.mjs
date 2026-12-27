@@ -29,10 +29,11 @@ async function open(theme, size = { width: W, height: H }) {
   p.on('pageerror', e => errors.push(`pageerror: ${e.message}`))
   p.setDefaultTimeout(6000)
   await p.clock.install({ time: NOW })
-  await p.addInitScript(t => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: t })) }, theme)
+  await p.addInitScript(t => { localStorage.setItem('sd.themes', '1'); localStorage.setItem('sd.who', '"alex"'); if (!localStorage.getItem('sd.alex.ui.v2')) localStorage.setItem('sd.alex.ui.v2', JSON.stringify({ theme: t })) }, theme)
   await p.route('**/api/**', async r => {
     if (api.down) return r.abort()
     const body = r.request().postDataJSON()
+    if (r.request().url().endsWith('/session')) return r.fulfill({ json: { user: { id: 'alex', username: 'alex', first: true }, accounts: true, url: base, email: false } })
     if (r.request().url().endsWith('/profile')) return r.fulfill({ json: Object.assign(api.profile, body) })
     if (!body) return r.fulfill({ json: api.snapshot })
     if (body.some(api.refuse)) return r.fulfill({ status: 422, json: { detail: ["0/todo/createdAt: 'soon' is not a 'date-time'"] } })
@@ -171,7 +172,7 @@ const CHECKS = {
   async zone(theme, ok) {
     const { ctx, p, api, errors, shot } = await open(theme)
     await p.goto(base); await p.locator('.cal-title').waitFor()
-    if (theme === 'blueprint') { await p.locator('.bp-me').click(); await p.locator('.bp-profile .cm-item').click() } else await p.getByRole('button', { name: 'Settings', exact: true }).click()
+    if (theme === 'blueprint') { await p.locator('.bp-me').click(); await p.locator('.bp-profile .cm-item:has-text("All settings")').click() } else await p.getByRole('button', { name: 'Settings', exact: true }).click()
     const set = p.locator(theme === 'blueprint' ? '.bp-dialog' : '.pop.open')
     await set.getByRole('button', { name: 'Profile', exact: true }).click()
     const zone = set.getByRole('combobox', { name: 'Time zone' }), drop = p.locator('.fd-pop:popover-open')

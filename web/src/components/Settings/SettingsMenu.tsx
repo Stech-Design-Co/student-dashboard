@@ -14,11 +14,13 @@ import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
 import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
 import { ClassesSection } from './ClassesSection.tsx'
+import { SignInSection } from './SignInSection.tsx'
 import './settings.css'
 
-export type SectionId = 'appearance' | 'profile' | 'classes' | 'calendar' | 'usage' | 'data' | 'about'
+export type SectionId = 'appearance' | 'profile' | 'signin' | 'classes' | 'calendar' | 'usage' | 'data' | 'about'
 const SECTIONS: { id: SectionId; name: string }[] = [
   { id: 'profile', name: 'Profile' },
+  { id: 'signin', name: 'Sign-in and devices' },
   { id: 'classes', name: 'Classes' },
   { id: 'calendar', name: 'Calendar' },
   { id: 'usage', name: 'Claude usage' },
@@ -484,6 +486,7 @@ function About() {
 const BODY: Record<SectionId, () => React.JSX.Element> = {
   appearance: Appearance,
   profile: ProfileSection,
+  signin: SignInSection,
   classes: ClassesSection,
   calendar: CalendarSection,
   usage: UsageSection,
@@ -496,10 +499,12 @@ const Tile = ({ id }: { id: SectionId }) => { const I = TILES[id]; return <span 
 /** Section list and the chosen section's controls. The pill comes from the owner, which outlives this (see usePillMotion). */
 export function SettingsPages({ section, setSection, pill }: { section: SectionId; setSection: (s: SectionId) => void; pill: ReturnType<typeof usePillMotion> }) {
   const Body = BODY[section], liquid = useUi().ui.theme === 'liquid'
+  // Accounts come with the server: with sample data there is nothing to sign in to.
+  const accounts = useSource().name === 'http'
   return (
     <div className="pop-cols">
       <nav className="pop-nav" aria-label="Settings sections">
-        {SECTIONS.map(s => (
+        {SECTIONS.filter(s => accounts || s.id !== 'signin').map(s => (
           <button key={s.id} type="button" className={section === s.id ? 'nav on' : 'nav'} aria-current={section === s.id} onClick={() => setSection(s.id)}>
             {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" {...pill} aria-hidden="true" />}
             {liquid && <Tile id={s.id} />}
@@ -507,13 +512,13 @@ export function SettingsPages({ section, setSection, pill }: { section: SectionI
           </button>
         ))}
       </nav>
-      <div className="pop-body">
+      <motion.div className="pop-body" layoutScroll>{/* it can scroll: without this a chosen option's pill would glide in from where it was before */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={section} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
             <Body />
           </motion.div>
         </AnimatePresence>
-      </div>
+      </motion.div>
     </div>
   )
 }

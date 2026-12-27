@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 /** What lights up under the mouse, and the menu it is in. */
-const ITEM = '.bp-item, .pop-nav .nav, .cm-item, .cm-row, .cp-calopt, .row, .tr, .em-list > li', MENU = '.bp-side, .pop-nav, .cmenu, .cm-inner, .bp-profile, .cp-callist, .fd-list, .list-scroll'
+const ITEM = '.si-alt button, .bp-item, .pop-nav .nav, .cm-item, .cm-row, .cp-calopt, .row, .tr, .em-list > li', MENU = '.bp-side, .pop-nav, .cmenu, .cm-inner, .bp-profile, .cp-callist, .fd-list, .list-scroll, .si-alt'
 
 /** Where a row belongs in its list, also while it is still sliding there. */
 const topIn = (e: HTMLElement | null, list: HTMLElement): number => (!e || e === list ? 0 : e.offsetTop + topIn(e.offsetParent as HTMLElement | null, list))

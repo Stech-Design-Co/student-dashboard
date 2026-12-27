@@ -2,11 +2,11 @@
 import type { ComponentProps } from 'react'
 import {
   Books, CalendarBlank, CalendarDots, Clock, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
-  GraduationCap, House, Info, List, ListChecks, ListNumbers, Minus, PaintBrush, PencilSimple, Plus as PhPlus, SidebarSimple, Stack as PhStack, Target, User, X as PhX,
+  GraduationCap, House, Info, Key, List, ListChecks, ListNumbers, Minus, PaintBrush, PencilSimple, Plus as PhPlus, SignOut, SidebarSimple, Stack as PhStack, Target, User, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 import {
-  ArrowLeft, ArrowRight, Calendar as LuDate, Check as LuCheck, ChevronDown as LuDown, CircleDashed, Clock as LuClock, GraduationCap as LuCap, GripVertical, House as LuHouse, Layers, ListOrdered, LoaderCircle,
+  ArrowLeft, ArrowRight, Calendar as LuDate, Check as LuCheck, ChevronDown as LuDown, CircleDashed, Clock as LuClock, GraduationCap as LuCap, GripVertical, House as LuHouse, Layers, ListOrdered, LoaderCircle, LogOut,
   Mail, Minus as LuMinus, PanelLeft, Pencil as LuPencil, Pipette as LuPipette, Plus as LuPlus, SlidersHorizontal, SquareCheckBig, TextAlignStart, X as LuX, type LucideIcon,
 } from 'lucide-react'
 import { useUi } from '../data/DataProvider.tsx'
@@ -47,6 +47,7 @@ export const CapIcon = mk(GraduationCap, LuCap, 16)
 export const CollapseIcon = mk(SidebarSimple, PanelLeft, 16, LqSidebar)
 export const Pipette = mk(Eyedropper, LuPipette, 15)
 export const StackIcon = mk(PhStack, Layers, 16)
+export const SignOutIcon = mk(SignOut, LogOut, 16)
 
 /** Calendar page showing today's date. */
 export const CalendarIcon = ({ size = 16, day, ...p }: P & { day: number }) => (
@@ -62,4 +63,4 @@ export const MailIcon = mk(EnvelopeSimple, Mail, 16, LqMail)
 export const PlannerIcon = mk(ListNumbers, ListOrdered, 16, LqDay)
 
 /** Liquid's settings sections: white shapes on coloured tiles (liquid.css). */
-export const TILES: Record<string, Icon> = { appearance: PaintBrush, profile: User, classes: Books, calendar: CalendarDots, usage: ChartDonut, data: Database, about: Info }
+export const TILES: Record<string, Icon> = { appearance: PaintBrush, profile: User, classes: Books, signin: Key, calendar: CalendarDots, usage: ChartDonut, data: Database, about: Info }

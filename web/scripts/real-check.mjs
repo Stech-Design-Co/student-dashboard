@@ -2,7 +2,7 @@
 // The other checks use a made-up API or none. Everything runs in a temporary folder; no data of yours is touched.
 // npm run real:check   Needs Python with api/requirements.txt (api/.venv, or PYTHON=...).
 import { chromium } from 'playwright-core'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -22,19 +22,31 @@ for (const f of readdirSync(path.join(root, 'api')).filter(f => f.endsWith('.py'
 cpSync(path.join(root, 'contracts'), path.join(app, 'contracts'), { recursive: true })
 
 const freePort = () => new Promise(done => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)) }) })
+const PASS = 'made up for tests only'
 async function api(name) {
-  const port = await freePort(), url = `http://localhost:${port}/`, data = path.join(tmp, name); let child
-  const up = () => fetch(`${url}api/profile`).then(r => r.ok, () => false)
+  const port = await freePort(), url = `http://localhost:${port}/`, data = path.join(tmp, name); let child, mine
+  const env = { ...process.env, DATA_DIR: data, DASHBOARD_URL: url.slice(0, -1) }, cwd = path.join(app, 'api')
+  const up = () => fetch(`${url}api/health`).then(r => r.ok, () => false)
+  const post = (route, body, headers) => fetch(`${url}api/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
+  /** Makes Alex's account from an invite link, and keeps a session of the check's own to look at the data with. */
+  const enrol = async () => {
+    const token = /#invite=(\S+)/.exec(execFileSync(python, ['-m', 'login', 'invite'], { cwd, env, encoding: 'utf8' }))[1]
+    const res = await post('links/use', { token, username: 'alex', password: PASS })
+    if (!res.ok) throw new Error(`no account: ${res.status} ${await res.text()}`)
+    mine = { Cookie: res.headers.get('set-cookie').split(';')[0], 'X-Dashboard-User': (await res.json()).user.id }
+  }
+  const get = async route => (await fetch(`${url}api/${route}`, { headers: mine })).json()
   return {
     url,
     async start() {
-      child = spawn(python, ['-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', port, '--log-level', 'warning'], { cwd: path.join(app, 'api'), env: { ...process.env, DATA_DIR: data }, stdio: 'inherit' })
-      for (let i = 0; i < 100; i++) { if (await up()) return; await new Promise(r => setTimeout(r, 150)) }
+      child = spawn(python, ['-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', port, '--log-level', 'warning'], { cwd, env, stdio: 'inherit' })
+      for (let i = 0; i < 100; i++) { if (await up()) { if (!mine) await enrol(); return } await new Promise(r => setTimeout(r, 150)) }
       throw new Error(`the API did not start (${python})`)
     },
     async stop() { const gone = new Promise(r => child.once('exit', r)); child.kill(); await gone }, // on Windows this is a hard kill, as in a power cut
-    snapshot: async () => (await fetch(`${url}api/snapshot`)).json(),
-    prefs: async () => (await (await fetch(`${url}api/prefs`)).json()).prefs,
+    snapshot: () => get('snapshot'),
+    prefs: async () => (await get('prefs')).prefs,
+    change: list => post('mutations', list, mine),
   }
 }
 
@@ -49,7 +61,14 @@ async function visitor(s, errors, zone = 'America/New_York', at = NOW) {
   const ready = async () => { await p.locator('.cal-title').waitFor(); await wait(900) }
   const v = {
     ctx, p, wait, box, field,
-    open: async () => { await p.goto(s.url); await ready() },
+    /** A browser with nothing saved in it signs in first. */
+    open: async () => {
+      await p.goto(s.url)
+      const name = p.getByLabel('Username', { exact: true })
+      await name.or(p.locator('.cal-title')).first().waitFor()
+      if (await name.count()) { await name.fill('alex'); await p.getByLabel('Password', { exact: true }).fill(PASS); await p.keyboard.press('Enter') }
+      await ready()
+    },
     reload: async () => { await p.reload(); await ready() },
     task: async text => { await p.locator('#add-task').fill(text); await p.locator('#add-task').press('Enter') },
     fill: async values => { for (const [n, x] of Object.entries(values)) { await field(n).fill(x); if (n === 'Class') await p.keyboard.press('Tab') } },
@@ -161,7 +180,7 @@ const CHECKS = {
   // On a server of its own, beside the rest: it has to wait for the clock.
   async midnight({ s, ok, errors, shot }) {
     const lab = { id: 'lab', title: 'Lab report', course: 'Biology', dueAt: '2026-11-09T23:59:00-05:00', status: 'todo', completedAt: null, sortOrder: 0, source: 'manual' }
-    await fetch(`${s.url}api/mutations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([{ mid: 'm1', at: '2026-11-04T15:30:00Z', type: 'assignment.add', assignment: lab }]) })
+    await s.change([{ mid: 'm1', at: '2026-11-04T15:30:00Z', type: 'assignment.add', assignment: lab }])
     // Open since before midnight: it moves to the new day by itself.
     const late = await visitor(s, errors, 'America/New_York', Date.parse('2026-11-09T23:58:00-05:00')); await late.open()
     const head = () => late.p.locator('.wh.today').innerText().then(t => t.match(/\d+/)?.[0]), tag = () => late.row('assignments', 'Lab report').innerText()

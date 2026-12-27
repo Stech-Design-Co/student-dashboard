@@ -18,7 +18,7 @@ html[data-theme="blueprint"] {
   --red: color(display-p3 1 0.27 0.38); --yellow: color(display-p3 1 0.87 0.1); --green: color(display-p3 0.2 0.9 0.42);
   --red-tint: color-mix(in srgb, var(--red) 19%, #0a0a0a); --yellow-tint: color-mix(in srgb, var(--yellow) 17%, #0a0a0a); --green-tint: color-mix(in srgb, var(--green) 17%, #0a0a0a);
   --usage-track: rgba(255, 255, 255, 0.14);
-  --frost: rgb(46 46 46 / calc(0.3 + var(--glass-level, 0.5) * 0.24)); --frost-line: rgba(255, 255, 255, 0.18);
+  --frost: rgb(46 46 46 / calc(0.3 + var(--glass-level, 0) * 0.24)); --frost-line: rgba(255, 255, 255, 0.18);
   --frost-lip: rgba(255, 255, 255, 0.1); --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.36), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.2);
   --fs-xs: max(1.2rem, 9.5px); --radius-panel: 0; --radius-control: calc(0.94rem * var(--rk)); --radius-cell: calc(0.4rem * var(--rk)); --radius-pop: calc(2rem * var(--rk));
   --font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -39,7 +39,7 @@ html[data-theme="blueprint"] {
     --red: color(display-p3 0.75 0 0.2); --yellow: color(display-p3 0.4 0.31 0); --green: color(display-p3 0 0.41 0.18);
     --red-tint: #fbe3e8; --yellow-tint: #fbf0b4; --green-tint: #dcf3e4;
     --usage-track: rgba(0, 0, 0, 0.12);
-    --frost: rgb(255 255 255 / calc(0.4 + var(--glass-level, 0.5) * 0.24)); --frost-line: rgba(0, 0, 0, 0.14);
+    --frost: rgb(255 255 255 / calc(0.4 + var(--glass-level, 0) * 0.24)); --frost-line: rgba(0, 0, 0, 0.14);
     --frost-lip: rgba(255, 255, 255, 0.8); --frost-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.1), 0 0.4rem 0.8rem rgba(0, 0, 0, 0.05);
   }
 
@@ -343,7 +343,7 @@ html[data-theme="blueprint"] {
   /* ---- Pop-ups: the only frosted surfaces -------------------------------------------------- */
   .bp-dialog, .cal-float.gl, .bp-menu, .gl.cal-toast, .bp-tip {
     --pane: var(--frost); background: var(--frost); border: 1px solid var(--frost-line); color: var(--text);
-    --blur: blur(calc(10px + var(--glass-level, 0.5) * 16px)) saturate(1.7); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--frost-lip), var(--frost-shadow);
+    --blur: blur(calc(10px + var(--glass-level, 0) * 16px)) saturate(1.7); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--frost-lip), var(--frost-shadow);
     /* A touch of white over what glows through; how much of it, and how soft, is the Frosted pop-ups setting. The quieter texts step up instead. */
     --text-2: #c9c9c9; --text-dim: #b4b4b4; --surface: rgba(255, 255, 255, 0.07); --line: var(--frost-line); --line-2: var(--frost-line);
   }
