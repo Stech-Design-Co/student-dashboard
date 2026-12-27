@@ -219,9 +219,12 @@ def drop_sample(st: dict) -> None:
 
 
 def bring_calendars(st: dict) -> None:
-    """An event needs its calendar, also one its source dropped since."""
+    """An event needs its calendar, also one its source dropped since, or one that was undone."""
+    calendars = st["snapshot"]["calendars"]
     for e in st["snapshot"]["events"]:
         revive(st, {"type": "calendar.use", "targetId": e["calendarId"]})
+        if all(c["id"] != e["calendarId"] for c in calendars) and (old := remembered(st, "calendars", e["calendarId"])):
+            calendars.append(dict(old["item"]))
 
 
 def prefixed(body: list, key: str, source: str) -> list:
@@ -488,6 +491,7 @@ async def ingest(kind: str, request: Request, force: bool = False, source: str =
 
 class Undo(login.Body):
     run: int | None = None
+    last: int | None = None  # with run: the newest entry that was on screen, so nothing newer goes along
     ids: list[int] | None = Field(None, min_length=1, max_length=10_000)
 
 
@@ -497,7 +501,7 @@ def undo(body: Undo, request: Request, user: int = Depends(current_user)):
         return JSONResponse({"detail": ["send run or ids"]}, status_code=422)
     with store.lock:
         with store.db() as con:
-            found = history.entries(con, user, "run = ?", (min(body.run, 2**62),)) if body.ids is None else history.entries(con, user, "id IN (SELECT value FROM json_each(?))", (json.dumps(body.ids),))
+            found = history.entries(con, user, "run = ? AND id <= ?", (min(body.run, 2**62), min(body.last or 2**62, 2**62))) if body.ids is None else history.entries(con, user, "id IN (SELECT value FROM json_each(?))", (json.dumps(body.ids),))
             planned = history.planned(con, user, [e["id"] for e in found])
         if len(found) < len(set(body.ids or [1])):
             return JSONResponse({"detail": ["no such change"]}, status_code=404)

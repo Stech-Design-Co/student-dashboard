@@ -108,6 +108,7 @@ def db():
         if backups() and not (path().exists() and path().stat().st_size):
             raise _damaged("is empty or missing")
         with closing(sqlite3.connect(path())) as con:
+            con.execute("PRAGMA secure_delete = ON")  # what goes is overwritten in the file: erased has to mean gone
             version = con.execute("PRAGMA user_version").fetchone()[0]
             if version > VERSION:
                 raise _damaged("was made by a newer version")
@@ -172,7 +173,7 @@ def load(user: int) -> dict:
             if sent:
                 memory(feed, source)[kind][tid] = {"item": json.loads(sent), **json.loads(memo)}
         applied = [m for (m,) in con.execute("SELECT mid FROM changes WHERE user_id = ?", (user,))]
-    return {"snapshot": snap, "applied": applied, "feed": feed, "ordered": bool(ordered), "was": _view(snap), "steps": []}
+    return {"snapshot": snap, "applied": applied, "feed": feed, "ordered": bool(ordered), "was": _view(snap, feed), "steps": []}
 
 
 def profile(user: int) -> dict:
@@ -203,25 +204,35 @@ def set_prefs(user: int, p: dict) -> None:
         con.execute("UPDATE users SET prefs = ? WHERE id = ?", (json.dumps(p), user))
 
 
-def _view(snap: dict) -> dict:
-    """Everything the history is about, by kind and id. Not Claude's usage, nor sample data."""
+def compact() -> None:
+    """Writes the file afresh, without what older versions left in its empty pages."""
+    with closing(sqlite3.connect(path(), isolation_level=None)) as con:
+        con.execute("VACUUM")
+
+
+def _view(snap: dict, feed: dict) -> dict:
+    """Everything the history is about, by kind and id. Not Claude's usage, nor sample data.
+    away: the class of work its feed dropped, which a rename changes too. Kept only so that undoing the rename reaches it."""
     rows = {(k, x["id"]): dict(x) for k in LISTS for x in snap[k]}
     for n, p in enumerate(snap["plan"]):
         kind, _, tid = p["ref"].partition(":")
         if rows.get((kind + "s", tid), {}).get("source") != "mock":
             rows["plan", p["ref"]] = {**p, "next": snap["plan"][n + 1]["ref"] if n + 1 < len(snap["plan"]) else None}
     rows.update((("classes", c), {"name": c, "place": n}) for n, c in enumerate(snap["classes"]))
+    rows.update((("away", f"{k}:{i}"), {"course": f.get("course", f["item"]["course"])}) for kinds in feed.values() for k in ("assignments", "exams") for i, f in kinds.get(k, {}).items() if f.get("gone"))
     return {k: x for k, x in rows.items() if x.get("source") != "mock"}
 
 
 def step(st: dict, at: str | None = None) -> None:
     """Notes what changed since the last step. at: when it was made, if that was earlier, as after a spell offline."""
-    was, now_, stamp = st["was"], _view(st["snapshot"]), int(time.time())
+    was, now_, stamp = st["was"], _view(st["snapshot"], st["feed"]), int(time.time())
     if at and stamp - 30 * 86400 < (made := int(datetime.fromisoformat(at).timestamp())) < stamp:  # a clock that is far off isn't believed
         stamp = made
     bare = lambda x: {k: v for k, v in x.items() if k not in PLACE}
     for key in dict.fromkeys((*was, *now_)):
         a, b = was.get(key), now_.get(key)
+        if key[0] == "away" and (a is None or b is None):
+            continue  # it left or came back, which its own entry says
         if a != b and (a is None or b is None or bare(a) != bare(b)):
             st["steps"].append((stamp, *key, a, b))
     st["was"] = now_

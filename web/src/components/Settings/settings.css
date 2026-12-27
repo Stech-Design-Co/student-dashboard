@@ -149,7 +149,7 @@
 .sig-act::before, .sig-this::before { content: '[ ' / ''; color: var(--text-dim); }
 .sig-act::after, .sig-this::after { content: ' ]' / ''; color: var(--text-dim); }
 .sig-act:hover { background: var(--glass-3); }
-.sig-act.danger { color: var(--red); }
+.sig-act.danger { color: color-mix(in oklab, var(--red) 85%, var(--text)); } /* towards the text, so it can be read on the highlight too */
 .sig-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* for a screen reader */
 .sig-this { flex: none; font: 450 1.2rem/1.4 var(--mono); text-transform: uppercase; color: var(--accent-text); white-space: nowrap; }
 .sig-this::before, .sig-this::after { color: var(--accent-text); }

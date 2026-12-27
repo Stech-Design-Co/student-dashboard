@@ -46,8 +46,11 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "an item I planned since": ("history.py", 'any(p["ref"] == ref for p in snap["plan"])', "False", "test_history"),
     "restored stays restored": ("app.py", ' or feed[x["id"]].get("kept")', "", "test_history"),
     "only your own history": ("history.py", 'FROM history WHERE user_id = ? AND {where} ORDER BY id DESC", (user, *args))', 'FROM history WHERE {where} ORDER BY id DESC", args)', "test_history"),
-    "only what is deleted can be erased": ("history.py", 'f"id = ? AND {LAST}", (min(entry, 2**62), user)', '"id = ?", (min(entry, 2**62),)', "test_history"),
-    "erased is overwritten": ("history.py", "PRAGMA secure_delete = ON", "PRAGMA secure_delete = OFF", "test_history"),
+    "only what is deleted can be erased": ("history.py", 'f"id = ? AND {LAST}", (min(entry, 2**62), request.state.user)', '"id = ?", (min(entry, 2**62),)', "test_history"),
+    "erased is overwritten": ("history.py", "            store.compact()", "            pass", "test_history"),
+    "too old is overwritten": ("store.py", "PRAGMA secure_delete = ON", "PRAGMA secure_delete = OFF", "test_history"),
+    "erased from the feed's memory": ("history.py", "AND shown IS NULL AND sent IS NOT NULL", "AND 0", "test_history"),
+    "only what was on screen": ("app.py", "min(body.last or 2**62, 2**62)", "2**62", "test_history"),
     "how long it is kept": ("store.py", '    forget_old(con, user)\n\n\ndef forget_old', "\n\ndef forget_old", "test_history"),
 }
 

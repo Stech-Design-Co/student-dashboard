@@ -60,6 +60,11 @@ def _place(rows: list, x: dict, key: str) -> None:
     rows.insert(next((n for n, y in enumerate(rows) if y[key] == after), len(rows)), x)
 
 
+def _memory(st: dict, kind: str, item: str) -> list[dict]:
+    """What the feeds remember of it."""
+    return [kinds[kind][item] for kinds in st["feed"].values() if item in kinds.get(kind, {})]
+
+
 def undo(st: dict, entries: list[dict], planned: dict) -> tuple[int, list[dict]]:
     """Takes entries back, given newest first. What was changed again since stays as it is: how many were undone, and what was left alone and why.
     planned: ref -> the last entry, other than these, that put it in the plan."""
@@ -67,6 +72,12 @@ def undo(st: dict, entries: list[dict], planned: dict) -> tuple[int, list[dict]]
     for e in entries:
         kind, item, before, after = e["kind"], e["item"], e["before"], e["after"]
         why = None
+        if kind == "away":
+            where, _, tid = item.partition(":")
+            for f in _memory(st, where, tid):
+                if f.get("gone") and f.get("course", f["item"]["course"]) == after["course"]:
+                    f["course"] = before["course"]
+            continue
         if kind == "classes":
             names = snap["classes"]
             if (item in names) == bool(before):
@@ -85,11 +96,9 @@ def undo(st: dict, entries: list[dict], planned: dict) -> tuple[int, list[dict]]
                     _place(rows, dict(before), key)
                 else:
                     rows.append(dict(before))
-                    for kinds in st["feed"].values():  # dropped by its feed: from now on it stays, though the feed doesn't have it
-                        f = kinds.get(kind, {}).get(item)
-                        if f and f.pop("gone", False):
-                            f.pop("order", None), f.pop("course", None)
-                            f["kept"] = True
+                    for f in _memory(st, kind, item):  # from now on it stays, whether its feed still has it or not
+                        f["kept"] = "gone" if f.pop("gone", False) else "deleted"  # what it was, should this be undone too
+                        f.pop("order", None), f.pop("course", None)
             elif now is None:
                 why = "it was deleted since" if before else "it is gone already"
             elif not before:  # it was added
@@ -101,6 +110,11 @@ def undo(st: dict, entries: list[dict], planned: dict) -> tuple[int, list[dict]]
                     why = "it still has events"
                 else:
                     rows.remove(now)
+                    for f in _memory(st, kind, item):
+                        if f.pop("kept", None) == "gone":  # its feed dropped it, not you: it may come back from there
+                            f.update(gone=True, order=now.get("sortOrder") if st["ordered"] else None)
+                            if now.get("course") != f["item"].get("course"):
+                                f["course"] = now["course"]
             else:
                 moved, kept = False, []
                 for g in groups(before, after):
@@ -154,13 +168,14 @@ def entries(con, user: int, where: str, args: tuple) -> list[dict]:
 @routes.get("/api/history")
 def runs(request: Request, before: int = 2**62):
     with store.db() as con:
-        rows = con.execute("""SELECT run, max(id) AS last, min(at), max(at), via, name, count(*), sum(before IS NULL), sum(after IS NULL),
+        rows = con.execute("""SELECT run, max(id) AS last, min(at), max(at), via, name, count(*),
+            sum(before IS NULL AND kind NOT IN ('plan', 'classes')), sum(after IS NULL AND kind NOT IN ('plan', 'classes')), sum(before IS NULL AND kind = 'plan'), sum(after IS NULL AND kind = 'plan'),
             sum(before IS NOT NULL AND after IS NOT NULL AND ((json_extract(after, '$.status') = 'completed' AND json_extract(before, '$.status') = 'todo')
               OR (json_extract(after, '$.doneAt') IS NOT NULL AND json_extract(before, '$.doneAt') IS NULL)))
-            FROM history WHERE user_id = ? GROUP BY run HAVING last < ? ORDER BY last DESC LIMIT ?""", (request.state.user, min(before, 2**62), PAGE + 1)).fetchall()
+            FROM history WHERE user_id = ? AND kind != 'away' GROUP BY run HAVING last < ? ORDER BY last DESC LIMIT ?""", (request.state.user, min(before, 2**62), PAGE + 1)).fetchall()
         only = {e["id"]: e for e in entries(con, request.state.user, f"id IN ({','.join(str(r[1]) for r in rows if r[6] == 1)})", ())}
-    return {"runs": [{"run": r, "from": when(a), "to": when(b), "via": via, "name": name, "count": n, "added": add, "deleted": gone, "done": done or 0, "changed": n - add - gone - (done or 0),
-                      "entry": only.get(last)} for r, last, a, b, via, name, n, add, gone, done in rows[:PAGE]],
+    return {"runs": [{"run": r, "from": when(a), "to": when(b), "via": via, "name": name, "count": n, "added": add, "deleted": gone, "planned": put, "unplanned": out, "done": done, "changed": n - add - gone - put - out - done,
+                      "last": last, "entry": only.get(last)} for r, last, a, b, via, name, n, add, gone, put, out, done in rows[:PAGE]],
             "next": rows[PAGE - 1][1] if len(rows) > PAGE else None}
 
 
@@ -193,7 +208,7 @@ def change_settings(body: Keep, request: Request):
 @routes.get("/api/history/{run}")
 def one_run(run: int, request: Request):
     with store.db() as con:
-        found = entries(con, request.state.user, "run = ?", (min(run, 2**62),))
+        found = entries(con, request.state.user, "run = ? AND kind != 'away'", (min(run, 2**62),))
     if not found:
         raise stop(404, "no such run")
     return {"entries": found}
@@ -211,27 +226,32 @@ def deleted(request: Request):
     return {"items": [{**e, **who[e["id"]]} for e in found]}
 
 
-def _erase(con, user: int, found: list[dict]) -> dict:
-    con.execute("PRAGMA secure_delete = ON")  # overwritten in the file, not just let go
+def _erase(user: int, where: str, args: tuple) -> int:
+    with store.lock:
+        with store.db() as con:
+            found = entries(con, user, where, args)
+            _forget(con, user, found)
+        if found:
+            store.compact()
+    return len(found)
+
+
+def _forget(con, user: int, found: list[dict]) -> None:
     for e in found:
         ref = f"{e['kind'][:-1]}:{e['item']}"
-        con.execute("DELETE FROM history WHERE user_id = ? AND ((kind = ? AND item = ?) OR (kind = 'plan' AND item = ?))", (user, e["kind"], e["item"], ref))
+        # Of what a feed sent only the id stays, or its next list would bring it back.
+        con.execute("UPDATE items SET sent = json_object('id', id), memo = '{}' WHERE user_id = ? AND kind = ? AND id = ? AND shown IS NULL AND sent IS NOT NULL", (user, e["kind"], e["item"]))
+        con.execute("DELETE FROM history WHERE user_id = ? AND ((kind = ? AND item = ?) OR (kind = 'plan' AND item = ?) OR (kind = 'away' AND item = ?))", (user, e["kind"], e["item"], ref, f"{e['kind']}:{e['item']}"))
         con.execute("DELETE FROM plan WHERE user_id = ? AND json_extract(item, '$.ref') = ?", (user, ref))
-    return {"erased": len(found)}
 
 
 @routes.delete("/api/deleted")
 def erase_all(request: Request):
-    user = request.state.user
-    with store.lock, store.db() as con:
-        return _erase(con, user, entries(con, user, LAST, (user,)))
+    return {"erased": _erase(request.state.user, LAST, (request.state.user,))}
 
 
 @routes.delete("/api/deleted/{entry}")
 def erase(entry: int, request: Request):
-    user = request.state.user
-    with store.lock, store.db() as con:
-        found = entries(con, user, f"id = ? AND {LAST}", (min(entry, 2**62), user))
-        if not found:
-            raise stop(404, "no such deleted item")
-        return _erase(con, user, found)
+    if not _erase(request.state.user, f"id = ? AND {LAST}", (min(entry, 2**62), request.state.user)):
+        raise stop(404, "no such deleted item")
+    return {"erased": 1}

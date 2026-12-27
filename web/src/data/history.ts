@@ -8,19 +8,22 @@ type Item = Record<string, any> // eslint-disable-line @typescript-eslint/no-exp
 /** One item before and after one change. No before: added. No after: deleted. */
 export interface Entry { id: number; at: string; kind: Kind; item: string; before: Item | null; after: Item | null; /** Of a planned thing: the name of what is planned. */ title?: string | null }
 export interface Hand { via: 'device' | 'key' | 'import' | 'undo' | 'server'; name: string }
-export interface Run extends Hand { run: number; to: string; count: number; added: number; changed: number; deleted: number; done: number; entry: Entry | null }
+export interface Run extends Hand { run: number; to: string; count: number; added: number; changed: number; deleted: number; done: number; planned: number; unplanned: number; last: number; entry: Entry | null }
 export type Deleted = Entry & Hand
 export interface Keep { days: number | null; removes: Record<string, number> }
 export interface Undone { undone: number; left: { title: string; why: string }[] }
 
-export const who = ({ via, name }: Hand): string => (via === 'device' ? `You, ${name}` : via === 'undo' ? 'You undid' : via === 'server' ? 'The dashboard' : name)
+export const who = ({ via, name }: Hand): string => (via === 'device' ? `You, ${name}` : via === 'undo' ? `Undo, ${name}` : via === 'server' ? 'The dashboard' : name)
 
-/** "20 added, 1 changed" */
-export const counts = (r: Run): string => (['added', 'changed', 'done', 'deleted'] as const).filter(k => r[k]).map(k => `${r[k]} ${k}`).join(', ')
+const COUNTED = { added: 'added', changed: 'changed', done: 'done', deleted: 'deleted', planned: 'planned', unplanned: 'taken off the plan' }
+/** An undo is told by what it did: "added" would read as what was undone. */
+const UNDID: typeof COUNTED = { ...COUNTED, added: 'put back', changed: 'changed back', done: 'ticked again', deleted: 'removed' }
+/** "20 added, 1 changed"; of an undo "20 put back". */
+export const counts = (r: Run): string => (Object.keys(COUNTED) as (keyof typeof COUNTED)[]).filter(k => r[k]).map(k => `${r[k]} ${(r.via === 'undo' ? UNDID : COUNTED)[k]}`).join(', ')
 
 const ticked = ({ kind, before: a, after: b }: Entry) => !!a && !!b && (kind === 'plan' ? !a.doneAt && !!b.doneAt : a.status === 'todo' && b.status === 'completed')
 /** The mark before an entry, and the word a screen reader hears for it. */
-export const sign = (e: Entry): [string, string] => (!e.before ? ['+', 'added'] : !e.after ? ['−', 'deleted'] : ticked(e) ? ['✓', 'done'] : ['~', 'changed'])
+export const sign = (e: Entry, undo = false): [string, string] => (!e.before ? ['+', undo ? 'put back' : 'added'] : !e.after ? ['−', undo || e.kind === 'plan' || e.kind === 'classes' ? 'removed' : 'deleted'] : ticked(e) ? ['✓', 'done'] : ['~', undo ? 'changed back' : 'changed'])
 
 const own = (x: Item): string | undefined => x.title || x.text || x.subject || x.name
 const GONE = 'something since deleted'
@@ -46,7 +49,7 @@ export function words(e: Entry, s: Snapshot): string {
     if (kind === 'plan') return b ? `planned for ${planDay(x.day)}` : 'taken off the plan'
     if (kind === 'assignments') return `due ${fmtShortDate(x.dueAt)}`
     if (kind === 'exams' || kind === 'events') return time(x)
-    return { todos: 'to-do', emails: `email from ${x.from}`, calendars: 'calendar', classes: 'class' }[kind]
+    return { todos: 'to-do', emails: `email from ${x.from}`, calendars: 'calendar', classes: b ? 'class' : 'class taken off the list' }[kind]
   }
   const differs = (f: string) => (f.endsWith('At') && a[f] && b[f] ? Date.parse(a[f]) !== Date.parse(b[f]) : (a[f] ?? null) !== (b[f] ?? null))
   const fields = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(f => !PLACE.includes(f) && differs(f))
@@ -69,6 +72,7 @@ export function words(e: Entry, s: Snapshot): string {
       case 'course': return `class ${from('course', String, 'none')}`
       case 'location': return `room ${from('location', String, 'none')}`
       case 'notes': return 'notes'
+      case 'color': return 'color'
       case 'calendarId': return `calendar ${from('calendarId', calendar, 'none')}`
       case 'snoozedUntil': return b.snoozedUntil ? `snoozed until ${stamp(b.snoozedUntil)}` : 'no longer snoozed'
       case 'day': return `planned for ${planDay(b.day)}`

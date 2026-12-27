@@ -113,13 +113,13 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 |---|---|---|
 | `GET /api/history?before=` | | `{"runs": [Run], "next"}`, newest first, 30 at a time; `next` goes into `before`, null at the end |
 | `GET /api/history/{run}` | | `{"entries": [Entry]}`, newest first; 404 |
-| `POST /api/history/undo` | `run`, or `ids` (entries) | `{"undone": 3, "left": [{"title", "why"}]}`; 404 if one isn't there |
+| `POST /api/history/undo` | `run` and `last` (the run's newest entry on screen: nothing newer goes along), or `ids` (entries) | `{"undone": 3, "left": [{"title", "why"}]}`; 404 if one isn't there |
 | `GET /api/deleted` | | `{"items": [Entry + via, name]}`: assignments, exams, events, to-dos and emails that are gone. Undoing the entry (`ids`) restores it |
-| `DELETE /api/deleted/{entry}`, `DELETE /api/deleted` | | `{"erased": 1}`: one, or all of them, gone from the history for good, with their place in the plan |
+| `DELETE /api/deleted/{entry}`, `DELETE /api/deleted` | | `{"erased": 1}`: one, or all of them, gone for good: from the history, the plan and what the feed sent, of which only the id stays, so its next list doesn't bring it back. The file is written afresh |
 | `GET /api/history/settings` | | `{"days", "removes": {"90": 12, "365": 0}}`: how long it is kept (null: forever), and how many entries each choice would take out now |
 | `PATCH /api/history/settings` | `days`: 90, 365 or null | the same; older entries go at once |
 
-`Run`: `{"run", "from", "to", "via", "name", "count", "added", "changed", "deleted", "done", "entry"}`. Changes by the same hand less than 10 minutes apart. `via`: `device`, `key`, `import`, `undo` or `server`, and `name` is the device's or key's, as it was then (`"Hermes, canvas"` for an import that names a source). Each import and each undo is a run of its own. `done`: ticked, not counted under `changed`. `entry`: the entry itself when there is only one, else null.
+`Run`: `{"run", "from", "to", "via", "name", "count", "added", "changed", "deleted", "done", "planned", "unplanned", "last", "entry"}`. Changes by the same hand less than 10 minutes apart. `via`: `device`, `key`, `import`, `undo` or `server`, and `name` is the device's or key's, as it was then (`"Hermes, canvas"` for an import that names a source). Each import and each undo is a run of its own. `done`: ticked, `planned` and `unplanned`: put in the plan or taken off it, none of them counted under the others; the list of classes counts under `changed`. `last`: its newest entry. `entry`: the entry itself when there is only one, else null.
 
 `Entry`: `{"id", "at", "kind", "item", "before", "after"}`, and for `plan` also `title`, the name of what is planned (null if nothing knows it any more). `kind`: `assignments`, `exams`, `events`, `calendars`, `todos`, `emails`, `plan` (`item` is a ref such as `todo:t1`) or `classes` (`item` is the name). `before` null: added; `after` null: deleted. `sortOrder`, `next` and `place` in them say where it stood.
 

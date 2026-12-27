@@ -109,7 +109,7 @@ const said = p => p.locator('.hy-said').innerText()
 const says = async (p, ok, text, after) => { await p.locator('.hy-said', { hasText: text }).waitFor({ timeout: 6000 }).catch(() => {}); ok((await said(p)).includes(text), `after ${after} it says ${JSON.stringify(await said(p))}, not ${JSON.stringify(text)}`) }
 /** Where the keyboard is, by its name; after an action it must never be nowhere (BODY). */
 const focused = p => p.evaluate(() => { const a = document.activeElement; return a === document.body ? 'BODY' : a.getAttribute('aria-label') || a.textContent })
-const focus = async (p, ok, name, after) => { await wait(p, 300); const is = await focused(p); ok(is === name, `focus after ${after}: ${JSON.stringify(is)}, not ${JSON.stringify(name)}`) }
+const focus = async (p, ok, name, after) => { await wait(p, 300); const is = await focused(p); ok(is.startsWith(name), `focus after ${after}: ${JSON.stringify(is)}, not ${JSON.stringify(name)}`) }
 const armed = p => p.locator('.hy .sig-act.danger')
 /** Every entry's words, by its title. */
 const entries = async run => Object.fromEntries(await run.locator('.hy-entry').evaluateAll(rows => rows.map(r => [`${r.querySelector('.hy-sign').textContent}${r.querySelector('.hy-title > span:last-child').textContent}`, r.querySelector('.hy-words').textContent])))
@@ -170,7 +170,7 @@ const PARTS = {
     await history(p)
     const mine = runs(p).first(); await open(mine)
     const all = await mine.locator('.hy-entry').evaluateAll(rows => rows.map(r => r.textContent.replace(/undo$/, '')))
-    for (const want of [`~changed Study hall`, `renamed from “Study group”`, 'time 10–11 AM → 2–3 PM', 'notes', 'room Hall A → Hall B', '−deleted Old flyer', `+added Write to the tutor`, `planned for ${day(1)}`, 'length 45 min', 'renamed in the plan', 'taken off the plan', '+added Organic chemistry', '−deleted Chemistry'])
+    for (const want of [`~changed Study hall`, `renamed from “Study group”`, 'time 10–11 AM → 2–3 PM', 'notes', 'room Hall A → Hall B', '−deleted Old flyer', `+added Write to the tutor`, `planned for ${day(1)}`, 'length 45 min', 'renamed in the plan', 'taken off the plan', '+added Organic chemistry', '−removed Chemistry'])
       ok(all.some(t => t.includes(want)), `no entry says ${JSON.stringify(want)}: ${JSON.stringify(all)}`)
     const text = await p.locator('.hy').innerText()
     ok(!/check-\d|todo:t|cal-personal|[{}]|changed Tutor mail changed/.test(text), 'no ids or JSON')
@@ -192,12 +192,12 @@ const PARTS = {
     let lab = (await snapshot(p)).assignments.find(a => a.id === 'lab')
     ok(Date.parse(lab.dueAt) === Date.parse(at(6, 23, 59)) && lab.status === 'completed', `date back, tick kept: ${JSON.stringify(lab)}`)
     await focus(p, ok, 'Undo: Lab report', 'undoing one change')
-    ok(await runs(p).first().locator('.hy-who').textContent() === 'You undid', 'the undo is a run of its own')
+    ok(await runs(p).first().locator('.hy-who').textContent() === 'Undo, Edge on Windows', 'the undo is a run of its own'); ok((await rowText(runs(p).first())).includes('changed back'), `told by what it did: ${await rowText(runs(p).first())}`)
     await nav(p, 'Home'); await ready(p)
     ok((await snapshot(p)).assignments.length === 3, 'three still')
     // Undo of an undo.
     await history(p)
-    await runOf(p, 'You undid').locator('.hy-do button').click(); await says(p, ok, '1 undone', 'undoing the undo')
+    await runOf(p, 'Undo, Edge').locator('.hy-do button').click(); await says(p, ok, '1 undone', 'undoing the undo')
     lab = (await snapshot(p)).assignments.find(a => a.id === 'lab')
     ok(Date.parse(lab.dueAt) === Date.parse(at(8, 23, 59)) && lab.status === 'completed', `the date is moved again: ${lab.dueAt}`)
 
@@ -205,6 +205,7 @@ const PARTS = {
     const first = runOf(p, '3 added'), all = first.locator('.hy-do button'), n = posts.length
     await all.click(); await wait(p)
     ok(posts.length === n && await armed(p).count() === 1, 'one press only asks')
+    ok(await said(p) === 'Takes back these 3 changes. What was changed again since stays.', `and says what the second does: ${await said(p)}`)
     ok((await armed(p).getAttribute('aria-label')).startsWith('Click again to undo: Hermes, '), `armed: ${await armed(p).getAttribute('aria-label')}`)
     ok((await snapshot(p)).assignments.length === 3, 'nothing undone yet')
     await shot('armed', p)
@@ -215,8 +216,8 @@ const PARTS = {
     ok((await focused(p)).startsWith('Undo: Hermes'), `focus after undoing a run: ${await focused(p)}`)
     await shot('left', p)
     // One entry out of a run, from the open run.
-    await open(runOf(p, '2 deleted'))
-    await runOf(p, '2 deleted').locator('.hy-entry', { hasText: 'Essay draft' }).locator('button').click(); await says(p, ok, '1 undone', 'undoing one entry of a run')
+    await open(runOf(p, '2 removed'))
+    await runOf(p, '2 removed').locator('.hy-entry', { hasText: 'Essay draft' }).locator('button').click(); await says(p, ok, '1 undone', 'undoing one entry of a run')
     ok((await snapshot(p)).assignments.map(a => a.id).sort().join() === 'es,lab', `that one only: ${(await snapshot(p)).assignments.map(a => a.id)}`)
     await focus(p, ok, 'Undo: Essay draft', 'undoing an entry')
     // Home shows it without a reload.
@@ -246,7 +247,7 @@ const PARTS = {
     ok((await titles()).length === 3, `it left the list: ${await titles()}`)
     await button(p, 'Erase: Old flyer').click(); await wait(p)
     ok(asked === 1 && (await titles()).length === 3, 'one press only asks')
-    ok(await armed(p).getAttribute('aria-label') === 'Click again to erase: Old flyer', 'and says what')
+    ok(await armed(p).getAttribute('aria-label') === 'Click again to erase: Old flyer' && (await said(p)).includes('Erases “Old flyer” and its history. This can’t be undone.'), `and says what: ${await said(p)}`)
     await armed(p).click(); await says(p, ok, 'Erased for good. Daily copies keep it for up to 14 days.', 'erasing')
     ok((await titles()).join() === 'Lab report,Return the library book', `gone: ${await titles()}`)
     await focus(p, ok, 'Restore: Return the library book', 'erasing')
@@ -256,7 +257,7 @@ const PARTS = {
     await button(p, 'Restore: Return the library book').click(); await says(p, ok, 'Restored: Return the library book', 'restoring the last row')
     await focus(p, ok, 'Deleted items', 'restoring the last row')
     await button(p, 'Erase all deleted items').click(); await wait(p)
-    ok((await titles()).length === 1, 'erase all asks')
+    ok((await titles()).length === 1 && (await said(p)).includes('Erases 1 item and all'), `erase all asks: ${await said(p)}`)
     await armed(p).click(); await p.getByText('Nothing deleted.').waitFor()
     await focus(p, ok, 'Deleted items', 'erasing all')
     // Restored things are on Home without a reload.

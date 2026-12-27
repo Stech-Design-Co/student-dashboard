@@ -3,9 +3,11 @@ import copy
 import json
 import os
 import random
+import sqlite3
 import tempfile
 import time
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
@@ -259,6 +261,69 @@ class HistoryTest(unittest.TestCase):
                 self.assertEqual(got["left"], [])
                 self.assertEqual(bare(self.snap()), bare(start))
 
+    def test_restored_stays_whatever_its_feed_does_meanwhile(self):
+        """Deleted by me, then gone from the feed too, then restored: the next import must not take it."""
+        self.send("assignments", [hw(1), hw(2)])
+        self.do({"type": "assignment.delete", "targetId": "a1"})
+        gone = self.all()[0]["id"]
+        self.send("assignments", [hw(2)])
+        self.undo(ids=[gone])
+        self.send("assignments", [hw(2)])
+        self.assertTrue(self.item("assignments", "a1"))
+
+    def test_undoing_a_restore_leaves_the_feed_as_it_was(self):
+        self.send("assignments", [hw(1), hw(2)])
+        self.send("assignments", [hw(2)])
+        self.undo(run=self.runs()[0]["run"])
+        self.undo(run=self.runs()[0]["run"])
+        self.assertIsNone(self.item("assignments", "a1"))
+        self.send("assignments", [hw(1), hw(2)])  # the feed has it again: I never deleted it
+        self.assertTrue(self.item("assignments", "a1"))
+        # But one that I did delete stays away after the same detour.
+        self.do({"type": "assignment.delete", "targetId": "a2"})
+        self.undo(ids=[self.all()[0]["id"]])
+        self.undo(run=self.runs()[0]["run"])
+        self.send("assignments", [hw(1), hw(2)])
+        self.assertIsNone(self.item("assignments", "a2"))
+
+    def test_an_event_never_stands_without_its_calendar(self):
+        work = {"id": "c9", "name": "Work", "color": "#445566", "source": "icloud"}
+        self.send("calendars", [work])
+        calendar = self.runs()[0]["run"]
+        self.send("events", [ev(1, calendarId="c9")])
+        self.undo(run=self.runs()[0]["run"])
+        gone = self.runs()[0]["run"]
+        self.undo(run=calendar)
+        self.undo(run=gone)
+        self.assertEqual(self.item("calendars", "c9"), work)
+        self.undo(ids=[next(e["id"] for e in self.all() if e["kind"] == "events")])
+        self.undo(ids=[next(e["id"] for e in self.all() if e["kind"] == "calendars")])
+        self.send("events", [ev(2, calendarId="c9")])
+        self.assertEqual(self.item("calendars", "c9"), work)
+
+    def test_undoing_a_rename_reaches_work_that_is_away(self):
+        self.send("assignments", [hw(1, course="Art"), hw(2, course="Art")])
+        self.do({"type": "class.add", "name": "Art"})
+        self.send("assignments", [hw(2, course="Art")])
+        with mock.patch.object(store.time, "time", return_value=time.time() + store.RUN + 5):
+            self.do({"type": "class.rename", "from": "Art", "to": "Music"})
+        renamed = self.runs()[0]
+        self.assertEqual(sum(renamed[k] for k in ("added", "changed", "deleted", "done", "planned", "unplanned")), renamed["count"])
+        self.undo(run=renamed["run"])
+        self.send("assignments", [hw(1, course="Art"), hw(2, course="Art")])
+        self.assertEqual({a["course"] for a in self.snap()["assignments"]}, {"Art"})
+
+    def test_only_what_was_on_screen_is_undone(self):
+        self.do({"type": "todo.add", "todo": todo(1)["todo"]})
+        seen = self.runs()[0]
+        self.do({"type": "todo.add", "todo": todo(2)["todo"]})  # joins the run after the list was drawn
+        self.assertEqual(self.undo(run=seen["run"], last=seen["last"]), {"undone": 1, "left": []})
+        self.assertEqual([t["id"] for t in self.snap()["todos"]], ["t2"])
+
+    def test_the_plan_and_the_class_list_are_not_things_added_or_lost(self):
+        self.do({"type": "todo.add", "todo": todo(1)["todo"]}, {"type": "class.add", "name": "Art"}, {"type": "class.rename", "from": "Art", "to": "Music"}, {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-01", "before": None}, {"type": "plan.remove", "ref": "todo:t1"})
+        self.assertEqual({k: self.runs()[0][k] for k in ("added", "changed", "deleted", "planned", "unplanned", "count")}, {"added": 1, "changed": 3, "deleted": 0, "planned": 1, "unplanned": 1, "count": 6})
+
     # --- Erasing and keeping time ---
 
     def test_erasing(self):
@@ -274,9 +339,28 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(self.http.delete("/api/deleted").json(), {"erased": 1})
         self.assertEqual((self.http.get("/api/deleted").json()["items"], self.runs()), ([], []))
 
+    def test_erased_means_gone_from_the_file(self):
+        self.send("assignments", [hw(1, title="Secret import"), hw(2, title="Secret dropped"), hw(3)])
+        self.do(*({"type": "todo.add", "todo": {**todo(1)["todo"], "id": f"x{n}", "text": f"{'Secret typed' if n == 40 else 'Filler'} {'.' * 300}"}} for n in range(80)))
+        self.do({"type": "assignment.delete", "targetId": "a1"}, *({"type": "todo.delete", "targetId": f"x{n}"} for n in range(80)))
+        self.send("assignments", [hw(1, title="Secret import"), hw(3)])  # a2 is dropped by the feed
+        with closing(sqlite3.connect(store.path())) as con:  # what a version before this one could leave in the file's empty pages
+            con.executescript("CREATE TABLE old (x); INSERT INTO old VALUES ('Secret of old' || hex(zeroblob(3000))); DROP TABLE old;")
+        self.assertIn(b"Secret of old", store.path().read_bytes())
+        self.http.delete("/api/deleted")
+        self.assertNotIn(b"Secret", store.path().read_bytes())
+        self.send("assignments", [hw(1, title="Again"), hw(2, title="Again"), hw(3)])
+        self.assertEqual([a["id"] for a in self.snap()["assignments"]], ["a3"])  # and the feed can't bring them back
+
     def test_what_is_still_there_cannot_be_erased(self):
         self.do({"type": "todo.add", "todo": todo(1)["todo"]})
         self.assertEqual(self.http.delete(f"/api/deleted/{self.all()[0]['id']}").status_code, 404)
+
+    def test_what_is_too_old_is_gone_from_the_file_too(self):
+        with mock.patch.object(store.time, "time", return_value=time.time() - 400 * DAY):
+            self.do({"type": "todo.add", "todo": {**todo(1)["todo"], "text": f"Long ago {'.' * 6000}"}}, {"type": "todo.rename", "targetId": "t1", "text": "New"})
+        self.http.patch("/api/history/settings", json={"days": 90})
+        self.assertNotIn(b"Long ago", store.path().read_bytes())
 
     def test_how_long_it_is_kept(self):
         ago = lambda d: mock.patch.object(store.time, "time", return_value=time.time() - d * DAY)

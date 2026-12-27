@@ -61,6 +61,8 @@ Run the same command again for each person you want to let in. Each sees only th
 
 Scripts that send data need a key: Settings > Sign-in and devices.
 
+Every change is kept and can be undone, by anyone in their own account: the menu under your name > History. What someone erases there is gone from the database, but the daily copies in `api/data/backups` still hold it for up to 14 days, and so do backups of your own.
+
 If someone knew your password, a new one signs out every other device but keeps passkeys and keys. Look through both in the same place, and remove any you don't know.
 
 Whoever can run commands on the server can also open the database, so a login does not protect anyone from the host.

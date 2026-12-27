@@ -15,13 +15,13 @@ export function landing(from: HTMLElement) {
   }
 }
 
-/** Takes something away, so it asks once, by a second press. */
-export function Twice({ label, name, onGo }: { label: string; name?: string; onGo: () => unknown }) {
+/** Takes something away, so it asks once, by a second press. onArm: told while it asks, for a page that says what the second press will do. */
+export function Twice({ label, name, onGo, onArm }: { label: string; name?: string; onGo: () => unknown; onArm?: (armed: boolean) => void }) {
   const [armed, setArmed] = useState(false)
-  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t) }, [armed])
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => { setArmed(false); onArm?.(false) }, 4000); return () => clearTimeout(t) }, [armed]) // eslint-disable-line react-hooks/exhaustive-deps
   const full = name ?? label, again = `Click again to ${full.charAt(0).toLowerCase()}${full.slice(1)}`
   const press = async (button: HTMLElement) => {
-    if (!armed) return setArmed(true)
+    if (!armed) { onArm?.(true); return setArmed(true) }
     setArmed(false)
     const land = landing(button)
     await onGo()

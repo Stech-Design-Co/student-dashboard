@@ -49,7 +49,7 @@ function useChange(load: () => Promise<void>) {
   const change = async <T,>(not: string, method: string, path: string, body: unknown, done: (data: T) => Said) => {
     if (busy.current) return
     busy.current = true
-    setSaid({ text: '' })
+    setSaid({ text: 'Working…' })
     try {
       const waiting = (await source.send?.()) ?? 0
       if (waiting) return setSaid({ text: `${many(waiting, 'change hasn’t', 'changes haven’t')} reached the server yet, so ${not}.` })
@@ -80,7 +80,7 @@ function Failure({ text, retry }: { text: string; retry: () => Promise<void> }) 
   return <div className="hy-failed"><p role="alert">{text}</p><Act label="try again" onClick={e => void again(e.currentTarget)} /></div>
 }
 
-const Sign = ({ of }: { of: Entry }) => { const [mark, word] = sign(of); return <><span className="hy-sign" aria-hidden="true">{mark}</span><span className="sr-only">{word} </span></> }
+const Sign = ({ of, undo }: { of: Entry; undo?: boolean }) => { const [mark, word] = sign(of, undo); return <><span className="hy-sign" aria-hidden="true">{mark}</span><span className="sr-only">{word} </span></> }
 
 const KEEP = [{ id: 'null', label: 'Forever' }, { id: '365', label: '1 year' }, { id: '90', label: '90 days' }].map(o => ({ ...o, ariaLabel: o.label }))
 
@@ -162,17 +162,17 @@ function Changes() {
     if (byDay.at(-1)?.[0] === day) byDay.at(-1)![1].push(r); else byDay.push([day, [r]])
   }
 
-  const entryRow = (e: Entry, name = nameOf(e)) => (
+  const entryRow = (e: Entry, undoing: boolean, name = nameOf(e)) => (
     <li key={e.id} className="row hy-row hy-entry">
-      <span className="hy-title"><Sign of={e} /><span>{name}</span></span>
+      <span className="hy-title"><Sign of={e} undo={undoing} /><span>{name}</span></span>
       <span className="hy-words">{words(e, snapshot)}</span>
-      <span className="hy-do"><Act label="undo" name={`Undo: ${name}`} onClick={() => void undo({ ids: [e.id] })} /></span>
+      <span className="hy-do"><Act label="undo" name={`Undo: ${name}, ${words(e, snapshot)}`} onClick={() => void undo({ ids: [e.id] })} /></span>
     </li>
   )
   const runRow = (r: Run) => {
     const entries = open[r.run], name = r.entry && nameOf(r.entry)
-    const what: ReactNode = r.entry ? <><Sign of={r.entry} />{name}, {words(r.entry, snapshot)}</> : counts(r)
-    const label = `Undo: ${name ?? `${who(r)}, ${clock(r.to)}, ${counts(r)}`}`
+    const what: ReactNode = r.entry ? <><Sign of={r.entry} undo={r.via === 'undo'} />{name}, {words(r.entry, snapshot)}</> : counts(r)
+    const label = `Undo: ${name ? `${name}, ${words(r.entry!, snapshot)}` : `${who(r)}, ${clock(r.to)}, ${counts(r)}`}`
     return (
       <li key={r.run} className="hy-run">
         <div className="row hy-row">
@@ -180,10 +180,11 @@ function Changes() {
             <span className="hy-who">{who(r)}</span><span className="hy-time">{clock(r.to)}</span><span className="hy-what">{what}</span>
           </button>
           <span className="hy-do">
-            {r.count > 1 ? <Twice label="undo" name={label} onGo={() => undo({ run: r.run })} /> : <Act label="undo" name={label} onClick={() => void undo({ run: r.run })} />}
+            {r.count > 1 ? <Twice label="undo" name={label} onGo={() => undo({ run: r.run, last: r.last })}
+              onArm={on => say({ text: on ? `Takes back these ${r.count} changes. What was changed again since stays.` : '' })} /> : <Act label="undo" name={label} onClick={() => void undo({ run: r.run, last: r.last })} />}
           </span>
         </div>
-        {r.run in open && (entries ? <ul className="hy-entries">{entries.map(e => entryRow(e))}</ul> : <p className="pg-none" role="status">Loading</p>)}
+        {r.run in open && (entries ? <ul className="hy-entries">{entries.map(e => entryRow(e, r.via === 'undo'))}</ul> : <p className="pg-none" role="status">Loading</p>)}
       </li>
     )
   }
@@ -193,14 +194,15 @@ function Changes() {
       <div className="list-scroll hy-area" ref={area}>
         {failed && <Failure text={failed} retry={load} />}
         {!list && !failed && <p className="pg-none" role="status">Loading</p>}
-        {byDay.map(([day, runs]) => (
-          <section key={day} className="pg-group">
+        {byDay.map(([day, runs], n) => (
+          // A day can come twice, when changes made offline arrive late.
+          <section key={`${day} ${byDay.slice(0, n).filter(([d]) => d === day).length}`} className="pg-group">
             <h3 className="h" tabIndex={-1}>{day}</h3>
             <ul>{runs.map(runRow)}</ul>
           </section>
         ))}
         {list && !list.runs.length && <p className="pg-none" tabIndex={-1}>Nothing has changed yet.</p>}
-        {list?.next != null && <div className="hy-end"><Act label="more" name="Show older changes" onClick={() => void older()} /></div>}
+        {list?.next != null && <div className="hy-end"><Act label="show older" name="Show older changes" onClick={() => void older()} /></div>}
         <Drift />
         {keep && (
           <div className="hy-keep" ref={foot}>
@@ -236,7 +238,7 @@ function DeletedItems() {
     flushSync(() => { if (got.ok) { setFailed(''); setItems(got.data.items) } else setFailed(got.text) })
   }, [])
   useList(load)
-  const { change, said } = useChange(load)
+  const { change, say, said } = useChange(load)
   const restore = async (e: Deleted, button: HTMLElement) => {
     const land = landing(button)
     await change<Undone>('nothing was restored', 'POST', '/history/undo', { ids: [e.id] }, got => (got.undone ? { text: `Restored: ${nameOf(e)}` } : report(got)))
@@ -263,7 +265,7 @@ function DeletedItems() {
                   </span>
                   <span className="hy-do">
                     <Act label="restore" name={`Restore: ${nameOf(e)}`} onClick={b => void restore(e, b.currentTarget)} />
-                    <Twice label="erase" name={`Erase: ${nameOf(e)}`} onGo={() => erase(`/deleted/${e.id}`)} />
+                    <Twice label="erase" name={`Erase: ${nameOf(e)}`} onGo={() => erase(`/deleted/${e.id}`)} onArm={on => say({ text: on ? `Erases “${nameOf(e)}” and its history. This can’t be undone.` : '' })} />
                   </span>
                 </li>
               ))}
@@ -271,7 +273,7 @@ function DeletedItems() {
             {!items.length && <p className="pg-none">Nothing deleted.</p>}
           </section>
         )}
-        {!!items?.length && <div className="hy-end"><Twice label="erase all" name="Erase all deleted items" onGo={() => erase('/deleted')} /></div>}
+        {!!items?.length && <div className="hy-end"><Twice label="erase all" name="Erase all deleted items" onGo={() => erase('/deleted')} onArm={on => say({ text: on ? `Erases ${many(items.length, 'item', 'items')} and all their history. This can’t be undone.` : '' })} /></div>}
         <Drift />
       </div>
       <Status said={said} />

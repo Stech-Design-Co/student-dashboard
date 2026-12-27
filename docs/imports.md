@@ -16,6 +16,9 @@ An import is a feed (calendar, assignments) sending its newest list to the API. 
 | The feed dropped an item you changed or completed | It stays, with your changes |
 | The feed dropped an assignment or exam that's in your plan | It stays while it's in your plan |
 | You changed it while offline, and the feed dropped it before that change arrived | It comes back, with your change |
+| You undid something an import brought, in History | It counts as deleted by you: it stays away |
+| You restored something, in History | It stays, also if the feed doesn't have it. If the feed has it, it follows the feed as before |
+| You erased something for good | It never comes back, also if the feed still has it |
 | You renamed a class | It counts as your change to each imported assignment and exam in it: they keep your name, and stay even if the feed drops them |
 | The same import twice | Nothing changes the second time |
 | An empty list | Refused. Nothing changes |

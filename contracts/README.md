@@ -50,6 +50,8 @@ the log via `DataSource.pending()` and applies the same semantics:
 
 **Duplicating an event is UI-side, not a mutation:** the UI dispatches `event.add` with a copy of the event (new `uid()` id, same times, title unchanged, `source: manual`).
 
+The API keeps what each mutation changed, old and new, so all of them can be undone (`api/README.md`, "History"). A new type needs nothing for that: a test checks that every type leaves its mark.
+
 Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mutation-event-delete.json`, `mutation-assignment-add.json`, `mutation-assignment-update.json`, `mutation-exam-add.json`, `mutation-exam-update.json`, `mutation-todo-delete.json`, `mutation-class-add.json`, `mutation-class-rename.json`, `mutation-class-remove.json` (the checker maps `mutation-*.json` to the mutation schema).
 
 ## Display rules (implemented in `web/src/data/derive.ts`)
