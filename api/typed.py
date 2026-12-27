@@ -5,6 +5,7 @@ parse_date and parse_time are the Python twins of web/src/components/Fields/pars
 import re
 from datetime import date, time, timedelta
 from difflib import SequenceMatcher
+from functools import lru_cache
 
 MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 YEAR = r"(?:(?:\s*,\s*|\s+)(\d{4}|\d{2}))?"
@@ -89,11 +90,17 @@ def numbers(name: str) -> list[str]:
     return [n.lstrip("0") or "0" for n in re.findall(r"\d+", name)]
 
 
+@lru_cache(4096)
+def _parts(name: str) -> tuple[str, list[str]]:
+    return key(name), numbers(name)
+
+
 def alike(a: str, b: str) -> bool:
-    a_, b_ = key(a), key(b)
+    """Of two names, not longer than a few hundred characters: the time goes up with the square of that."""
+    (a_, n), (b_, m) = _parts(a), _parts(b)
     if a_ == b_:
         return True
-    if numbers(a) != numbers(b):
+    if n != m:
         return False
     m = SequenceMatcher(None, a_, b_, autojunk=False)
     return m.real_quick_ratio() >= 0.85 and m.quick_ratio() >= 0.85 and m.ratio() >= 0.85
