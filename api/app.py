@@ -3,12 +3,13 @@ import json
 import logging
 import os
 import re
+import threading
 import zoneinfo
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
@@ -20,6 +21,7 @@ from referencing.jsonschema import DRAFT202012
 import history
 import login
 import passkeys
+import sheet
 import store
 from history import differs, groups
 from store import FED, now
@@ -47,6 +49,11 @@ MUTATIONS_V = validator({"type": "array", "items": ref("mutation")})
 # A change to the profile: any of its fields, null to clear one.
 PROFILE_V = validator({**json.loads((CONTRACTS / "profile.schema.json").read_text("utf-8")), "$id": f"{BASE}profile-patch", "required": []})
 ANY_V = validator({})
+# What a spreadsheet may do: one row's changes, and what they replace, as it was when you looked.
+SHEET_V = validator({"type": "object", "required": ["changes"], "additionalProperties": False, "properties": {"changes": {"type": "array", "maxItems": 5000, "items": {
+    "type": "object", "required": ["mutations", "was"], "additionalProperties": False,
+    "properties": {"mutations": {"type": "array", "minItems": 1, "maxItems": 2, "items": ref("mutation")}, "was": {"type": ["object", "null"]}}}}}})
+SHEET = {"calendar.add", "event.addMany", "todo.rename", *(f"{k}.{do}" for k in ("assignment", "exam", "event", "todo") for do in ("add", "update", "setStatus"))}
 INGEST = {  # kind -> (validator, snapshot key)
     "assignments": (validator({"type": "array", "items": ref("assignment")}), "assignments"),
     "exams": (validator({"type": "array", "items": ref("exam")}), "exams"),
@@ -319,7 +326,7 @@ async def own_page_only(request: Request, call_next):
         # Bodies are read before the guard runs, so this holds for strangers too.
         if "transfer-encoding" in request.headers:
             return JSONResponse({"detail": ["send the body's length with it"]}, status_code=411)
-        if int(request.headers.get("content-length") or 0) > (MAX_LISTS if request.url.path.startswith(("/api/ingest/", "/api/mutations")) else MAX_BODY):
+        if int(request.headers.get("content-length") or 0) > (MAX_LISTS if request.url.path.startswith(("/api/ingest/", "/api/mutations", "/api/sheet/apply")) else MAX_BODY):
             return JSONResponse({"detail": ["too large"]}, status_code=413)
     answer = await call_next(request)
     if not request.url.path.startswith("/api/"):  # a built file's name changes with its content, so it can be kept; the page itself can't
@@ -546,6 +553,95 @@ def undo(body: Undo, request: Request, user: int = Depends(current_user)):
             st["snapshot"]["generatedAt"] = now()
             store.save(user, st, who=by(request, "undo"))
     return {"undone": done, "left": left}
+
+
+# --- Spreadsheets: what a row means is in sheet.py -----------------------------------------------------
+
+reading = threading.Lock()  # one file at a time: a big one takes memory
+
+
+@app.exception_handler(sheet.Bad)
+def unreadable(_request: Request, e: sheet.Bad):
+    return JSONResponse({"detail": [str(e)]}, status_code=422)
+
+
+def in_zone(zone: str) -> zoneinfo.ZoneInfo:
+    if not real_zone(zone):
+        raise sheet.Bad("zone: not a time zone such as America/New_York")
+    return zoneinfo.ZoneInfo(zone)
+
+
+def yours(user: int) -> tuple[dict, dict]:
+    with store.lock:
+        return store.load(user)["snapshot"], store.prefs(user)
+
+
+@app.get("/api/sheet")
+def get_sheet(zone: str, user: int = Depends(current_user)):
+    where = in_zone(zone)
+    snap, prefs = yours(user)
+    return Response(sheet.export(snap, prefs.get("calendarLooks"), where), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+async def sent(request: Request) -> bytes:
+    return await request.body()
+
+
+@app.post("/api/sheet/preview")
+def preview_sheet(zone: str, chosen: str = "{}", course: str = "", data: bytes = Depends(sent), user: int = Depends(current_user)):
+    """chosen: the kind and columns you corrected, as JSON: {"0": {"kind": "exams", "columns": ["title", null, "date"]}}."""
+    try:
+        picked = json.loads(chosen)
+        assert isinstance(picked, dict) and all(isinstance(t, dict) and t.get("kind") in (None, *sheet.KINDS) for t in picked.values())
+    except (ValueError, RecursionError, AssertionError):
+        return JSONResponse({"detail": ["chosen: not what the last preview offered"]}, status_code=422)
+    where = in_zone(zone)
+    snap, prefs = yours(user)
+    with reading:
+        return JSONResponse(sheet.preview(data, snap, prefs.get("calendarLooks"), where, 1 if prefs.get("weekStart") == 1 else 0, picked, course))
+
+
+@app.post("/api/sheet/apply")
+async def apply_sheet(request: Request, user: int = Depends(current_user)):
+    body, err = await body_of(request, SHEET_V)
+    if err:
+        return err
+    if any(m["type"] not in SHEET for c in body["changes"] for m in c["mutations"]):
+        return JSONResponse({"detail": ["a spreadsheet can only add and change; nothing was changed"]}, status_code=422)
+    done, left, run = 0, [], None
+    with store.lock:
+        st = store.load(user)
+        snap, applied = st["snapshot"], set(st["applied"])
+        used = {e["calendarId"] for c in body["changes"] for m in c["mutations"] for e in (m.get("events") or [m.get("event") or m.get("patch") or {}]) if "calendarId" in e}
+        for c in body["changes"]:
+            first = c["mutations"][0]
+            if first["mid"] in applied:
+                done += 1  # sent twice
+                continue
+            if first["type"] == "calendar.add" and first["calendar"]["id"] not in used:
+                continue  # what would have stood on it was left out
+            if c["was"] is not None:
+                item = next((x for x in snap[first["type"].split(".")[0] + "s"] if x["id"] == first.get("targetId")), None)
+                why = "it was deleted in the meantime" if item is None else "it was changed in the meantime" if any(differs(item, c["was"], (f,)) for f in c["was"]) else None
+                if why:
+                    left.append({"title": (item or c["was"]).get("title") or (item or c["was"]).get("text") or "An item", "why": why})
+                    continue
+            for m in c["mutations"]:
+                if m["type"] == "assignment.add":  # at the end of your own order, or by date as long as you have none
+                    m["assignment"]["sortOrder"] = max((x["sortOrder"] for x in snap["assignments"]), default=-1) + 1 if st["ordered"] else 0
+                revive(st, m)
+                apply_mutation(snap, m)
+                applied.add(m["mid"])
+                st["applied"].append(m["mid"])
+                store.step(st)
+            done += 1
+        bring_calendars(st)
+        if st["steps"]:
+            snap["generatedAt"] = now()
+            store.save(user, st, who=by(request, "import", "spreadsheet"))
+            with store.db() as con:
+                run = con.execute("SELECT max(run) FROM history WHERE user_id = ?", (user,)).fetchone()[0]
+    return {"done": done, "left": left, "run": run}
 
 
 if DIST.is_dir():

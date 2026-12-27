@@ -1,4 +1,4 @@
-"""Do the tests of login and history really test? Takes one protection away at a time, on a copy, and expects them to fail.
+"""Do the tests of login, history and spreadsheets really test? Takes one protection away at a time, on a copy, and expects them to fail.
 
 python break_it.py [word ...]    all, or those whose name holds a word
 """
@@ -52,6 +52,16 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "erased from the feed's memory": ("history.py", "AND shown IS NULL AND sent IS NOT NULL", "AND 0", "test_history"),
     "only what was on screen": ("app.py", "min(body.last or 2**62, 2**62)", "2**62", "test_history"),
     "how long it is kept": ("store.py", '    forget_old(con, user)\n\n\ndef forget_old', "\n\ndef forget_old", "test_history"),
+    "one cell far away": ("sheet.py", "if wide * tall > MAX_CELLS:", "if False:", "test_sheet"),
+    "nested entities": ("sheet.py", "    parser.StartDoctypeDeclHandler = refuse", "    pass", "test_sheet"),
+    "a sheet under another name": ("sheet.py", "            refuse()  # a sheet", "            pass  # a sheet", "test_sheet"),
+    "a name is no formula": ("sheet.py", "tab.write_string(row, n, value)", "tab.write(row, n, value)", "test_sheet"),
+    "links are links": ("sheet.py", 'raise Bad("The link has to start with https://.")', "pass", "test_sheet"),
+    "only your cells count": ("sheet.py", "and _mark(f, v) != was.get(f)}", "}", "test_sheet"),
+    "changed on both sides": ("sheet.py", "        if both:\n", "        if False:\n", "test_sheet"),
+    "changed after looking": ("app.py", 'any(differs(item, c["was"], (f,)) for f in c["was"])', "False", "test_sheet"),
+    "a spreadsheet can't delete": ("app.py", 'if any(m["type"] not in SHEET', 'if any(False and m["type"] not in SHEET', "test_sheet"),
+    "a sheet sent twice": ("app.py", '            if first["mid"] in applied:\n', "            if False:\n", "test_sheet"),
 }
 
 
