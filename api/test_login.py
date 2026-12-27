@@ -415,6 +415,7 @@ class LoginTest(unittest.TestCase):
         for link, lasts in ((login.invite()[0], login.INVITE), (login.reset("alex"), login.RESET)):
             with mock.patch.object(login.time, "time", side_effect=lambda: real + lasts + 5):
                 self.assertEqual(self.browser().post("/api/links/use", json={"token": self.token(link), "username": "sam", "password": GOOD}).status_code, 410)
+                self.assertEqual(self.browser().post("/api/links/look", json={"token": self.token(link)}).status_code, 410)
 
     def test_a_taken_name_keeps_the_link(self):
         self.join("alex")
