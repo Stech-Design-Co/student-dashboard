@@ -109,6 +109,14 @@ test('the new changes are kept in the stored outbox', () => {
   assert.ok(!m({ type: 'event.addMany', events: [{ id: 'a' }] }))
 })
 
+test('meetings of a series that had different things changed are told apart', () => {
+  const was = ['2026-09-02', '2026-09-04', '2026-09-07'].map((d, i) => event(`${d}T09:05`, `${d}T09:55`, { id: `e${i}`, series: 's' }))
+  const later = (e, h) => ({ ...e, startsAt: at(`${e.startsAt.slice(0, 11)}${h}:05`) })
+  const told = after => bySeries(was.map((before, i) => ({ id: i, at: '', kind: 'events', item: before.id, before, after: after[i] }))).map(g => g.length)
+  assert.deepEqual(told([{ ...was[0], notes: 'Bring a pen' }, { ...was[1], title: 'Quiz' }, { ...was[2], title: 'Quiz' }]), [1, 2])
+  assert.deepEqual(told(was.map(e => later(e, '08'))), [3])
+  assert.deepEqual(told([later(was[0], '08'), later(was[1], '08'), later(was[2], '07')]), [2, 1])
+})
 test('history folds a series and words a series change', () => {
   const all = series().slice(0, 2), added = all.map((e, i) => ({ id: 9 - i, at: e.startsAt, kind: 'events', item: e.id, before: null, after: e }))
   const groups = bySeries(added)

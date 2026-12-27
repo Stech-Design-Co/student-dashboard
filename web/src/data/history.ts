@@ -39,13 +39,19 @@ function time(x: Item): string {
   return first === last ? first : `${first}–${last}`
 }
 
+/** What was changed on an event, whatever its day: two meetings that share this can be told in one line. */
+const change = (a: Item, b: Item): string => {
+  const say = (x: Item, f: string) => (f.endsWith('At') ? fmtClock(new Date(x[f])) : x[f] ?? null)
+  return JSON.stringify([...new Set([...Object.keys(a), ...Object.keys(b)])].filter(f => f !== 'id' && (f.endsWith('At') ? Date.parse(a[f]) !== Date.parse(b[f]) : (a[f] ?? null) !== (b[f] ?? null))).sort().map(f => [f, say(a, f), say(b, f)]))
+}
+
 /** The meetings of one repeating event that had the same done to them are told as one. more: what else must match.
  *  Each group is in the order of the list, earliest meeting first within it; anything else is a group of one. */
 export function bySeries<E extends Entry>(list: E[], more: (e: E) => string = () => ''): E[][] {
   const groups = new Map<string | number, E[]>()
   for (const e of list) {
     const series = e.kind === 'events' && (e.after?.series ?? e.before?.series)
-    const key = series ? `${series}|${!e.before ? '+' : !e.after ? '-' : '~'}|${more(e)}` : e.id
+    const key = series ? `${series}|${!e.before ? '+' : !e.after ? '-' : change(e.before, e.after)}|${more(e)}` : e.id
     groups.set(key, [...(groups.get(key) ?? []), e])
   }
   const at = (e: Entry) => Date.parse((e.after ?? e.before)!.startsAt)
@@ -88,6 +94,7 @@ export function words(e: Entry, s: Snapshot): string {
       case 'location': return `room ${from('location', String, 'none')}`
       case 'notes': return 'notes'
       case 'color': return 'color'
+      case 'url': return 'link'
       case 'series': return fields.length > 1 ? '' : b.series ? 'now repeats' : 'no longer repeats'
       case 'calendarId': return `calendar ${from('calendarId', calendar, 'none')}`
       case 'snoozedUntil': return b.snoozedUntil ? `snoozed until ${stamp(b.snoozedUntil)}` : 'no longer snoozed'

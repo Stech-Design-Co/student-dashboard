@@ -1,12 +1,12 @@
 // The app's own icon names, drawn by the theme: Phosphor (MIT) bold in Atrium, in Liquid its own (Liquid/icons.tsx) with Phosphor regular for the small ones, Lucide (ISC) as thin square-ended lines in Blueprint.
 import type { ComponentProps } from 'react'
 import {
-  Books, CalendarBlank, CalendarDots, Clock, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, ClockCounterClockwise, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
+  ArrowsDownUp, Books, CalendarBlank, CalendarDots, Clock, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, ClockCounterClockwise, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
   GraduationCap, House, Info, Key, List, ListChecks, ListNumbers, Minus, PaintBrush, PencilSimple, Plus as PhPlus, SignOut, SidebarSimple, Stack as PhStack, Target, User, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 import {
-  ArrowLeft, ArrowRight, Calendar as LuDate, Check as LuCheck, ChevronDown as LuDown, CircleDashed, Clock as LuClock, GraduationCap as LuCap, GripVertical, History, House as LuHouse, Layers, ListOrdered, LoaderCircle, LogOut,
+  ArrowDownUp, ArrowLeft, ArrowRight, Calendar as LuDate, Check as LuCheck, ChevronDown as LuDown, CircleDashed, Clock as LuClock, GraduationCap as LuCap, GripVertical, History, House as LuHouse, Layers, ListOrdered, LoaderCircle, LogOut,
   Mail, Minus as LuMinus, PanelLeft, Pencil as LuPencil, Pipette as LuPipette, Plus as LuPlus, SlidersHorizontal, SquareCheckBig, TextAlignStart, X as LuX, type LucideIcon,
 } from 'lucide-react'
 import { useUi } from '../data/DataProvider.tsx'
@@ -49,6 +49,7 @@ export const Pipette = mk(Eyedropper, LuPipette, 15)
 export const StackIcon = mk(PhStack, Layers, 16)
 export const SignOutIcon = mk(SignOut, LogOut, 16)
 export const HistoryIcon = mk(ClockCounterClockwise, History, 16)
+export const SheetIcon = mk(ArrowsDownUp, ArrowDownUp, 16)
 
 /** Calendar page showing today's date. */
 export const CalendarIcon = ({ size = 16, day, ...p }: P & { day: number }) => (

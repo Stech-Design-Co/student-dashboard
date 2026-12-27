@@ -1,6 +1,6 @@
 import { version } from '../../../package.json'
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ALL_THEMES, useSnapshot, useSource, useUi } from '../../data/DataProvider.tsx'
 import type { Source } from '../../data/types.ts'
 import { hourLabel } from '../Calendar/dates.ts'
@@ -437,8 +437,11 @@ function ProfileSection() {
 const FROM: Record<Source, string> = { mock: 'Sample data', manual: 'Added here', canvas: 'Canvas', icloud: 'iCloud', hermes: 'Hermes', ribbon: 'Ribbon', claude: 'Claude' }
 const cameFrom = (list: { source: Source }[]): string => [...new Set(list.map(x => FROM[x.source]))].join(', ') || 'Nothing yet'
 
+/** To the Import and export page. Given where there is one to go to. */
+export const GoImport = createContext<(() => void) | null>(null)
+
 function DataSection() {
-  const source = useSource(), { assignments, exams, calendars, emails, usage } = useSnapshot()
+  const source = useSource(), { assignments, exams, calendars, emails, usage } = useSnapshot(), goImport = useContext(GoImport)
   const [, tick] = useState(0)
   const [armed, setArmed] = useState(false)
   // The outbox drains asynchronously (acks), so re-read now and then while this section is open.
@@ -458,6 +461,12 @@ function DataSection() {
           <Row key={name} label={name}><span className="t2">{name === 'Claude usage' && !list.length ? 'Not connected' : cameFrom([...list])}</span></Row>
         ))}
       </div>
+      {goImport && source.name === 'http' && (
+        <div className="pop-section">
+          <h3 className="h">Spreadsheets</h3>
+          <Row label="Excel and CSV files"><button type="button" className="gb sbtn" onClick={goImport}>Import and export</button></Row>
+        </div>
+      )}
       <div className="pop-section">
         <h3 className="h">Connection</h3>
         <Row label="Data from"><span className="t2">{source.name === 'http' ? 'Your server' : 'This browser'}</span></Row>

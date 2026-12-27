@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Segmented } from './components/Segmented.tsx'
 import { ChecklistIcon, HomeIcon, MailIcon, PlannerIcon } from './components/icons.tsx'
 
-export type Page = 'home' | 'assignments' | 'emails' | 'planner' | 'history'
+export type Page = 'home' | 'assignments' | 'emails' | 'planner' | 'history' | 'import'
 
 const PAGES = [
   { id: 'home' as const, icon: <HomeIcon />, ariaLabel: 'Home' },
@@ -68,7 +68,7 @@ export function App() {
         <div className={leaving ? 'page home leaving' : 'page home'}>
           <Panes layout={t.layout ?? ATRIUM_LAYOUT} sizes={ATRIUM} cell={c => CELLS[c]} onLayout={setAtriumLayout} />
         </div>
-      ) : <PageBody page={shown} className="page" />}
+      ) : <PageBody page={shown} className="page" go={go} />}
     </main>
   )
 }

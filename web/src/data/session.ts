@@ -59,9 +59,9 @@ export type Answer<T> = { ok: true; data: T } | Failed
 
 const sentence = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.?!]$/.test(s) ? '' : '.'}`
 
-/** One request with its answer read. For the person on screen unless open: then nobody is named. */
-export async function request<T = unknown>(method: string, path: string, body?: unknown, open = false): Promise<Answer<T>> {
-  const init: RequestInit = { method, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS), ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }
+/** One request with its answer read. For the person on screen unless open: then nobody is named. A Blob is sent as it is. */
+export async function request<T = unknown>(method: string, path: string, body?: unknown, open = false, ms = TIMEOUT_MS): Promise<Answer<T>> {
+  const init: RequestInit = { method, cache: 'no-store', signal: AbortSignal.timeout(ms), ...(body instanceof Blob ? { body } : body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }
   let res: Response
   try { res = await (open ? fetch(BASE + path, init) : call(path, init)) } catch { return { ok: false, status: 0, text: 'Can’t reach the server. Try again.' } }
   const got = (await res.json().catch(() => null)) as { detail?: unknown; wait?: unknown } | null

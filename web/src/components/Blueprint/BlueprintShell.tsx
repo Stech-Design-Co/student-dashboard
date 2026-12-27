@@ -59,14 +59,18 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         )}
         <div className="bp-foot">
           <DataNote />
-          <BlueprintProfile open={open} onSettings={() => setSettings(true)} onHistory={() => go('history')} />
+          <BlueprintProfile open={open} onSettings={() => setSettings(true)} onHistory={() => go('history')} onImport={() => go('import')} />
         </div>
       </aside>
       <BlueprintNavEdge />
       {page === 'home' ? (
         <Panes className="bp-grid" layout={ui.themes.blueprint.layout ?? DEFAULT_LAYOUT} cell={c => CELLS[c]} onLayout={layout => setBlueprint({ layout })} />
-      ) : <PageBody page={page} className="bp-grid" />}
-      <BlueprintSettings open={settings} onClose={() => setSettings(false)} />
+      ) : <PageBody page={page} className="bp-grid" go={go} />}
+      <BlueprintSettings open={settings} onClose={() => setSettings(false)}
+        onImport={() => {
+          setSettings(false); go('import')
+          requestAnimationFrame(() => document.querySelector<HTMLElement>('.im h3')?.focus()) // what opened Settings is gone by now
+        }} />
       <BlueprintTip />
       <BlueprintHover />
     </main>
