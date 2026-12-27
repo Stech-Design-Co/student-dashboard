@@ -5,6 +5,11 @@ services:
     restart: unless-stopped
     # Must be able to write to api/data.
     user: "${PUID:-1000}:${PGID:-1000}"
+    # It needs little. These keep a mistake in it from taking the whole machine along.
+    mem_limit: 1g
+    pids_limit: 200
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     ports:
       # This machine only. Signing in needs HTTPS in front (the cookie is not kept without it), so keep 127.0.0.1.
       - "127.0.0.1:8787:8787"

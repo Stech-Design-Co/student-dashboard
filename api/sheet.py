@@ -9,6 +9,7 @@ import csv
 import hashlib
 import io
 import re
+import time as clock_
 import zipfile
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
@@ -24,6 +25,7 @@ import typed
 
 MAX_ROWS, MAX_UNPACKED, MAX_CELLS = 2_000, 50_000_000, 1_000_000
 MAX_TIMES = 400  # meetings of one repeating event, as in the contract
+MAX_COLUMNS, MAX_SECONDS, MAX_ANSWER = 100, 15, 10_000_000  # the last: characters that repeating events may add to an answer
 MAX_TEXT = 32_000  # of a cell; Excel takes 32,767 characters
 OWN_CALENDAR = "cal-personal"
 KINDS = ("assignments", "exams", "events", "todos")
@@ -48,6 +50,10 @@ YES, NO = {"yes", "y", "true", "x", "1", "done", "completed", "complete", "finis
 
 class Bad(Exception):
     """What is wrong, in plain words."""
+
+
+class Slow(Bad):
+    """Too much for one go: the whole import stops, not only a row."""
 
 
 # --- An item as cells, and back ------------------------------------------------------------------
@@ -192,49 +198,83 @@ def _room(data: bytes) -> None:
             raise Bad("That isn’t an Excel file. Save it as Excel (.xlsx) or CSV.")
         if sum(p.file_size for p in parts) > MAX_UNPACKED:
             raise Bad("The file is too large.")
-        for p in parts:
+        look = _Room()
+        # The shared texts first, so it is known how long they are when a cell uses one.
+        for p in sorted(parts, key=lambda p: "sharedstrings" not in p.filename.lower()):
             if p.filename.lower().endswith((".xml", ".rels")):
-                _far(book, p)
+                look.at(book, p)
     except Bad:
         raise
     except Exception as e:  # zipfile, zlib and expat each have a few of their own
         raise Bad("The file is damaged or locked with a password.") from e
 
 
-def _far(book: zipfile.ZipFile, part: zipfile.ZipInfo) -> None:
-    """The reader takes room for everything between the first cell and the last, so one cell far away is enough to fill the memory.
-    Its own limit is a hundred times ours. (A part that is larger than it claims doesn't get this far: zipfile reads no further.)"""
-    rows, wide, tall, here = 0, 0, 0, 0
+class _Room:
+    """Adds up, over all sheets, what the reader will need. It takes room for everything between a sheet's first cell and its last, so one
+    cell far away is enough to fill the memory; and it copies a shared text into every cell that uses it.
+    (A part that is larger than it claims doesn't get this far: zipfile reads no further.)"""
 
-    def refuse(*_):
+    def __init__(self):
+        self.cells, self.text, self.shared, self.seen = 0, 0, [], set()
+
+    def refuse(self, *_):
         raise Bad("The file holds something no spreadsheet needs.")
 
-    def start(name, attrs):
-        nonlocal rows, wide, tall, here
+    def once(self, what: tuple) -> None:
+        if what in self.seen:
+            self.refuse()  # the same sheet named many times would be read as many times
+        self.seen.add(what)
+
+    def at(self, book: zipfile.ZipFile, part: zipfile.ZipInfo) -> None:
+        self.rows = self.wide = self.tall = self.here = 0
+        self.value, self.is_shared = None, False  # the text of a cell's value while it is being read
+        parser = expat.ParserCreate()
+        parser.StartDoctypeDeclHandler = self.refuse  # no Excel file has one, and it can make a small file endless
+        parser.StartElementHandler, parser.EndElementHandler, parser.CharacterDataHandler = self.start, self.end, self.chars
+        with book.open(part) as f:
+            while chunk := f.read(1 << 16):
+                parser.Parse(chunk)
+        parser.Parse(b"", True)
+        self.cells += self.wide * self.tall
+
+    def start(self, name: str, attrs: dict) -> None:
         name = name.rpartition(":")[2]
-        if name == "Relationship" and attrs.get("Type", "").endswith("/worksheet") and not attrs.get("Target", "").lower().endswith(".xml"):
-            refuse()  # a sheet under another name would not be looked at here
-        if name == "row":
-            here, rows = 0, rows + 1
-            tall = max(tall, rows, int(attrs.get("r") or 0))
+        if name == "Relationship" and attrs.get("Type", "").endswith("/worksheet"):
+            self.once(("target", attrs.get("Target", "").lower()))
+            if not attrs.get("Target", "").lower().endswith(".xml"):
+                self.refuse()  # a sheet under another name would not be looked at here
+        elif name == "sheet":
+            self.once(("sheet", next((v for k, v in attrs.items() if k.rpartition(":")[2] == "id"), "")))
+        elif name == "si":
+            self.shared.append(0)
+        elif name == "row":
+            self.here, self.rows = 0, self.rows + 1
+            self.tall = max(self.tall, self.rows, int(attrs.get("r") or 0))
         elif name == "c":
-            here += 1
+            self.here, self.is_shared = self.here + 1, attrs.get("t") == "s"
             if m := re.fullmatch(r"([A-Za-z]{1,7})(\d{1,9})", attrs.get("r") or "", re.ASCII):
                 col = 0
                 for letter in m[1].upper():
                     col = col * 26 + ord(letter) - 64
-                here, tall = max(here, col), max(tall, int(m[2]))
-            wide = max(wide, here)
-        if wide * tall > MAX_CELLS:
+                self.here, self.tall = max(self.here, col), max(self.tall, int(m[2]))
+            self.wide = max(self.wide, self.here)
+        elif name == "v" and self.is_shared:
+            self.value = ""
+        if self.cells + self.wide * self.tall > MAX_CELLS:
             raise Bad("There is something very far down or to the right in this file. Delete the empty rows and columns, or paste the table instead.")
 
-    parser = expat.ParserCreate()
-    parser.StartDoctypeDeclHandler = refuse  # no Excel file has one, and it can make a small file endless
-    parser.StartElementHandler = start
-    with book.open(part) as f:
-        while chunk := f.read(1 << 16):
-            parser.Parse(chunk)
-    parser.Parse(b"", True)
+    def chars(self, text: str) -> None:
+        if self.value is not None:
+            self.value += text[:20]
+        elif self.shared:
+            self.shared[-1] += len(text)
+
+    def end(self, name: str) -> None:
+        if self.value is not None and name.rpartition(":")[2] == "v":
+            n, self.value = int(self.value), None
+            self.text += self.shared[n] if 0 <= n < len(self.shared) else 0
+            if self.text > MAX_UNPACKED:
+                raise Bad("The file is too large.")
 
 
 def _workbook(data: bytes) -> tuple[list, dict]:
@@ -296,6 +336,8 @@ def as_text(v) -> str:
 
 def when(text: str, today: date) -> tuple[str, str, str] | None:
     """A cell with a date, and maybe a time or two behind it: "Dec 28", "12/28 at 11:59 PM", "2026-12-28T10:00", "Mon Dec 28, 10-11:30 AM"."""
+    if len(text) > 100:
+        return None  # nobody writes a date that long, and every space in it would be tried
     if day := typed.parse_date(text, today):
         return f"{day}", "", ""
     for x in re.finditer(r"\s*(?:,|\bat\b|@|(?<=\d)T(?=\d)|\s)\s*", text):
@@ -307,6 +349,8 @@ def when(text: str, today: date) -> tuple[str, str, str] | None:
 
 def hours(text: str) -> tuple[str, str] | None:
     """A time, or from one to another; "1-2:15 PM" starts in the afternoon too."""
+    if len(text) > 100:
+        return None
     if t := typed.parse_time(re.sub(r"(?<=\d:\d\d):\d\d(?=\s*[ap]|$)", "", text, flags=re.I)):
         return f"{t:%H:%M}", ""
     parts = re.split(r"\s*(?:-|–|—|\bto\b)\s*", text.strip(), maxsplit=1)
@@ -417,6 +461,8 @@ def tables(data: bytes, chosen: dict, today: date, courses: set) -> tuple[list, 
         full = [(n, r) for n, r in enumerate(rows, 1) if any(as_text(v) for v in r)]
         if not full:
             continue
+        if max(len(r) for _, r in full) > MAX_COLUMNS:
+            raise Bad(f"That is more than {MAX_COLUMNS} columns. Take out the ones you don’t need.")
         mine = chosen.get(str(len(out))) or {}
         named = next((k for k in KINDS if typed.key(name) in (typed.key(TABS[k]), k, k[:-1])), None)
         heads = {k: _head(k, full, today) for k in KINDS}
@@ -463,6 +509,7 @@ class Preview:
         self.known = {k: [(x, cells(k, x, zone, self.calendars), "") for x in snap[k]] for k in KINDS}
         self.colors = cycle([c for c in COLORS if c not in {x["color"].lower() for x in snap["calendars"]}] or COLORS)
         self.rows, self.same, self.marks = [], 0, {}
+        self.until, self.room = clock_.monotonic() + MAX_SECONDS, MAX_ANSWER
 
     def run(self, found: list, marks: dict) -> None:
         self.marks = {(kind, tid): dict(zip(FIELDS[kind], m)) for (kind, tid), m in marks.items() if kind in FIELDS}
@@ -470,10 +517,13 @@ class Preview:
             owner = self.owners(t)
             for line, values in t["rows"]:
                 self.table, self.line, self.kind = t["name"], line, t["kind"]
+                self.hurry()
                 try:
                     c, tid = self.take(t, values)
                     if c:
                         self.row(t["kind"], c, *((tid, "") if owner.get(tid) == line else ("", tid)))
+                except Slow:
+                    raise
                 except Bad as e:
                     first = next((as_text(v) for v, f in zip(values, t["columns"]) if f == "title"), "")
                     self.say("problem", first, str(e))
@@ -494,6 +544,10 @@ class Preview:
                 changed = sum(not self.untouched(t["kind"], tid, f, as_text(v)) for f, v in row.items() if f)
                 best[tid] = min(best.get(tid, (changed, line)), (changed, line))
         return {tid: line for tid, (_, line) in best.items()}
+
+    def hurry(self) -> None:
+        if clock_.monotonic() > self.until:  # others wait for this one
+            raise Slow("This takes too long to compare. Import it in parts.")
 
     def class_(self, name: str) -> str:
         """The class you have, if this is only another way to write it."""
@@ -633,7 +687,8 @@ class Preview:
                 continue
             if kind == "events" and theirs["date"] != full["date"]:  # a lecture has the same name every time
                 continue
-            if theirs["title"] != full["title"] and ((tried := tried + 1) > 1000 or not typed.alike(theirs["title"], full["title"])):
+            self.hurry()
+            if theirs["title"] != full["title"] and ((tried := tried + 1) > 1000 or not typed.alike(theirs["title"][:200], full["title"][:200])):
                 continue
             away = abs(date.fromisoformat(theirs["date"]) - date.fromisoformat(full["date"])).days if kind != "todos" else 0
             differs = sum(theirs.get(f, "") != full.get(f, "") for f in given)
@@ -704,6 +759,9 @@ class Preview:
                 continue
             if len(out) == MAX_TIMES:
                 raise Bad(f"That repeats more than {MAX_TIMES} times.")
+            self.room -= 400 + len(x["title"]) + len(x["notes"] or "")
+            if self.room < 0:
+                raise Slow("That makes too many events at once. Import it in parts.")
             start, end = moment(day, f"{a:%H:%M}", self.zone, False), moment(day + long, f"{b:%H:%M}", self.zone, False)
             out.append({**x, "id": uuid4().hex, "startsAt": start.isoformat(), "endsAt": max(end, start + timedelta(minutes=1)).isoformat(), "series": series})
         return out

@@ -45,7 +45,7 @@ def ref(name: str) -> dict:
     return {"$ref": f"{BASE}{name}.schema.json"}
 
 
-MUTATIONS_V = validator({"type": "array", "items": ref("mutation")})
+MUTATIONS_V = validator({"type": "array", "maxItems": 2000, "items": ref("mutation")})
 # A change to the profile: any of its fields, null to clear one.
 PROFILE_V = validator({**json.loads((CONTRACTS / "profile.schema.json").read_text("utf-8")), "$id": f"{BASE}profile-patch", "required": []})
 ANY_V = validator({})
@@ -385,10 +385,15 @@ def explain(e):
     return [x for c in meant[0] for x in explain(c)] if len(meant) == 1 else [e]
 
 
-async def body_of(request: Request, v: Draft202012Validator):
+async def sent(request: Request) -> bytes:
+    """The body. The routes themselves are plain functions, which run in threads: while one works, the others still answer."""
+    return await request.body()
+
+
+def body_of(data: bytes, v: Draft202012Validator):
     """Parsed JSON body, or a 422 JSONResponse listing schema errors."""
     try:
-        body = await request.json()
+        body = json.loads(data)
         json.dumps(body, ensure_ascii=False, allow_nan=False).encode()  # NaN or half an emoji would be saved, and then never load again
     except (ValueError, RecursionError):
         return None, JSONResponse({"detail": ["body is not valid JSON"]}, status_code=422)
@@ -417,8 +422,8 @@ def get_profile(user: int = Depends(current_user)):
 
 
 @app.patch("/api/profile")
-async def patch_profile(request: Request, user: int = Depends(current_user)):
-    body, err = await body_of(request, PROFILE_V)
+def patch_profile(data: bytes = Depends(sent), user: int = Depends(current_user)):
+    body, err = body_of(data, PROFILE_V)
     if err:
         return err
     body = {k: v.strip() or None if isinstance(v, str) else v for k, v in body.items()}  # only spaces: cleared
@@ -449,10 +454,10 @@ def get_prefs(user: int = Depends(current_user)):
 
 
 @app.patch("/api/prefs")
-async def patch_prefs(request: Request, user: int = Depends(current_user)):
-    if len(await request.body()) > MAX_PREFS:
+def patch_prefs(data: bytes = Depends(sent), user: int = Depends(current_user)):
+    if len(data) > MAX_PREFS:
         return too_large()
-    body, err = await body_of(request, ANY_V)
+    body, err = body_of(data, ANY_V)
     if err:
         return err
     if not isinstance(body, dict):
@@ -468,8 +473,8 @@ async def patch_prefs(request: Request, user: int = Depends(current_user)):
 
 
 @app.post("/api/mutations")
-async def post_mutations(request: Request, user: int = Depends(current_user)):
-    body, err = await body_of(request, MUTATIONS_V)
+def post_mutations(request: Request, data: bytes = Depends(sent), user: int = Depends(current_user)):
+    body, err = body_of(data, MUTATIONS_V)
     if err:
         return err
     with store.lock:
@@ -491,13 +496,13 @@ async def post_mutations(request: Request, user: int = Depends(current_user)):
 
 
 @app.post("/api/ingest/{kind}")
-async def ingest(kind: str, request: Request, force: bool = False, source: str = DEFAULT_SOURCE, user: int = Depends(current_user)):
+def ingest(kind: str, request: Request, force: bool = False, source: str = DEFAULT_SOURCE, data: bytes = Depends(sent), user: int = Depends(current_user)):
     if not SOURCE.fullmatch(source):
         return JSONResponse({"detail": ["source: use up to 32 of a-z, 0-9 and -, not starting with -; nothing was changed"]}, status_code=422)
     if kind not in INGEST:
         return JSONResponse({"detail": [f"unknown kind {kind!r}; use {', '.join(INGEST)}"]}, status_code=404)
     v, key = INGEST[kind]
-    body, err = await body_of(request, v)
+    body, err = body_of(data, v)
     if err:
         return err
     removed = added = 0
@@ -583,10 +588,6 @@ def get_sheet(zone: str, user: int = Depends(current_user)):
     return Response(sheet.export(snap, prefs.get("calendarLooks"), where), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
-async def sent(request: Request) -> bytes:
-    return await request.body()
-
-
 @app.post("/api/sheet/preview")
 def preview_sheet(zone: str, chosen: str = "{}", course: str = "", data: bytes = Depends(sent), user: int = Depends(current_user)):
     """chosen: the kind and columns you corrected, as JSON: {"0": {"kind": "exams", "columns": ["title", null, "date"]}}."""
@@ -597,13 +598,17 @@ def preview_sheet(zone: str, chosen: str = "{}", course: str = "", data: bytes =
         return JSONResponse({"detail": ["chosen: not what the last preview offered"]}, status_code=422)
     where = in_zone(zone)
     snap, prefs = yours(user)
-    with reading:
+    if not reading.acquire(timeout=5):
+        return JSONResponse({"detail": ["The server is busy with another file. Try again in a moment."]}, status_code=429)
+    try:
         return JSONResponse(sheet.preview(data, snap, prefs.get("calendarLooks"), where, 1 if prefs.get("weekStart") == 1 else 0, picked, course))
+    finally:
+        reading.release()
 
 
 @app.post("/api/sheet/apply")
-async def apply_sheet(request: Request, user: int = Depends(current_user)):
-    body, err = await body_of(request, SHEET_V)
+def apply_sheet(request: Request, data: bytes = Depends(sent), user: int = Depends(current_user)):
+    body, err = body_of(data, SHEET_V)
     if err:
         return err
     if any(m["type"] not in SHEET for c in body["changes"] for m in c["mutations"]):

@@ -107,6 +107,8 @@ PUID=1000
 PGID=1000
 ```
 
+With a mail password in it, keep the file to yourself: `chmod 600 .env`.
+
 **Settle `DASHBOARD_URL` before anyone adds a passkey** (Windows Hello, Face ID, Touch ID): a passkey belongs to one address and has to be added again after a change.
 
 Without the mail settings you hand out reset links yourself, with the command above. Mail is only ever sent encrypted.
@@ -158,7 +160,7 @@ Everything you entered is in `api/data`:
 | `api/data/dashboard.db` | the database |
 | `api/data/backups/` | a dated copy made before the first change of each day, and one before an update changes the database; the last 14 |
 
-The copies are on the same disk, so they do not protect you from losing the machine. Copy them somewhere else regularly. They are safe to copy while the app runs:
+The copies are on the same disk, so they do not protect you from losing the machine. Copy them somewhere else regularly. They are safe to copy while the app runs. Only the app's user can read them, which is the first user of most servers (1000); as someone else, use `sudo`:
 
 ```bash
 scp -r user@my-server:student-dashboard/api/data/backups ./dashboard-backups

@@ -13,8 +13,9 @@ import sqlite3
 import sys
 import threading
 import time
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parent / "data")
@@ -25,6 +26,7 @@ FED = ("assignments", "exams", "events", "calendars")
 LISTS = (*FED, "todos", "emails")
 PLACE = ("sortOrder", "next", "place")  # where something stands: kept with it in the history, but moving it is no change
 RUN = 600  # seconds between two changes by the same hand that still belong together
+os.umask(0o077)  # what is made here holds everyone's data: for the app's own user only
 lock = threading.Lock()  # one load-change-save at a time
 # Sessions, links, keys and passkeys: see login.py. Times are in seconds; a hash is of the secret, which is never kept.
 LOGIN = """
@@ -78,6 +80,14 @@ def backups() -> list[Path]:
     return sorted(DATA_DIR.glob("backups/dashboard-*.db"))
 
 
+@lru_cache(1)
+def private() -> None:
+    """Files from before the umask above. Whoever put them there may be another user: then it's theirs to change."""
+    for p in (DATA_DIR, DATA_DIR / "backups", path(), *backups()):
+        with suppress(OSError):
+            p.chmod(0o700 if p.is_dir() else 0o600)
+
+
 def _damaged(why: str) -> Damaged:
     copies = ", ".join(f"backups/{p.name}" for p in backups()) or "none"
     return Damaged(f"{path().name} {why}; it was left as it is. Copies you can put in its place, newest last: {copies}")
@@ -103,6 +113,7 @@ def _lay_out(con: sqlite3.Connection) -> None:
 def db():
     """A connection of its own each time, so none is shared between threads, and one transaction: all or nothing."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    private()
     try:
         # SQLite would make a new database of a lost or emptied file: never start over like that.
         if backups() and not (path().exists() and path().stat().st_size):
@@ -265,6 +276,10 @@ def _remember(con: sqlite3.Connection, user: int, steps: list, via: str, name: s
 
 def forget_old(con: sqlite3.Connection, user: int) -> None:
     con.execute("DELETE FROM history WHERE user_id = ? AND at < ? - 86400 * (SELECT history_days FROM users WHERE id = ?)", (user, int(time.time()), user))  # no limit: compares with null, so nothing goes
+    # What a feed sent of an item that is gone goes with its last entry. If you deleted it the id stays, or the feed's next list would bring it back.
+    old = "user_id = ? AND shown IS NULL AND sent IS NOT NULL AND (SELECT history_days FROM users WHERE id = user_id) IS NOT NULL AND NOT EXISTS (SELECT 1 FROM history h WHERE h.user_id = items.user_id AND h.kind = items.kind AND h.item = items.id)"
+    con.execute(f"DELETE FROM items WHERE {old} AND json_extract(memo, '$.gone')", (user,))
+    con.execute(f"UPDATE items SET sent = json_object('id', id), memo = '{{}}' WHERE {old} AND sent != json_object('id', id)", (user,))
 
 
 def _write(con: sqlite3.Connection, user: int, st: dict, touched: bool) -> None:

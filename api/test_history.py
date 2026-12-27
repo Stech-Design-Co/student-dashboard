@@ -305,6 +305,23 @@ class HistoryTest(unittest.TestCase):
         self.send("assignments", [hw(1), hw(2)])
         self.assertIsNone(self.item("assignments", "a2"))
 
+    def test_what_a_feed_sent_goes_with_the_last_entry(self):
+        self.send("assignments", [hw(1, title="Secret one"), hw(2, title="Secret two"), hw(3)])
+        self.do({"type": "assignment.delete", "targetId": "a1"})
+        self.send("assignments", [hw(1, title="Secret one"), hw(3)])
+        self.assertEqual(self.http.patch("/api/history/settings", json={"days": 90}).status_code, 200)
+
+        def kept():
+            with store.db() as con:
+                return "".join(str(r) for t in ("items", "history") for r in con.execute(f"SELECT * FROM {t}"))
+
+        self.assertIn("Secret one", kept())
+        with mock.patch.object(store.time, "time", return_value=time.time() + 91 * DAY):
+            self.do({"type": "todo.add", "todo": todo(1)["todo"]})
+            self.assertNotIn("Secret", kept())
+            self.send("assignments", [hw(1, title="Secret one"), hw(2, title="Back again"), hw(3)])
+        self.assertEqual(sorted(a["title"] for a in self.snap()["assignments"]), sorted(["Back again", hw(3)["title"]]))  # what I deleted stays away
+
     def test_an_event_never_stands_without_its_calendar(self):
         work = {"id": "c9", "name": "Work", "color": "#445566", "source": "icloud"}
         self.send("calendars", [work])

@@ -290,7 +290,8 @@ export class HttpSource implements DataSource {
   }
   private async postAll(): Promise<void> {
     try {
-      for (let sent = this.pending(); sent.length; sent = this.pending()) {
+      const next = () => this.pending().slice(0, 500) // the API takes 2,000 at a time
+      for (let sent = next(); sent.length; sent = next()) {
         const all = await this.post(sent)
         if ('acked' in all) {
           this.accept(sent, all.acked)

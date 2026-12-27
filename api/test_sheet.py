@@ -536,6 +536,45 @@ class SheetTest(unittest.TestCase):
         self.assertEqual(self.http.post("/api/sheet/preview", params={"zone": NY}, content=b"x" * 1_000_001).status_code, 413)
         self.assertEqual(self.http.get("/api/snapshot").status_code, 200)
 
+    def test_room_is_counted_over_the_whole_file(self):
+        """Files that are small to send and each a little under a limit, but not all of it together."""
+        import re
+        sheets = write({f"S{n}": [["Name"], *[[None]] * 60_000] for n in range(3)})
+        cell = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="60000"><c r="K60000"><v>1</v></c></row></sheetData></worksheet>'
+
+        def rebuilt(data, change):
+            out = io.BytesIO()
+            with zipfile.ZipFile(io.BytesIO(data)) as a, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+                for n in a.namelist():
+                    z.writestr(n, change(n, a.read(n).decode()))
+            return out.getvalue()
+
+        many = rebuilt(sheets, lambda n, t: cell if "worksheets/sheet" in n else t)
+        self.assertIn("very far", self.ask(many, 422)["detail"][0])
+        text = write({"S": [["Name"], ["x" * 30_000]] + [["short"]] * 1_990})
+        copies = rebuilt(text, lambda n, t: re.sub(r"<v>\d+</v>", "<v>1</v>", t) if "worksheets/sheet" in n else t)
+        self.assertIn("too large", self.ask(copies, 422)["detail"][0])
+        twice = rebuilt(sheets, lambda n, t: re.sub(r'r:id="rId\d+"', 'r:id="rId1"', t) if n == "xl/workbook.xml" else t)
+        self.assertIn("no spreadsheet needs", self.ask(twice, 422)["detail"][0])
+
+    def test_long_cells_and_wide_rows_take_no_time(self):
+        start = datetime.now()
+        self.ask("Name\tClass\tDue\n" + "\n".join("A\tArt\t" + "ab " * 10_000 for _ in range(20)))
+        self.assertIn("columns", self.ask("x," * 400_000, 422)["detail"][0])
+        a, b = "abcdefgh" * 4_000, "hgfedcba" * 4_000  # the same letters: the quick comparisons can't tell them apart
+        self.do(*({"type": "todo.add", "todo": {**todo(n)["todo"], "text": a + str(n)}} for n in range(30)))
+        with mock.patch.object(sheet, "MAX_SECONDS", 2):  # still too much work: then it stops in time
+            self.assertIn("in parts", self.ask("Name,Done\n" + "\n".join(b[n:n + 490] for n in range(300)), 422)["detail"][0])
+        self.assertLess(datetime.now() - start, timedelta(seconds=10))
+
+    def test_too_much_for_one_go(self):
+        rows = "Event\tDate\tRepeats on\tUntil\tNotes\n" + "\n".join(f"E{n}\t2027-01-04\tdaily\t2028-01-30\t{'n' * 400}" for n in range(60))
+        self.assertIn("in parts", self.ask(rows, 422)["detail"][0])
+        with mock.patch.object(sheet, "MAX_SECONDS", -1):
+            self.assertIn("in parts", self.ask("Name,Class,Due\nA,Art,2030-01-01", 422)["detail"][0])
+        with api.reading, mock.patch.object(api, "reading", mock.Mock(acquire=lambda timeout: False)):
+            self.assertEqual(self.http.post("/api/sheet/preview", params={"zone": NY}, content=b"x").status_code, 429)
+
     def test_a_size_that_lies(self):
         data = self.zip(xl__workbook="<x/>", big=b" " * (sheet.MAX_UNPACKED + 1))
         true = (sheet.MAX_UNPACKED + 1).to_bytes(4, "little")

@@ -1,5 +1,7 @@
 """python -m unittest (in api/). Uses a temporary state folder, never data/."""
+import inspect
 import json
+import os
 import sqlite3
 import shutil
 import subprocess
@@ -273,6 +275,27 @@ class ApiTest(unittest.TestCase):
         self.assertIn("Task 1", self.texts())
         store.seed(sample, force=True)
         self.assertNotIn("Task 1", self.texts())
+
+    def test_nobody_waits_for_anothers_request(self):
+        """A route that is a coroutine would hold up every other one while it works."""
+        def endpoints(routes):
+            for r in routes:
+                yield from endpoints(r.routes) if getattr(r, "routes", None) else [r.endpoint] if hasattr(r, "endpoint") else []
+
+        found = list(endpoints(api.app.routes))
+        self.assertGreater(len(found), 10)
+        self.assertEqual([f.__name__ for f in found if inspect.iscoroutinefunction(f)], [])
+
+    def test_too_many_changes_at_once(self):
+        self.assertEqual(self.http.post("/api/mutations", json=[todo(n) for n in range(2001)]).status_code, 422)
+        self.assertEqual(self.texts(), [])
+
+    @unittest.skipIf(os.name == "nt", "Windows has no such rights")
+    def test_the_files_are_the_apps_own(self):
+        self.http.post("/api/mutations", json=[todo(1)])
+        self.http.post("/api/mutations", json=[todo(2)])
+        for p in (store.path(), *store.backups()):
+            self.assertEqual(p.stat().st_mode & 0o077, 0, p)
 
     @unittest.skipUnless(shutil.which("node"), "needs Node")
     def test_reducer_matches_the_web_app(self):

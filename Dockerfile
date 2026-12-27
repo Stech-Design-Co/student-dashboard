@@ -23,5 +23,5 @@ EXPOSE 8787
 # "localhost" must stay in ALLOWED_HOSTS, or this check is refused.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8787/api/health', timeout=4)"]
-# One worker: the API takes turns on the database with a lock inside its own process.
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8787", "--workers", "1"]
+# No list of requests: their addresses can hold class names. One worker: the API takes turns on the database with a lock inside its own process.
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8787", "--workers", "1", "--no-access-log"]
