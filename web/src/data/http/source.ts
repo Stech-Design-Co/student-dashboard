@@ -254,9 +254,10 @@ export class HttpSource implements DataSource {
 
   /** The acknowledged mids, or why the API refuses the content (a retry can't help). Throws on anything else. */
   private async post(list: Mutation[]): Promise<{ acked: string[] } | { why: string[] }> {
+    const body = JSON.stringify(list)
     const res = await call('/mutations', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(list), signal: AbortSignal.timeout(TIMEOUT_MS),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(TIMEOUT_MS),
+      keepalive: body.length < 15_000, // outlives a page that closes; browsers allow 64 kB of that at a time
     })
     if (res.status === 422) {
       const detail = ((await res.json().catch(() => null)) as { detail?: unknown } | null)?.detail

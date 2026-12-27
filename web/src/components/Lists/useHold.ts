@@ -6,14 +6,27 @@ export const TWICE_MS = 250
 /** Set while such a click ticks: that row stays a little longer, so a slow second click (Windows allows 500 ms) still finds it. */
 let byName = false
 
+/** What still waits, clicks before the ticks they cause. A page that is hidden or closed can't wait: it does it all at once, or it would be lost.
+ *  Hidden counts too: a phone often closes a page without saying so. */
+const clicks = new Set<() => void>(), ticks = new Set<() => void>()
+const now = () => { for (const go of [...clicks]) go(); for (const go of [...ticks]) go() }
+addEventListener('pagehide', now)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') now() })
+
 /** One click and two on the same thing: the first waits, so a double click never does what one click does. Give click the event's detail. */
 export function useTwice(once: () => void, twice: () => void) {
-  const wait = useRef(0)
-  useEffect(() => () => clearTimeout(wait.current), [])
+  const wait = useRef<{ t: number; go: () => void } | null>(null)
+  const stop = () => { if (wait.current) { clearTimeout(wait.current.t); clicks.delete(wait.current.go); wait.current = null } }
+  useEffect(() => stop, []) // eslint-disable-line react-hooks/exhaustive-deps
   return {
-    click: (n: number) => { if (n > 1) return; clearTimeout(wait.current); wait.current = window.setTimeout(() => { wait.current = 0; byName = true; once(); byName = false }, TWICE_MS) },
+    click: (n: number) => {
+      if (n > 1) return
+      stop()
+      const go = () => { stop(); byName = true; once(); byName = false }
+      wait.current = { t: window.setTimeout(go, TWICE_MS), go }; clicks.add(go)
+    },
     dblclick: () => {
-      if (wait.current) { clearTimeout(wait.current); wait.current = 0 } else once() // a slow second click: take the first one back
+      if (wait.current) stop(); else once() // a slow second click: take the first one back
       twice()
     },
   }
@@ -28,7 +41,7 @@ const NAME_HOLD_MS = 270
  * for HOLD_MS; only then is the mutation dispatched, so the row leaves its list already showing
  * the new state. A second click during the hold cancels it (nothing is dispatched). Each row
  * holds independently, so rapid clicks across rows each dispatch exactly once. Pending holds
- * are flushed on unmount so no click is lost. The current status is read from `items` as of the
+ * are flushed on unmount, and when the page is hidden or closed, so no click is lost. The current status is read from `items` as of the
  * latest render, never from the caller's closure: a row that is animating out still holds the
  * handlers of the render it left in, and a stale status there would dispatch the same change twice.
  */
@@ -42,7 +55,10 @@ export function useHold(items: readonly { id: string; status: Status }[], commit
 
   useEffect(() => {
     const map = timers.current
-    return () => { for (const [id, h] of map) { clearTimeout(h.t); commitRef.current(id, h.status) } map.clear() }
+    const flush = () => { const held = [...map]; map.clear(); for (const [id, h] of held) { clearTimeout(h.t); commitRef.current(id, h.status) } }
+    const go = () => { if (map.size) { flush(); setPending({}) } }
+    ticks.add(go)
+    return () => { ticks.delete(go); flush() }
   }, [])
 
   const toggle = useCallback((id: string) => {
