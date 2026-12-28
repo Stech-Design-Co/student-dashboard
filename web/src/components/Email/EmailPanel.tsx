@@ -20,12 +20,11 @@ const initials = (name: string) => name.split(' ').filter(w => !w.endsWith('.'))
 export function EmailPanel() {
   const { ui, setOrder, setDoneOpen } = useUi(), dispatch = useDispatch(), { row } = useListMotion(), sort = ui.theme === 'blueprint'
   const { emails } = useSnapshot(), now = useNow(), all = [...emails].sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt))
-  const away = new Set(emails.filter(e => e.status === 'completed' || (e.snoozedUntil && Date.parse(e.snoozedUntil) > now.getTime())).map(e => e.id))
-  const newest = all.filter(m => !away.has(m.id)), mail = arrange(newest, ui.order.emails), ids = mail.map(m => m.id), dep = useReorderKey(ids)
+  const newest = all.filter(e => e.status !== 'completed' && !(e.snoozedUntil && Date.parse(e.snoozedUntil) > now.getTime())), mail = arrange(newest, ui.order.emails), ids = mail.map(m => m.id), dep = useReorderKey(ids)
   const { rowClass, rowProps, gripProps } = useReorder(ids, to => setOrder('emails', keepOrder(newest, to)), 'email', id => emails.some(e => e.id === id))
   const hold = useHold(emails, (id, status) => dispatch({ type: 'email.setStatus', targetId: id, status }))
   const menu = useRowMenu()
-  const done = all.filter(m => emails.some(e => e.id === m.id && e.status === 'completed'))
+  const done = all.filter(m => m.status === 'completed')
   return (
     <Panel title="Email Highlights" grow className="email-panel">
       <div className="list-scroll">
