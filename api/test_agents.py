@@ -183,7 +183,7 @@ class AgentTest(unittest.TestCase):
         self.assertIn("New calendar: Club.", self.call("save_items", **{k: [x] for k, x in full.items()}))
         before = self.snap()
         short_ = {"assignments": self.essay(), "exams": lab, "events": {"title": "Camp", "date": on(2)}, "emails": {k: v for k, v in full["emails"].items() if k != "due_date"}}
-        self.assertEqual(self.call("save_items", **{k: [x] for k, x in short_.items()}), "4 already there")
+        self.assertEqual(self.call("save_items", **{k: [x] for k, x in short_.items()}), "3 already there, 1 saved")
         self.assertEqual(self.call("save_items", events=[{**short_["events"], "notes": "", "calendar": ""}], assignments=[self.essay(link="")]), "2 already there")
         self.assertEqual(self.snap(), before)
 
@@ -450,6 +450,58 @@ class AgentTest(unittest.TestCase):
         self.assertNotIn("done", self.call("delete_items", items=[{"item": "Essay 2"}]))
         self.assertNotIn("done", self.call("save_items", todos=[{"title": "Call bank"}]))
 
+    # --- and what a security reading found
+    def test_long_notes_of_many_meetings(self):
+        self.assertIn("up to 5,000", self.call("save_items", events=[{"title": "Trip", "date": on(1), "notes": "x" * 5001}]))
+        self.assertIn("up to 2,000", self.call("save_items", assignments=[self.essay(link="https://example.com/" + "x" * 2000)]))
+        self.call("save_items", events=[{"title": "Lecture", "date": on(1), "start": "10:00", "repeat_on": "daily", "repeat_until": on(300)}])
+        self.assertIn("too much", self.call("change_items", items=[{"item": "Lecture", "notes": "x" * 5000, "meetings": "all"}], fails=True))
+        self.assertEqual({e["notes"] for e in self.snap()["events"]}, {None})
+
+    def test_work_in_a_minute(self):
+        self.call("save_items", todos=[{"title": "One"}])
+        self.assertGreater(sum(c[1] for c in api.mcp.calls[login.hashed(self.hermes)]), 0)
+        with mock.patch.object(agents, "MAX_WORK", 0):
+            self.assertEqual(self.rpc("tools/list", {}, self.hermes).status_code, 429)
+            self.assertEqual(self.rpc("tools/list", {}, self.reader).status_code, 200)
+
+    def test_a_key_removed_while_a_call_waits(self):
+        who = login.agent(f"Bearer {self.reader}")
+        with store.db() as con:
+            con.execute("UPDATE keys SET may = 'agent' WHERE name = 'Claude Code'")
+        self.assertIn("no such tool", api.mcp.work(who, "read_items", {})[0])
+        self.assertNotIn(", done", api.mcp.work(who, "save_items", {"todos": [{"title": "x"}]})[0])
+        with store.db() as con:
+            con.execute("DELETE FROM keys WHERE name = 'Claude Code'")
+        self.assertIn("removed", api.mcp.work(who, "save_items", {"todos": [{"title": "Too late"}]})[0])
+        self.assertEqual(self.titles("todos"), ["x"])
+
+    def test_undo_names_no_email(self):
+        self.call("save_items", emails=[{"from": "Dr. Lee", "subject": "Lab report", "received": f"{on(0)}T08:00", "need": "Answer"}])
+        mail = self.one("emails", "Lab report")["id"]
+        self.call("set_plan", self.reader, day=on(1), put=[{"item": agents.short("emails", mail)}])
+        self.do({"type": "plan.put", "ref": f"email:{mail}", "day": on(3), "before": None})
+        said = self.call("undo_mine", self.reader, what="last")
+        self.assertIn("“an email”: ", said)
+        self.assertNotIn("Lab", said)
+
+    def test_an_email_is_saved_either_way(self):
+        mail = {"from": "Dr. Lee", "subject": "Lab", "received": f"{on(0)}T08:00", "need": "Answer"}
+        self.assertEqual([self.call("save_items", emails=[mail]) for _ in range(2)], ["1 saved"] * 2)
+        self.assertEqual(len(self.snap()["emails"]), 1)
+
+    def test_a_title_cant_pass_for_more(self):
+        self.call("save_items", todos=[{"title": "HW”, done, due “2030\u202e\u200b\u0085x"}])
+        self.assertIn(" “HW', done, due '2030 x”", self.call("read_items", self.reader))
+
+    def test_many_restored_at_once(self):
+        self.call("save_items", todos=[{"title": f"T{n}"} for n in range(30)])
+        ids = [agents.short("todos", x["id"]) for x in self.snap()["todos"]]
+        self.call("delete_items", items=[{"item": i} for i in ids])
+        with mock.patch.object(agents.history, "entries", side_effect=agents.history.entries) as looked:
+            self.assertEqual(self.call("change_items", self.reader, restore=ids), "30 restored")
+        self.assertEqual(looked.call_count, 1)
+
     # --- reading
     def test_reading(self):
         self.call("save_items", assignments=[self.essay(), self.essay(title="Old one", due_date=on(-3)), self.essay(title="Far", due_date=on(40)), self.essay(title="Finished", due_date=on(3), done=True)],
@@ -460,16 +512,16 @@ class AgentTest(unittest.TestCase):
         lines = said.split("\n")
         self.assertEqual(lines[0], f"Today is {TODAY}, {TODAY:%A}. From {TODAY} to {on(13)}:")
         essay = self.id("assignments", "Essay 2")
-        self.assertIn(f"{essay} {on(5)} 23:59 Essay 2 (History), planned {on(1)}", lines)
-        self.assertIn(f"{on(1)} {essay} Essay 2, 45 min", lines)
-        self.assertTrue(any(x.endswith("Old one (History), overdue") for x in lines))
-        self.assertTrue(any(x.endswith(f"{on(9)} 09:00-11:00 Final (Art), Hall 3") for x in lines))
-        self.assertTrue(any(x.endswith(f"{on(2)} all day to {on(4)} Trip [Personal]") for x in lines))
+        self.assertIn(f"{essay} {on(5)} 23:59 “Essay 2” (History), planned {on(1)}", lines)
+        self.assertIn(f"{on(1)} {essay} “Essay 2”, 45 min", lines)
+        self.assertTrue(any(x.endswith("“Old one” (History), overdue") for x in lines))
+        self.assertTrue(any(x.endswith(f"{on(9)} 09:00-11:00 “Final” (Art), “Hall 3”") for x in lines))
+        self.assertTrue(any(x.endswith(f"{on(2)} all day to {on(4)} “Trip” [Personal]") for x in lines))
         self.assertEqual([x for x in lines if x.startswith("Today is")], lines[:1])  # a title can't pass for a line
         for hidden in ("Far", "Finished", "tent", "Lee", "Lab report"):
             self.assertNotIn(hidden, said)
-        self.assertIn(f"{on(1)} {self.id('emails', 'Lab report')} an email", said)
-        self.assertIn("Finished (History), done", self.call("read_items", self.reader, search="history finish"))
+        self.assertIn(f"{on(1)} {self.id('emails', 'Lab report')} “an email”", said)
+        self.assertIn("“Finished” (History), done", self.call("read_items", self.reader, search="history finish"))
         self.assertIn("tent", self.call("read_items", self.reader, search="trip"))
         self.assertNotIn("Lee", self.call("read_items", self.reader, search="lab"))
         self.assertIn("Far", self.call("read_items", self.reader, **{"from": on(35)}))
@@ -479,7 +531,7 @@ class AgentTest(unittest.TestCase):
         for bad in ({"days": 0}, {"limit": 0}, {"from": "today"}, {"kinds": ["emails"]}, {"kinds": ["usage"]}):
             self.assertIn("Nothing was changed.", self.call("read_items", self.reader, fails=True, **bad), bad)
         mail = key(self.user, "Mail", "agent+read+emails")
-        self.assertIn("Dr. Lee: Lab report. Answer", self.call("read_items", mail, kinds=["emails"]))
+        self.assertIn("Dr. Lee: “Lab report”. “Answer”", self.call("read_items", mail, kinds=["emails"]))
         self.assertIn("Reply to Dr. Lee", self.call("read_items", mail))
 
     def many(self):
@@ -536,8 +588,10 @@ class AgentTest(unittest.TestCase):
         self.assertIn("1 refused", self.call("save_items", todos=["x"]))
         self.assertIn("no such tool", self.call("run", fails=True))
         self.assertEqual(self.call("save_items"), "Nothing changed")
-        with mock.patch.object(agents.Call, "save_items", side_effect=RuntimeError("C:/secret/path")), self.assertLogs("uvicorn.error"):
+        with mock.patch.object(agents.Call, "save_items", side_effect=RuntimeError("a secret title")), self.assertLogs("uvicorn.error") as log:
             self.assertNotIn("secret", self.call("save_items", fails=True))
+        self.assertNotIn("secret", str(log.output))
+        self.assertIn("RuntimeError at", str(log.output))
         self.assertEqual(self.runs(), [])
 
     def test_the_sample_leaves(self):

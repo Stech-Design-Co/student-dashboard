@@ -155,7 +155,7 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 | `undo_mine` | takes back the agent's last call, or its whole day |
 | `read_items` | what is due, on the calendar and planned; a search. Listed only for agents that may read |
 
-An id is six characters, made from the item's kind and real id. Answers are plain text, counts first, sent once. The descriptions of all tools together stay under 6,000 characters (`test_agents.py`), because every agent pays for them. One problem doesn't stop the rest of a call; each call is saved in one go and is one run in the history. A new kind of mutation isn't needed: changes go through `apply_mutation` like any other, only emails are added in place.
+An id is six characters, made from the item's kind and real id. Answers are plain text, counts first, sent once. The descriptions of all tools together stay under 6,000 characters (`test_agents.py`), because every agent pays for them. One problem doesn't stop the rest of a call; each call is saved in one go and is one run in the history. One call works 8 seconds at most, one agent 20 seconds a minute, in threads of their own, because everyone else waits meanwhile. The key is looked up again right before the work. A new kind of mutation isn't needed: changes go through `apply_mutation` like any other, only emails are added in place.
 
 ## Messages
 
@@ -168,7 +168,7 @@ An id is six characters, made from the item's kind and real id. Answers are plai
 | `PATCH /api/webhook` | `changed`, `unclear`: which messages | the same; 404 without an address |
 | `POST /api/webhook/test` | | sends one now and answers with how it went; 404; 429 within 5 seconds |
 
-The body sent is `{"type": "dashboard.changed", "dashboard.unclear" or "dashboard.test", "timestamp", "data": {"text", "agent"}}`. Three tries (at once, after 10 and after 45 seconds) with the same `webhook-id`. What is unclear is only remembered in memory.
+The body sent is `{"type": "dashboard.changed", "dashboard.unclear" or "dashboard.test", "timestamp", "data": {"text", "agent"}}`. Three tries (at once, after 10 and after 45 seconds) with the same `webhook-id`. At most three at once per person; one too many is left out, and `why` says so. What is unclear is only remembered in memory.
 
 ## Data
 

@@ -72,7 +72,7 @@ def when(seconds: int) -> str:
 class Agent(NamedTuple):
     """Whose key opened /mcp, and what it may see."""
     user: int
-    key: int
+    key: str  # its hash, which no later key can have
     name: str
     read: bool
     emails: bool
@@ -106,17 +106,17 @@ def guard(request: Request) -> None:
 
 
 def key_of(given: str | None, allowed) -> tuple:
-    """The key's id, person, kind and name, if it is one and allowed says yes to its kind."""
+    """The key's hash, person, kind and name, if it is one and allowed says yes to its kind."""
     kind, _, token = (given or "").partition(" ")
     now = int(time.time())
     with store.db() as con:
-        row = con.execute("SELECT id, user_id, may, name, used FROM keys WHERE hash = ?", (hashed(token.strip()),)).fetchone() if kind.lower() == "bearer" else None
+        row = con.execute("SELECT hash, user_id, may, name, used FROM keys WHERE hash = ?", (hashed(token.strip()),)).fetchone() if kind.lower() == "bearer" else None
         if not row:
             raise stop(401, "unknown key")
         if not allowed(row[2]):
             raise stop(403, "this key is not allowed to do that")
         if not row[4] or now - row[4] >= 60:
-            con.execute("UPDATE keys SET used = ? WHERE id = ?", (now, row[0]))
+            con.execute("UPDATE keys SET used = ? WHERE hash = ?", (now, row[0]))
     return row[:4]
 
 
@@ -127,8 +127,15 @@ def by_key(given: str, method: str, path: str) -> tuple[int, tuple[str, str]]:
 
 def agent(given: str | None) -> Agent:
     """Who asks at /mcp. A sign-in counts for nothing there."""
-    tid, user, may, name = key_of(given, AGENT.__contains__)
-    return Agent(user, tid, name, may != "agent", may == AGENT[2])
+    key, user, may, name = key_of(given, AGENT.__contains__)
+    return Agent(user, key, name, may != "agent", may == AGENT[2])
+
+
+def as_now(who: Agent) -> Agent | None:
+    """What it may see by now; None if the key was removed since."""
+    with store.db() as con:
+        row = con.execute("SELECT may FROM keys WHERE hash = ? AND user_id = ?", (who.key, who.user)).fetchone()
+    return row and who._replace(read=row[0] != "agent", emails=row[0] == AGENT[2])
 
 
 def session_of(request: Request) -> dict | None:

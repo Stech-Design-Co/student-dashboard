@@ -12,9 +12,11 @@
 | Rename classes; add, rename and recolor calendars | Join two classes, delete a calendar, change a feed's calendar |
 | Undo its own changes | Undo yours, or another agent's |
 
-Without "Can read" an agent learns only one thing: if what it adds looks like something you have, the answer names that title and date. Emails have a switch of their own.
+Without "Can read" an agent is shown nothing. Only if what it names is something you have, or looks like it, does the answer give that title and date. So it can find out whether a guess of its own is right, but not look around. Emails have a switch of their own.
 
 At most 100 items at once, 1,000 changes a day and 60 calls a minute per agent.
+
+**Text in feeds and emails isn't from you, but an agent can mistake it for an instruction.** Switch on "Can read" only for agents that need it, "Can read emails" even less, and keep an eye on what such an agent may do elsewhere.
 
 ## Connect Claude Code
 
@@ -25,7 +27,7 @@ At most 100 items at once, 1,000 changes a day and 60 calls a minute per agent.
    ```
 3. Try it: *"Add a to-do to my dashboard: try this out."*
 
-The key is a password for this one agent. Claude Code keeps it in its own settings file. If it gets out, remove the key in Settings, and it is out at once.
+The key is a password for this one agent. Claude Code keeps it in its own settings file; don't add `--scope project`, which would write the key into a file of the project you're in. If it gets out, remove the key in Settings, and it is out at once.
 
 Claude on the web can't connect: it needs a public address and another way to sign in.
 
@@ -60,12 +62,15 @@ The dashboard can tell you when something changed that you didn't do yourself:
 | Your things changed | An agent changed or deleted something you entered, or moved an exam or a due date. Old and new, one message per call |
 | Unclear | An agent left something unclear and unsaved for 10 minutes |
 
+An agent undoing its own changes sends no message.
+
 They go to a webhook: an address that takes short signed notes, such as Hermes's. They never say what is in an email.
 
 1. The person running the server names the hosts that may be sent to, in `.env`, then runs `docker compose up -d` again. A host without a port means the usual ones, 443 and 80:
    ```
    WEBHOOK_HOSTS=hermes.example.ts.net:8644
    ```
+   Everyone with an account here can send notes to these hosts, so list only ones that check the signature, as Hermes does.
 2. In Settings > Security > Messages, enter the address, such as `http://hermes.example.ts.net:8644/webhooks/dashboard`. Copy the secret it shows.
 3. In Hermes's `~/.hermes/config.yaml`:
    ```yaml
@@ -81,7 +86,7 @@ They go to a webhook: an address that takes short signed notes, such as Hermes's
              deliver_only: true
              prompt: "{data.text}"
    ```
-   With `deliver_only` the text is passed on as it is, which costs nothing. Without it the agent reads each message first and can act on it, which costs tokens.
+   With `deliver_only` the text is passed on as it is, which costs nothing. Without it the agent reads each message first and can act on it, which costs tokens; titles from feeds can stand in it, so prefer passing it on.
 4. Press "Send a test" in the dashboard.
 
 A message is tried three times within about a minute, then dropped; Settings shows how the last one went. The format is [Standard Webhooks](https://www.standardwebhooks.com), so other programs can check it too.

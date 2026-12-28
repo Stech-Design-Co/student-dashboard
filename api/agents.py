@@ -10,8 +10,10 @@ import logging
 import re
 import threading
 import time
-from collections import Counter, deque
-from contextlib import asynccontextmanager
+import traceback
+import unicodedata
+from collections import Counter
+from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from uuid import uuid4
@@ -33,7 +35,8 @@ import typed
 from sheet import OWN_CALENDAR, Bad, clean
 
 MAX_ITEMS, MAX_CHANGES, MAX_CALLS, MAX_BODY = 100, 1_000, 60, 1_000_000  # items a call, changes a day, calls a minute, bytes
-MAX_SECONDS = 5  # to compare a call's items with what is there: everyone else waits meanwhile
+MAX_SECONDS, MAX_WORK = 8, 20  # of one call, and of one agent's calls in a minute: everyone else waits meanwhile
+LONGEST = {"notes": 5_000, "link": 2_000}  # characters; each meeting of a repeating event has its own copy
 LINES, MOST_LINES = 50, 200
 KINDS = (*sheet.KINDS, "emails")
 key = lru_cache(20_000)(typed.key)
@@ -127,8 +130,9 @@ def short(kind: str, tid: str) -> str:
 
 
 def line(text, most: int = 200) -> str:
-    """On one line, so a title can't pass for another part of the answer."""
-    text = " ".join(str(text or "").split())
+    """On one line, without quotes or signs nobody sees, so a title can't pass for another part of the answer."""
+    text = " ".join(str(text or "").split()).translate({0x201c: "'", 0x201d: "'"})
+    text = "".join(c for c in text if unicodedata.category(c) not in ("Cf", "Cc"))
     return text if len(text) <= most else text[:most - 1] + "…"
 
 
@@ -142,6 +146,8 @@ def check(field: str, v) -> str:
     if isinstance(v, bool):
         return "yes" if v else ""
     v = clean(str(v))
+    if len(v) > LONGEST.get(field, sheet.MAX_TEXT):
+        raise Bad(f"{field}: up to {LONGEST[field]:,} characters")
     if v and field in ("due_date", "date", "last_day", "repeat_until"):
         if not DAY.fullmatch(v):
             raise Bad(f"{field}: write it as 2027-01-22")
@@ -169,7 +175,7 @@ class Call:
         self.unsettled: list = []  # what was unclear, for the message to the person
         self.settled: list = []  # and what this call settled
         self.renamed: list = []  # classes, for the message
-        self.new_looks = None
+        self.new_looks = self.gone = None  # gone: what is deleted, looked up once
 
     # Small steps
     def do(self, *mutations: dict) -> None:
@@ -209,6 +215,7 @@ class Call:
         """Does each on its own: what is wrong with one doesn't hold up the others."""
         for n, x in enumerate(items, first):
             self.at = n
+            self.p.hurry()
             try:
                 if why := _wrong(schema, x):
                     raise Bad(why)
@@ -281,7 +288,7 @@ class Call:
             self.says.insert(0, f"{self.no_time} due at 23:59, no time given.")
         if fresh := [n for k, n in self.p.courses.items() if k not in self.classes and any(a and a.get("course") == n for _, _, _, _, a in self.st["steps"])]:
             self.says.append(f"New class: {_listed(fresh)}.")
-        return self.answer("added", "updated", "already there", "sent twice")
+        return self.answer("added", "updated", "already there", "sent twice", "saved")
 
     def exact(self, kind: str, c: dict, same_as: str | None) -> dict | None:
         """The item with this very name, class and date."""
@@ -394,6 +401,9 @@ class Call:
                 elif any(was[f] != given.get(f, was[f]) for f in g):
                     own.add(e["id"])  # changed on its own: it keeps that
             if c := self.new_cells(kind, e, mine, was):
+                self.p.room -= 400 + len(c.get("notes", was["notes"]))
+                if self.p.room < 0:
+                    raise sheet.Slow
                 changes += [{"targetId": e["id"], "patch": m["patch"]} for m in self.p.update(kind, e, was, c)["mutations"]]
         if changes:
             self.do(sheet._change("event.updateMany", changes=changes))
@@ -412,14 +422,12 @@ class Call:
         due = check("due_date", x.get("due_date") or "")
         new = {"from": clean(x["from"]), "subject": clean(x["subject"]), "receivedAt": at.isoformat(), "need": clean(x["need"]), **({"dueAt": self.due(due)} if due else {})}
         same = next((y for y in self.snap["emails"] if (y["from"], y["subject"]) == (new["from"], new["subject"]) and abs(datetime.fromisoformat(y["receivedAt"]) - at) < timedelta(minutes=1)), None)
+        self.count["saved"] += 1  # not whether it was there: this agent may not see emails
         if same:
             new.pop("receivedAt")
-            changed = any(same[f] != v for f, v in new.items())
             same.update(new)
-            self.count["updated" if changed else "already there"] += 1
         else:
             self.snap["emails"].append({"id": uuid4().hex, "dueAt": None, "status": "todo", "completedAt": None, "snoozedUntil": None, "source": "manual", **new})
-            self.count["added"] += 1
         store.step(self.st)
 
     def due(self, day: str) -> str:
@@ -522,10 +530,11 @@ class Call:
         self.count["changed" if patch else "already so"] += 1
 
     def deleted(self) -> list[dict]:
-        with store.db() as con:
-            found = history.entries(con, self.who.user, history.LAST, (self.who.user,))
+        if self.gone is None:
+            with store.db() as con:
+                self.gone = history.entries(con, self.who.user, history.LAST, (self.who.user,))
         there = {(k, y["id"]) for k in KINDS for y in self.snap[k]}
-        return [e for e in found if (e["kind"] != "emails" or self.who.emails) and (e["kind"], e["item"]) not in there]
+        return [e for e in self.gone if (e["kind"] != "emails" or self.who.emails) and (e["kind"], e["item"]) not in there]
 
     def restore(self, tid: str) -> None:
         found = [e for e in self.deleted() if short(e["kind"], e["item"]) == tid] if self.who.read else []
@@ -637,6 +646,8 @@ class Call:
                 planned = history.planned(con, self.who.user, ids)
                 for e in found:
                     n, more = history.undo(self.st, [e], planned)
+                    if not self.who.emails and (e["kind"] == "emails" or e["item"].startswith("email:")):
+                        more = [{**x, "title": "an email"} for x in more]
                     store.step(self.st)
                     done, left = done + n, left + more
                 if not one or done or any("changed since" in x["why"] or "plan" in x["why"] for x in left):
@@ -675,7 +686,7 @@ class Call:
                         y = next((y for y in self.snap[f"{where}s"] if y["id"] == tid), None)
                         title = None if y is None else "an email" if where == "email" and not self.who.emails else p.get("title") or y.get("title") or y.get("text") or f"Reply to {y['from']}"
                         if title and has(title):
-                            rows.append((p["day"], f"{p['day']} {short(f'{where}s', tid)} {line(title)}" + (f", {p['minutes']} min" if p["minutes"] else "") + (", done" if p["doneAt"] or y["status"] == "completed" else "")))
+                            rows.append((p["day"], f"{p['day']} {short(f'{where}s', tid)} “{line(title)}”" + (f", {p['minutes']} min" if p["minutes"] else "") + (", done" if p["doneAt"] or y["status"] == "completed" else "")))
                 parts[kind] = [r for _, r in sorted(rows, key=lambda r: r[0])]
                 continue
             if kind == "deleted":
@@ -686,7 +697,7 @@ class Call:
                 if kind == "emails":
                     at = datetime.fromisoformat(y["receivedAt"]).astimezone(self.zone)
                     if has(y["from"], y["subject"], y["need"]) and (words or not done):
-                        rows.append((f"{at:%Y-%m-%d %H:%M}", f"{short(kind, y['id'])} {at:%Y-%m-%d} {line(y['from'], 80)}: {line(y['subject'])}" + (f". {line(y['need'])}" if y["need"] else "")
+                        rows.append((f"{at:%Y-%m-%d %H:%M}", f"{short(kind, y['id'])} {at:%Y-%m-%d} {line(y['from'], 80)}: “{line(y['subject'])}”" + (f". “{line(y['need'])}”" if y["need"] else "")
                                      + (f", due {datetime.fromisoformat(y['dueAt']).astimezone(self.zone).date()}" if y["dueAt"] else "") + (", done" if done else "")))
                     continue
                 c = self.cells(kind, y)
@@ -699,10 +710,11 @@ class Call:
                 when = "" if kind == "todos" else c["date"] + (" all day" if c.get("allDay") else f" {c['start']}" + (f"-{c['end']}" if c.get("end") else "")) + (f" to {c['last']}" if c.get("last") else "")
                 more = [f"({line(c['course'], 80)})" if c.get("course") else "", f"[{line(c['calendar'], 80)}]" if c.get("calendar") else ""]
                 p = planned.get(f"{kind[:-1]}:{y['id']}")
-                tail = [line(c.get("room"), 80), "repeats" if y.get("series") else "", "done" if done else "overdue" if kind == "assignments" and datetime.fromisoformat(y["dueAt"]) < datetime.now(timezone.utc) else "",
-                        f"planned {p['day']}" if p and not done else "", *(("" if y.get("series") in told else line(c.get("notes")), line(c.get("url"))) if words else ())]
+                quoted = lambda v, most=200: f"“{line(v, most)}”" if v else ""
+                tail = [quoted(c.get("room"), 80), "repeats" if y.get("series") else "", "done" if done else "overdue" if kind == "assignments" and datetime.fromisoformat(y["dueAt"]) < datetime.now(timezone.utc) else "",
+                        f"planned {p['day']}" if p and not done else "", *(("" if y.get("series") in told else quoted(c.get("notes")), quoted(c.get("url"))) if words else ())]
                 told |= {y["series"]} if y.get("series") else set()
-                rows.append((when, " ".join(filter(None, [short(kind, y["id"]), when, line(c["title"]), *more])) + "".join(f", {t}" for t in tail if t)))
+                rows.append((when, " ".join(filter(None, [short(kind, y["id"]), when, quoted(c["title"]), *more])) + "".join(f", {t}" for t in tail if t)))
             parts[kind] = [r for _, r in sorted(rows, key=lambda r: r[0])]
         out, left = [f"Today is {self.today}, {self.today:%A}." + ("" if words else f" From {first} to {last}:")], limit
         for kind, rows in parts.items():
@@ -722,13 +734,14 @@ class Door:
     def __init__(self, app, told=None):
         """app: how a change is applied (change, drop_sample, bring_calendars). told: hears what a call changed, left unclear and settled."""
         self.app, self.told, self.manager = app, told, None
-        self.calls: dict = {}  # key -> when its last calls were. In memory.
+        self.calls: dict = {}  # key -> when its last calls were, and how long they worked. In memory.
         self.counting = threading.Lock()
         self.server = Server("dashboard", version="1", instructions=ABOUT, on_list_tools=self.list, on_call_tool=self.call)
 
     @asynccontextmanager
     async def open(self):
         """A manager runs once, so each start of the app gets its own. Nothing is kept between two requests."""
+        self.seats = anyio.CapacityLimiter(4)  # threads of their own, so agents never take those of the pages
         self.manager = StreamableHTTPSessionManager(self.server, json_response=True, stateless=True, max_request_body_size=MAX_BODY)
         async with self.manager.run():
             yield
@@ -736,7 +749,7 @@ class Door:
 
     async def __call__(self, scope, receive, send) -> None:
         try:
-            who = await anyio.to_thread.run_sync(login.agent, Request(scope).headers.get("authorization"))
+            who = await anyio.to_thread.run_sync(login.agent, Request(scope).headers.get("authorization"), limiter=self.seats)
             self.too_many(who)
         except HTTPException as e:
             await JSONResponse({"detail": e.detail}, status_code=e.status_code, headers=e.headers)(scope, receive, send)
@@ -746,16 +759,17 @@ class Door:
 
     def too_many(self, who: login.Agent) -> None:
         with self.counting:
-            last, now = self.calls.setdefault(who.key, deque(maxlen=MAX_CALLS)), time.monotonic()
-            if len(last) == MAX_CALLS and now - last[0] < 60:
+            now = time.monotonic()
+            last = self.calls[who.key] = [c for c in self.calls.get(who.key, ()) if now - c[0] < 60]
+            if len(last) >= MAX_CALLS or sum(c[1] for c in last) > MAX_WORK:
                 raise login.stop(429, "too many calls; wait a minute", **{"Retry-After": "60"})
-            last.append(now)
+            last.append([now, 0])
 
     async def list(self, ctx, _params) -> types.ListToolsResult:
         return types.ListToolsResult(tools=tools(ctx.request.scope["agent"]))
 
     async def call(self, ctx, params) -> types.CallToolResult:
-        text, fine = await anyio.to_thread.run_sync(self.work, ctx.request.scope["agent"], params.name, params.arguments or {})
+        text, fine = await anyio.to_thread.run_sync(self.work, ctx.request.scope["agent"], params.name, params.arguments or {}, limiter=self.seats)
         return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=not fine)
 
     def work(self, who: login.Agent, name: str, given: dict) -> tuple[str, bool]:
@@ -767,7 +781,9 @@ class Door:
         except Bad as e:
             return f"{e}. Nothing was changed." if not f"{e}".endswith(".") else f"{e} Nothing was changed.", False
         except Exception as e:
-            logging.getLogger("uvicorn.error").error("%s failed: %s", name if name.isidentifier() else "a tool", e, exc_info=not isinstance(e, store.Damaged))
+            # Where, but not what: the text of an error can hold a bit of someone's data.
+            where = e if isinstance(e, store.Damaged) else f"{type(e).__name__} at " + ", ".join(f"{f.name}:{f.lineno}" for f in traceback.extract_tb(e.__traceback__)[-4:])
+            logging.getLogger("uvicorn.error").error("%s failed: %s", name if name.isidentifier() else "a tool", where)
             return "The dashboard couldn't do that; the reason is in its log. Nothing was changed.", False
 
     def run(self, who: login.Agent, name: str, given: dict) -> str:
@@ -786,7 +802,12 @@ class Door:
             raise Bad(why)
         if sum(map(len, lists.values())) > MAX_ITEMS:
             raise Bad(f"up to {MAX_ITEMS} items a call")
-        with store.lock:
+        with store.lock, self.timed(who):
+            who = login.as_now(who)  # it may have waited: a key removed or a switch turned off counts from that moment
+            if not who:
+                raise Bad("this key was removed")
+            if name == "read_items" and not who.read:
+                raise Bad("there is no such tool")
             zone = store.profile(who.user)["timeZone"]
             prefs, st = store.prefs(who.user), store.load(who.user)
             self.app.drop_sample(st)  # an agent never sees it, and it leaves with the first thing one saves
@@ -804,6 +825,16 @@ class Door:
         if self.told and name != "undo_mine":
             self.told(who, steps, call)
         return answer + ("" if zone or name in ("delete_items", "undo_mine") else "\nThe user has set no time zone, so times are in UTC.")
+
+    @contextmanager
+    def timed(self, who: login.Agent):
+        start = time.monotonic()
+        try:
+            yield
+        finally:
+            with self.counting:
+                if last := self.calls.get(who.key):
+                    last[-1][1] += time.monotonic() - start
 
     def not_too_many(self, who: login.Agent, more: int) -> None:
         with store.db() as con:

@@ -120,6 +120,32 @@ class MessageTest(test_agents.AgentTest):
         self.call("delete_items", items=[{"item": "Print two"}])
         self.assertEqual(self.texts(r), ["Hermes changed your dashboard.\n“Print two”: deleted"])
 
+    def test_one_watcher_and_never_too_many(self):
+        r = self.listen(changed=False)
+        self.call("save_items", assignments=[self.essay()])
+        os.environ["WEBHOOK_HOSTS"], hosts = "", os.environ["WEBHOOK_HOSTS"]
+        self.call("save_items", assignments=[self.essay(due_date=on(8))])
+        self.assertEqual(webhook.waiting, {})  # nobody to tell
+        os.environ["WEBHOOK_HOSTS"] = hosts
+        before = threading.active_count()
+        with mock.patch.object(webhook, "ASKED", 5), mock.patch.object(webhook, "SETTLE", 0.8):
+            for n in range(8, 16):
+                self.call("save_items", assignments=[self.essay(due_date=on(n))])
+            self.assertEqual(len(webhook.waiting), 5)
+            self.assertLessEqual(threading.active_count() - before, 3)
+            with store.db() as con:
+                con.execute("DELETE FROM keys WHERE name = 'Hermes'")
+            time.sleep(2)
+        self.assertEqual((webhook.waiting, webhook.watching, self.texts(r)), ({}, [], []))  # its key is gone: it has nothing more to say
+
+    def test_only_so_many_on_their_way(self):
+        self.call("save_items", self.reader, todos=[{"title": f"T{n}"} for n in range(5)])
+        r = self.listen(slow=1)
+        for n in range(5):
+            self.call("delete_items", items=[{"item": f"T{n}"}])
+        self.assertIn("too many at once", webhook.kept(self.user)["last"]["why"])
+        self.assertEqual(len(self.texts(r)), webhook.PLACES)
+
     def test_settled_one_way_or_another(self):
         r = self.listen(changed=False)
         self.call("save_items", assignments=[self.essay(), self.essay(title="Quiz")])

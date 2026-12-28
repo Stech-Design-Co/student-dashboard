@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Request
 from pydantic import Field
 
+import agents
 import login
 import sheet
 import store
@@ -30,8 +31,8 @@ routes = APIRouter()
 WAITS = (0, 10, 45)  # seconds before each try; then it is dropped
 SETTLE = 600  # seconds an agent has to settle what was unclear
 TIMEOUT, MOST = 10, 5  # seconds for one step of a try; things named in one message
-room = threading.BoundedSemaphore(20)  # messages on their way at once; more are dropped
-running: set[threading.Thread] = set()
+PLACES, ASKED = 3, 100  # per person: messages on their way at once, more are dropped; per agent: what is unclear
+running: dict[threading.Thread, int] = {}  # -> whose message it sends
 log = logging.getLogger("uvicorn.error")
 
 
@@ -112,8 +113,10 @@ def note(user: int, tid: str, why: str) -> None:
 def later(user: int, kind: str, text: str, agent: str) -> None:
     """Sends it in the background, up to three times. kind: which switch it goes by."""
     hook = kept(user) if hosts() else None
-    if not hook or not hook[kind] or not room.acquire(blocking=False):
+    if not hook or not hook[kind]:
         return
+    if list(running.values()).count(user) >= PLACES:
+        return note(user, hook["id"], "too many at once, so one was left out")
     body, tid = message(kind, text, agent), f"msg_{secrets.token_hex(12)}"  # the same id each time, so a second one can be told from a repeat
 
     def work():
@@ -126,19 +129,17 @@ def later(user: int, kind: str, text: str, agent: str) -> None:
         except Exception as e:
             log.error("webhook: a message could not be sent (%s)", type(e).__name__)
         finally:
-            room.release()
-            running.discard(thread)
+            running.pop(thread, None)
 
     thread = threading.Thread(target=work, daemon=True)
-    running.add(thread)
+    running[thread] = user
     thread.start()
 
 
 # --- What is said --------------------------------------------------------------------------------------
 
-def line(text, most: int = 80) -> str:
-    text = " ".join(str(text or "").split())
-    return text if len(text) <= most else text[:most - 1] + "…"
+def line(text) -> str:
+    return agents.line(text, 80)
 
 
 def _when(kind: str, x: dict, zone: ZoneInfo) -> str:
@@ -191,32 +192,44 @@ def told(who: login.Agent, steps: list, call) -> None:
     try:
         if steps and hosts() and (did := changed(who.user, who.name, steps, call.zone, call.renamed)):
             later(who.user, "changed", f"{line(who.name)} changed your dashboard.\n" + "\n".join(did[:MOST]) + (f"\nand {len(did) - MOST} more" if len(did) > MOST else ""), line(who.name))
+        hook = kept(who.user) if call.unsettled and hosts() else None
         with settling:
             touched = {item for _, _, item, _, _ in steps}
-            for k in [k for k, w in waiting.items() if k[:2] == (who.user, who.name) and (k[2] in call.settled or w[3] in touched)]:
+            for k in [k for k, w in waiting.items() if k[:2] == (who.user, who.name) and (k[2] in call.settled or w["near"] in touched)]:
                 del waiting[k]
-            now = time.monotonic()
-            new = {(who.user, who.name, asked): (title, near, now, tid) for asked, title, near, tid in call.unsettled}
-            waiting.update(new)
-        if new:
-            timer = threading.Timer(SETTLE, left_unclear, (who, {k: v[2] for k, v in new.items()}))
-            timer.daemon = True
-            timer.start()
+            if hook and hook["unclear"]:
+                for asked, title, near, tid in call.unsettled[:ASKED - sum(k[:2] == (who.user, who.name) for k in waiting)]:
+                    waiting[who.user, who.name, asked] = {"text": f"{title}, which may be your “{near}”", "near": tid, "who": who, "until": time.monotonic() + SETTLE}
+                if waiting and not watching:
+                    watching.append(True)
+                    threading.Thread(target=watch, daemon=True).start()
     except Exception as e:
         log.error("webhook: a message could not be made (%s)", type(e).__name__)
 
 
-waiting: dict = {}  # what is unclear: (person, agent, (kind, name, date)) -> (as the agent wrote it, what it may be, since when, that one's id). In memory.
+waiting: dict = {}  # what is unclear: (person, agent, (kind, name, date)) -> what to say, the id of the one it may be, and until when it can be settled. In memory.
 settling = threading.Lock()
+watching: list = []  # holds something while watch() runs
 
 
-def left_unclear(who: login.Agent, since: dict) -> None:
-    """Ten minutes later: what the agent asked about and never settled."""
-    with settling:
-        still = [waiting.pop(k) for k, at in since.items() if waiting.get(k, (0, 0, None))[2] == at]
-    if still:
-        names = [f"{title}, which may be your “{near}”" for title, near, _, _ in still]
-        later(who.user, "unclear", f"{line(who.name)} didn’t save, because it was unclear:\n" + "\n".join(names[:MOST]) + (f"\nand {len(names) - MOST} more" if len(names) > MOST else ""), line(who.name))
+def watch() -> None:
+    """One for everyone, as long as something waits: tells what an agent asked about and never settled."""
+    while True:
+        with settling:
+            now = time.monotonic()
+            late: dict = {}
+            for k in [k for k, w in waiting.items() if w["until"] <= now]:
+                late.setdefault(k[:2], []).append(waiting.pop(k))
+            if not waiting and not late:
+                return watching.clear()
+            pause = max(0.05, min((w["until"] for w in waiting.values()), default=now) - now)
+        for (user, name), asked in late.items():
+            try:
+                if login.as_now(asked[0]["who"]):  # a key removed meanwhile: its agent has nothing more to say
+                    later(user, "unclear", f"{line(name)} didn’t save, because it was unclear:\n" + "\n".join(w["text"] for w in asked[:MOST]) + (f"\nand {len(asked) - MOST} more" if len(asked) > MOST else ""), line(name))
+            except Exception as e:
+                log.error("webhook: a message could not be made (%s)", type(e).__name__)
+        time.sleep(min(pause, 30))
 
 
 # --- Settings --------------------------------------------------------------------------------------------
