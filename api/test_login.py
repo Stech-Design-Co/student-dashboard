@@ -255,7 +255,7 @@ class LoginTest(unittest.TestCase):
                 if hasattr(r, "endpoint") and hasattr(r, "methods"):
                     yield r
                 yield from walk(getattr(getattr(r, "original_router", None), "routes", None) or [])
-        seen = {(m, r.path): r for r in walk(api.app.routes) for m in r.methods if m != "HEAD"}
+        seen = {(m, r.path): r for r in walk(api.app.routes) for m in r.methods or () if m != "HEAD"}
         for (method, path), r in sorted(seen.items()):
             if path.startswith("/api/") and not getattr(r.endpoint, "open_to_all", False):
                 yield method, path.replace("{kind}", "usage").replace("{id}", "1")
@@ -553,9 +553,10 @@ class LoginTest(unittest.TestCase):
         before = self.account(alex), alex.get("/api/snapshot").json()
         ids = {"/api/devices/{id}": before[0]["devices"][0]["id"], "/api/keys/{id}": before[0]["keys"][0]["id"], "/api/passkeys/{id}": before[0]["passkeys"][0]["id"]}
         with_id = {(m, p.replace("1", "{id}")) for m, p in self.closed_routes() if p.endswith("/1")}
-        self.assertEqual(with_id, {("PATCH", "/api/devices/{id}"), ("DELETE", "/api/devices/{id}"), ("DELETE", "/api/keys/{id}"), ("DELETE", "/api/passkeys/{id}")})
+        self.assertEqual(with_id, {("PATCH", "/api/devices/{id}"), ("DELETE", "/api/devices/{id}"), ("PATCH", "/api/keys/{id}"), ("DELETE", "/api/keys/{id}"), ("DELETE", "/api/passkeys/{id}")})
         for method, path in sorted(with_id):
-            r = sam.request(method, path.replace("{id}", str(ids[path])), json={"name": "Sam's", "days": 1})
+            body = {"read": False, "emails": False} if (method, path) == ("PATCH", "/api/keys/{id}") else {"name": "Sam's", "days": 1}
+            r = sam.request(method, path.replace("{id}", str(ids[path])), json=body)
             self.assertEqual(r.status_code, 404, (method, path))
         self.assertEqual(sam.delete("/api/devices").status_code, 200)
         sam.patch("/api/account", json={"days": 1})
@@ -588,6 +589,41 @@ class LoginTest(unittest.TestCase):
                     continue
                 self.assertEqual(c.request(method, path, json=[]).status_code, 403, (may, method, path))
         self.assertEqual(len(self.account(alex)["keys"]), 2)
+
+    def test_an_agent_sees_nothing_until_you_say_so(self):
+        alex = self.join("alex")
+        made = self.key(alex, may="agent", name="Hermes")
+        tid, seen = made["keys"][0]["id"], lambda: login.agent(f"Bearer {made['key']}")[3:]
+        self.assertEqual({k: made["keys"][0][k] for k in ("name", "may", "read", "emails")}, {"name": "Hermes", "may": "agent", "read": False, "emails": False})
+        self.assertEqual(seen(), (False, False))
+        switch = lambda **body: alex.patch(f"/api/keys/{tid}", json=body)
+        self.assertEqual(switch(read=True, emails=False).status_code, 403)  # seeing more asks for the password
+        self.assertEqual(switch(read=True, emails=False, password=OTHER).status_code, 403)
+        self.assertEqual(switch(read=False, emails=True, password=GOOD).status_code, 422)
+        self.assertEqual(seen(), (False, False))
+        self.assertEqual([(k["read"], k["emails"]) for k in switch(read=True, emails=False, password=GOOD).json()["keys"]], [(True, False)])
+        self.assertEqual(switch(read=True, emails=True).status_code, 403)
+        self.assertEqual(switch(read=True, emails=True, password=GOOD).status_code, 200)
+        self.assertEqual(seen(), (True, True))
+        self.assertEqual(switch(read=False, emails=False).status_code, 200)  # seeing less doesn't
+        self.assertEqual(seen(), (False, False))
+        script = self.key(alex, may="import")["keys"][1]["id"]
+        self.assertEqual(alex.patch(f"/api/keys/{script}", json={"read": True, "emails": False, "password": GOOD}).status_code, 404)
+
+    def test_agents_have_names_of_their_own_and_a_time_zone(self):
+        alex, sam = self.join("alex"), self.join("sam")
+        self.key(alex, may="agent", name="Hermes")
+        self.assertIsNone(alex.get("/api/profile").json()["timeZone"])
+        again = {"password": GOOD, "name": "hermes", "may": "agent", "zone": "America/Chicago"}
+        self.assertEqual(alex.post("/api/keys", json=again).status_code, 409)
+        self.key(alex, may="usage", name="Hermes")
+        self.key(sam, may="agent", name="Hermes")
+        self.assertEqual(alex.post("/api/keys", json={**again, "name": "Claude Code", "zone": "../etc"}).status_code, 200)
+        self.assertIsNone(alex.get("/api/profile").json()["timeZone"])
+        self.assertEqual(alex.post("/api/keys", json={**again, "name": "Three"}).status_code, 200)
+        self.assertEqual(alex.get("/api/profile").json()["timeZone"], "America/Chicago")
+        alex.post("/api/keys", json={**again, "name": "Four", "zone": "Europe/Paris"})
+        self.assertEqual(alex.get("/api/profile").json()["timeZone"], "America/Chicago")  # yours stays
 
     def test_a_deleted_key_is_unknown(self):
         alex = self.join("alex")

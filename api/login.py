@@ -17,7 +17,7 @@ import threading
 import time
 import unicodedata
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Literal, NamedTuple
 from urllib.parse import urlsplit
 
 from argon2 import PasswordHasher
@@ -69,6 +69,16 @@ def when(seconds: int) -> str:
 
 # --- The door: every /api/ route is closed unless its function is marked open --------------------
 
+class Agent(NamedTuple):
+    """Whose key opened /mcp, and what it may see."""
+    user: int
+    key: int
+    name: str
+    read: bool
+    emails: bool
+
+
+AGENT = ("agent", "agent+read", "agent+read+emails")  # kinds of key that open /mcp and nothing under /api/; see agents.py
 MAY = {"usage": re.compile(r"/api/ingest/usage"), "import": re.compile(r"/api/ingest/[a-z]+")}  # what a kind of key may post to
 
 
@@ -95,18 +105,30 @@ def guard(request: Request) -> None:
     request.state.user, request.state.session, request.state.who = found["user"], found["id"], ("device", found["name"])
 
 
-def by_key(given: str, method: str, path: str) -> tuple[int, tuple[str, str]]:
-    kind, _, token = given.partition(" ")
+def key_of(given: str | None, allowed) -> tuple:
+    """The key's id, person, kind and name, if it is one and allowed says yes to its kind."""
+    kind, _, token = (given or "").partition(" ")
     now = int(time.time())
     with store.db() as con:
-        row = con.execute("SELECT id, user_id, may, used, name FROM keys WHERE hash = ?", (hashed(token.strip()),)).fetchone() if kind.lower() == "bearer" else None
+        row = con.execute("SELECT id, user_id, may, name, used FROM keys WHERE hash = ?", (hashed(token.strip()),)).fetchone() if kind.lower() == "bearer" else None
         if not row:
             raise stop(401, "unknown key")
-        if method != "POST" or row[2] not in MAY or not MAY[row[2]].fullmatch(path):
+        if not allowed(row[2]):
             raise stop(403, "this key is not allowed to do that")
-        if not row[3] or now - row[3] >= 60:
+        if not row[4] or now - row[4] >= 60:
             con.execute("UPDATE keys SET used = ? WHERE id = ?", (now, row[0]))
-    return row[1], ("key", row[4])
+    return row[:4]
+
+
+def by_key(given: str, method: str, path: str) -> tuple[int, tuple[str, str]]:
+    _, user, _, name = key_of(given, lambda may: method == "POST" and may in MAY and MAY[may].fullmatch(path))
+    return user, ("key", name)
+
+
+def agent(given: str | None) -> Agent:
+    """Who asks at /mcp. A sign-in counts for nothing there."""
+    tid, user, may, name = key_of(given, AGENT.__contains__)
+    return Agent(user, tid, name, may != "agent", may == AGENT[2])
 
 
 def session_of(request: Request) -> dict | None:
@@ -494,7 +516,7 @@ def account(request: Request) -> dict:
         "username": username, "email": email, "emailWaiting": waiting[0] if waiting else None, "days": days,
         "devices": [{"id": i, "name": n, "made": at(m), "used": at(u), "days": d, "current": i == request.state.session} for i, n, m, u, d in devices],
         "passkeys": [{"id": bytes_to_base64url(i), "name": n, "made": at(m), "used": at(u)} for i, n, m, u in passkeys],
-        "keys": [{"id": i, "name": n, "may": may, "made": at(m), "used": at(u)} for i, n, may, m, u in keys],
+        "keys": [{"id": i, "name": n, "may": may.partition("+")[0], "made": at(m), "used": at(u), **({"read": may != "agent", "emails": may == AGENT[2]} if may in AGENT else {})} for i, n, may, m, u in keys],
     }
 
 
@@ -523,7 +545,15 @@ class NewEmail(Body):
 class NewKey(Body):
     password: str = Password
     name: str = Field(min_length=1, max_length=200)
-    may: Literal["usage", "import"]
+    may: Literal["usage", "import", "agent"]
+    zone: str | None = Field(None, max_length=100)  # the browser's, for a profile without one: an agent's times need it
+
+
+class Reading(Body):
+    """What an agent may see. Emails only along with the rest."""
+    read: bool
+    emails: bool
+    password: str | None = Field(None, min_length=1, max_length=1024)
 
 
 @routes.get("/api/account")
@@ -615,8 +645,31 @@ def make_key(body: NewKey, request: Request):
         still_in(con, request, known)
         if con.execute("SELECT count(*) FROM keys WHERE user_id = ?", (user,)).fetchone()[0] >= MAX_KEYS:
             raise stop(422, f"you can have {MAX_KEYS} keys; remove one first")
+        if body.may == "agent":
+            if con.execute("SELECT 1 FROM keys WHERE user_id = ? AND name = ? COLLATE NOCASE AND may LIKE 'agent%'", (user, name)).fetchone():
+                raise stop(409, "name: another agent has it; the history tells them apart by name")
+            if store.real_zone(body.zone or ""):
+                con.execute("UPDATE users SET time_zone = ? WHERE id = ? AND time_zone IS NULL", (body.zone, user))
         con.execute("INSERT INTO keys (user_id, hash, name, may, made) VALUES (?, ?, ?, ?, ?)", (user, hashed(token), name, body.may, int(time.time())))
     return {**account(request), "key": token}  # shown this once; only its hash is kept
+
+
+@routes.patch("/api/keys/{id}")
+def change_reading(id: str, body: Reading, request: Request):
+    """Seeing more needs the password again, seeing less doesn't."""
+    user, may = request.state.user, AGENT[body.read + body.emails]
+    if body.emails and not body.read:
+        raise stop(422, "emails: needs read too")
+    known = confirm(user, body.password) if body.password else None
+    with store.db() as con:
+        still_in(con, request, known)
+        row = con.execute("SELECT may FROM keys WHERE id = ? AND user_id = ?", (row_id(id), user)).fetchone()
+        if not row or row[0] not in AGENT:
+            raise stop(404, "no such agent")
+        if may > row[0] and not known:
+            raise stop(403, "that is not your current password")
+        con.execute("UPDATE keys SET may = ? WHERE id = ? AND user_id = ?", (may, row_id(id), user))
+    return account(request)
 
 
 @routes.delete("/api/keys/{id}")

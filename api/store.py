@@ -8,11 +8,13 @@ One person's state in memory, as app.py uses it:
 """
 import json
 import os
+import re
 import secrets
 import sqlite3
 import sys
 import threading
 import time
+import zoneinfo
 from contextlib import closing, contextmanager, suppress
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -69,6 +71,12 @@ class Damaged(Exception):
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def real_zone(name: str) -> bool:
+    known = zoneinfo.available_timezones()
+    # Windows has no time zone data of its own (the tzdata package isn't installed), so there only the shape is checked.
+    return name in known if known else bool(re.fullmatch(r"UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2}", name))
 
 
 def path() -> Path:
@@ -250,7 +258,7 @@ def step(st: dict, at: str | None = None) -> None:
 
 
 def save(user: int, st: dict, touched: bool = True, who: tuple[str, str] = ("server", "")) -> None:
-    """who: device, key, import, undo or server, and its name."""
+    """who: device, key, import, agent, undo or server, and its name."""
     _copy()
     if "was" not in st:  # made from nothing, not loaded
         st.update(was=load(user)["was"], steps=[])
@@ -262,7 +270,7 @@ def save(user: int, st: dict, touched: bool = True, who: tuple[str, str] = ("ser
 
 
 def _remember(con: sqlite3.Connection, user: int, steps: list, via: str, name: str) -> None:
-    alone = via in ("import", "undo")  # a run of its own, which nothing joins later
+    alone = via in ("import", "undo", "agent")  # a run of its own, which nothing joins later
     last = None if alone else con.execute("SELECT run, at FROM history WHERE user_id = ? AND via = ? AND name = ? ORDER BY id DESC LIMIT 1", (user, via, name)).fetchone()
     for at, kind, item, before, after in steps:
         run = last[0] if last and (alone or abs(at - last[1]) < RUN) else None

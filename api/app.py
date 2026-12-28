@@ -3,8 +3,10 @@ import json
 import logging
 import os
 import re
+import sys
 import threading
 import zoneinfo
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -18,6 +20,7 @@ from pydantic import Field
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
+import agents
 import history
 import login
 import passkeys
@@ -309,8 +312,26 @@ def revive(st: dict, m: dict) -> None:
 
 # --- HTTP -------------------------------------------------------------------------------------
 
-# The guard stands before every route, also those added later. No /docs: it would list the routes to strangers.
-app = FastAPI(title="student-dashboard API", dependencies=[Depends(login.guard)], docs_url=None, redoc_url=None, openapi_url=None)
+def change(st: dict, m: dict) -> None:
+    """One change made here, not on a page: new work goes to the end of your own order, or by date as long as you have none."""
+    if m["type"] == "assignment.add":
+        m["assignment"]["sortOrder"] = max((x["sortOrder"] for x in st["snapshot"]["assignments"]), default=-1) + 1 if st["ordered"] else 0
+    revive(st, m)
+    apply_mutation(st["snapshot"], m)
+
+
+mcp = agents.Door(sys.modules[__name__])
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    async with mcp.open():
+        yield
+
+
+# The guard stands before every route under /api/, also those added later; /mcp has a door of its own. No /docs: it would list the routes to strangers.
+app = FastAPI(title="student-dashboard API", lifespan=lifespan, dependencies=[Depends(login.guard)], docs_url=None, redoc_url=None, openapi_url=None)
+app.add_route("/mcp", mcp)
 app.include_router(login.routes)
 app.include_router(passkeys.routes)
 app.include_router(history.routes)
@@ -329,7 +350,7 @@ async def own_page_only(request: Request, call_next):
         if int(request.headers.get("content-length") or 0) > (MAX_LISTS if request.url.path.startswith(("/api/ingest/", "/api/mutations", "/api/sheet/apply")) else MAX_BODY):
             return JSONResponse({"detail": ["too large"]}, status_code=413)
     answer = await call_next(request)
-    if not request.url.path.startswith("/api/"):  # a built file's name changes with its content, so it can be kept; the page itself can't
+    if not request.url.path.startswith(("/api/", "/mcp")):  # a built file's name changes with its content, so it can be kept; the page itself can't
         kept = request.url.path.startswith("/assets/") and answer.status_code == 200
         answer.headers["Cache-Control"] = "public, max-age=31536000, immutable" if kept else "no-cache"
     else:
@@ -409,12 +430,6 @@ def get_snapshot(user: int = Depends(current_user)):
         return store.load(user)["snapshot"]
 
 
-def real_zone(name: str) -> bool:
-    known = zoneinfo.available_timezones()
-    # Windows has no time zone data of its own (the tzdata package isn't installed), so there only the shape is checked.
-    return name in known if known else bool(re.fullmatch(r"UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2}", name))
-
-
 @app.get("/api/profile")
 def get_profile(user: int = Depends(current_user)):
     with store.lock:
@@ -427,7 +442,7 @@ def patch_profile(data: bytes = Depends(sent), user: int = Depends(current_user)
     if err:
         return err
     body = {k: v.strip() or None if isinstance(v, str) else v for k, v in body.items()}  # only spaces: cleared
-    if body.get("timeZone") and not real_zone(body["timeZone"]):
+    if body.get("timeZone") and not store.real_zone(body["timeZone"]):
         return JSONResponse({"detail": ["timeZone: not a time zone such as America/New_York"]}, status_code=422)
     with store.lock:
         p = {**store.profile(user), **body}
@@ -571,7 +586,7 @@ def unreadable(_request: Request, e: sheet.Bad):
 
 
 def in_zone(zone: str) -> zoneinfo.ZoneInfo:
-    if not real_zone(zone):
+    if not store.real_zone(zone):
         raise sheet.Bad("zone: not a time zone such as America/New_York")
     return zoneinfo.ZoneInfo(zone)
 
@@ -633,10 +648,7 @@ def apply_sheet(request: Request, data: bytes = Depends(sent), user: int = Depen
                     left.append({"title": (item or c["was"]).get("title") or (item or c["was"]).get("text") or "An item", "why": why})
                     continue
             for m in c["mutations"]:
-                if m["type"] == "assignment.add":  # at the end of your own order, or by date as long as you have none
-                    m["assignment"]["sortOrder"] = max((x["sortOrder"] for x in snap["assignments"]), default=-1) + 1 if st["ordered"] else 0
-                revive(st, m)
-                apply_mutation(snap, m)
+                change(st, m)
                 applied.add(m["mid"])
                 st["applied"].append(m["mid"])
                 store.step(st)

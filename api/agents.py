@@ -1,0 +1,773 @@
+"""Agents: what Claude Code, Hermes and others may do here, over MCP at /mcp. The guide is docs/agents.md.
+
+A call is one change in the history, under the agent's name. Whether something is there already is decided here, not by the agent, with
+the matching of sheet.py; what is unclear isn't saved but named, and the agent says which it is. Answers are short plain text: every
+word of them, and of the tools' descriptions, is paid for by whoever runs the agent.
+"""
+import hashlib
+import json
+import logging
+import re
+import threading
+import time
+from collections import Counter, deque
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+import anyio.to_thread
+import mcp_types as types
+from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
+from jsonschema import Draft202012Validator
+from mcp.server.lowlevel import Server
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+
+import history
+import login
+import sheet
+import store
+import typed
+from sheet import OWN_CALENDAR, Bad, clean
+
+MAX_ITEMS, MAX_CHANGES, MAX_CALLS, MAX_BODY = 100, 1_000, 60, 1_000_000  # items a call, changes a day, calls a minute, bytes
+MAX_SECONDS = 5  # to compare a call's items with what is there: everyone else waits meanwhile
+LINES, MOST_LINES = 50, 200
+KINDS = (*sheet.KINDS, "emails")
+key = lru_cache(20_000)(typed.key)
+ONE = {"assignments": "assignment", "exams": "exam", "events": "event", "todos": "to-do", "emails": "email"}
+
+# --- The tools ------------------------------------------------------------------------------------
+
+S, B, N = {"type": "string"}, {"type": "boolean"}, {"type": "integer"}
+MEETINGS = {"enum": ["one", "later", "all"]}
+
+
+def _object(required: str = "", optional: str = "", **more) -> dict:
+    fields = {f: more.pop(f, S) for f in [*required.split(), *optional.split()]}
+    return {"type": "object", "properties": fields, **({"required": required.split()} if required else {}), "additionalProperties": False}
+
+
+def _list(of: dict) -> dict:
+    return {"type": "array", "items": of}
+
+
+SAVE = {
+    "assignments": _object("title class due_date", "due_time link done same_as", done=B),
+    "exams": _object("title class date start end", "room done same_as", done=B),
+    "events": _object("title date", "start end last_day calendar notes repeat_on repeat_every repeat_until same_as",
+                      repeat_on={"type": "string", "description": "Mon, Wed"}, repeat_every={"enum": [1, 2], "description": "weeks"}),
+    "todos": _object("title", "done same_as", done=B),
+    "emails": _object("from subject received need", "due_date", need={"type": "string", "description": "what the user has to do"}),
+}
+CHANGE = _object("id", "title class due_date due_time date start end last_day room link calendar notes need done meetings", done=B, meetings=MEETINGS)
+CLASS = _object("name new_name")
+CALENDAR = _object("name", "new_name color", color={"type": "string", "description": "#34d399"})
+DELETE = _object("", "id title class date meetings", meetings=MEETINGS)
+PUT = _object("item", "minutes", minutes=N)
+WHAT = ("plan", "assignments", "exams", "events", "todos", "classes", "calendars", "deleted")
+ABOUT = "The user's own dashboard: classes, work, exams, calendar, to-dos and each day's plan. Dates are 2027-01-22, times 23:59, in the user's time zone."
+
+
+def tools(who: login.Agent) -> list[types.Tool]:
+    """In the same order every time, so an agent's cache keeps working. What it can't do isn't listed."""
+    change = {"items": _list(CHANGE), "classes": _list(CLASS), "calendars": _list(CALENDAR), **({"restore": _list(S)} if who.read else {})}
+    made = [
+        ("save_items", "Add items, or update those already there: same title, class and date. Up to 100 a call. Give only what you know; a field left out keeps its value. "
+                       "If the answer calls an item unclear, send it again with same_as: the id it names, or \"new\".", _object("", " ".join(SAVE), **{k: _list(x) for k, x in SAVE.items()})),
+        ("change_items", "Change just the named fields of items, by id; an empty string clears one. A repeating event: meetings says which. Also rename classes; rename, recolor or add calendars"
+                         + ("; restore deleted items by id." if who.read else "."), _object("", " ".join(change), **change)),
+        ("delete_items", "Delete items by id, or by title with class and date. The user can restore them.", _object("items", "", items=_list(DELETE))),
+        ("set_plan", "Put work on a day's plan, in this order, after what is there; what is planned already moves. item: an id or exact title. Events can't be planned.",
+         _object("", "day put take_off", put=_list(PUT), take_off=_list(S))),
+        ("undo_mine", "Take back your own last change, or all of yours from today.", _object("what", "", what={"enum": ["last", "today"]})),
+    ]
+    if who.read:
+        kinds = [*WHAT, *(["emails"] if who.emails else [])]
+        made.append(("read_items", "What is due, on the calendar and planned, with ids: 14 days from today unless you say otherwise. search looks through everything by title or class, done and past too.",
+                     _object("", "from days search kinds limit", days=N, limit=N, kinds=_list({"enum": kinds}))))
+    return [types.Tool(name=n, description=d, input_schema=s, annotations=types.ToolAnnotations(read_only_hint=True) if n == "read_items" else None) for n, d, s in made]
+
+
+def _wrong(schema: dict, x) -> str:
+    """What is wrong with x, short enough to act on; empty if nothing is."""
+    out = []
+    for e in Draft202012Validator(schema).iter_errors(x):
+        where = ".".join(str(p) for p in e.absolute_path)
+        if e.validator == "required":
+            out.append(f"{next(f for f in e.validator_value if f"'{f}'" in e.message)} is missing")
+        elif e.validator == "additionalProperties":
+            out.append(f"there is no {', '.join(sorted(set(e.instance) - set(e.schema['properties'])))[:80]}")
+        elif e.validator == "enum":
+            out.append(f"{where}: use {', '.join(map(str, e.validator_value))}")
+        else:
+            out.append(f"{where + ': ' if where else ''}must be {'an' if e.validator_value[0] in 'aio' else 'a'} {e.validator_value}")
+    return "; ".join(dict.fromkeys(out))
+
+
+# --- One call --------------------------------------------------------------------------------------
+
+DAY, CLOCK = re.compile(r"\d{4}-\d\d-\d\d"), re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+# An agent's field -> the cell of sheet.py it is
+CELLS = {
+    "assignments": {"title": "title", "class": "course", "due_date": "date", "due_time": "start", "link": "url", "done": "done"},
+    "exams": {"title": "title", "class": "course", "date": "date", "start": "start", "end": "end", "room": "room", "done": "done"},
+    "events": {"title": "title", "date": "date", "start": "start", "end": "end", "last_day": "last", "calendar": "calendar", "notes": "notes", "repeat_on": "days", "repeat_every": "every", "repeat_until": "until"},
+    "todos": {"title": "title", "done": "done"},
+}
+REQUIRED = ("title", "class", "due_date", "date")
+
+
+def short(kind: str, tid: str) -> str:
+    """The id an agent sees: six letters or digits instead of the whole one."""
+    n = int.from_bytes(hashlib.sha256(f"{kind}:{tid}".encode()).digest()[:4]) >> 2
+    return "".join("abcdefghijkmnpqrstuvwxyz23456789"[n >> 5 * i & 31] for i in range(6))
+
+
+def line(text, most: int = 200) -> str:
+    """On one line, so a title can't pass for another part of the answer."""
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= most else text[:most - 1] + "…"
+
+
+def _listed(names) -> str:
+    names = list(names)
+    return ", ".join(line(n, 80) for n in names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+
+
+def check(field: str, v) -> str:
+    """An agent's value as the text of a cell. One way to write a date and a time: guessing is what goes wrong."""
+    if isinstance(v, bool):
+        return "yes" if v else ""
+    v = clean(str(v))
+    if v and field in ("due_date", "date", "last_day", "repeat_until"):
+        if not DAY.fullmatch(v):
+            raise Bad(f"{field}: write it as 2027-01-22")
+        try:
+            date.fromisoformat(v)
+        except ValueError:
+            raise Bad(f"{field}: there is no such day") from None
+    if v and field in ("due_time", "start", "end") and not CLOCK.fullmatch(v):
+        raise Bad(f"{field}: write it as 23:59")
+    return v
+
+
+class Call:
+    """One tool call on one person's data. Nothing is saved here; the door does that if there are steps."""
+
+    def __init__(self, st: dict, who: login.Agent, zone: ZoneInfo, prefs: dict, app):
+        self.st, self.snap, self.who, self.zone, self.app = st, st["snapshot"], who, zone, app
+        self.today = datetime.now(zone).date()
+        looks = prefs.get("calendarLooks")
+        self.looks = looks if isinstance(looks, dict) else {}
+        self.p = sheet.Preview(self.snap, self.looks, zone, self.today, 1 if prefs.get("weekStart") == 1 else 0, "")
+        self.p.table = self.p.line = self.p.kind = ""
+        self.p.until, self.p.room = time.monotonic() + MAX_SECONDS, 600_000  # characters: well over a day's changes
+        self.count, self.says, self.refused, self.unclear = Counter(), [], [], []
+        self.unsettled: list = []  # what was unclear, for the message to the person
+        self.settled: list = []  # and what this call settled
+        self.new_looks = None
+
+    # Small steps
+    def do(self, *mutations: dict) -> None:
+        """Applies them, as one change of the history."""
+        for m in mutations:
+            if m["type"] in ("event.add", "event.addMany", "event.update", "event.updateMany"):
+                for x in m.get("events") or m.get("changes") or [m]:
+                    self.bring((x.get("event") or x.get("patch") or x).get("calendarId"))
+            self.app.change(self.st, m)
+        self.snap = self.st["snapshot"]
+        store.step(self.st)
+
+    def bring(self, calendar: str | None) -> None:
+        """A new calendar is saved with the first event that is."""
+        for r in self.p.rows:
+            m = r["options"][0]["mutations"][0]
+            if m["calendar"]["id"] == calendar and all(c["id"] != calendar for c in self.snap["calendars"]):
+                self.app.change(self.st, m)
+                self.says.append(f"New calendar: {line(m['calendar']['name'], 80)}.")
+
+    def cells(self, kind: str, x: dict) -> dict:
+        return sheet.cells(kind, x, self.zone, self.p.calendars)
+
+    def find(self, tid: str, kinds=KINDS) -> tuple[str, dict]:
+        found = [(k, x) for k in kinds for x in self.snap[k] if short(k, x["id"]) == tid]
+        if len(found) != 1:
+            raise Bad(f"there are two items with the id {tid}; use the title" if found else f"no item has the id {line(tid, 40)}")
+        return found[0]
+
+    def name(self, kind: str, x: dict) -> str:
+        """An item in an answer: what tells it apart."""
+        c = {} if kind == "emails" else self.cells(kind, x)
+        return f"“{line(x.get('title') or x.get('text') or x.get('subject'), 120)}”" + (f", {c['date']}" if c.get("date") else "") + (", done" if x.get("status") == "completed" else "")
+
+    def each(self, items: list, schema: dict, label: str, work, first: int = 1) -> None:
+        """Does each on its own: what is wrong with one doesn't hold up the others."""
+        for n, x in enumerate(items, first):
+            self.at = n
+            try:
+                if why := _wrong(schema, x):
+                    raise Bad(why)
+                work(x)
+            except sheet.Slow:
+                raise
+            except Bad as e:
+                title = x.get("title") or x.get("subject") or x.get("name") or x.get("item") or "" if isinstance(x, dict) else ""
+                self.refused.append(f"{label} {n}{f' “{line(title, 60)}”' if title else ''}: {e}")
+
+    def answer(self, *order: str) -> str:
+        counts = {**self.count, "unclear": len(self.unclear), "refused": len(self.refused)}
+        out = [", ".join(f"{counts[k]} {k}" for k in (*order, "unclear", "refused") if counts.get(k)) or "Nothing changed", *dict.fromkeys(self.says)]
+        if self.unclear:
+            out += ["Unclear, not saved. Send each again with same_as: the id if it is that one, or \"new\":", *self.unclear]
+        if self.refused:
+            out += ["Refused:", *self.refused]
+        return "\n".join(out)
+
+    # --- save_items
+    def save_items(self, **lists) -> str:
+        self.classes, self.no_time, rows, seen = set(self.p.courses), 0, [], set()
+        self.claimed: set = set()  # items this call has named exactly: the others with that name are others
+
+        def first(kind):
+            def look(x):
+                c = {to: check(f, x[f]) for f, to in CELLS[kind].items() if f in x}
+                for f in REQUIRED:
+                    if f in SAVE[kind]["required"] and not c[CELLS[kind][f]]:
+                        raise Bad(f"{f} is missing")
+                if kind == "exams" and not (c["start"] and c["end"]):
+                    raise Bad("start or end is missing")
+                c = {f: v for f, v in c.items() if v or f == "done"}  # empty is the same as left out: only change_items clears
+                if kind == "events":
+                    if (c.get("every") or c.get("until")) and not c.get("days"):
+                        raise Bad("repeat_on is missing")
+                    if c.get("days") and not c.get("until"):
+                        raise Bad("repeat_until is missing: when does it stop?")
+                if "course" in c:
+                    c["course"] = self.p.class_(c["course"])
+                me = (kind, key(c["title"]), key(c.get("course", "")), c.get("date"), c.get("start") if kind == "events" else None)
+                if me in seen:
+                    self.count["sent twice"] += 1
+                    return
+                seen.add(me)
+                same = None if c.get("days") else self.exact(kind, c, x.get("same_as"))
+                if same:
+                    self.claimed.add(same["id"])
+                rows.append((kind, self.at, x, c, same))
+            return look
+
+        for kind in sheet.KINDS:
+            before = len(rows)
+            self.each(lists.get(kind, []), SAVE[kind], ONE[kind], first(kind))
+            names = Counter((key(c["title"]), c.get("date")) for _, _, _, c, _ in rows[before:])
+            for n, (k, at, x, c, same) in enumerate(rows[before:], before):  # two of one name on one day: only the start tells them apart
+                if k == "events" and same and names[key(c["title"]), c["date"]] > 1 and c.get("start", "") != self.cells(k, same)["start"]:
+                    rows[n] = (k, at, x, c, None)
+        for kind, at, x, c, same in rows:
+            self.each([x], SAVE[kind], ONE[kind], lambda x: self.save_one(kind, x, c, same), at)
+        self.each(lists.get("emails", []), SAVE["emails"], "email", self.save_email)
+        if self.no_time:
+            self.says.insert(0, f"{self.no_time} due at 23:59, no time given.")
+        if fresh := [n for k, n in self.p.courses.items() if k not in self.classes and any(a and a.get("course") == n for _, _, _, _, a in self.st["steps"])]:
+            self.says.append(f"New class: {_listed(fresh)}.")
+        return self.answer("added", "updated", "already there", "sent twice")
+
+    def exact(self, kind: str, c: dict, same_as: str | None) -> dict | None:
+        """The item with this very name, class and date."""
+        found = []
+        for y in self.snap[kind]:
+            if key(y.get("title") or y.get("text") or "") != key(c["title"]) or ("course" in c and key(y["course"]) != key(c["course"])):
+                continue
+            if kind == "todos":
+                if y["status"] == "completed" and not c.get("done"):
+                    continue  # it is due again, or the agent doesn't know: that is unclear
+            elif (at := self.cells(kind, y))["date"] != c["date"]:
+                continue
+            elif kind == "events" and same_as == "new" and at["start"] != c.get("start", ""):
+                continue
+            found.append(y)
+        return min(found, key=lambda y: kind == "events" and self.cells(kind, y)["start"] != c.get("start"), default=None)
+
+    def save_one(self, kind: str, x: dict, c: dict, same: dict | None) -> None:
+        said, who = x.get("same_as"), (kind, key(c["title"]))
+        if said and said != "new" and not same:
+            found, same = self.find(said, (kind,))
+            if c.get("days"):
+                raise Bad("a repeating event that is there already: change it with change_items and meetings, or delete it and save it as new")
+        if said:
+            self.settled.append(who)
+        if same:
+            now = self.cells(kind, same)
+            before = len(self.st["steps"])
+            self.update(kind, same, {f: v for f, v in c.items()}, now)
+            self.count["updated" if len(self.st["steps"]) > before else "already there"] += 1
+            return
+        new = self.p.new(kind, c)
+        if said != "new" and (near := self.near(kind, c, new)):
+            if near is True:
+                self.count["already there"] += 1
+                return
+            self.unclear.append(f"{ONE[kind]} “{line(c['title'], 120)}”{', ' + c['date'] if c.get('date') else ''}: you have {self.name(kind, near)}, id {short(kind, near['id'])}")
+            self.unsettled.append((*who, line(c["title"], 80), line(near.get("title") or near.get("text"), 80)))
+            return
+        self.do(*new["mutations"])
+        first = new["mutations"][0]
+        self.claimed.update(y["id"] for y in first.get("events") or [first[ONE[kind].replace("-", "")]])  # the next of that name is another one
+        self.count["added"] += 1
+        if kind == "assignments" and not c.get("start"):
+            self.no_time += 1
+        if "events" in new:
+            self.says.append(f"“{line(c['title'], 80)}” repeats {new['events']} times.")
+
+    def near(self, kind: str, c: dict, new: dict) -> dict | bool | None:
+        """What this might be: one of the same name on another date, or one with a similar name. True: a repeating event that is there already."""
+        mine, day, close = key(c["title"]), c.get("date") and date.fromisoformat(c["date"]), []
+        meetings = new["mutations"][0].get("events")
+        if meetings:
+            there = {datetime.fromisoformat(y["startsAt"]) for y in self.snap["events"] if key(y["title"]) == mine}
+            if all(datetime.fromisoformat(m["startsAt"]) in there for m in meetings):
+                return True
+        days = {datetime.fromisoformat(m["startsAt"]).astimezone(self.zone).date() for m in meetings} if meetings else {day}
+        for y in self.snap[kind]:
+            if y["id"] in self.claimed or ("course" in c and key(y["course"]) != key(c["course"])):
+                continue
+            title = y.get("title") or y.get("text") or ""
+            named = key(title) == mine
+            if kind == "events" and not named and datetime.fromisoformat(y["startsAt"]).astimezone(self.zone).date() not in days:
+                continue  # a similar name means something only on the same day
+            self.p.hurry()
+            if named or typed.alike(title[:200], c["title"][:200]):
+                away = abs((date.fromisoformat(self.cells(kind, y)["date"]) - day).days) if day else 0
+                close.append((not named, away, len(close), y))
+        return min(close, default=[None])[-1]
+
+    def update(self, kind: str, item: dict, c: dict, now: dict, meetings: str = "one") -> None:
+        """Gives an item new cells."""
+        c = {f: v for f, v in c.items() if f not in sheet.ONLY_NEW and v != now.get(f, "")}
+        if kind == "events":
+            if c.get("start") and now["allDay"]:
+                c.update(allDay="", end=c.get("end", ""))
+            elif "start" in c and not c["start"] and not now["allDay"]:
+                c.update(allDay="yes", end="")
+        if c.get("start") and "end" not in c and now.get("end"):  # moved: as long as before
+            long = datetime.fromisoformat(item["endsAt"]) - datetime.fromisoformat(item["startsAt"])
+            if long < timedelta(days=1):
+                c["end"] = f"{datetime.fromisoformat(f'2000-01-01T{c['start']}') + long:%H:%M}"
+        if not c:
+            return
+        if kind != "events" or not item.get("series") or meetings == "one":
+            self.do(*self.p.update(kind, item, now, c)["mutations"])
+            return
+        start = datetime.fromisoformat(item["startsAt"])
+        moved = date.fromisoformat(c["date"]) - date.fromisoformat(now["date"]) if "date" in c else timedelta(0)
+        changes, own = [], set()
+        for e in self.snap["events"]:
+            if e.get("series") != item["series"] or (meetings == "later" and datetime.fromisoformat(e["startsAt"]) < start):
+                continue
+            was, mine = self.cells(kind, e), {}
+            for group in (("start", "end", "allDay"), ("title",), ("calendar",), ("notes",)):
+                if any(f in c for f in group):
+                    if all(was[f] == now[f] for f in group):
+                        mine.update({f: c[f] for f in group if f in c})
+                    elif any(was[f] != c.get(f, now[f]) for f in group):
+                        own.add(e["id"])  # changed on its own: it keeps that
+            if moved:
+                mine["date"] = f"{date.fromisoformat(was['date']) + moved}"
+            changes += [{"targetId": e["id"], "patch": m["patch"]} for m in self.p.update(kind, e, was, mine)["mutations"]] if mine else []
+        if changes:
+            self.do(sheet._change("event.updateMany", changes=changes))
+        self.says.append(f"{len(changes)} meetings changed" + (f", {len(own)} keep a change of their own." if own else "."))
+
+    def save_email(self, x: dict) -> None:
+        for f, most in (("from", 200), ("subject", 500), ("need", 500)):
+            if not clean(x[f]) or len(clean(x[f])) > most:
+                raise Bad(f"{f}: 1 to {most} characters")
+        try:
+            at = datetime.fromisoformat(x["received"].strip())
+        except ValueError:
+            raise Bad("received: write it as 2027-01-22T14:05") from None
+        at = at if at.tzinfo else at.replace(tzinfo=self.zone)
+        sheet._day(f"{at.date()}", "received")
+        due = check("due_date", x.get("due_date") or "")
+        new = {"from": clean(x["from"]), "subject": clean(x["subject"]), "receivedAt": at.isoformat(), "need": clean(x["need"]), **({"dueAt": self.due(due)} if due else {})}
+        same = next((y for y in self.snap["emails"] if (y["from"], y["subject"]) == (new["from"], new["subject"]) and abs(datetime.fromisoformat(y["receivedAt"]) - at) < timedelta(minutes=1)), None)
+        if same:
+            new.pop("receivedAt")
+            changed = any(same[f] != v for f, v in new.items())
+            same.update(new)
+            self.count["updated" if changed else "already there"] += 1
+        else:
+            self.snap["emails"].append({"id": uuid4().hex, "dueAt": None, "status": "todo", "completedAt": None, "snoozedUntil": None, "source": "manual", **new})
+            self.count["added"] += 1
+        store.step(self.st)
+
+    def due(self, day: str) -> str:
+        return sheet.moment(sheet._day(day, "due_date"), "23:59", self.zone).isoformat()
+
+    # --- change_items
+    def change_items(self, items=(), classes=(), calendars=(), restore=()) -> str:
+        self.each(items, CHANGE, "item", self.change_one)
+        self.each(classes, CLASS, "class", self.rename_class)
+        self.each(calendars, CALENDAR, "calendar", self.change_calendar)
+        self.each(restore, S, "restore", self.restore)
+        return self.answer("changed", "restored", "already so")
+
+    def change_one(self, x: dict) -> None:
+        kind, item = self.find(x["id"])
+        given = {f: v for f, v in x.items() if f not in ("id", "meetings")}
+        fields = {"need", "due_date", "done"} if kind == "emails" else CELLS[kind]
+        if no := [f for f in given if f not in fields]:
+            raise Bad(f"{'an' if ONE[kind][0] in 'aeiou' else 'a'} {ONE[kind]} has no {', '.join(no)}")
+        if not given:
+            raise Bad("say what to change")
+        steps = len(self.st["steps"])
+        if kind == "emails":
+            self.change_email(item, given)
+        else:
+            c = {fields[f]: check(f, v) for f, v in given.items()}
+            if empty := [f for f in given if f in REQUIRED and not c[fields[f]]]:
+                raise Bad(f"{empty[0]} can't be empty")
+            if kind == "exams" and "" in (c.get("start"), c.get("end")):
+                raise Bad("an exam needs a start and an end")
+            if kind == "assignments" and c.get("start") == "":
+                c["start"] = "23:59"
+            now = self.cells(kind, item)
+            self.update(kind, item, c, now, x.get("meetings", "one"))
+            if item.get("series") and "meetings" not in x and (n := sum(e.get("series") == item["series"] for e in self.snap["events"])) > 1:
+                self.says.append(f"Only the meeting on {now['date']} of {n}; for more, say meetings: later or all.")
+        self.count["changed" if len(self.st["steps"]) > steps else "already so"] += 1
+
+    def change_email(self, item: dict, given: dict) -> None:
+        if "need" in given:
+            if len(clean(given["need"])) > 500:
+                raise Bad("need: up to 500 characters")
+            item["need"] = clean(given["need"]) or None
+        if "due_date" in given:
+            due = check("due_date", given["due_date"])
+            item["dueAt"] = self.due(due) if due else None
+        if "done" in given and given["done"] != (item["status"] == "completed"):
+            self.do(sheet._change("email.setStatus", targetId=item["id"], status="completed" if given["done"] else "todo"))
+        store.step(self.st)
+
+    def rename_class(self, x: dict) -> None:
+        old, new = self.p.courses.get(key(x["name"])), line(clean(x["new_name"]), 500)
+        if not old:
+            raise Bad("there is no such class")
+        if not 1 <= len(new) <= 80:
+            raise Bad("new_name: 1 to 80 characters")
+        if key(new) != key(old) and key(new) in self.p.courses:
+            raise Bad("there is a class with that name already; joining two is up to the user")
+        if new == old:
+            self.count["already so"] += 1
+            return
+        self.do(sheet._change("class.rename", **{"from": old, "to": new}))
+        del self.p.courses[key(old)]
+        self.p.courses[key(new)] = new
+        self.count["changed"] += 1
+
+    def change_calendar(self, x: dict) -> None:
+        tid, name = self.p.calendar_ids.get(key(x["name"])), line(clean(x.get("new_name", "")), 500)
+        if "color" in x and not re.fullmatch(r"#[0-9a-fA-F]{6}", x["color"]):
+            raise Bad("color: write it as #34d399")
+        if len(name or clean(x["name"])) > 80 or not (name or clean(x["name"])):
+            raise Bad("a name has 1 to 80 characters")
+        if not tid:
+            if "new_name" in x:
+                raise Bad("there is no such calendar")
+            self.p.calendar(line(clean(x["name"]), 80))
+            new = self.p.rows[-1]["options"][0]["mutations"][0]["calendar"]
+            new["color"] = x.get("color", new["color"])
+            self.do(sheet._change("calendar.add", calendar=new))
+            self.says.append(f"New calendar: {line(new['name'], 80)}.")
+            self.count["changed"] += 1
+            return
+        old = next(c for c in self.snap["calendars"] if c["id"] == tid)
+        if tid != OWN_CALENDAR and (old["source"] != "manual" or any(tid in kinds["calendars"] for kinds in self.st["feed"].values())):
+            raise Bad("that calendar comes from a feed and stays as it is")
+        if name and self.p.calendar_ids.get(key(name), tid) != tid:
+            raise Bad("there is a calendar with that name already")
+        patch = {f: v for f, v in (("name", name), ("color", x.get("color"))) if v and v != old[f]}
+        if patch:
+            self.do(sheet._change("calendar.update", targetId=tid, patch=patch))
+            self.p.calendar_ids[key(name or old["name"])] = tid
+            if tid in self.looks:  # an older look would hide what was just changed
+                self.new_looks = {k: v for k, v in (self.new_looks or self.looks).items() if k != tid}
+        self.count["changed" if patch else "already so"] += 1
+
+    def deleted(self) -> list[dict]:
+        with store.db() as con:
+            found = history.entries(con, self.who.user, history.LAST, (self.who.user,))
+        there = {(k, y["id"]) for k in KINDS for y in self.snap[k]}
+        return [e for e in found if (e["kind"] != "emails" or self.who.emails) and (e["kind"], e["item"]) not in there]
+
+    def restore(self, tid: str) -> None:
+        found = [e for e in self.deleted() if short(e["kind"], e["item"]) == tid] if self.who.read else []
+        if len(found) != 1:
+            raise Bad(f"nothing deleted has the id {line(tid, 40)}")
+        history.undo(self.st, found, {})
+        store.step(self.st)
+        self.count["restored"] += 1
+
+    # --- delete_items
+    def delete_items(self, items=()) -> str:
+        self.each(items, DELETE, "item", self.delete_one)
+        return self.answer("deleted")
+
+    def delete_one(self, x: dict) -> None:
+        if x.get("id"):
+            kind, item = self.find(x["id"])
+        elif x.get("title"):
+            kind, item = self.by_name(x)
+        else:
+            raise Bad("say which: an id, or a title")
+        gone = [item["id"]]
+        if kind == "emails":
+            self.snap["emails"] = [y for y in self.snap["emails"] if y is not item]
+            store.step(self.st)
+        elif item.get("series") and x.get("meetings", "one") != "one":
+            gone = [e["id"] for e in self.snap["events"] if e.get("series") == item["series"] and (x["meetings"] == "all" or datetime.fromisoformat(e["startsAt"]) >= datetime.fromisoformat(item["startsAt"]))]
+            self.do(sheet._change("event.deleteMany", ids=gone))
+        else:
+            self.do(sheet._change(f"{kind[:-1]}.delete", targetId=item["id"]))
+        self.count["deleted"] += len(gone)
+
+    def by_name(self, x: dict) -> tuple[str, dict]:
+        day = check("date", x.get("date") or "")
+        found = [(k, y) for k in sheet.KINDS for y in self.snap[k] if key(y.get("title") or y.get("text") or "") == key(x["title"])
+                 and (not x.get("class") or key(y.get("course") or "") == key(x["class"])) and (not day or self.cells(k, y).get("date") == day)]
+        if not found:
+            raise Bad("there is no such item")
+        one = len({y.get("series") or y["id"] for _, y in found}) == 1
+        if len(found) > 1 and not (one and x.get("meetings") == "all"):
+            raise Bad(f"it repeats, {len(found)} times: give a date, or meetings: all" if one else "there are several: " + "; ".join(f"{ONE[k]} {self.name(k, y)}, id {short(k, y['id'])}" for k, y in found[:5]))
+        return found[0]
+
+    # --- set_plan
+    def set_plan(self, day: str = "", put=(), take_off=()) -> str:
+        day = check("day", day)
+        if put:
+            if not DAY.fullmatch(day):
+                raise Bad("day: write it as 2027-01-22")
+            sheet._day(day, "day")
+        self.each(put, PUT, "put", lambda x: self.put(day, x))
+        self.each(take_off, S, "take_off", self.take_off)
+        return self.answer("planned", "taken off")
+
+    def work(self, item: str) -> str:
+        """The plan's name for an item, given its id or exact title."""
+        found = [(k, y) for k in KINDS for y in self.snap[k] if short(k, y["id"]) == item]
+        if not found:
+            found = [(k, y) for k in ("assignments", "exams", "todos") for y in self.snap[k] if key(y.get("title") or y["text"]) == key(item)]
+            found = [f for f in found if f[1]["status"] == "todo"] or found
+        if not found:
+            raise Bad("there is no such item")
+        if len(found) > 1:
+            raise Bad("there are several: " + "; ".join(f"{ONE[k]} {self.name(k, y)}, id {short(k, y['id'])}" for k, y in found[:5]))
+        kind, y = found[0]
+        if kind == "events":
+            raise Bad("an event has its own time and can't be planned")
+        return f"{kind[:-1]}:{y['id']}"
+
+    def put(self, day: str, x: dict) -> None:
+        ref = self.work(x["item"])
+        if "minutes" in x and not 1 <= x["minutes"] <= 1440:
+            raise Bad("minutes: 1 to 1440")
+        if next(y for y in self.snap[f"{ref.partition(':')[0]}s"] if y["id"] == ref.partition(":")[2])["status"] == "completed":
+            raise Bad("it is done already")
+        self.do(sheet._change("plan.put", ref=ref, day=day, before=None), *([sheet._change("plan.length", ref=ref, minutes=x["minutes"])] if "minutes" in x else []))
+        self.count["planned"] += 1
+
+    def take_off(self, item: str) -> None:
+        ref = self.work(item)
+        if all(p["ref"] != ref for p in self.snap["plan"]):
+            raise Bad("it isn't planned")
+        self.do(sheet._change("plan.remove", ref=ref))
+        self.count["taken off"] += 1
+
+    # --- undo_mine
+    def undo_mine(self, what: str) -> str:
+        """Each of its changes is taken back with an entry of its own, so what it took back before is known and it can go on from there."""
+        midnight = int(datetime.combine(self.today, datetime.min.time(), self.zone).timestamp())
+        mine, who = {}, (self.who.user, self.who.name)
+        with store.db() as con:
+            for tid, run, at, kind, item, via in con.execute("SELECT id, run, at, kind, item, via FROM history WHERE user_id = ? AND name = ? AND via IN ('agent', 'undo') AND at > ? ORDER BY id", (*who, midnight - 30 * 86_400)):
+                its = mine.setdefault((kind, item), [])
+                if via == "agent":
+                    its.append((run, at, tid))
+                elif its:
+                    its.pop()
+            standing = [e for its in mine.values() for e in its]
+            last = max((run for run, _, _ in standing), default=0)
+            ids = [tid for run, at, tid in standing if (run == last if what == "last" else at >= midnight)]
+            found = history.entries(con, self.who.user, "id IN (SELECT value FROM json_each(?))", (json.dumps(ids),))
+            planned = history.planned(con, self.who.user, ids)
+        if not found:
+            return "You have nothing to undo."
+        done, left = 0, []
+        for e in found:
+            n, more = history.undo(self.st, [e], planned)
+            store.step(self.st)
+            done, left = done + n, left + more
+        out = [f"{done} undone" + (f", {len(left)} left alone:" if left else "")]
+        if self.who.read:
+            return "\n".join(out + [f"“{line(x['title'], 120)}”: {x['why']}" for x in left])
+        return "\n".join(out + [f"{n}: {why}" for why, n in Counter(x["why"] for x in left).items()])
+
+    # --- read_items
+    def read_items(self, search: str = "", days: int = 14, kinds=(), limit: int = LINES, **rest) -> str:
+        first = date.fromisoformat(check("date", rest.get("from") or "") or f"{self.today}")
+        sheet._day(f"{first}", "from")
+        if not 1 <= days <= 366 or not 1 <= limit <= MOST_LINES:
+            raise Bad(f"days: 1 to 366; limit: 1 to {MOST_LINES}")
+        last, words = first + timedelta(days=days - 1), search.casefold().split()
+        kinds = kinds or [k for k in WHAT if k not in ("classes", "calendars", "deleted") and not (words and k == "plan")] + (["emails"] if words and self.who.emails else [])
+        has = lambda *texts: all(w in " ".join(t or "" for t in texts).casefold() for w in words)
+        planned = {p["ref"]: p for p in self.snap["plan"]}
+        parts = {}
+        for kind in kinds:
+            rows = []
+            if kind in ("classes", "calendars"):
+                parts[kind] = [line(c, 80) for c in sorted(self.p.names) if has(c)] if kind == "classes" else [f"{line(self.p.calendars[c['id']], 80)} {c['color']}" for c in self.snap[kind] if has(self.p.calendars[c["id"]])]
+                continue
+            if kind == "plan":
+                for p in self.snap["plan"]:
+                    if first <= date.fromisoformat(p["day"]) <= last:
+                        where, _, tid = p["ref"].partition(":")
+                        y = next((y for y in self.snap[f"{where}s"] if y["id"] == tid), None)
+                        title = None if y is None else "an email" if where == "email" and not self.who.emails else p.get("title") or y.get("title") or y.get("text") or f"Reply to {y['from']}"
+                        if title and has(title):
+                            rows.append((p["day"], f"{p['day']} {short(f'{where}s', tid)} {line(title)}" + (f", {p['minutes']} min" if p["minutes"] else "") + (", done" if p["doneAt"] or y["status"] == "completed" else "")))
+                parts[kind] = [r for _, r in sorted(rows, key=lambda r: r[0])]
+                continue
+            if kind == "deleted":
+                parts[kind] = [f"{short(e['kind'], e['item'])} {ONE[e['kind']]} {self.name(e['kind'], e['before'])}, deleted {datetime.fromisoformat(e['at']).astimezone(self.zone).date()}" for e in self.deleted() if has(*(str(e["before"].get(f) or "") for f in ("title", "text", "subject", "from", "course")))]
+                continue
+            for y in self.snap[kind]:
+                done = y.get("status") == "completed"
+                if kind == "emails":
+                    at = datetime.fromisoformat(y["receivedAt"]).astimezone(self.zone)
+                    if has(y["from"], y["subject"], y["need"]) and (words or not done):
+                        rows.append((f"{at:%Y-%m-%d %H:%M}", f"{short(kind, y['id'])} {at:%Y-%m-%d} {line(y['from'], 80)}: {line(y['subject'])}" + (f". {line(y['need'])}" if y["need"] else "")
+                                     + (f", due {datetime.fromisoformat(y['dueAt']).astimezone(self.zone).date()}" if y["dueAt"] else "") + (", done" if done else "")))
+                    continue
+                c = self.cells(kind, y)
+                if not has(c["title"], c.get("course")):
+                    continue
+                if not words:
+                    until = c.get("last") or c.get("date")
+                    if done or (until and not (f"{first}" <= until and c["date"] <= f"{last}") and not (kind == "assignments" and c["date"] < f"{self.today}" and first <= self.today)):
+                        continue
+                when = "" if kind == "todos" else c["date"] + (" all day" if c.get("allDay") else f" {c['start']}" + (f"-{c['end']}" if c.get("end") else "")) + (f" to {c['last']}" if c.get("last") else "")
+                more = [f"({line(c['course'], 80)})" if c.get("course") else "", f"[{line(c['calendar'], 80)}]" if c.get("calendar") else ""]
+                p = planned.get(f"{kind[:-1]}:{y['id']}")
+                tail = [line(c.get("room"), 80), "repeats" if y.get("series") else "", "done" if done else "overdue" if kind == "assignments" and datetime.fromisoformat(y["dueAt"]) < datetime.now(timezone.utc) else "",
+                        f"planned {p['day']}" if p and not done else "", *((line(c.get("notes")), line(c.get("url"))) if words else ())]
+                rows.append((when, " ".join(filter(None, [short(kind, y["id"]), when, line(c["title"]), *more])) + "".join(f", {t}" for t in tail if t)))
+            parts[kind] = [r for _, r in sorted(rows, key=lambda r: r[0])]
+        out, left = [f"Today is {self.today}, {self.today:%A}." + ("" if words else f" From {first} to {last}:")], limit
+        for kind, rows in parts.items():
+            if rows:
+                out += [f"{kind.capitalize()}:", *rows[:left]] if left else []
+                if len(rows) > left:
+                    out.append(f"{len(rows) - left} more {kind}" if left else f"{kind.capitalize()}: {len(rows)}, not shown; raise limit")
+                left -= min(left, len(rows))
+        return "\n".join(out) if len(out) > 1 else out[0] + " Nothing."
+
+
+# --- The door ---------------------------------------------------------------------------------------
+
+class Door:
+    """/mcp. The package's own route is behind no check of the app's, so every request passes here first: only an agent's key gets in."""
+
+    def __init__(self, app, told=None):
+        """app: how a change is applied (change, drop_sample, bring_calendars). told: hears what a call changed and left unclear."""
+        self.app, self.told, self.manager = app, told, None
+        self.calls: dict = {}  # key -> when its last calls were. In memory.
+        self.counting = threading.Lock()
+        self.server = Server("dashboard", version="1", instructions=ABOUT, on_list_tools=self.list, on_call_tool=self.call)
+
+    @asynccontextmanager
+    async def open(self):
+        """A manager runs once, so each start of the app gets its own. Nothing is kept between two requests."""
+        self.manager = StreamableHTTPSessionManager(self.server, json_response=True, stateless=True, max_request_body_size=MAX_BODY)
+        async with self.manager.run():
+            yield
+        self.manager = None
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            who = await anyio.to_thread.run_sync(login.agent, Request(scope).headers.get("authorization"))
+            self.too_many(who)
+        except HTTPException as e:
+            await JSONResponse({"detail": e.detail}, status_code=e.status_code, headers=e.headers)(scope, receive, send)
+            return
+        scope["agent"] = who
+        await self.manager.handle_request(scope, receive, send)
+
+    def too_many(self, who: login.Agent) -> None:
+        with self.counting:
+            last, now = self.calls.setdefault(who.key, deque(maxlen=MAX_CALLS)), time.monotonic()
+            if len(last) == MAX_CALLS and now - last[0] < 60:
+                raise login.stop(429, "too many calls; wait a minute", **{"Retry-After": "60"})
+            last.append(now)
+
+    async def list(self, ctx, _params) -> types.ListToolsResult:
+        return types.ListToolsResult(tools=tools(ctx.request.scope["agent"]))
+
+    async def call(self, ctx, params) -> types.CallToolResult:
+        text, fine = await anyio.to_thread.run_sync(self.work, ctx.request.scope["agent"], params.name, params.arguments or {})
+        return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=not fine)
+
+    def work(self, who: login.Agent, name: str, given: dict) -> tuple[str, bool]:
+        """The answer, and whether it is one. What went wrong inside stays in the app's log."""
+        try:
+            return self.run(who, name, given), True
+        except sheet.Slow:
+            return "That is too much to compare at once. Send fewer items; nothing was saved.", False
+        except Bad as e:
+            return f"{e}. Nothing was changed." if not f"{e}".endswith(".") else f"{e} Nothing was changed.", False
+        except Exception as e:
+            logging.getLogger("uvicorn.error").error("%s failed: %s", name if name.isidentifier() else "a tool", e, exc_info=not isinstance(e, store.Damaged))
+            return "The dashboard couldn't do that; the reason is in its log. Nothing was changed.", False
+
+    def run(self, who: login.Agent, name: str, given: dict) -> str:
+        tool = next((t for t in tools(who) if t.name == name), None)
+        if not tool:
+            raise Bad("there is no such tool")
+        try:
+            json.dumps(given, ensure_ascii=False, allow_nan=False).encode()  # half an emoji would be saved, and then never load again
+        except ValueError:
+            raise Bad("that is not valid text") from None
+        lists = {k: v for k, v in given.items() if isinstance(v, list)}
+        outer = {**tool.input_schema, "properties": {k: {"type": "array"} if k in lists and "kinds" != k else v for k, v in tool.input_schema["properties"].items()}}
+        if why := _wrong(outer, given):  # the lists' own items are checked one by one
+            raise Bad(why)
+        if sum(map(len, lists.values())) > MAX_ITEMS:
+            raise Bad(f"up to {MAX_ITEMS} items a call")
+        with store.lock:
+            zone = store.profile(who.user)["timeZone"]
+            prefs, st = store.prefs(who.user), store.load(who.user)
+            if name == "save_items":
+                self.app.drop_sample(st)
+            call = Call(st, who, ZoneInfo(zone or "UTC"), prefs, self.app)
+            answer = getattr(call, name)(**given)
+            self.app.bring_calendars(st)
+            store.step(st)
+            steps = list(st["steps"])
+            if steps:
+                self.not_too_many(who, len(steps))
+                st["snapshot"]["generatedAt"] = store.now()
+                store.save(who.user, st, who=("undo" if name == "undo_mine" else "agent", who.name))
+                if call.new_looks is not None:
+                    store.set_prefs(who.user, {**prefs, "calendarLooks": call.new_looks})
+        if self.told and name != "undo_mine":
+            self.told(who, steps, call.unsettled, call.settled, call.zone)
+        return answer + ("" if zone or name in ("delete_items", "undo_mine") else "\nThe user has set no time zone, so times are in UTC.")
+
+    def not_too_many(self, who: login.Agent, more: int) -> None:
+        with store.db() as con:
+            (today,) = con.execute("SELECT count(*) FROM history WHERE user_id = ? AND via = 'agent' AND name = ? AND at > ?", (who.user, who.name, int(time.time()) - 86_400)).fetchone()
+        if today + more > MAX_CHANGES:
+            raise Bad(f"that would be more than {MAX_CHANGES:,} changes in a day")
