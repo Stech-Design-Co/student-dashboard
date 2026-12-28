@@ -75,6 +75,12 @@ class SheetTest(unittest.TestCase):
     def item(self, kind, tid):
         return next((x for x in self.snap()[kind] if x["id"] == tid), None)
 
+    def test_an_empty_file_has_the_headings_and_nothing_of_yours(self):
+        self.fill()
+        tabs = open_(self.http.get("/api/sheet", params={"zone": NY, "empty": 1}).content)
+        self.assertEqual({k: len(v) for k, v in tabs.items() if k != sheet.BASE}, {"Assignments": 1, "Exams": 1, "Events": 1, "To-dos": 1})
+        self.assertEqual(tabs["Assignments"][0][:3], ["Name", "Class", "Due date"])
+
     def export(self, zone=NY):
         r = self.http.get("/api/sheet", params={"zone": zone})
         self.assertEqual(r.status_code, 200, r.text)
