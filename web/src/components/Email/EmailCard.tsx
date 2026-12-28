@@ -34,11 +34,18 @@ function send(source: DataSource, id: string, text: string, base: string | null,
 /** The emails whose draft isn't saved, for their rows to say so. */
 export const useUnsaved = () => useSyncExternalStore(f => { watching.add(f); return () => { watching.delete(f) } }, () => marked)
 
+/** The points of the mark, column by column, and the lines from each column to the next, from rim to rim. */
+const POINTS = [[[4.2, 7.5], [4.2, 16.5]], [[12, 3], [12, 12], [12, 21]], [[19.8, 7.5], [19.8, 16.5]]]
+const LINES = [0, 1].flatMap(i => POINTS[i].flatMap(([x, y]) => POINTS[i + 1].map(([u, v]) => {
+  const k = 1.75 / Math.hypot(u - x, v - y), dx = (u - x) * k, dy = (v - y) * k
+  return { i, d: `M${x + dx} ${y + dy}L${u - dx} ${v - dy}` }
+})))
 /** The mark of a draft, and of the button that will ask for one. */
-export const DraftIcon = ({ size = 18, busy }: { size?: number; /** Its points light up one after another. */ busy?: boolean }) => (
+export const DraftIcon = ({ size = 18, busy }: { size?: number; /** Signals run through it, from the left column to the right. */ busy?: boolean }) => (
   <svg className={busy ? 'mc-net busy' : 'mc-net'} width={`${size / 10}rem`} height={`${size / 10}rem`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" aria-hidden="true">
     <path d="M13.52 3.87L18.28 6.63M19.8 9.25v5.5M18.28 17.37l-4.76 2.76M10.48 20.13l-4.76-2.76M4.2 14.75v-5.5M5.72 6.63l4.76-2.76M12 4.75v5.5M18.28 8.37l-4.76 2.76M18.28 15.63l-4.76-2.76M12 19.25v-5.5M5.72 15.63l4.76-2.76M5.72 8.37l4.76 2.76M12.88 4.52l6.04 10.46M11.12 4.52L5.08 14.98M12.88 19.48l6.04-10.46M11.12 19.48L5.08 9.02" />
-    {[[12, 3], [19.8, 7.5], [19.8, 16.5], [12, 21], [4.2, 16.5], [4.2, 7.5], [12, 12]].map(([x, y], i) => <circle key={`${x} ${y}`} style={{ '--i': i } as CSSProperties} cx={x} cy={y} r="1.75" strokeWidth="1.4" />)}
+    {busy && LINES.map(({ i, d }) => <path key={d} className="run" style={{ '--i': i } as CSSProperties} d={d} pathLength={1} strokeWidth="1.5" />)}
+    {POINTS.flatMap((column, i) => column.map(([x, y]) => <circle key={`${x} ${y}`} style={{ '--i': i } as CSSProperties} cx={x} cy={y} r="1.75" strokeWidth="1.4" />))}
   </svg>
 )
 
