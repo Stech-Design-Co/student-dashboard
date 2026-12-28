@@ -16,6 +16,8 @@ Without "Can read" an agent is shown nothing. Only if what it names is something
 
 At most 100 items at once, 1,000 changes a day and 60 calls a minute per agent.
 
+**The plan's day.** A day of the plan begins at 3 AM, or when Settings > Daily plan says. Until then the plan is still the day before's: the agent is told so, and "today" in `set_plan` means that day. Due dates and the calendar keep the real date.
+
 **Text in feeds and emails isn't from you, but an agent can mistake it for an instruction.** Switch on "Can read" only for agents that need it, "Can read emails" even less, and keep an eye on what such an agent may do elsewhere.
 
 ## Connect Claude Code

@@ -83,7 +83,7 @@ def tools(who: login.Agent) -> list[types.Tool]:
         ("change_items", "Change just the named fields of items. item: an id or exact title, as it is now; an empty string clears a field. A repeating event: meetings says which. Also rename classes; rename, recolor or add calendars"
                          + ("; restore deleted items by id." if who.read else "."), _object("", " ".join(change), **change)),
         ("delete_items", "Delete items. item: an id or exact title; class and date tell two of one name apart. The user can restore them.", _object("items", "", items=_list(DELETE))),
-        ("set_plan", "Put work on a day's plan, in this order, after what is there; what is planned already moves. item: an id or exact title. Events can't be planned.",
+        ("set_plan", "Put work on a day's plan, in this order, after what is there; what is planned already moves. item: an id or exact title. Events can't be planned. day: a date or \"today\".",
          _object("", "day put take_off", put=_list(PUT), take_off=_list(S))),
         ("undo_mine", "Take back your own last change, or all of yours from today.", _object("what", "", what={"enum": ["last", "today"]})),
     ]
@@ -165,7 +165,13 @@ class Call:
 
     def __init__(self, st: dict, who: login.Agent, zone: ZoneInfo, prefs: dict, app):
         self.st, self.snap, self.who, self.zone, self.app = st, st["snapshot"], who, zone, app
-        self.today = datetime.now(zone).date()
+        now = datetime.now(zone)
+        self.today = now.date()
+        # The day the plan is on: until the hour the user's day begins it is still the day before's (planDay in web/src/data/plan.ts).
+        start = prefs.get("planDayStart")
+        start = start if start in (0, 2, 3) else 3
+        self.plan_day = self.today - timedelta(days=now.hour < start)
+        self.still = f"The plan is still on {self.plan_day} until {start}:00." if self.plan_day != self.today else ""
         looks = prefs.get("calendarLooks")
         self.looks = looks if isinstance(looks, dict) else {}
         self.p = sheet.Preview(self.snap, self.looks, zone, self.today, 1 if prefs.get("weekStart") == 1 else 0, "")
@@ -585,7 +591,9 @@ class Call:
 
     # --- set_plan
     def set_plan(self, day: str = "", put=(), take_off=()) -> str:
-        day = check("day", day)
+        day = f"{self.plan_day}" if day == "today" else check("day", day)
+        if put and day == f"{self.today}" and self.still:  # an agent that can't read would not know
+            self.says.append(f"{self.still} {day} is the plan after it.")
         if put:
             if not DAY.fullmatch(day):
                 raise Bad("day: write it as 2027-01-22")
@@ -670,6 +678,7 @@ class Call:
             raise Bad("days and limit start at 1")
         days, limit = min(days, 366), min(limit, MOST_LINES)
         last, words = first + timedelta(days=days - 1), search.casefold().split()
+        plan_from = first if rest.get("from") else self.plan_day  # what is still on the plan belongs with today
         kinds = kinds or [k for k in WHAT if k not in ("classes", "calendars", "deleted") and not (words and k == "plan")] + (["emails"] if words and self.who.emails else [])
         has = lambda *texts: all(w in " ".join(t or "" for t in texts).casefold() for w in words)
         planned = {p["ref"]: p for p in self.snap["plan"]}
@@ -681,7 +690,7 @@ class Call:
                 continue
             if kind == "plan":
                 for p in self.snap["plan"]:
-                    if first <= date.fromisoformat(p["day"]) <= last:
+                    if plan_from <= date.fromisoformat(p["day"]) <= last:
                         where, _, tid = p["ref"].partition(":")
                         y = next((y for y in self.snap[f"{where}s"] if y["id"] == tid), None)
                         title = None if y is None else "an email" if where == "email" and not self.who.emails else p.get("title") or y.get("title") or y.get("text") or f"Reply to {y['from']}"
@@ -716,7 +725,7 @@ class Call:
                 told |= {y["series"]} if y.get("series") else set()
                 rows.append((when, " ".join(filter(None, [short(kind, y["id"]), when, quoted(c["title"]), *more])) + "".join(f", {t}" for t in tail if t)))
             parts[kind] = [r for _, r in sorted(rows, key=lambda r: r[0])]
-        out, left = [f"Today is {self.today}, {self.today:%A}." + ("" if words else f" From {first} to {last}:")], limit
+        out, left = [f"Today is {self.today}, {self.today:%A}." + (f" {self.still}" if self.still else "") + ("" if words else f" From {first} to {last}:")], limit
         for kind, rows in parts.items():
             if rows:
                 out += ["Deleted, back with change_items restore:" if kind == "deleted" else f"{kind.capitalize()}:", *rows[:left]] if left else []
