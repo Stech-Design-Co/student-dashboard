@@ -1,5 +1,5 @@
 /* Security's Agents tab: your agents and what each may see, the keys your scripts send data with, and a new key of either. */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { request } from '../../data/session.ts'
 import { Act, Twice } from '../Actions.tsx'
@@ -36,6 +36,8 @@ export function Keys({ account, url, keep }: { account: Account; url: string; ke
     else if (got.status === 409) return { ...got, field: 'name', text: 'Another agent has this name. History tells agents apart by name.' }
     return took(got, keep)
   }
+  // All of it on screen, as far as it fits: it opens below everything else.
+  useEffect(() => { if (made) section.current?.querySelector('.sig-made')?.scrollIntoView({ block: 'start' }) }, [made])
   const agents = account.keys.filter(k => k.may === 'agent'), scripts = account.keys.filter(k => k.may !== 'agent')
   const address = url.replace(/\/$/, '')
   return (
@@ -61,7 +63,10 @@ export function Keys({ account, url, keep }: { account: Account; url: string; ke
         {made && (
           <div className="sig-made" key={made.nth}>
             <p role="status">Copy your new key now. It won’t be shown again after you leave Security.</p>
-            <input className="gi sig-key" aria-label="Your new key" readOnly value={made.key} onFocus={e => e.currentTarget.select()} />
+            <div className="sig-keyrow">
+              <input className="gi sig-key" aria-label="Your new key" readOnly value={made.key} onFocus={e => e.currentTarget.select()} />
+              <button type="button" className="gb sbtn accent" onClick={() => void copy(made.key)}>Copy key</button>
+            </div>
             {made.may === 'agent' && <>
               <Code title="Claude Code, in a terminal" name="Copy the Claude Code command" text={claude(address, made.key)} />
               <Code title="Hermes, in ~/.hermes/config.yaml" name="Copy the lines for Hermes" text={hermes(address, made.key)} />
@@ -69,7 +74,6 @@ export function Keys({ account, url, keep }: { account: Account; url: string; ke
             <div className="sig-foot">
               {said && <span className="sig-sub" role="status">{said}</span>}
               <button type="button" className="gb sbtn" onClick={() => then(() => setMade(null), '.sig-end .sig-act')}>Done</button>
-              <button type="button" className="gb sbtn accent" onClick={() => void copy(made.key)}>Copy key</button>
             </div>
           </div>
         )}

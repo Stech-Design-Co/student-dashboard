@@ -57,7 +57,8 @@ async function world(name, hosts = '') {
     async page(options = {}) {
       const ctx = await browser.newContext({ viewport: { width: 1707, height: 903 }, locale: 'en-US', timezoneId: ZONE, ...options }); contexts.push(ctx)
       ctx.setDefaultTimeout(10_000)
-      await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
+      // A clipboard of its own: the parts run side by side, and the real one belongs to whoever sits at this computer.
+      await ctx.addInitScript(() => { let kept = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { kept = t }, readText: async () => kept } }) })
       ctx.on('page', p => p.on('pageerror', e => errors.push(`page error: ${e.message}`)))
       return ctx.newPage()
     },

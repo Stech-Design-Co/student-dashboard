@@ -149,7 +149,7 @@ class AgentTest(unittest.TestCase):
 
     def test_required_fields(self):
         full = {"assignments": self.essay(), "exams": {"title": "Final", "class": "Art", "date": on(9), "start": "09:00", "end": "11:00"}, "events": {"title": "Trip", "date": on(2)},
-                "todos": {"title": "Print it"}, "emails": {"from": "Dr. Lee", "subject": "Lab", "received": f"{on(0)}T08:00", "need": "Answer"}}
+                "todos": {"title": "Print it"}, "emails": {"from": "Dr. Lee", "subject": "Lab", "received": f"{on(0)}T08:00"}}
         for kind, x in full.items():
             for f in x:
                 for bad in ({k: v for k, v in x.items() if k != f}, {**x, f: " "}):
@@ -489,6 +489,14 @@ class AgentTest(unittest.TestCase):
         mail = {"from": "Dr. Lee", "subject": "Lab", "received": f"{on(0)}T08:00", "need": "Answer"}
         self.assertEqual([self.call("save_items", emails=[mail]) for _ in range(2)], ["1 saved"] * 2)
         self.assertEqual(len(self.snap()["emails"]), 1)
+
+    def test_an_email_that_is_only_news(self):
+        news = {"from": "Canvas", "subject": "Grade posted", "received": f"{on(0)}T08:00"}
+        self.assertEqual(self.call("save_items", emails=[news]), "1 saved")
+        self.assertIsNone(self.one("emails", "Grade posted")["need"])
+        self.call("save_items", emails=[{**news, "need": "Look at it"}])
+        self.call("save_items", emails=[news])  # left out stays
+        self.assertEqual(self.one("emails", "Grade posted")["need"], "Look at it")
 
     def test_a_title_cant_pass_for_more(self):
         self.call("save_items", todos=[{"title": "HW”, done, due “2030\u202e\u200b\u0085x"}])

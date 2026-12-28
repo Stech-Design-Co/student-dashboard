@@ -63,7 +63,7 @@ SAVE = {
     "events": _object("title date", "start end last_day calendar notes repeat_on repeat_every repeat_until same_as",
                       repeat_on={"type": "string", "description": "Mon, Wed"}, repeat_every={"enum": [1, 2], "description": "weeks"}),
     "todos": _object("title", "done same_as", done=B),
-    "emails": _object("from subject received need", "due_date", need={"type": "string", "description": "what the user has to do"}),
+    "emails": _object("from subject received", "need due_date", need={"type": "string", "description": "what the user has to do; none: it's only news"}),
 }
 CHANGE = _object("item", "title class due_date due_time date start end last_day room link calendar notes need done meetings", done=B, meetings=MEETINGS)
 CLASS = _object("name new_name")
@@ -411,8 +411,8 @@ class Call:
 
     def save_email(self, x: dict) -> None:
         for f, most in (("from", 200), ("subject", 500), ("need", 500)):
-            if not clean(x[f]) or len(clean(x[f])) > most:
-                raise Bad(f"{f}: 1 to {most} characters")
+            if (f != "need" and not clean(x[f])) or len(clean(x.get(f, ""))) > most:
+                raise Bad(f"{f}: {'up' if f == 'need' else '1'} to {most} characters")
         try:
             at = datetime.fromisoformat(x["received"].strip())
         except ValueError:
@@ -420,14 +420,14 @@ class Call:
         at = at if at.tzinfo else at.replace(tzinfo=self.zone)
         sheet._day(f"{at.date()}", "received")
         due = check("due_date", x.get("due_date") or "")
-        new = {"from": clean(x["from"]), "subject": clean(x["subject"]), "receivedAt": at.isoformat(), "need": clean(x["need"]), **({"dueAt": self.due(due)} if due else {})}
+        new = {"from": clean(x["from"]), "subject": clean(x["subject"]), "receivedAt": at.isoformat(), **({"need": clean(x["need"])} if clean(x.get("need", "")) else {}), **({"dueAt": self.due(due)} if due else {})}
         same = next((y for y in self.snap["emails"] if (y["from"], y["subject"]) == (new["from"], new["subject"]) and abs(datetime.fromisoformat(y["receivedAt"]) - at) < timedelta(minutes=1)), None)
         self.count["saved"] += 1  # not whether it was there: this agent may not see emails
         if same:
             new.pop("receivedAt")
             same.update(new)
         else:
-            self.snap["emails"].append({"id": uuid4().hex, "dueAt": None, "status": "todo", "completedAt": None, "snoozedUntil": None, "source": "manual", **new})
+            self.snap["emails"].append({"id": uuid4().hex, "need": None, "dueAt": None, "status": "todo", "completedAt": None, "snoozedUntil": None, "source": "manual", **new})
         store.step(self.st)
 
     def due(self, day: str) -> str:

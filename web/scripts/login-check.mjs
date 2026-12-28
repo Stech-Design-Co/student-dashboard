@@ -359,7 +359,7 @@ const PARTS = {
     ok(!JSON.stringify(await kept(p)).includes(key), 'and not stored in the browser')
     const read = await fetch(`${w.origin}/api/snapshot`, { headers: { Authorization: `Bearer ${key}` } })
     ok(read.status === 403, `a key can’t read: ${read.status}`)
-    await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await button(p, 'Copy key').click(); await p.getByText('Copied.').waitFor()
+    await p.evaluate(() => { let kept = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { kept = t }, readText: async () => kept } }) }); await button(p, 'Copy key').click(); await p.getByText('Copied.').waitFor()
     ok(await off < 3, `the brackets left their option by ${await off}px`)
     await shot('settings', p)
     // The key is shown once: a look at the other tab must not lose it.

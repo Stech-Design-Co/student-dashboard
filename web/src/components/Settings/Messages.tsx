@@ -73,12 +73,14 @@ export function Messages({ hook, username, shown, keep }: { hook: Webhook; usern
       {secret && (
         <div className="sig-made">
           <p role="status">Copy the secret now. It won’t be shown again after you leave Security.</p>
-          <input className="gi sig-key" aria-label="Your new secret" readOnly value={secret} onFocus={e => e.currentTarget.select()} />
+          <div className="sig-keyrow">
+            <input className="gi sig-key" aria-label="Your new secret" readOnly value={secret} onFocus={e => e.currentTarget.select()} />
+            <button type="button" className="gb sbtn accent" onClick={() => void copy(secret)}>Copy secret</button>
+          </div>
           <Code title="Hermes, in ~/.hermes/config.yaml" name="Copy the lines for Hermes" text={hermes(secret)} />
           <div className="sig-foot">
             {said && <span className="sig-sub" role="status">{said}</span>}
             <button type="button" className="gb sbtn" onClick={() => then(() => setSecret(null), '.sig-act[aria-expanded]')}>Done</button>
-            <button type="button" className="gb sbtn accent" onClick={() => void copy(secret)}>Copy secret</button>
           </div>
         </div>
       )}

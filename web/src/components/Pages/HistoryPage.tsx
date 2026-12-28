@@ -70,13 +70,12 @@ function useChange(load: () => Promise<void>) {
   return { change, say: setSaid, said }
 }
 
-/** The one line that says what happened, under the list. Always there, or a screen reader wouldn't hear it change. */
-const Status = ({ said }: { said: Said }) => (
-  <div className="hy-said" role="status">
-    {said.text && <p>{said.text}</p>}
-    {!!said.left?.length && <ul>{said.left.map((l, i) => <li key={i}>{l.title}, {l.why}</li>)}</ul>}
-  </div>
-)
+const Result = ({ said }: { said: Said }) => (<>
+  {said.text && <p>{said.text}</p>}
+  {!!said.left?.length && <ul>{said.left.map((l, i) => <li key={i}>{l.title}, {l.why}</li>)}</ul>}
+</>)
+/** The one line that says what happened, under the list. Always there, or a screen reader wouldn't hear it change. heard: it stands beside what was pressed, so here it is only heard. */
+const Status = ({ said, heard }: { said: Said; heard?: boolean }) => <div className={heard ? 'sr-only' : 'hy-said'} role="status"><Result said={said} /></div>
 
 /** Couldn't be loaded. What was loaded before stays under it. */
 function Failure({ text, retry }: { text: string; retry: () => Promise<void> }) {
@@ -129,6 +128,8 @@ function Changes() {
   }, [])
   useList(load)
   const { change, say, said } = useChange(load)
+  /** The run something was pressed in last: what came of it is said there. */
+  const [at, setAt] = useState<number | null>(null), here = !!list?.runs.some(r => r.run === at)
   const undo = (body: object) => change<Undone>('nothing was undone', 'POST', '/history/undo', body, report)
 
   const toggle = async (run: number) => {
@@ -197,7 +198,7 @@ function Changes() {
     const what: ReactNode = r.entry ? <><Sign of={r.entry} undo={r.via === 'undo'} />{name}, {words(r.entry, snapshot)}</> : counts(r)
     const label = `Undo: ${name ? `${name}, ${words(r.entry!, snapshot)}` : `${who(r)}, ${clock(r.to)}, ${counts(r)}`}`
     return (
-      <li key={r.run} className="hy-run">
+      <li key={r.run} className="hy-run" onClickCapture={() => setAt(r.run)}>
         <div className="row hy-row">
           <button type="button" className="hy-open" data-run={r.run} aria-expanded={r.run in open} onClick={() => void toggle(r.run)}>
             <span className="hy-who">{who(r)}</span><span className="hy-time">{clock(r.to)}</span><span className="hy-what">{what}</span>
@@ -207,6 +208,7 @@ function Changes() {
               onArm={on => say({ text: on ? `Takes back these ${r.count} changes. What was changed again since stays.` : '' })} /> : <Act label="undo" name={label} onClick={() => void undo({ run: r.run, last: r.last })} />}
           </span>
         </div>
+        {r.run === at && said.text && <div className="hy-said hy-here" aria-hidden="true"><Result said={said} /></div>}
         {r.run in open && (entries ? <ul className="hy-entries">{bySeries(entries).map(g => groupRow(g, r.via === 'undo'))}</ul> : <p className="pg-none" role="status">Loading</p>)}
       </li>
     )
@@ -225,10 +227,10 @@ function Changes() {
           </section>
         ))}
         {list && !list.runs.length && <p className="pg-none" tabIndex={-1}>Nothing has changed yet.</p>}
-        {list?.next != null && <div className="hy-end"><Act label="show older" name="Show older changes" onClick={() => void older()} /></div>}
+        {list?.next != null && <div className="hy-end" onClickCapture={() => setAt(null)}><Act label="show older" name="Show older changes" onClick={() => void older()} /></div>}
         <Drift />
         {keep && (
-          <div className="hy-keep" ref={foot}>
+          <div className="hy-keep" ref={foot} onClickCapture={() => setAt(null)}>
             <div className="hy-keeprow">
               <span aria-hidden="true">Keep history for</span>
               <Segmented small ariaLabel="Keep history for" value={String(keep.days)} onChange={id => void choose(id)} options={KEEP} />
@@ -244,7 +246,7 @@ function Changes() {
           </div>
         )}
       </div>
-      <Status said={said} />
+      <Status said={said} heard={here} />
     </>
   )
 }

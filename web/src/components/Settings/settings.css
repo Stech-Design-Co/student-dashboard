@@ -161,6 +161,7 @@
 .sig-form, .sig-made { display: flex; flex-direction: column; gap: 1.2rem; padding: 1.2rem 0 1.4rem; border-bottom: 1px solid var(--line); }
 .sig-form .gi { min-height: 3.6rem; }
 .sig-made p { margin: 0; font-size: 1.3rem; }
+.sig-keyrow { display: flex; gap: 0.8rem; .sbtn { flex: none; } .sig-key.gi { flex: 1; min-width: 0; } }
 .sig-key.gi { flex: none; font: 1.25rem var(--mono); min-height: 3.6rem; width: 100%; box-sizing: border-box; }
 .sig-may { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
 .sig-may .set-note { margin: 0; }
