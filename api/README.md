@@ -132,7 +132,7 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /api/sheet?zone=` | | the Excel file |
+| `GET /api/sheet?zone=` | | the Excel file; with `&empty=1` only its tabs and headings, to fill in |
 | `POST /api/sheet/preview?zone=` | the file itself (`.xlsx`, CSV) or pasted text, up to 1 MB. Optional in the address: `course`, a class for rows without one, `first` and `until`, for a schedule that only names weekdays, and `chosen`, corrections as JSON by table number: `{"0": {"kind": "exams", "columns": ["title", null, "date"]}}` | `{"rows": [Row], "same", "counts", "exported", "tables", "fields"}`. Saves nothing. 422 with one sentence if the file can't be read |
 | `POST /api/sheet/apply` | `{"changes": [{"mutations", "was"}]}`: the options you picked, as the preview gave them | `{"done": 20, "left": [{"title", "why"}], "run"}`. `run` goes into `/api/history/undo`; null when nothing was new |
 

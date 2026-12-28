@@ -32,7 +32,11 @@ function ago(iso: string | null): string {
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/* Security's tabs; the section is stored as `signin`. */
+const TABS = [{ id: 'signin', label: 'Sign-in' }, { id: 'agents', label: 'Agents' }] as const
+
 export function SignInSection() {
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('signin')
   const [account, setAccount] = useState<Account | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [failed, setFailed] = useState('')
@@ -52,9 +56,17 @@ export function SignInSection() {
   if (!account || !session) return <p className="set-note sig" role="status">Loading</p>
   return (
     <div className="sig">
-      <SigningIn account={account} session={session} keep={setAccount} />
-      <Devices account={account} keep={setAccount} />
-      <Keys account={account} keep={setAccount} />
+      <div className="sig-tabs">
+        <Segmented small tabs="sec" ariaLabel="Security" value={tab} onChange={setTab} options={TABS.map(t => ({ ...t, ariaLabel: t.label }))} />
+      </div>
+      {/* Both stay: a key just made is shown only once, and must still be there on coming back. */}
+      <div role="tabpanel" id="sec-signin-panel" aria-labelledby="sec-signin" hidden={tab !== 'signin'}>
+        <SigningIn account={account} session={session} keep={setAccount} />
+        <Devices account={account} keep={setAccount} />
+      </div>
+      <div role="tabpanel" id="sec-agents-panel" aria-labelledby="sec-agents" hidden={tab !== 'agents'}>
+        <Keys account={account} keep={setAccount} />
+      </div>
     </div>
   )
 }

@@ -155,7 +155,7 @@ async function behaviour() {
     // Delete with Settings open must not reach the event selected behind it.
     const ev = p.locator('.wev.evt:visible').first(), count = () => p.locator('.wev.evt').count(), had = await count()
     await ev.focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Escape')
-    await p.locator('.bp-me').focus(); await p.keyboard.press('Enter'); await p.locator('.bp-profile .cm-item').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
+    await p.locator('.bp-me').focus(); await p.keyboard.press('Enter'); await p.locator('.bp-profile').getByRole('button', { name: 'All settings' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
     ok(await count() === had, 'Delete in Settings leaves events alone')
     await pick('Liquid')
     const back = await root(); ok(JSON.stringify(back) === JSON.stringify(liquid), `Liquid differs after a visit to Blueprint: ${JSON.stringify([liquid, back])}`)
@@ -203,7 +203,7 @@ async function panes(only) {
     await p.goto(base, { waitUntil: 'networkidle' })
     const first = await sizes(), names = await p.getByRole('separator').evaluateAll(l => l.map(e => e.ariaLabel))
     ok(names.length === 7, `seven lines to drag: ${names}`)
-    const pairs = { 'Resize agenda and assignments': ['agenda', 'assignments', 0, 60], 'Resize assignments and exams': ['assignments', 'exams', 0, -40], 'Resize to-do and email highlights': ['todo', 'emails', 0, 50], 'Resize email highlights and Claude usage': ['emails', 'usage', 0, -90] }
+    const pairs = { 'Resize today’s plan and assignments': ['agenda', 'assignments', 0, 60], 'Resize assignments and exams': ['assignments', 'exams', 0, -40], 'Resize to-do and email highlights': ['todo', 'emails', 0, 50], 'Resize email highlights and Claude usage': ['emails', 'usage', 0, -90] }
     for (const [name, [a, b, dx, dy]] of Object.entries(pairs)) {
       const was = await sizes(); await drag(name, dx, dy); const now = await sizes(), want = structuredClone(was)
       want[a][1] += dy; want[b][1] -= dy
@@ -240,6 +240,11 @@ async function panes(only) {
     const top = () => p.locator('.wk-scroll').evaluate(e => e.scrollTop / e.querySelector('.col').offsetHeight)
     await p.getByLabel('Next week').click(); await p.getByLabel('Previous week').click(); await p.waitForTimeout(300); const t0 = await top()
     await p.setViewportSize({ width: 1707, height: 760 }); await p.waitForTimeout(500); ok(t0 > 0.2 && Math.abs(await top() - t0) < 0.02, `the calendar keeps its hour after Next, Previous and a resize: ${t0}, ${await top()}`)
+    // A zoom makes the window fewer pixels high while the highlight under the menus lies where it was: the sidebar, which fits, must not scroll.
+    await p.setViewportSize({ width: 1707, height: 903 }); await p.locator('.bp-me').hover(); await p.waitForTimeout(300); await p.mouse.move(100, 600)
+    await p.setViewportSize({ width: 1366, height: 660 }); await p.waitForTimeout(300)
+    const over = () => p.locator('.bp-side').evaluate(s => s.scrollHeight - s.clientHeight)
+    ok(await over() === 0, `the sidebar fits and doesn't scroll after a resize: ${await over()}`)
     // 200% browser zoom on a 2560 screen, where the text is at its largest for the width.
     await p.setViewportSize({ width: 1280, height: 640 }); await p.evaluate(() => document.documentElement.style.setProperty('--zoom', '2')); await p.waitForTimeout(400)
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.pn-panes').getBoundingClientRect().right <= innerWidth), 'fits at 200% zoom')
@@ -281,7 +286,7 @@ async function lift() {
   p.on('pageerror', e => bad.push(e.message)); p.setDefaultTimeout(6000)
   await p.addInitScript(() => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })) })
   const where = () => p.evaluate(() => [...document.querySelectorAll('.pn-panes > .pn-col')].map(c => [...c.querySelectorAll('.pn-c')].map(x => x.className.slice(5)).join()).join('|'))
-  const grip = n => p.getByRole('button', { name: `Move ${n}`, exact: true })
+  const grip = n => p.getByRole('button', { name: `Move ${n === 'agenda' ? 'today’s plan' : n}`, exact: true })
   const mid = async s => { const b = await p.locator(s).boundingBox(); return [b.x + b.width / 2, b.y, b.width, b.height] }
   const grab = async n => { const b = await grip(n).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(150); await p.mouse.down() }
   const FIRST = 'agenda,assignments,exams|calendar|todo,emails,usage'

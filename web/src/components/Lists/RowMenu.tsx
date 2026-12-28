@@ -55,9 +55,9 @@ export function MenuProvider({ children }: { children: ReactNode }) {
     }
     const view = () => planView(snapshot, now)
     const today = (ref: Ref) => { const v = view(); return [...v.today, ...v.done].some(t => t.ref === ref) }
-    const takeOut = (ref: Ref): MenuItem => ({ label: 'Take out of the agenda', run: () => dispatch({ type: 'plan.remove', ref }) })
+    const takeOut = (ref: Ref): MenuItem => ({ label: 'Take out of the plan', run: () => dispatch({ type: 'plan.remove', ref }) })
     const put = (ref: Ref, plus: number) => dispatch({ type: 'plan.put', ref, day: dayKey(now, plus), before: null })
-    const agenda = (ref: Ref, can: boolean, add = 'Add to today’s agenda'): MenuItem[] =>
+    const agenda = (ref: Ref, can: boolean, add = 'Add to today’s plan'): MenuItem[] =>
       today(ref) ? [takeOut(ref)] : can ? [{ label: add, run: () => put(ref, 0) }] : []
     /** Ticked as its own box would, where the row has one. */
     const tick = (row: HTMLElement | null, done: boolean, set: () => void): MenuItem =>
@@ -121,8 +121,8 @@ export function MenuProvider({ children }: { children: ReactNode }) {
         const done = item.status === 'completed', asleep = !!item.snoozedUntil && Date.parse(item.snoozedUntil) > now.getTime()
         return [item.from, [
           tick(row, done, () => dispatch({ type: 'email.setStatus', targetId: id, status: done ? 'todo' : 'completed' })),
-          // Only Blueprint's emails can be dragged into the agenda.
-          ...(ui.theme === 'blueprint' ? agenda(`email:${id}`, !done && !asleep, 'Add its reply to today’s agenda') : []),
+          // Only Blueprint's emails can be dragged into the plan.
+          ...(ui.theme === 'blueprint' ? agenda(`email:${id}`, !done && !asleep, 'Add its reply to today’s plan') : []),
         ]]
       }),
       block: (item, x, y, el, own) => {

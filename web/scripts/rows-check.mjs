@@ -65,13 +65,13 @@ async function run({ width, height, scale }, mode, ok) {
   await block.click(); await wait(); ok(await p.locator('.cp').count() === 1, 'one click: the pop-up'); await p.keyboard.press('Escape'); await wait()
 
   // Menus.
-  await right(block); ok(/^Edit,Mark done,(Add to today’s agenda|Take out of the agenda),Duplicate,Delete$/.test(await items()) && await onScreen(), `block: ${await items()}`); await shot('menu-block'); await p.keyboard.press('Escape'); await wait(300)
+  await right(block); ok(/^Edit,Mark done,(Add to today’s plan|Take out of the plan),Duplicate,Delete$/.test(await items()) && await onScreen(), `block: ${await items()}`); await shot('menu-block'); await p.keyboard.press('Escape'); await wait(300)
   ok(await p.evaluate(() => !!document.activeElement.closest('[data-ek]')), `Esc: back on the block, ${await focused()}`)
   await right(p.locator('.cal-panel .wev.evt').first()); ok(await items() === 'Duplicate,Delete', `event: ${await items()}`); await p.keyboard.press('Escape'); await wait(300)
   await right(lab.locator('.t1'))
-  ok(await items() === 'Edit,Mark done,Add to today’s agenda,Duplicate,Delete' || await items() === 'Edit,Mark done,Take out of the agenda,Duplicate,Delete', `assignment: ${await items()}`)
+  ok(await items() === 'Edit,Mark done,Add to today’s plan,Duplicate,Delete' || await items() === 'Edit,Mark done,Take out of the plan,Duplicate,Delete', `assignment: ${await items()}`)
   ok(await onScreen() && await lab.getAttribute('data-lit') === '', 'on screen, its row lit'); ok(await menu.locator(':focus-visible').count() === 0, 'no focus ring after a right click'); await shot('menu-work', p.locator('.assignments')); await shot('full')
-  await right(row('.todo', 'Laundry').locator('.tx')); ok(await menu.count() === 1 && /^Rename,Mark done,(Add to today’s agenda|Take out of the agenda),Delete$/.test(await items()), `one menu, the to-do's: ${await items()}`)
+  await right(row('.todo', 'Laundry').locator('.tx')); ok(await menu.count() === 1 && /^Rename,Mark done,(Add to today’s plan|Take out of the plan),Delete$/.test(await items()), `one menu, the to-do's: ${await items()}`)
   await shot('menu-todo', p.locator('.todo'))
   ok(await lab.getAttribute('data-lit') === null, 'the other row is no longer lit')
   await p.mouse.wheel(0, 0); await row('.todo', 'Laundry').evaluate(e => e.closest('.list-scroll').dispatchEvent(new Event('scroll'))); await wait(300); ok(await menu.count() === 0, 'closes on scroll')
@@ -99,17 +99,17 @@ async function run({ width, height, scale }, mode, ok) {
   await pick('Delete'); await toast.getByRole('button', { name: 'Undo' }).click(); await wait(); ok(await row('.todo .done-body', list[1]).locator('input').isChecked(), 'a done one stays done')
 
   // The agenda.
-  await right(row('.todo', list[0]).locator('.tx')); if ((await items()).includes('Add to')) await pick('Add to today’s agenda'); else await p.keyboard.press('Escape')
-  await right(row('.exams', 'Midterm').locator('.t1')); if ((await items()).includes('Add to')) await pick('Add to today’s agenda'); else await p.keyboard.press('Escape'); await wait()
+  await right(row('.todo', list[0]).locator('.tx')); if ((await items()).includes('Add to')) await pick('Add to today’s plan'); else await p.keyboard.press('Escape')
+  await right(row('.exams', 'Midterm').locator('.t1')); if ((await items()).includes('Add to')) await pick('Add to today’s plan'); else await p.keyboard.press('Escape'); await wait()
   const mid = row('.agenda-panel', 'Midterm')
   ok((await agenda()).includes('Midterm') && await mid.locator('.tx-of').textContent() === 'Calculus', `an exam by its name, then its course: ${await agenda()}`)
-  await right(mid.locator('.tx')); ok(await items() === 'Rename,Mark done,Move to tomorrow,Edit,Take out of the agenda', `agenda exam: ${await items()}`); await shot('menu-agenda', p.locator('.agenda-panel'))
+  await right(mid.locator('.tx')); ok(await items() === 'Rename,Mark done,Move to tomorrow,Edit,Take out of the plan', `agenda exam: ${await items()}`); await shot('menu-agenda', p.locator('.agenda-panel'))
   await pick('Rename'); ok(await focused() === 'New name for Midterm', `renaming: ${await focused()}`); await p.keyboard.type('Revise limits'); await p.keyboard.press('Enter'); await wait()
   ok((await agenda()).includes('Revise limits'), 'renamed in the agenda')
   await right(row('.agenda-panel', 'Revise limits').locator('.tx')); await pick('Move to tomorrow'); ok(!(await agenda()).includes('Revise limits'), 'moved to tomorrow')
 
   // Emails on Home.
-  await right(p.locator('.email-panel .ri').first()); ok(/^Mark done(,Add its reply to today’s agenda|,Take out of the agenda)?$/.test(await items()), `email: ${await items()}`); await shot('menu-email', p.locator('.email-panel')); await p.keyboard.press('Escape'); await wait()
+  await right(p.locator('.email-panel .ri').first()); ok(/^Mark done(,Add its reply to today’s plan|,Take out of the plan)?$/.test(await items()), `email: ${await items()}`); await shot('menu-email', p.locator('.email-panel')); await p.keyboard.press('Escape'); await wait()
 
   // The last row of the lowest pane, at its far corner: the menu flips and stays on screen.
   const last = p.locator('.todo .ri').last(), b = await last.boundingBox(); await right(last, { x: b.width - 3, y: b.height - 3 }); ok(await onScreen(), 'stays on screen'); await p.keyboard.press('Escape')
@@ -132,7 +132,7 @@ async function run({ width, height, scale }, mode, ok) {
   await right(pg.locator('.t1')); ok((await items()).startsWith('Edit,Mark done'), `page menu: ${await items()}`); await shot('menu-page', p.locator('.assignments-pg')); await p.keyboard.press('Escape')
   await p.getByRole('button', { name: 'Planner', exact: true }).click(); await wait(700)
   const planned = p.locator('.pl-zone.later li', { hasText: 'Revise limits' })
-  await right(planned.locator('.t1')); ok(await items() === 'Rename,Mark done,Move to today,Edit,Take out of the agenda', `planner: ${await items()}`); await pick('Move to today')
+  await right(planned.locator('.t1')); ok(await items() === 'Rename,Mark done,Move to today,Edit,Take out of the plan', `planner: ${await items()}`); await pick('Move to today')
   const today = p.locator('.pl-zone li', { hasText: 'Revise limits' }).first()
   await right(today.locator('.t1')); await pick('Rename'); ok(await focused() === 'New name for Revise limits', `planner renames: ${await focused()}`); ok(await p.locator('.pg-main .tx-edit').evaluate(e => getComputedStyle(e).opacity === '1' && e.getBoundingClientRect().height > 14), 'the field is there to see'); await shot('planner-rename', p.locator('.pg-main'))
   await p.keyboard.type('Midterm'); await p.keyboard.press('Enter'); await wait()

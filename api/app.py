@@ -599,9 +599,10 @@ def yours(user: int) -> tuple[dict, dict]:
 
 
 @app.get("/api/sheet")
-def get_sheet(zone: str, user: int = Depends(current_user)):
+def get_sheet(zone: str, empty: bool = False, user: int = Depends(current_user)):
+    """empty: only the tabs and their headings, to fill in."""
     where = in_zone(zone)
-    snap, prefs = yours(user)
+    snap, prefs = (store.empty()["snapshot"], {}) if empty else yours(user)
     return Response(sheet.export(snap, prefs.get("calendarLooks"), where), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 

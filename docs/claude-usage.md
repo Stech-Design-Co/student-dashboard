@@ -16,7 +16,7 @@
    ```bash
    python3 tools/claude_usage.py
    ```
-2. Make a key in the dashboard, Settings > Sign-in and devices, that may send Claude usage. It can do nothing else. Save it in a file only you can read:
+2. Make a key in the dashboard, Settings > Security > Agents, that may send Claude usage. It can do nothing else. Save it in a file only you can read:
    ```bash
    (umask 077; cat > ~/.dashboard-key)
    ```

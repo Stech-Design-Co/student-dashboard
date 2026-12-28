@@ -26,6 +26,8 @@ const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('
 /** A date field's value as it goes to the server: what couldn't be read goes as typed, and it says why. */
 const typedDate = (v: string) => (unread(v) ? v.slice(1) : v)
 const focusOn = (selector: string) => document.querySelector<HTMLElement>(selector)?.focus()
+/** To copy from What works: a table that reads as it is. */
+const SAMPLE = 'Name\tClass\tDue date\tDue time\nLab report\tPhysics\tMar 8\t11:59 PM\nEssay 2\tEnglish\t3/12\t17:00'
 
 export function ImportPage({ go }: { go: (p: Page) => void }) {
   /** What is being looked at; null at the start. */
@@ -58,7 +60,8 @@ function useSend() {
 
 function Start({ text, setText, onPreview }: { text: string; setText: (v: string) => void; onPreview: (source: { data: Blob; name: string }, got: Preview) => void }) {
   const offline = useSource().offline, send = useSend()
-  const [said, setSaid] = useState<{ at: 'export' | 'file' | 'paste'; text: string; bad?: boolean } | null>(null)
+  type At = 'export' | 'file' | 'paste' | 'sample' | 'empty'
+  const [said, setSaid] = useState<{ at: At; text: string; bad?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
   const busyNow = useRef(false)
@@ -72,11 +75,12 @@ function Start({ text, setText, onPreview }: { text: string; setText: (v: string
     if (got?.ok) return onPreview({ data, name }, got.data)
     setSaid({ at, bad: true, text: !got || !got.status ? OFFLINE : got.text })
   }
-  const saveFile = async () => {
-    setSaid({ at: 'export', text: 'Making the file…' })
-    const wrong = await exportSheet()
-    setSaid({ at: 'export', bad: !!wrong, text: wrong || 'Saved to your downloads.' })
+  const saveFile = async (at: 'export' | 'empty') => {
+    setSaid({ at, text: 'Making the file…' })
+    const wrong = await exportSheet(at === 'empty')
+    setSaid({ at, bad: !!wrong, text: wrong || 'Saved to your downloads.' })
   }
+  const copy = () => navigator.clipboard.writeText(SAMPLE).then(() => setSaid({ at: 'sample', text: 'Copied.' }), () => setSaid({ at: 'sample', bad: true, text: 'Couldn’t copy. Select it and copy it yourself.' }))
   /** One file, of a kind that can be read. */
   const take = (files: FileList) => {
     const file = files[0]
@@ -99,7 +103,7 @@ function Start({ text, setText, onPreview }: { text: string; setText: (v: string
     return () => { for (const t of types) removeEventListener(t, on) }
   }, [])
   /** The line under a control: what is happening there, or what went wrong. */
-  const line = (at: 'export' | 'file' | 'paste') => (
+  const line = (at: At) => (
     <p className={said?.at === at && said.bad ? 'im-err' : 'im-note'} role={said?.at === at && said.bad ? 'alert' : 'status'}>{said?.at === at && said.text}</p>
   )
 
@@ -110,7 +114,7 @@ function Start({ text, setText, onPreview }: { text: string; setText: (v: string
         <section>
           <h3 className="h" tabIndex={-1}>Export</h3>
           <p>Your assignments, exams, events and to-dos as one Excel file. Edit it and import it again to change them.</p>
-          <button type="button" className="gb sbtn im-big" onClick={() => void saveFile()}>Export</button>
+          <button type="button" className="gb sbtn im-big" onClick={() => void saveFile('export')}>Export</button>
           {line('export')}
         </section>
         <section>
@@ -127,6 +131,21 @@ function Start({ text, setText, onPreview }: { text: string; setText: (v: string
           </label>
           <button type="button" className="gb sbtn im-big" aria-disabled={!text.trim() || busy} onClick={() => { if (text.trim()) void look('paste', new Blob([text]), 'Pasted rows') }}>Preview</button>
           {line('paste')}
+        </section>
+        <section className="im-works">
+          <h3 className="h">What works</h3>
+          <dl>
+            <dt>Headings</dt><dd>One row of them above your rows, such as <code>Name</code>, <code>Class</code> and <code>Due date</code>. Words like <code>Course</code> or <code>Due</code> work too.</dd>
+            <dt>Dates</dt><dd><code>Mar 8</code>, <code>3/8</code> or <code>2027-03-08</code>. Without a year it’s the coming one, or one from the last 30 days.</dd>
+            <dt>Times</dt><dd><code>11:59 PM</code>, <code>17:00</code> or <code>9:00-9:50</code>. An assignment without one is due at 11:59 PM.</dd>
+            <dt>Repeats</dt><dd>For events: <code>Mon, Wed</code> under “Repeats on” and <code>May 7</code> under “Until”. <code>2</code> under “Every” means every other week.</dd>
+          </dl>
+          <div className="im-head"><p>A sample to copy</p><Act label="copy" name="Copy the sample" onClick={() => void copy()} /></div>
+          <pre>{SAMPLE}</pre>
+          {line('sample')}
+          <p>Or fill in an empty Excel file. It has a tab each for assignments, exams, events and to-dos.</p>
+          <button type="button" className="gb sbtn im-big" onClick={() => void saveFile('empty')}>Empty Excel file</button>
+          {line('empty')}
         </section>
       </div>
       <Drift />

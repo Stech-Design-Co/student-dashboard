@@ -29,7 +29,7 @@ An import is a feed (calendar, assignments) sending its newest list to the API. 
 
 ## Sources
 
-A script signs its requests with a key made in Settings > Sign-in and devices, as `Authorization: Bearer sd_...`. It belongs to one person, can only send, and can be removed at any time.
+A script signs its requests with a key made in Settings > Security > Agents, as `Authorization: Bearer sd_...`. It belongs to one person, can only send, and can be removed at any time.
 
 `POST /api/ingest/{kind}?source=name` says who is sending. Each source has a memory of its own, so the table above is about that source's items only: one can't remove or change another's, and the "empty list" and "cut off" checks count only its own.
 
@@ -56,7 +56,7 @@ The code is `merge` in `api/app.py`; each row above has a test in `api/test_app.
 
 This is you changing things, not a feed, so the rule above doesn't apply: what you import counts as your own change, and no feed takes it back.
 
-**Export** gives an Excel file with a tab each for assignments, exams, events and to-dos. **Import** takes that file back, any other `.xlsx` or CSV file, or rows you paste. You always see what would change first, and nothing is saved until you say so.
+**Export** gives an Excel file with a tab each for assignments, exams, events and to-dos. **Import** takes that file back, any other `.xlsx` or CSV file, or rows you paste. You always see what would change first, and nothing is saved until you say so. The page says what works, with a sample to copy and an empty Excel file to fill in.
 
 | Row | What happens |
 |---|---|

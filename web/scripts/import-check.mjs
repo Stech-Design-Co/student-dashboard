@@ -178,7 +178,15 @@ const PARTS = {
   },
 
   async 'pasted tables'({ w, ok }) {
-    const p = await w.page(); await join(p, w, 'alex'); await fill(p); await p.reload(); await ready(p)
+    const p = await w.page(); await join(p, w, 'alex')
+    // What works: the sample on the page reads as it stands, and the empty file downloads. Before anything is there to be like it.
+    await open(p)
+    await paste(p, await p.locator('.im-works pre').textContent())
+    ok(await counts(p) === '2 new' && (await texts(rows(p, 'add'))).join(' | ').includes('Essay 2 English, due Mar 12'), `the sample: ${await counts(p)} ${await texts(rows(p, 'add'))}`)
+    await button(p, 'choose something else').click()
+    const [empty] = await Promise.all([p.waitForEvent('download'), button(p, 'Empty Excel file').click()])
+    ok(empty.suggestedFilename() === 'dashboard-empty.xlsx', `the empty file: ${empty.suggestedFilename()}`)
+    await fill(p); await p.reload(); await ready(p)
     await open(p)
     await paste(p, 'Name\tClass\tDue date\nReading notes\tEnglish\tApr 2\nQuiz prep\tPhysics\tApr 3')
     ok(await counts(p) === '2 new', `with headings: ${await counts(p)}`)

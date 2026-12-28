@@ -2,11 +2,12 @@ import { version } from '../../../package.json'
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ALL_THEMES, useSnapshot, useSource, useUi } from '../../data/DataProvider.tsx'
+import { getSession } from '../../data/session.ts'
 import type { Source } from '../../data/types.ts'
 import { hourLabel } from '../Calendar/dates.ts'
 import { SelectField } from '../Fields/SelectField.tsx'
 import { Segmented } from '../Segmented.tsx'
-import { Gear, TILES } from '../icons.tsx'
+import { Gear, SECTION_ICONS, TILES } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
 import { PickerPop } from '../Blueprint/AccentPicker.tsx'
 import { isHex, remember } from '../Blueprint/accent.ts'
@@ -21,7 +22,7 @@ import './settings.css'
 export type SectionId = 'appearance' | 'profile' | 'signin' | 'classes' | 'calendar' | 'usage' | 'data' | 'about'
 const SECTIONS: { id: SectionId; name: string }[] = [
   { id: 'profile', name: 'Profile' },
-  { id: 'signin', name: 'Sign-in and devices' },
+  { id: 'signin', name: 'Security' },
   { id: 'classes', name: 'Classes' },
   { id: 'calendar', name: 'Calendar' },
   { id: 'usage', name: 'Claude usage' },
@@ -153,16 +154,18 @@ function PaneRows({ layout, base, sizes, set }: { layout: Layout; base: Layout; 
 
 /** Your name and light or dark: in Settings and in the menu under your name. */
 export function NameInput() {
-  const { ui } = useUi()
-  return <ProfileInput field="name" label="Name" value={ui.name} max={24} />
+  const { ui } = useUi(), accounts = useSource().name === 'http', [username, setUsername] = useState('')
+  // While you have no name, what you sign in as stands in the empty field.
+  useEffect(() => { if (accounts && !ui.name) getSession().then(s => setUsername(s.user?.username ?? ''), () => {}) }, [accounts, ui.name])
+  return <ProfileInput field="name" label="Name" value={ui.name} max={24} placeholder={username} />
 }
 /** Saves when you leave it or press Enter; emptied, it clears. What couldn't be saved stays typed, with the reason under it. */
-function ProfileInput({ field, label, value, max }: { field: 'name' | 'school'; label: string; value: string; max: number }) {
+function ProfileInput({ field, label, value, max, placeholder }: { field: 'name' | 'school'; label: string; value: string; max: number; placeholder?: string }) {
   const { saveProfile } = useUi()
   const [error, setError] = useState<string | null>(null)
   return (
     <>
-      <input className="gi" aria-label={label} key={value} defaultValue={value} maxLength={max} spellCheck={false} autoComplete="off"
+      <input className="gi" aria-label={label} key={value} defaultValue={value} placeholder={placeholder} maxLength={max} spellCheck={false} autoComplete="off"
         onBlur={async e => { const v = e.target.value.trim(); setError(v === value ? null : await saveProfile({ [field]: v || null })) }}
         onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />
       {error && <p className="set-err" role="alert">{error}</p>}
@@ -184,10 +187,8 @@ function TimeZoneSelect({ value }: { value: string }) {
 export function BlueprintMode() {
   const { ui, setBlueprint } = useUi()
   return (
-    <Row label="Mode">
-      <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
-        options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
-    </Row>
+    <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
+      options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
   )
 }
 function BlueprintAccents() {
@@ -230,7 +231,7 @@ function BlueprintAppearance() {
   return (
     <>
       <ThemePicker />
-      <div className="pop-section"><BlueprintMode /></div>
+      <div className="pop-section"><Row label="Mode"><BlueprintMode /></Row></div>
       <div className="pop-section">
         <h3 className="h">Accent · <span className="h-val">{BLUEPRINT_ACCENTS.find(a => a.id === bp.accent)?.name ?? bp.accent}</span></h3>
         <BlueprintAccents />
@@ -506,10 +507,12 @@ const BODY: Record<SectionId, () => React.JSX.Element> = {
 }
 
 const Tile = ({ id }: { id: SectionId }) => { const I = TILES[id]; return <span className={`nav-tile ${id}`} aria-hidden="true"><I size="1.5rem" weight="fill" /></span> }
+/** A thin line icon, as the pages have in the sidebar. */
+const Line = ({ id }: { id: SectionId }) => { const I = SECTION_ICONS[id]; return <span className="bp-ic"><I size={18} /></span> }
 
 /** Section list and the chosen section's controls. The pill comes from the owner, which outlives this (see usePillMotion). */
 export function SettingsPages({ section, setSection, pill }: { section: SectionId; setSection: (s: SectionId) => void; pill: ReturnType<typeof usePillMotion> }) {
-  const Body = BODY[section], liquid = useUi().ui.theme === 'liquid'
+  const Body = BODY[section], { theme } = useUi().ui
   // Accounts come with the server: with sample data there is nothing to sign in to.
   const accounts = useSource().name === 'http'
   return (
@@ -518,7 +521,8 @@ export function SettingsPages({ section, setSection, pill }: { section: SectionI
         {SECTIONS.filter(s => accounts || s.id !== 'signin').map(s => (
           <button key={s.id} type="button" className={section === s.id ? 'nav on' : 'nav'} aria-current={section === s.id} onClick={() => setSection(s.id)}>
             {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" {...pill} aria-hidden="true" />}
-            {liquid && <Tile id={s.id} />}
+            {theme === 'liquid' && <Tile id={s.id} />}
+            {theme === 'blueprint' && <Line id={s.id} />}
             <span className="nav-label">{s.name}</span>
           </button>
         ))}
