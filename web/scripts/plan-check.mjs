@@ -261,6 +261,7 @@ const CHECKS = {
     await p.screenshot({ path: path.join(out, 'plan-past.png') })
     await p.locator('.pg-side li', { hasText: 'Essay draft' }).hover(); await p.getByRole('button', { name: 'Plan Essay draft for today' }).click(); await wait(p)
     ok(await title() === 'Yesterday' && await p.locator('.pg-side li', { hasText: 'Essay draft' }).count() === 0, 'Pick from still adds to today')
+    ok((await p.locator('.pl-right').innerText()).includes('Added to today'), 'and the head says so')
     // By keyboard, the focus is never lost.
     await p.getByRole('button', { name: 'Back to today' }).focus(); await p.keyboard.press('Enter'); await wait(p)
     ok(await title() === 'Today' && await focused(p) === 'Previous day', `back to today, focus on ${await focused(p)}`)

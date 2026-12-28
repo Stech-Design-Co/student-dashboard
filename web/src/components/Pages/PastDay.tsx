@@ -8,8 +8,9 @@ import { Check } from '../icons.tsx'
 import { taskName, taskOf } from './parts.tsx'
 
 /** Asked for each time a day is opened, and kept nowhere. since: when History begins, undefined until an answer has said so.
+ *  yesterday: asked about when the page opens, so the arrow back knows whether there is a past at all.
  *  note: what to say in place of the lists. */
-export function usePastDay(day: string | null): { since: string | null | undefined; done: Planned[]; left: Planned[]; note: string } {
+export function usePastDay(day: string | null, yesterday: string): { since: string | null | undefined; done: Planned[]; left: Planned[]; note: string } {
   const source = useSource(), snapshot = useSnapshot(), { ui } = useUi(), offline = !!source.offline
   const [got, setGot] = useState<{ day: string; answer: PastPlan | null } | null>(null)
   const [since, setSince] = useState<string | null>()
@@ -22,6 +23,12 @@ export function usePastDay(day: string | null): { since: string | null | undefin
       () => { if (!late) setGot({ day, answer: null }) })
     return () => { late = true }
   }, [day, ui.planDayStart, offline, source])
+
+  useEffect(() => {
+    let late = false
+    source.pastPlan(planEnd(yesterday, ui.planDayStart)).then(a => { if (!late) setSince(a.plan ? a.since : null) }, () => {})
+    return () => { late = true }
+  }, [yesterday, ui.planDayStart, source])
 
   if (!day) return { since, done: [], left: [], note: '' }
   const here = got?.day === day ? got : null, plan = here?.answer?.plan

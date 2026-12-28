@@ -30,16 +30,21 @@ html:root .mc.cp > .cp-title { padding: 0.4rem 1.8rem 1.1rem; line-height: 1.3; 
 .mc-files { display: flex; gap: 0.8rem; margin: 1.2rem 0 0; color: var(--text-2); font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; > svg { flex: none; margin-top: 0.15rem; } > span { min-width: 0; } }
 .mc > .mc-draft { display: flex; flex-direction: column; gap: 0.8rem; padding: 1.1rem 1.8rem 1.4rem; border-top: 1px solid var(--line); }
 .mc-drafthead { display: flex; align-items: center; gap: 0.8rem; font-size: 1.3rem; > svg { flex: none; color: var(--accent-text); } > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } > button { margin-left: auto; flex: none; } }
-.mc-field { box-sizing: border-box; width: 100%; min-height: 7rem; max-height: min(20rem, 26dvh); padding: 1rem 1.2rem; border: 1px solid var(--line-2); border-radius: var(--radius-control); background: var(--surface); color: inherit; font: inherit; font-size: 1.35rem; line-height: 1.55; resize: none; unicode-bidi: plaintext; }
+.mc-field { box-sizing: border-box; width: 100%; min-height: 7rem; max-height: min(34rem, 38dvh); padding: 1rem 1.2rem; border: 1px solid var(--line-2); border-radius: var(--radius-control); background: var(--surface); color: inherit; font: inherit; font-size: 1.35rem; line-height: 1.55; resize: none; unicode-bidi: plaintext; }
 .mc-field:focus { outline: none; border-color: var(--accent); }
 .mc > .mc-problem { padding: 0 1.8rem 1.1rem; font-size: 1.2rem; font-weight: 500; line-height: 1.45; }
 .mc > .mc-problem:empty { display: none; }
-.mc > .mc-due { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; min-height: 5.6rem; box-sizing: border-box; padding: 0.8rem 1.8rem; border-top: 1px solid var(--line); }
-.mc-date { font: 600 1.15rem/1.4 var(--mono); text-transform: uppercase; &::before { content: '[ ' / ''; } &::after { content: ' ]' / ''; } }
+.mc > .mc-due { display: flex; align-items: center; gap: 0.6rem 1.2rem; min-height: 5.6rem; box-sizing: border-box; padding: 0.8rem 1.8rem; border-top: 1px solid var(--line); }
+.mc-date { flex: none; font: 600 1.15rem/1.4 var(--mono); text-transform: uppercase; &::before { content: '[ ' / ''; } &::after { content: ' ]' / ''; } }
 .mc-state { font-size: 1.3rem; color: var(--text-2); }
 .mc-due > .mc-ask { display: grid; place-items: center; flex: none; width: 3.8rem; height: 3.8rem; min-height: 0; margin-left: auto; padding: 0; }
 html:root .mc .gb.mc-ask svg { stroke-width: 1.2; } /* fine lines, or the mark closes up into a blot */
 html:root .mc.cp > .cp-actions { display: flex; flex-wrap: wrap; gap: 0; margin: 0; border-top: 1px solid var(--line); > .cp-btn { flex: 1 1 auto; min-height: 4.4rem; margin: 0; border-width: 0; border-radius: 0; + .cp-btn { border-left: 1px solid var(--line); } &:focus-visible { outline-offset: -2px; } } }
+/* A phone held sideways: all of it scrolls as one, and what to do with the email stays in sight. */
+@media (max-height: 560px) {
+  .mc > .mc-body { flex: none; overflow: visible; }
+  html:root .mc.cp > .cp-actions { position: sticky; bottom: 0; background: var(--raised); }
+}
 @media (max-width: 720px) {
   html:root .cal-float.cp.mc { width: calc(100vw - 24px); }
   .mc-drafthead .sig-act, html:root .mc.cp > .cp-actions > .cp-btn { min-height: 4.4rem; }

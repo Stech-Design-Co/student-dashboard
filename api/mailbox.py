@@ -6,6 +6,7 @@ The routes are listed in README.md.
 import json
 import re
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Request
 from pydantic import Field
@@ -90,16 +91,24 @@ def keep(st: dict, user: int, item: str, new: dict, agent: str) -> tuple[set, bo
     return held, True
 
 
-def undone(user: int, st: dict, entries: list[dict]) -> None:
+def undone(user: int, st: dict, entries: list[dict], had: set) -> None:
     """An email whose saving is taken back leaves no text behind, unless you worked on its draft: that waits, in case you bring the email
-    back, for as long as History could. One you deleted and restored, then undid again, keeps it."""
+    back, for as long as History could. One you deleted and restored, then undid again, keeps it. had: the emails there were before, by id: one
+    that was deleted already waits under "Deleted" with its text."""
     there = {x["id"] for x in st["snapshot"]["emails"]}
     with store.db() as con:
         for e in entries:
-            if e["kind"] == "emails" and not e["before"] and e["item"] not in there:
+            if e["kind"] == "emails" and not e["before"] and e["item"] in had - there:
                 (first,) = con.execute("SELECT min(id) FROM history WHERE user_id = ? AND kind = 'emails' AND item = ?", (user, e["item"])).fetchone()
                 if first == e["id"] and not read(con, user, e["item"])["edited"]:
                     st.setdefault("mail", {})[e["item"]] = None
+
+
+def too_old(user: int, received: datetime) -> bool:
+    """Whether the text of plain news from then goes at once."""
+    with store.db() as con:
+        (days,) = con.execute("SELECT mail_days FROM users WHERE id = ?", (user,)).fetchone()
+    return days is not None and received < datetime.now(timezone.utc) - timedelta(days=days)
 
 
 def summaries(user: int) -> dict:
@@ -163,12 +172,13 @@ def mail(id: str, request: Request):
         store.forget_mail(con, user)
         _there(con, user, id)
         row = read(con, user, id)
-    return {"text": row["text"], "summary": row["summary"], "draft": row["draft"], "draftBy": row["by"] if row["draft"] else None, "attachments": row["attachments"]}
+    draft = row["draft"] or ("" if row["edited"] else None)  # one you emptied is still a place to write
+    return {"text": row["text"], "summary": row["summary"], "draft": draft, "draftBy": None if draft is None else row["by"], "attachments": row["attachments"]}
 
 
 @routes.put("/api/emails/{id}/draft")
 def save_draft(id: str, body: Draft, request: Request):
-    """Your wording. Who it first came from stays; an empty one takes the draft away."""
+    """Your wording. Who it first came from stays; an empty one takes the draft away, but not the place to write it."""
     user, draft = request.state.user, tidy(body.draft)
     with store.lock:
         store._copy()

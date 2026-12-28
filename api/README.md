@@ -149,7 +149,7 @@ Nothing is saved for this: `history.stood` works it out. Each item is as the las
 | Route | Body | Answer |
 |---|---|---|
 | `GET /api/emails/{id}` | | `{"text", "summary", "draft", "draftBy", "attachments": [name]}`, nulls and `[]` when nothing is kept; 404 if you have no such email, or it is deleted |
-| `PUT /api/emails/{id}/draft` | `draft`, up to 10,000 characters | `{"ok": true}`; 404; 422. An empty one removes it. `draftBy` stays |
+| `PUT /api/emails/{id}/draft` | `draft`, up to 10,000 characters | `{"ok": true}`; 404; 422. An empty one removes it, and `draft` is then `""`, not null: you can write there again. `draftBy` stays |
 | `GET /api/emails/settings` | | `{"days", "removes": {"30": 2, "90": 0, "365": 0}}`: how long texts are kept (null: forever), and how many emails each choice would empty now |
 | `PATCH /api/emails/settings` | `days`: 30, 90, 365 or null | the same; what has had its days goes at once |
 

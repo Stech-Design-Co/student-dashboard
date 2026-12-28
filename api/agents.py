@@ -85,7 +85,7 @@ def plain(v: str) -> str:
 def task(need: str) -> str | None:
     """What an email asks of you. Some models write "none: only news" where nothing belongs."""
     need = plain(need)
-    return None if re.match(r"none\b", need, re.I) else need or None
+    return None if re.match(r"none\s*($|[-–—:;,.(])", need, re.I) else need or None
 
 
 def drafting(prefs: dict) -> bool:
@@ -457,6 +457,8 @@ class Call:
         held, _ = mailbox.keep(self.st, self.who.user, tid, said, self.who.name)  # before anything changes: what is refused stays out whole
         self.count["saved"] += 1  # not whether it was there: this agent may not see emails
         self.stays(said, held, new["subject"])
+        if said and not new.get("need") and not (self.who.emails and same and same["need"]) and mailbox.too_old(self.who.user, at):
+            self.says.append(f"“{line(new['subject'], 80)}” is older news than the user keeps texts for, so only its sender and subject stay.")
         if same:
             new.pop("receivedAt")
             same.update(new)
@@ -702,7 +704,7 @@ class Call:
                     its.pop()
             standing = [e for its in mine.values() for e in its]
             runs = sorted({run for run, _, _ in standing}, reverse=True) if what == "last" else [None]
-            done, left, before = 0, [], ""
+            done, left, before, had = 0, [], "", {e["id"] for e in self.snap["emails"]}
             for one in runs:
                 ids = [tid for run, at, tid in standing if (run == one if one else at >= midnight)]
                 found = history.entries(con, self.who.user, "id IN (SELECT value FROM json_each(?))", (json.dumps(ids),))
@@ -713,7 +715,7 @@ class Call:
                         more = [{**x, "title": "an email"} for x in more]
                     store.step(self.st)
                     done, left = done + n, left + more
-                mailbox.undone(self.who.user, self.st, found)
+                mailbox.undone(self.who.user, self.st, found, had)
                 if not one or done or any("changed since" in x["why"] or "plan" in x["why"] for x in left):
                     break
                 done, left, before = 0, [], "Your last change was taken back already; this is the one before.\n"  # by the person
@@ -741,7 +743,8 @@ class Call:
             raise Bad("days and limit start at 1")
         days, limit = min(days, 366), min(limit, MOST_LINES)
         last, words = first + timedelta(days=days - 1), search.casefold().split()
-        plan_from = first if rest.get("from") else self.plan_day  # what is still on the plan belongs with today
+        now = first == self.today  # then what is still on the plan, and what rolled over to it, belongs with today
+        plan_from = self.plan_day if now else first
         kinds = kinds or [k for k in WHAT if k not in ("classes", "calendars", "deleted") and not (words and k == "plan")] + (["emails"] if words and self.who.emails else [])
         has = lambda *texts: all(w in " ".join(t or "" for t in texts).casefold() for w in words)
         planned = {p["ref"]: p for p in self.snap["plan"]}
@@ -755,7 +758,7 @@ class Call:
             if kind == "plan":
                 for p in self.snap["plan"]:
                     planned_for = date.fromisoformat(p["day"])
-                    if plan_from <= planned_for <= last or planned_for < self.plan_day and not rest.get("from"):
+                    if plan_from <= planned_for <= last or planned_for < self.plan_day and now:
                         where, _, tid = p["ref"].partition(":")
                         y = next((y for y in self.snap[f"{where}s"] if y["id"] == tid), None)
                         rolled = planned_for < plan_from
@@ -790,7 +793,7 @@ class Call:
                 p = planned.get(f"{kind[:-1]}:{y['id']}")
                 quoted = lambda v, most=200: f"“{line(v, most)}”" if v else ""
                 tail = [quoted(c.get("room"), 80), "repeats" if y.get("series") else "", "done" if done else "overdue" if kind == "assignments" and datetime.fromisoformat(y["dueAt"]) < datetime.now(timezone.utc) else "",
-                        f"planned {p['day']}" if p and not done else "", *(("" if y.get("series") in told else quoted(c.get("notes")), quoted(c.get("url"))) if words else ())]
+                        f"{'planned' if p['day'] >= f'{self.plan_day}' or self.moved_on(p, y) else 'was planned'} {p['day']}" if p and not done else "", *(("" if y.get("series") in told else quoted(c.get("notes")), quoted(c.get("url"))) if words else ())]
                 told |= {y["series"]} if y.get("series") else set()
                 rows.append((when, " ".join(filter(None, [short(kind, y["id"]), when, quoted(c["title"]), *more])) + "".join(f", {t}" for t in tail if t)))
             parts[kind] = [r for _, r in sorted(rows, key=lambda r: r[0])]

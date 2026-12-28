@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { dayDiff, dueClass, dueDays, dueTag, fmtShortDate } from '../../data/derive.ts'
 import { dayKey, dayWords, fmtMinutes, noon, planDate, planDay, planView, type Kind, type Planned, type Task } from '../../data/plan.ts'
@@ -42,13 +42,16 @@ export function PlannerPage() {
   const [drag, setDrag] = useState<Ref | null>(null)
   const [over, setOver] = useState<{ list: ListId; before: Ref | null } | null>(null)
   const [said, setSaid] = useState('')
+  /** On a past day the list it went to isn't in sight, so the head says it. */
+  const [added, setAdded] = useState(0)
+  useEffect(() => { if (!added) return; const t = setTimeout(() => setAdded(0), 2500); return () => clearTimeout(t) }, [added])
   const [kind, setKind] = useState<Kind | 'all'>('all')
   const [q, setQ] = useState('')
   const dep = useReorderKey(view.today.map(t => t.ref)), depLater = useReorderKey(view.later.map(t => t.ref))
   const fresh = useFirstVisit(), date = planDate(now, ui.planDayStart), todayKey = dayKey(date)
   // The day on show: null is today. A date, so it stays the same day when a new one begins.
   const [picked, setPicked] = useState<string | null>(null), back = useRef<HTMLButtonElement>(null)
-  const day = picked && picked < todayKey ? picked : null, past = usePastDay(day)
+  const day = picked && picked < todayKey ? picked : null, past = usePastDay(day, dayKey(date, -1))
   const dayName = (d: string | null) => (d ? capital(dayWords(dayDiff(noon(d), noon(todayKey)), date)) : 'Today')
   const firstDay = past.since ? planDay(new Date(past.since), ui.planDayStart) : null
   const atStart = past.since === null || (firstDay !== null && (day ?? todayKey) <= firstDay)
@@ -72,6 +75,7 @@ export function PlannerPage() {
     if (before === ref || (i >= 0 && (here[i + 1]?.ref ?? null) === before)) return // dropped where it was
     if (list !== 'pick') dispatch({ type: 'plan.put', ref, day: dayOf(list), before })
     else if (!view.pick.some(t => t.ref === ref)) dispatch({ type: 'plan.remove', ref })
+    if (day && list === 'today') setAdded(n => n + 1)
     setSaid(`${nameOf(ref)}: ${list === 'pick' ? 'out of the plan' : list === 'today' ? 'planned for today' : 'moved to tomorrow'}`)
   }
 
@@ -155,12 +159,12 @@ export function PlannerPage() {
           <span className="pl-date">{longDate(day ?? todayKey)}</span>
           <div className="pl-right">
             {day ? <>
-              {past.done.length + past.left.length > 0 && <span className="t2">{past.done.length} of {past.done.length + past.left.length} done</span>}
+              {added > 0 ? <span className="t2">Added to today</span> : past.done.length + past.left.length > 0 && <span className="t2">{past.done.length} of {past.done.length + past.left.length} done</span>}
               <button type="button" className="pl-back" aria-label="Back to today" onClick={() => { show(null); back.current?.focus() }}>[ Back to today ]</button>
             </> : view.today.length > 0 && <span className="t2">{total}</span>}
             <span className="pl-nav">
               <button ref={back} type="button" className="gb ic" data-again aria-label="Previous day" aria-disabled={atStart}
-                title={!atStart ? undefined : firstDay ? `History starts ${fmtShortDate(noon(firstDay).toISOString())}, so there’s nothing earlier` : 'No past days have been kept yet'}
+                title={!atStart ? undefined : firstDay ? `History starts ${fmtShortDate(noon(firstDay).toISOString())}, so there’s nothing earlier` : 'Past days will be here from tomorrow'}
                 onClick={() => { if (!atStart) show(dayKey(noon(day ?? todayKey), -1)) }}><ChevronLeft /></button>
               <button type="button" className="gb ic" data-again aria-label="Next day" aria-disabled={!day} onClick={() => { if (day) show(dayKey(noon(day), 1)) }}><ChevronRight /></button>
             </span>

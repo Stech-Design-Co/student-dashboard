@@ -619,7 +619,10 @@ class AgentTest(unittest.TestCase):
             store.set_prefs(self.user, prefs)
             with mock.patch.object(agents, "datetime", noon):
                 read = self.call("read_items", self.reader, kinds=["plan"])
-                self.assertNotIn("rolled over", self.call("read_items", self.reader, kinds=["plan"], **{"from": "2027-03-10"}))
+                self.assertNotIn("rolled over", self.call("read_items", self.reader, kinds=["plan"], **{"from": "2027-03-11"}))
+                self.assertEqual(self.call("read_items", self.reader, kinds=["plan"], **{"from": "2027-03-10"}), read)  # today by name is today
+                late = self.call("read_items", self.reader, search="Late")
+            self.assertIn(("" if "Late" in moved else "was ") + "planned 2027-03-08", late)
             self.assertEqual(re.findall(r"2027-03-10 \w+ “(.+?)”.*, rolled over from 2027-03-08", read), moved, (prefs, read))
 
     def test_cost(self):

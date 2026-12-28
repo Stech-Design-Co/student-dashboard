@@ -72,8 +72,9 @@ class MailTest(unittest.TestCase):
         for need in ("none: it's only news", "None", "none."):
             tid = self.save(subject=need, need=need)
             self.assertIsNone(next(e for e in self.snap()["emails"] if e["id"] == tid)["need"])
-        tid = self.save(subject="Real", need="Nonetheless, answer")
-        self.assertEqual(next(e for e in self.snap()["emails"] if e["id"] == tid)["need"], "Nonetheless, answer")
+        for need in ("Nonetheless, answer", "None of the rooms are free: pick another day"):
+            tid = self.save(subject=need, need=need)
+            self.assertEqual(next(e for e in self.snap()["emails"] if e["id"] == tid)["need"], need)
 
     def test_your_wording_outlives_the_agents_undo(self):
         tid = self.save()
@@ -82,6 +83,21 @@ class MailTest(unittest.TestCase):
         self.assertEqual(self.snap()["emails"], [])
         self.assertEqual(self.http.post("/api/history/undo", json={"run": self.runs()[0]["run"]}).json()["undone"], 1)
         self.assertEqual((self.mail(tid)["draft"], TEXT in self.mail(tid)["text"]), ("My own words", True))
+
+    def test_an_undo_that_does_nothing_takes_nothing(self):
+        tid, run = self.save(), None
+        run = self.runs()[0]["run"]
+        self.do({"type": "email.setStatus", "targetId": tid, "status": "todo"})
+        self.call("delete_items", self.mailer, items=[{"item": agents.short("emails", tid)}])
+        kept = self.rows()
+        self.assertEqual(self.http.post("/api/history/undo", json={"run": run}).json()["undone"], 0)
+        self.call("undo_mine", what="last")
+        self.assertEqual(self.rows(), kept)  # it waits under "Deleted" with its text
+
+    def test_old_news_says_its_text_is_not_kept(self):
+        old = f"{on(-40)}T08:00"
+        self.assertIn("older news than the user keeps texts for", self.call("save_items", emails=[self.email(subject="Old", received=old, need="")]))
+        self.assertNotIn("older news", self.call("save_items", emails=[self.email(subject="Open", received=old)]))
 
     def test_what_a_day_and_the_room_allow(self):
         tid = self.save()
@@ -249,7 +265,7 @@ class MailTest(unittest.TestCase):
         self.assertEqual(self.call("change_items", items=[{"item": item, "draft": "Other"}]), self.call("change_items", items=[{"item": item, "draft": "My own words\nand more"}]))
         # Emptied, it is gone, and an agent may write one again.
         self.assertEqual(self.http.put(f"/api/emails/{tid}/draft", json={"draft": " \n "}).status_code, 200)
-        self.assertEqual((self.mail(tid)["draft"], self.mail(tid)["draftBy"]), (None, None))
+        self.assertEqual((self.mail(tid)["draft"], self.mail(tid)["draftBy"]), ("", "Hermes"))
         self.assertFalse(next(x for x in self.http.get("/api/snapshot").json()["emails"] if x["id"] == tid)["draft"])
         self.assertEqual(self.in_file("My own words"), [])
         self.http.put(f"/api/emails/{tid}/draft", json={"draft": "Typed again"})
@@ -308,7 +324,8 @@ class MailTest(unittest.TestCase):
         self.assertEqual((self.rows(), self.in_file("the very end", DRAFT, SUMMARY, FILE)), (0, []))
 
     def test_old_news_is_not_kept(self):
-        self.assertEqual(self.call("save_items", self.mailer, emails=[self.email(need=None) | {"received": f"{on(-40)}T08:00", "need": ""}]), "1 saved")
+        self.assertEqual(self.call("save_items", self.mailer, emails=[self.email(need=None) | {"received": f"{on(-40)}T08:00", "need": ""}]),
+                         "1 saved\n“Lab” is older news than the user keeps texts for, so only its sender and subject stay.")
         self.assertEqual((self.rows(), self.in_file(TEXT)), (0, []))
 
     def test_the_time_is_yours(self):

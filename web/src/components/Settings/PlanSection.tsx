@@ -19,7 +19,7 @@ export function PlanSection() {
       <Row title="Unfinished items" sub="Roll over keeps them on the plan. Auto-clear puts them back in Pick from.">
         <Move label="Unfinished items" value={ui.planUnfinished} onChange={planUnfinished => setPlanPrefs({ planUnfinished })} />
       </Row>
-      <Row title="Past due items" sub="Things whose date has passed follow this one instead. Either way they stay in their own lists.">
+      <Row title="Past due items" sub="Once something’s date has passed, this applies and not the setting above. Either way it stays in its own list.">
         <Move label="Past due items" value={ui.planPastDue} onChange={planPastDue => setPlanPrefs({ planPastDue })} />
       </Row>
     </div>

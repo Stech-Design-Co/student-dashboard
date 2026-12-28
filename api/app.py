@@ -574,8 +574,9 @@ def undo(body: Undo, request: Request, user: int = Depends(current_user)):
         if len(found) < len(set(body.ids or [1])):
             return JSONResponse({"detail": ["no such change"]}, status_code=404)
         st = store.load(user)
+        had = {e["id"] for e in st["snapshot"]["emails"]}
         done, left = history.undo(st, found, planned)
-        mailbox.undone(user, st, found)
+        mailbox.undone(user, st, found, had)
         bring_calendars(st)
         if done or left:
             st["snapshot"]["generatedAt"] = now()

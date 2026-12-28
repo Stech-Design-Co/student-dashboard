@@ -12,14 +12,18 @@ import './email.css'
 
 const EDGE = 12, PAUSE_MS = 800
 
-/* What you type in a draft. It is sent one save after another; what couldn't be saved is kept here, for as long as the page is. */
-const sending = new Map<string, Promise<string>>(), unsaved = new Map<string, string>(), watching = new Set<() => void>()
+/* What you type in a draft. It is sent one save after another; what couldn't be saved is kept here, for as long as the page is,
+   with the draft it was written over (base): if that has changed since, on another device, the newer one isn't overwritten. */
+const sending = new Map<string, Promise<string>>(), unsaved = new Map<string, { text: string; base: string | null }>(), latest = new Map<string, number>(), watching = new Set<() => void>()
 let marked: ReadonlySet<string> = new Set()
-function send(source: DataSource, id: string, text: string): Promise<string> {
-  const next = (sending.get(id) ?? Promise.resolve('')).then(() => source.saveDraft(id, text)).then(why => {
-    if (why) unsaved.set(id, text); else unsaved.delete(id)
-    marked = new Set(unsaved.keys())
-    for (const f of watching) f()
+function tell() { marked = new Set(unsaved.keys()); for (const f of watching) f() }
+/** leaving: the page may be gone in a moment, so it doesn't wait for an earlier save. */
+function send(source: DataSource, id: string, text: string, base: string | null, leaving = false): Promise<string> {
+  const nth = (latest.get(id) ?? 0) + 1, before = sending.get(id) ?? Promise.resolve('')
+  latest.set(id, nth)
+  const saved = leaving ? source.saveDraft(id, text) : before.then(() => source.saveDraft(id, text))
+  const next = Promise.all([saved, before]).then(([why]) => {
+    if (latest.get(id) === nth) { if (why) unsaved.set(id, { text, base }); else unsaved.delete(id); tell() } // an older one says nothing about what is typed now
     return why ?? ''
   })
   sending.set(id, next)
@@ -86,23 +90,27 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
   const [problem, setProblem] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
   const [snoozing, setSnoozing] = useState(false)
+  /** Your words from before, when the draft has changed since. */
+  const [older, setOlder] = useState<string | null>(null)
+  const base = useRef<string | null>(null)
   const typed = useRef<string | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  /** leaving: the page may be gone in a moment, so it can't wait for an earlier save. */
   const save = useCallback((leaving = false) => {
     clearTimeout(timer.current)
     const text = typed.current
     if (text === null) return
     typed.current = null
-    if (leaving) void source.saveDraft(id, text)
-    else void send(source, id, text).then(setProblem)
+    void send(source, id, text, base.current, leaving).then(why => { if (!why) base.current = text.trim() ? text : null; setProblem(why) })
   }, [source, id])
   const load = useCallback(() => {
     setGot(null)
     void (sending.get(id) ?? Promise.resolve('')).then(() => source.mail(id)).then(mail => {
-      const mine = unsaved.get(id)
-      if (mine !== undefined) typed.current = mine
-      setDraft(mine ?? mail?.draft ?? null)
+      const mine = unsaved.get(id), there = mail?.draft || null, still = mine && mine.base === there
+      base.current = there
+      if (still) typed.current = mine.text
+      setDraft(still ? mine.text : mail?.draft ?? null) // an empty one is a field you emptied
+      setOlder(mine && !still && mine.text !== there ? mine.text : null)
+      if (mine && !still) { unsaved.delete(id); tell() }
       setGot({ mail })
       save()
     }, () => setGot('failed'))
@@ -142,6 +150,11 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
   useEffect(() => {
     if (!here) return
     const key = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') { // round and round inside the card, or it would stay open with the focus somewhere behind it
+        const all = [...box.current!.querySelectorAll<HTMLElement>('button, textarea, [tabindex="0"]')], end = e.shiftKey ? all[0] : all.at(-1), at = document.activeElement
+        if (at === end || (e.shiftKey && at === box.current)) { e.preventDefault(); (e.shiftKey ? all.at(-1) : all[0])?.focus() }
+        return
+      }
       if (e.key !== 'Escape' || e.defaultPrevented) return
       e.preventDefault()
       if (live.current.snoozing) live.current.stay(); else live.current.close()
@@ -160,10 +173,10 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
   const asleep = !done && !!email.snoozedUntil && Date.parse(email.snoozedUntil) > now.getTime()
   const view = planView(snapshot, now, ui), planned = [...view.today, ...view.done].some(t => t.ref === ref)
   const times = wakeTimes(email, now), agent = mail?.draftBy || 'your agent', Agent = mail?.draftBy || 'Your agent'
-  const button = draft === null && mail !== null && mail.asked !== 'writing' && (mail.asked === 'failed' || !ui.draftsAuto)
+  const button = !draft && mail !== null && mail.asked !== 'writing' && (mail.asked === 'failed' || !ui.draftsAuto)
   /** Its row leaves: the next one gets the focus. */
   const leave = (change: () => void) => {
-    const rows = [...from.closest('.panel, .pg')!.querySelectorAll<HTMLElement>('[data-mail]')], i = rows.indexOf(from)
+    const rows = [...(from.closest('.panel, .pg') ?? document).querySelectorAll<HTMLElement>('[data-mail]')], i = rows.indexOf(from)
     change()
     close(rows[i + 1] ?? rows[i - 1] ?? from)
   }
@@ -172,7 +185,7 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
     try { await navigator.clipboard.writeText(draft!); setCopied(draft) } catch { field.current?.select(); setProblem('Couldn’t copy. It is selected: copy it yourself.') }
   }
   const act = (label: string, onClick: () => void, name?: string, focus?: boolean) => (
-    <button key={label} type="button" className="gb sbtn cp-btn" data-act={name} autoFocus={focus} onClick={onClick}>{label}</button>
+    <button key={name ?? label} type="button" className="gb sbtn cp-btn" data-act={name} autoFocus={focus} onClick={onClick}>{label}</button>
   )
 
   return (
@@ -198,11 +211,12 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
             onChange={e => { setDraft(e.target.value); setProblem(''); typed.current = e.target.value; clearTimeout(timer.current); timer.current = setTimeout(save, PAUSE_MS) }} onBlur={() => save()} />
         </div>
       )}
-      <p className="mc-problem" role="status">{problem}</p>
+      <p className="mc-problem" role="status">{problem}{!problem && older !== null && <>The draft was changed since you typed here, and yours wasn’t saved. <button type="button" className="sig-act"
+        onClick={() => { setDraft(older); typed.current = older; setOlder(null); save(); field.current?.focus() }}>use yours</button></>}</p>
       {((email.dueAt && email.need !== null) || button || mail?.asked) && (
         <div className="mc-due">
           {email.dueAt && email.need !== null && <span className="mc-date">Due {longDate(new Date(email.dueAt), now)}</span>}
-          {mail?.asked && draft === null && <span className="mc-state" role="status">{mail.asked === 'writing' ? `${Agent} is writing…` : 'No draft came, try again'}</span>}
+          {mail?.asked && !draft && <span className="mc-state" role="status">{mail.asked === 'writing' ? `${Agent} is writing…` : 'No draft came, try again'}</span>}
           {button && <button type="button" className="gb accent mc-ask" aria-disabled="true" aria-label="Draft a reply" title="Not connected yet"><DraftIcon size={28} /></button>}
         </div>
       )}
@@ -215,8 +229,8 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
         <div className="cp-actions mc-actions">
           {done ? act('Not done', () => { dispatch({ type: 'email.setStatus', targetId: id, status: 'todo' }); close() })
             : act('Done', () => leave(() => dispatch({ type: 'email.setStatus', targetId: id, status: 'completed' })))}
-          {!done && email.need !== null && (planned ? act('Take out of plan', () => dispatch({ type: 'plan.remove', ref }))
-            : act('Add to today’s plan', () => dispatch({ type: 'plan.put', ref, day: planDay(now, ui.planDayStart), before: null })))}
+          {!done && email.need !== null && (planned ? act('Take out of plan', () => dispatch({ type: 'plan.remove', ref }), 'plan')
+            : act('Add to today’s plan', () => dispatch({ type: 'plan.put', ref, day: planDay(now, ui.planDayStart), before: null }), 'plan'))}
           {asleep ? act('Bring back', () => { dispatch({ type: 'email.snooze', targetId: id, until: null }); close() })
             : !done && times.length > 0 && act('Snooze', () => setSnoozing(true), 'snooze')}
         </div>

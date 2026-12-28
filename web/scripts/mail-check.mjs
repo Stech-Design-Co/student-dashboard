@@ -221,16 +221,45 @@ const PARTS = {
     await p.unroute('**/draft')
     await open(p, 'Priya'); await wait(p, 800)
     ok((await draft(p).inputValue()) === 'Words nobody has yet' && (await stored(p, 'Priya Nair')).draft === 'Words nobody has yet' && !(await row(p, 'Priya').innerText()).includes('not saved'), 'opened again, it is saved')
+    // Rewritten on another device in the meantime: the newer words stay, yours are offered.
+    const id = await idOf(p, 'Priya Nair'), hide = v => p.evaluate(v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')) }, v)
+    await p.route('**/draft', r => r.abort()); await draft(p).fill('Old words'); await wait(p, 1500); await shut(p); await p.unroute('**/draft')
+    await api(p, 'PUT', `/emails/${id}/draft`, { draft: 'Newer, from the phone' })
+    await open(p, 'Priya'); await wait(p, 900)
+    ok((await draft(p).inputValue()) === 'Newer, from the phone' && (await stored(p, 'Priya Nair')).draft === 'Newer, from the phone', `an old save doesn't overwrite a newer draft: ${await draft(p).inputValue()}`)
+    await shot('use-yours', p); await button(p, 'use yours').click(); await wait(p, 600)
+    ok((await draft(p).inputValue()) === 'Old words' && (await stored(p, 'Priya Nair')).draft === 'Old words', 'unless you say so')
+    // Hidden right after typing, with the server away: said, kept, and saved later. And a good save on hiding settles an earlier failure.
+    await p.route('**/draft', r => r.abort()); await draft(p).fill('Typed on the bus'); await hide('hidden'); await wait(p, 500); await hide('visible')
+    ok((await card(p).innerText()).includes('Not saved'), 'hidden: it says so')
+    await shut(p); await p.unroute('**/draft'); await open(p, 'Priya'); await wait(p, 900)
+    ok((await stored(p, 'Priya Nair')).draft === 'Typed on the bus', `hidden: saved on the next opening, ${(await stored(p, 'Priya Nair')).draft}`)
+    await p.route('**/draft', r => r.abort()); await draft(p).fill('First'); await wait(p, 1400); await p.unroute('**/draft')
+    await draft(p).fill('First and second'); await hide('hidden'); await wait(p, 600); await hide('visible'); await shut(p); await open(p, 'Priya'); await wait(p, 900)
+    ok((await draft(p).inputValue()) === 'First and second' && (await stored(p, 'Priya Nair')).draft === 'First and second', `the older words don't come back: ${await draft(p).inputValue()}`)
+    ok(await draft(p).evaluate(f => f.scrollHeight <= f.clientHeight + 1), 'a short draft is all in sight')
     await draft(p).fill(''); await shut(p); await wait(p, 600)
-    ok((await stored(p, 'Priya Nair')).draft === null, 'emptied, it is gone')
+    const none = await stored(p, 'Priya Nair')
+    ok(none.draft === '' && !(await api(p, 'GET', '/snapshot')).emails.find(e => e.id === id).draft, 'emptied, it is gone')
+    await open(p, 'Priya'); ok(await draft(p).count() === 1 && await draft(p).inputValue() === '', 'with a place to write another'); await shut(p)
     // Nothing an email says stays in the browser.
     const kept = await p.evaluate(() => Object.entries(localStorage).map(([k, v]) => `${k}=${v}`).join('\n'))
     ok(kept.includes('Can you send the lab data') && !['room temperature', 'Priya needs', 'Words nobody', 'midterm review to Thursday'].some(s => kept.includes(s)), 'no text, summary or draft in the browser’s copy')
   },
 
   async actions({ w, ok, shot }) {
-    const p = await w.page(); await join(p, w)
-    await open(p, 'Priya'); await card(p).getByRole('button', { name: 'Add to today’s plan' }).click(); await wait(p)
+    const p = await w.page(); const call = await join(p, w)
+    // Its row moves to the other pane while the card is open: Done still does it.
+    await p.locator('.bp-nav').getByRole('button', { name: 'Emails', exact: true }).click(); await wait(p, 900)
+    await p.locator('.em-open', { hasText: 'Canvas' }).click(); await card(p).waitFor(); await wait(p, 500)
+    await call('save_items', { emails: [{ ...sent(EMAILS[1]), need: 'Look at the comments' }] })
+    await p.evaluate(() => { const real = Date.now; Date.now = () => real() + 120_000; dispatchEvent(new Event('focus')); Date.now = real }); await wait(p, 1500)
+    await button(p, 'Done').click(); await card(p).waitFor({ state: 'detached' }); await wait(p, 900)
+    ok((await api(p, 'GET', '/snapshot')).emails.find(e => e.from === 'Canvas').status === 'completed', 'Done on a card whose row has moved')
+    await p.locator('.bp-nav').getByRole('button', { name: 'Home', exact: true }).click(); await wait(p, 900)
+    await open(p, 'Priya'); await card(p).getByRole('button', { name: 'Add to today’s plan' }).focus(); await p.keyboard.press('Enter'); await wait(p)
+    ok(await at(p) === 'Take out of plan', `the focus stays on the button: ${await at(p)}`)
+    for (let i = 0; i < 12; i++) { await p.keyboard.press('Tab'); ok(await p.evaluate(() => !!document.activeElement.closest('.cp.mc')), `Tab ${i} stays in the card`) }
     ok(await card(p).count() === 1 && await button(p, 'Take out of plan').count() === 1 && (await p.locator('.agenda-panel').innerText()).includes('Send Priya the lab data'), 'in today’s plan, named by what it needs')
     await shot('planned', p)
     await button(p, 'Take out of plan').click(); await wait(p)
@@ -248,7 +277,7 @@ const PARTS = {
     // The Emails page opens the same card; ticking still ticks.
     await p.locator('.bp-nav').getByRole('button', { name: 'Emails', exact: true }).click(); await wait(p, 900)
     await p.locator('.em-open', { hasText: 'Registrar' }).click(); await card(p).waitFor(); await wait(p, 500)
-    ok((await card(p).innerText()).includes('Registration for the spring term') && await p.locator('.pg-main input:checked').count() === 0, 'opens, and ticks nothing')
+    ok((await card(p).innerText()).includes('Registration for the spring term') && await p.locator('.pg-main li', { hasText: 'Registrar' }).locator('input:checked').count() === 0, 'opens, and ticks nothing')
     let c = await beside(p, 'Registrar')
     ok(c.left >= 11 && c.right >= 11 && c.top >= 11 && c.bottom >= 11, `on screen: ${JSON.stringify(c)}`)
     await shot('emails-page', p)

@@ -234,6 +234,7 @@ html[data-theme="blueprint"] {
   :is(.tk, .cb):hover :is(.tg, .box)::before, :is(.tk, .cb):hover :is(.tg, .box)::after { opacity: 1; }
   .cb .box, .tg:is(.done, .none) { width: 2.6rem; color: var(--text-2); }
   .tk .tg:is(.done, .none) { margin-right: 2rem; }
+  :is(.tg, .box) svg { flex: none; width: 1.05rem; height: 1.05rem; margin: 0 -0.3rem; } /* or the brackets squeeze it to a speck */
   .cb .box { height: 2rem; margin-top: 0; } .cb-box { padding-right: 0.8rem; }
   .cb:hover .box svg, .tk:hover .tg.none svg { opacity: 0.5; }
   .r { background: var(--red-tint); color: var(--red); }
