@@ -25,6 +25,7 @@
     "real:check": "node scripts/real-check.mjs",
     "login:check": "node scripts/login-check.mjs",
     "history:check": "node scripts/history-check.mjs",
+    "agents:check": "node scripts/agents-check.mjs",
     "series:check": "node scripts/series-check.mjs",
     "import:check": "node scripts/import-check.mjs",
     "speed:check": "node scripts/speed-check.mjs",

@@ -343,6 +343,7 @@ const PARTS = {
     await p.keyboard.press('Escape'); await focus(p, ok, 'new key', 'Esc on the key form')
     await p.getByRole('button', { name: 'new key' }).click(); await form.getByRole('button', { name: 'Cancel' }).click(); await focus(p, ok, 'new key', 'Cancel on the key form')
     await p.getByRole('button', { name: 'new key' }).click()
+    await form.getByRole('button', { name: 'Claude usage', exact: true }).click()
     await form.getByLabel('Name', { exact: true }).fill('Usage script'); await form.getByLabel('Current password', { exact: true }).fill(PASS)
     // At the end of the scrolled pane the form gives way to the shorter key, which moves everything: the brackets must stay on their option, not glide after it.
     await p.locator('.pop-body').evaluate(e => { e.scrollTop = 9999 }); await wait(p, 100)
@@ -358,7 +359,7 @@ const PARTS = {
     ok(!JSON.stringify(await kept(p)).includes(key), 'and not stored in the browser')
     const read = await fetch(`${w.origin}/api/snapshot`, { headers: { Authorization: `Bearer ${key}` } })
     ok(read.status === 403, `a key can’t read: ${read.status}`)
-    await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await button(p, 'Copy').click(); await p.getByText('Copied.').waitFor()
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await button(p, 'Copy key').click(); await p.getByText('Copied.').waitFor()
     ok(await off < 3, `the brackets left their option by ${await off}px`)
     await shot('settings', p)
     // The key is shown once: a look at the other tab must not lose it.
@@ -368,7 +369,7 @@ const PARTS = {
     await button(p, 'Remove key Usage script').click()
     ok(await armed(p).getAttribute('aria-label') === 'Click again to remove key Usage script' && await p.getByRole('status').filter({ hasText: 'Click again to remove key Usage script' }).count() === 1, 'armed, it keeps its name and says so')
     await armed(p).click(); await p.getByText('No keys yet.').waitFor()
-    await focus(p, ok, 'Keys for scripts and agents', 'removing the last key')
+    await focus(p, ok, 'Keys for scripts', 'removing the last key')
     await tab(p, 'Sign-in')
     await button(p, 'Sign out Alex’s phone').click(); await armed(p).click(); await button(p, 'Sign out Alex’s phone').waitFor({ state: 'detached' })
     await wait(p, 300); ok(await at(p) !== 'BODY', 'focus after signing a device out')

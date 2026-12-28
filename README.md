@@ -33,6 +33,7 @@ Other scripts, all from `web/`:
 | `npm run daily:check` | offline, refused changes, load errors and event times against a made-up API, in all three themes. Optional arguments: folder, name filter |
 | `npm run pages:check` | uses Planner, Assignments and Emails like a person in all three themes, and takes pictures of every state into `web/.shots/`. Optional arguments: folder, name filter |
 | `npm run real:check` | a week of use against the real API and database. Needs Python with `api/requirements.txt` |
+| `npm run agents:check` | agents and messages against the real API: a key made in Settings, used on `/mcp`, the reading switches, webhook messages, real emails. Needs Python with `api/requirements.txt` |
 | `npm run history:check` | the History page against the real API: what changed in words, undo, restore, erase, two people. Needs Python with `api/requirements.txt` |
 | `npm run series:check` | repeating events, calendars of your own and their rows on History, against the real API. Needs Python with `api/requirements.txt` |
 | `npm run import:check` | the Import and export page against the real API: there and back, pasted tables, choices, a lost connection, 2,000 rows. Needs Python with `api/requirements.txt` |

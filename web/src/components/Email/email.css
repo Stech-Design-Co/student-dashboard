@@ -6,7 +6,7 @@
 .em:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .em-av { display: none; } /* the sender's initials, in themes that show them */
 .em-from { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.em-when { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.em-when { grid-column: -2; /* last, with or without a chip before it */ margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .em-subj { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .em-chip { justify-self: start; max-width: 100%; padding: 0.1rem 0.8rem; border-radius: calc(0.45rem * var(--rk)); border: 1px solid var(--line-3); background: var(--glass-2); font-size: 1.1rem; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .em-chip.acc { background: var(--accent); border-color: transparent; color: var(--accent-ink); }

@@ -7,7 +7,7 @@ export type Kind = 'assignments' | 'exams' | 'events' | 'calendars' | 'todos' | 
 type Item = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 /** One item before and after one change. No before: added. No after: deleted. */
 export interface Entry { id: number; at: string; kind: Kind; item: string; before: Item | null; after: Item | null; /** Of a planned thing: the name of what is planned. */ title?: string | null }
-export interface Hand { via: 'device' | 'key' | 'import' | 'undo' | 'server'; name: string }
+export interface Hand { via: 'device' | 'key' | 'import' | 'agent' | 'undo' | 'server'; name: string }
 export interface Run extends Hand { run: number; to: string; count: number; added: number; changed: number; deleted: number; done: number; planned: number; unplanned: number; last: number; entry: Entry | null }
 export type Deleted = Entry & Hand
 export interface Keep { days: number | null; removes: Record<string, number> }

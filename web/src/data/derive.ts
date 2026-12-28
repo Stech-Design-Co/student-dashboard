@@ -21,6 +21,15 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 
 export const fmtShortDate = (iso: string): string => { const d = new Date(iso); return `${MON[d.getMonth()]} ${d.getDate()}` }
 
+/** When an email came, as short as its row needs: "now", "12m", "2h", "Yesterday", "Mon", then the date. */
+export function fmtReceived(iso: string, now: Date): string {
+  const d = new Date(iso), min = Math.floor((now.getTime() - d.getTime()) / 60_000), days = dayDiff(d, now)
+  if (min < 1) return 'now'
+  if (min < 60) return `${min}m`
+  if (days <= 0 || min < 12 * 60) return `${Math.floor(min / 60)}h`
+  return days === 1 ? 'Yesterday' : days < 7 ? WD[d.getDay()] : fmtShortDate(iso)
+}
+
 const fmtTime = (d: Date, withSuffix: boolean): string => {
   const h = d.getHours(), m = d.getMinutes()
   const h12 = h % 12 === 0 ? 12 : h % 12

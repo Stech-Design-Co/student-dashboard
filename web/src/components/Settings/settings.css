@@ -167,12 +167,22 @@
 .sig-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.8rem; }
 .sig-foot .gb.accent[aria-disabled="true"] { opacity: 0.6; }
 .sig-remove { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-right: auto; }
+/* An agent: its name, and under it what it may see. The line stands below the whole of it. */
+.sig-agent { border-bottom: 1px solid var(--line); padding-bottom: 0.4rem; .sig-row { border-bottom: 0; min-height: 4rem; padding: 0.2rem 0; } .sig-row[data-see] { padding-left: 1.6rem; .sig-text { flex-basis: 10rem; /* the switch stays beside its name on a phone */ } } .sig-form { border-bottom: 0; } }
+.sig-agent ~ .set-note { margin-bottom: 0; }
+/* Lines to take elsewhere. Long ones wrap, so nothing is out of sight. */
+.sig-code { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.sig-code-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1.2rem; font-size: 1.3rem; }
+.sig-pre { margin: 0; box-sizing: border-box; padding: 1rem 1.2rem; border: 1px solid var(--line); border-radius: var(--radius-control); font: 1.2rem/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.sig-bad { color: var(--red); }
 @media (max-width: 720px) {
   .sig-tabs .sg { min-height: 4.4rem; }
   .sig-act, .sig-do .fd-btn { min-height: 4.4rem; }
   .sig-pen { width: 4.4rem; height: 4.4rem; }
   .sig-form .gi, .sig-key.gi { min-height: 4.4rem; }
   .sig-foot .sbtn, .so-ask .sbtn { min-height: 4.4rem; }
+  .sig-agent .sig-row[data-see], .sig-agent .sig-row { min-height: 4.4rem; }
+  .sig-row .seg .sg { min-height: 4.4rem; }
 }
 
 /* Calendars: the colour, the name and what is in it, then what can be done. Longer than the pane in the other themes, so it scrolls. */
