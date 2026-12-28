@@ -168,6 +168,7 @@ class Call:
         self.count, self.says, self.refused, self.unclear = Counter(), [], [], []
         self.unsettled: list = []  # what was unclear, for the message to the person
         self.settled: list = []  # and what this call settled
+        self.renamed: list = []  # classes, for the message
         self.new_looks = None
 
     # Small steps
@@ -187,6 +188,7 @@ class Call:
             m = r["options"][0]["mutations"][0]
             if m["calendar"]["id"] == calendar and all(c["id"] != calendar for c in self.snap["calendars"]):
                 self.app.change(self.st, m)
+                store.step(self.st)  # before the event, so undoing goes the other way round
                 self.says.append(f"New calendar: {line(m['calendar']['name'], 80)}.")
 
     def cells(self, kind: str, x: dict) -> dict:
@@ -201,7 +203,7 @@ class Call:
     def name(self, kind: str, x: dict) -> str:
         """An item in an answer: what tells it apart."""
         c = {} if kind == "emails" else self.cells(kind, x)
-        return f"“{line(x.get('title') or x.get('text') or x.get('subject'), 120)}”" + (f", {c['date']}" if c.get("date") else "") + (", done" if x.get("status") == "completed" else "")
+        return f"“{line(x.get('title') or x.get('text') or x.get('subject'), 120)}”" + (f", {c['date']}" if c.get("date") else "") + (", done" if x.get("status") == "completed" and self.who.read else "")
 
     def each(self, items: list, schema: dict, label: str, work, first: int = 1) -> None:
         """Does each on its own: what is wrong with one doesn't hold up the others."""
@@ -256,7 +258,10 @@ class Call:
                     self.count["sent twice"] += 1
                     return
                 seen.add(me)
-                same = None if c.get("days") else self.exact(kind, c, x.get("same_as"))
+                said = x.get("same_as")
+                if said and said != "new":  # the agent has said which one it is
+                    self.claimed |= {y["id"] for y in self.snap[kind] if short(kind, y["id"]) == said}
+                same = None if c.get("days") or said not in (None, "", "new") else self.exact(kind, c, said)
                 if same:
                     self.claimed.add(same["id"])
                 rows.append((kind, self.at, x, c, same))
@@ -295,7 +300,7 @@ class Call:
         return min(found, key=lambda y: kind == "events" and self.cells(kind, y)["start"] != c.get("start"), default=None)
 
     def save_one(self, kind: str, x: dict, c: dict, same: dict | None) -> None:
-        said, who = x.get("same_as"), (kind, key(c["title"]))
+        said, who = x.get("same_as"), (kind, key(c["title"]), c.get("date"))
         if said and said != "new" and not same:
             found, same = self.find(said, (kind,))
             if c.get("days"):
@@ -314,7 +319,7 @@ class Call:
                 self.count["already there"] += 1
                 return
             self.unclear.append(f"{ONE[kind]} “{line(c['title'], 120)}”{', ' + c['date'] if c.get('date') else ''}: you have {self.name(kind, near)}, id {short(kind, near['id'])}")
-            self.unsettled.append((*who, line(c["title"], 80), line(near.get("title") or near.get("text"), 80)))
+            self.unsettled.append((who, f"“{line(c['title'], 80)}”" + (f", {c['date']}" if c.get("date") else ""), line(near.get("title") or near.get("text"), 80), near["id"]))
             return
         self.settled.append(who)
         self.do(*new["mutations"])
@@ -333,6 +338,9 @@ class Call:
         if meetings:
             there = {datetime.fromisoformat(y["startsAt"]) for y in self.snap["events"] if key(y["title"]) == mine}
             if all(datetime.fromisoformat(m["startsAt"]) in there for m in meetings):
+                was = next(self.cells(kind, y) for y in self.snap["events"] if key(y["title"]) == mine and datetime.fromisoformat(y["startsAt"]) == datetime.fromisoformat(meetings[0]["startsAt"]))
+                if any(c.get(f, was[f]) != was[f] for f in ("end", "notes")) or key(c.get("calendar", was["calendar"])) != key(was["calendar"]):
+                    raise Bad("it is there already, with other details: change those with change_items, meetings: all")
                 return True
         days = {datetime.fromisoformat(m["startsAt"]).astimezone(self.zone).date() for m in meetings} if meetings else {day}
         for y in self.snap[kind]:
@@ -348,39 +356,45 @@ class Call:
                 close.append((not named, away, len(close), y))
         return min(close, default=[None])[-1]
 
-    def update(self, kind: str, item: dict, c: dict, now: dict, meetings: str = "one") -> None:
-        """Gives an item new cells."""
-        c = {f: v for f, v in c.items() if f not in sheet.ONLY_NEW and v != now.get(f, "")}
+    def new_cells(self, kind: str, item: dict, given: dict, now: dict) -> dict:
+        """What changes in an item's cells. A time that moves takes along what wasn't given: its end, and an event's all day."""
+        c = {f: v for f, v in given.items() if f not in sheet.ONLY_NEW and v != now.get(f, "")}
         if kind == "events":
             if c.get("start") and now["allDay"]:
                 c.update(allDay="", end=c.get("end", ""))
             elif "start" in c and not c["start"] and not now["allDay"]:
                 c.update(allDay="yes", end="")
-        if c.get("start") and "end" not in c and now.get("end"):  # moved: as long as before
+        for f, by in (("end", "start"), ("last", "date")):  # an end that stays the same is still the end that was asked for
+            if c.get(by) and given.get(f):
+                c[f] = given[f]
+        if c.get("start") and "end" not in c and now.get("end"):  # as long as before
             long = datetime.fromisoformat(item["endsAt"]) - datetime.fromisoformat(item["startsAt"])
             if long < timedelta(days=1):
                 c["end"] = f"{datetime.fromisoformat(f'2000-01-01T{c['start']}') + long:%H:%M}"
-        if not c:
-            return
+        return c
+
+    def update(self, kind: str, item: dict, given: dict, now: dict, meetings: str = "one") -> None:
+        """Gives an item new cells."""
         if kind != "events" or not item.get("series") or meetings == "one":
-            self.do(*self.p.update(kind, item, now, c)["mutations"])
+            if c := self.new_cells(kind, item, given, now):
+                self.do(*self.p.update(kind, item, now, c)["mutations"])
             return
         start = datetime.fromisoformat(item["startsAt"])
-        moved = date.fromisoformat(c["date"]) - date.fromisoformat(now["date"]) if "date" in c else timedelta(0)
+        moved = date.fromisoformat(given["date"]) - date.fromisoformat(now["date"]) if "date" in given else timedelta(0)
+        those = [(e, self.cells(kind, e)) for e in self.snap["events"] if e.get("series") == item["series"] and (meetings == "all" or datetime.fromisoformat(e["startsAt"]) >= start)]
+        parts = [g for g in (("start", "end", "allDay"), ("title",), ("calendar",), ("notes",)) if any(f in given for f in g)]
+        usual = {g: Counter(tuple(was[f] for f in g) for _, was in those).most_common(1)[0][0] for g in parts}
         changes, own = [], set()
-        for e in self.snap["events"]:
-            if e.get("series") != item["series"] or (meetings == "later" and datetime.fromisoformat(e["startsAt"]) < start):
-                continue
-            was, mine = self.cells(kind, e), {}
-            for group in (("start", "end", "allDay"), ("title",), ("calendar",), ("notes",)):
-                if any(f in c for f in group):
-                    if all(was[f] == now[f] for f in group):
-                        mine.update({f: c[f] for f in group if f in c})
-                    elif any(was[f] != c.get(f, now[f]) for f in group):
-                        own.add(e["id"])  # changed on its own: it keeps that
-            if moved:
-                mine["date"] = f"{date.fromisoformat(was['date']) + moved}"
-            changes += [{"targetId": e["id"], "patch": m["patch"]} for m in self.p.update(kind, e, was, mine)["mutations"]] if mine else []
+        for e, was in those:
+            mine = {"date": f"{date.fromisoformat(was['date']) + moved}"} if moved else {}
+            for g in parts:
+                its = tuple(was[f] for f in g)
+                if e["id"] == item["id"] or its in (usual[g], tuple(now[f] for f in g)):
+                    mine.update({f: given[f] for f in g if f in given})
+                elif any(was[f] != given.get(f, was[f]) for f in g):
+                    own.add(e["id"])  # changed on its own: it keeps that
+            if c := self.new_cells(kind, e, mine, was):
+                changes += [{"targetId": e["id"], "patch": m["patch"]} for m in self.p.update(kind, e, was, c)["mutations"]]
         if changes:
             self.do(sheet._change("event.updateMany", changes=changes))
         self.says.append(f"{len(changes)} meetings changed" + (f", {len(own)} keep a change of their own." if own else "."))
@@ -451,13 +465,11 @@ class Call:
         return self.by_name(x)
 
     def change_email(self, item: dict, given: dict) -> None:
-        if "need" in given:
-            if len(clean(given["need"])) > 500:
-                raise Bad("need: up to 500 characters")
-            item["need"] = clean(given["need"]) or None
-        if "due_date" in given:
-            due = check("due_date", given["due_date"])
-            item["dueAt"] = self.due(due) if due else None
+        due = check("due_date", given.get("due_date", ""))
+        new = {**({"need": clean(given["need"]) or None} if "need" in given else {}), **({"dueAt": self.due(due) if due else None} if "due_date" in given else {})}
+        if len(new.get("need") or "") > 500:
+            raise Bad("need: up to 500 characters")
+        item.update(new)
         if "done" in given and given["done"] != (item["status"] == "completed"):
             self.do(sheet._change("email.setStatus", targetId=item["id"], status="completed" if given["done"] else "todo"))
         store.step(self.st)
@@ -474,6 +486,7 @@ class Call:
             self.count["already so"] += 1
             return
         self.do(sheet._change("class.rename", **{"from": old, "to": new}))
+        self.renamed.append((old, new))
         del self.p.courses[key(old)]
         self.p.courses[key(new)] = new
         self.count["changed"] += 1
@@ -504,7 +517,8 @@ class Call:
             self.do(sheet._change("calendar.update", targetId=tid, patch=patch))
             self.p.calendar_ids[key(name or old["name"])] = tid
             if tid in self.looks:  # an older look would hide what was just changed
-                self.new_looks = {k: v for k, v in (self.new_looks or self.looks).items() if k != tid}
+                look = {f: v for f, v in self.looks[tid].items() if f not in patch} if isinstance(self.looks[tid], dict) else {}
+                self.looks = self.new_looks = {**{k: v for k, v in self.looks.items() if k != tid}, **({tid: look} if look else {})}
         self.count["changed" if patch else "already so"] += 1
 
     def deleted(self) -> list[dict]:
@@ -551,7 +565,7 @@ class Call:
                 return found[0]
             coming = sorted((self.cells(k, y)["date"], short(k, y["id"])) for k, y in found)
             coming = [m for m in coming if m[0] >= f"{self.today}"] or coming
-            raise Bad(f"it repeats, {len(found)} times: say meetings: all, or give an id: " + ", ".join(f"{day} {tid}" for day, tid in coming[:5]))
+            raise Bad(f"it repeats, {len(found)} times: say meetings: all, or give an id: " + ", ".join(f"{day} {tid}" for day, tid in coming[:5 if self.who.read else 1]))
         if len(found) > 1:
             raise Bad("there are several: " + "; ".join(f"{ONE[k]} {self.name(k, y)}, id {short(k, y['id'])}" for k, y in found[:5]))
         return found[0]
@@ -576,7 +590,7 @@ class Call:
         found = [(k, y) for k in KINDS for y in self.snap[k] if short(k, y["id"]) == item]
         if not found:
             found = [(k, y) for k in ("assignments", "exams", "todos") for y in self.snap[k] if key(y.get("title") or y["text"]) == key(item)]
-            found = [f for f in found if f[1]["status"] == "todo"] or found
+            found = [f for f in found if f[1]["status"] == "todo"] or found[:1]
         if not found:
             raise Bad(self.unknown())
         if len(found) > 1:
@@ -591,7 +605,7 @@ class Call:
         if "minutes" in x and not 1 <= x["minutes"] <= 1440:
             raise Bad("minutes: 1 to 1440")
         if next(y for y in self.snap[f"{ref.partition(':')[0]}s"] if y["id"] == ref.partition(":")[2])["status"] == "completed":
-            raise Bad("it is done already")
+            raise Bad("it is done already" if self.who.read else self.unknown())
         self.do(sheet._change("plan.put", ref=ref, day=day, before=None), *([sheet._change("plan.length", ref=ref, minutes=x["minutes"])] if "minutes" in x else []))
         self.count["planned"] += 1
 
@@ -615,18 +629,24 @@ class Call:
                 elif its:
                     its.pop()
             standing = [e for its in mine.values() for e in its]
-            last = max((run for run, _, _ in standing), default=0)
-            ids = [tid for run, at, tid in standing if (run == last if what == "last" else at >= midnight)]
-            found = history.entries(con, self.who.user, "id IN (SELECT value FROM json_each(?))", (json.dumps(ids),))
-            planned = history.planned(con, self.who.user, ids)
-        if not found:
+            runs = sorted({run for run, _, _ in standing}, reverse=True) if what == "last" else [None]
+            done, left, before = 0, [], ""
+            for one in runs:
+                ids = [tid for run, at, tid in standing if (run == one if one else at >= midnight)]
+                found = history.entries(con, self.who.user, "id IN (SELECT value FROM json_each(?))", (json.dumps(ids),))
+                planned = history.planned(con, self.who.user, ids)
+                for e in found:
+                    n, more = history.undo(self.st, [e], planned)
+                    store.step(self.st)
+                    done, left = done + n, left + more
+                if not one or done or any("changed since" in x["why"] or "plan" in x["why"] for x in left):
+                    break
+                done, left, before = 0, [], "Your last change was taken back already; this is the one before.\n"  # by the person
+            else:
+                return "You have nothing to undo."
+        if not done and not left:
             return "You have nothing to undo."
-        done, left = 0, []
-        for e in found:
-            n, more = history.undo(self.st, [e], planned)
-            store.step(self.st)
-            done, left = done + n, left + more
-        out = [f"{done} undone" + (f", {len(left)} left alone:" if left else "")]
+        out = [f"{before}{done} undone" + (f", {len(left)} left alone:" if left else "")]
         if self.who.read:
             return "\n".join(out + [f"“{line(x['title'], 120)}”: {x['why']}" for x in left])
         return "\n".join(out + [f"{n}: {why}" for why, n in Counter(x["why"] for x in left).items()])
@@ -755,7 +775,9 @@ class Door:
         if not tool:
             raise Bad("there is no such tool")
         try:
-            json.dumps(given, ensure_ascii=False, allow_nan=False).encode()  # half an emoji would be saved, and then never load again
+            text = json.dumps(given, ensure_ascii=False, allow_nan=False)
+            text.encode()  # half an emoji would be saved, and then never load again
+            given = json.loads(text, parse_float=lambda x: int(float(x)) if float(x).is_integer() else float(x))  # 5.0 is a whole number too
         except ValueError:
             raise Bad("that is not valid text") from None
         lists = {k: v for k, v in given.items() if isinstance(v, list)}
@@ -767,8 +789,7 @@ class Door:
         with store.lock:
             zone = store.profile(who.user)["timeZone"]
             prefs, st = store.prefs(who.user), store.load(who.user)
-            if name == "save_items":
-                self.app.drop_sample(st)
+            self.app.drop_sample(st)  # an agent never sees it, and it leaves with the first thing one saves
             call = Call(st, who, ZoneInfo(zone or "UTC"), prefs, self.app)
             answer = getattr(call, name)(**given)
             self.app.bring_calendars(st)
@@ -781,7 +802,7 @@ class Door:
                 if call.new_looks is not None:
                     store.set_prefs(who.user, {**prefs, "calendarLooks": call.new_looks})
         if self.told and name != "undo_mine":
-            self.told(who, steps, call.unsettled, call.settled, call.zone)
+            self.told(who, steps, call)
         return answer + ("" if zone or name in ("delete_items", "undo_mine") else "\nThe user has set no time zone, so times are in UTC.")
 
     def not_too_many(self, who: login.Agent, more: int) -> None:

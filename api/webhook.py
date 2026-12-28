@@ -146,18 +146,19 @@ def _when(kind: str, x: dict, zone: ZoneInfo) -> str:
     return " ".join(filter(None, (c.get("date"), c.get("start"))))
 
 
-def changed(user: int, agent: str, steps: list, zone: ZoneInfo) -> list[str]:
-    """What an agent did to things it didn't add itself, and every exam or due date it moved. One line per thing, or per repeating event."""
+def changed(user: int, agent: str, steps: list, zone: ZoneInfo, renamed: list) -> list[str]:
+    """What an agent did to things that aren't only its own, and every exam or due date it moved. One line per thing, or per repeating event."""
     whole: dict = {}  # an item changed twice in one call: its first before and its last after
     for _, kind, item, before, after in steps:
         if kind in (*sheet.KINDS, "calendars"):  # emails stay out of messages, and the plan is the agent's to fill
             whole[kind, item] = (whole.get((kind, item), (before,))[0], after)
-    out, classes = [], {}
+    out = [f"Class “{line(a)}” is now “{line(b)}”" for a, b in renamed]
     many: dict = {}  # a repeating event -> how many of its meetings, and what is said of the first
     with store.db() as con:
         for (kind, item), (a, b) in whole.items():
-            first = con.execute("SELECT via, name, before IS NULL FROM history WHERE user_id = ? AND kind = ? AND item = ? ORDER BY id LIMIT 1", (user, kind, item)).fetchone()
-            own = first == ("agent", agent, 1)
+            # Its own: it added it, and nobody else has touched it since.
+            hands = con.execute("SELECT via IN ('agent', 'undo') AND name = ?, before IS NULL FROM history WHERE user_id = ? AND kind = ? AND item = ? ORDER BY id", (agent, user, kind, item)).fetchall()
+            own = hands and hands[0][1] and all(its for its, _ in hands)
             name = f"“{line((b or a or {}).get('title') or (b or a or {}).get('text') or (b or a or {}).get('name'))}”"
             if a is None:
                 if b and not own:  # it was here before, so this brought it back
@@ -167,12 +168,11 @@ def changed(user: int, agent: str, steps: list, zone: ZoneInfo) -> list[str]:
                 said = None if own else f"{name}: deleted"
             else:
                 moved = kind in ("assignments", "exams", "events") and _when(kind, a, zone) != _when(kind, b, zone)
-                if a.get("course") != b.get("course") and not own:
-                    classes[a["course"], b["course"]] = None
                 parts = [f"{_when(kind, a, zone)} → {_when(kind, b, zone)}"] if moved and (not own or kind != "events") else []
                 if not own:
                     old = a.get("title") or a.get("text") or a.get("name")
                     parts += [f"was “{line(old)}”"] if old != (b.get("title") or b.get("text") or b.get("name")) else []
+                    parts += [f"class {line(a['course'])} → {line(b['course'])}"] if a.get("course") != b.get("course") and (a["course"], b["course"]) not in renamed else []
                     parts += ["done" if b["status"] == "completed" else "not done any more"] if a.get("status") != b.get("status") else []
                     rest = [w for f, w in (("location", "room"), ("url", "link"), ("notes", "notes"), ("calendarId", "calendar"), ("color", "color")) if (a.get(f) or None) != (b.get(f) or None)]
                     parts += [f"new {', '.join(rest)}"] if rest else []
@@ -183,19 +183,20 @@ def changed(user: int, agent: str, steps: list, zone: ZoneInfo) -> list[str]:
             elif said:
                 out.append(said)
     out += [f"{x[0]}" + (f" (and {len(x) - 1} more meetings)" if len(x) > 1 else "") for x in many.values()]
-    return [f"Class “{line(a)}” is now “{line(b)}”" for a, b in classes] + out
+    return out
 
 
-def told(who: login.Agent, steps: list, unclear: list, settled: list, zone: ZoneInfo) -> None:
-    """After a call of an agent's. Whatever goes wrong here must not look like a failed call."""
+def told(who: login.Agent, steps: list, call) -> None:
+    """After a call of an agent's (agents.Call). Whatever goes wrong here must not look like a failed call."""
     try:
-        if steps and hosts() and (did := changed(who.user, who.name, steps, zone)):
+        if steps and hosts() and (did := changed(who.user, who.name, steps, call.zone, call.renamed)):
             later(who.user, "changed", f"{line(who.name)} changed your dashboard.\n" + "\n".join(did[:MOST]) + (f"\nand {len(did) - MOST} more" if len(did) > MOST else ""), line(who.name))
         with settling:
-            for kind, key in settled:
-                waiting.pop((who.user, who.name, kind, key), None)
+            touched = {item for _, _, item, _, _ in steps}
+            for k in [k for k, w in waiting.items() if k[:2] == (who.user, who.name) and (k[2] in call.settled or w[3] in touched)]:
+                del waiting[k]
             now = time.monotonic()
-            new = {(who.user, who.name, kind, key): (title, near, now) for kind, key, title, near in unclear}
+            new = {(who.user, who.name, asked): (title, near, now, tid) for asked, title, near, tid in call.unsettled}
             waiting.update(new)
         if new:
             timer = threading.Timer(SETTLE, left_unclear, (who, {k: v[2] for k, v in new.items()}))
@@ -205,7 +206,7 @@ def told(who: login.Agent, steps: list, unclear: list, settled: list, zone: Zone
         log.error("webhook: a message could not be made (%s)", type(e).__name__)
 
 
-waiting: dict = {}  # what is unclear: (person, agent, kind, name) -> (as the agent wrote it, what it may be, since when). In memory.
+waiting: dict = {}  # what is unclear: (person, agent, (kind, name, date)) -> (as the agent wrote it, what it may be, since when, that one's id). In memory.
 settling = threading.Lock()
 
 
@@ -214,7 +215,7 @@ def left_unclear(who: login.Agent, since: dict) -> None:
     with settling:
         still = [waiting.pop(k) for k, at in since.items() if waiting.get(k, (0, 0, None))[2] == at]
     if still:
-        names = [f"“{title}”, which may be your “{near}”" for title, near, _ in still]
+        names = [f"{title}, which may be your “{near}”" for title, near, _, _ in still]
         later(who.user, "unclear", f"{line(who.name)} didn’t save, because it was unclear:\n" + "\n".join(names[:MOST]) + (f"\nand {len(names) - MOST} more" if len(names) > MOST else ""), line(who.name))
 
 

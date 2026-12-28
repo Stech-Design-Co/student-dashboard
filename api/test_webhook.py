@@ -104,6 +104,32 @@ class MessageTest(test_agents.AgentTest):
         self.call("change_items", self.reader, items=[{"item": self.id("todos", "Print two"), "done": True}])  # and so does another agent's
         self.assertEqual(self.texts(r)[-1], "Claude Code changed your dashboard.\n“Print two”: done")
 
+    def test_a_class_changed_or_renamed(self):
+        self.do(*({"type": "assignment.add", "assignment": {"id": f"a{n}", "title": f"Lab {n}", "course": "Chemistry", "dueAt": f"{on(3)}T23:59:00-05:00", "status": "todo", "completedAt": None, "sortOrder": 0, "source": "manual"}} for n in (1, 2)))
+        r = self.listen()
+        self.call("change_items", items=[{"item": "Lab 1", "class": "Physics"}])
+        self.assertEqual(self.texts(r), ["Hermes changed your dashboard.\n“Lab 1”: class Chemistry → Physics"])
+        self.call("save_items", assignments=[self.essay()])
+        self.call("change_items", classes=[{"name": "History", "new_name": "World history"}])  # only its own work in it, but a class is yours
+        self.assertEqual(self.texts(r)[-1], "Hermes changed your dashboard.\nClass “History” is now “World history”")
+
+    def test_what_you_changed_since_is_yours(self):
+        r = self.listen()
+        self.call("save_items", todos=[{"title": "Print"}])
+        self.do({"type": "todo.rename", "targetId": self.one("todos", "Print")["id"], "text": "Print two"})
+        self.call("delete_items", items=[{"item": "Print two"}])
+        self.assertEqual(self.texts(r), ["Hermes changed your dashboard.\n“Print two”: deleted"])
+
+    def test_settled_one_way_or_another(self):
+        r = self.listen(changed=False)
+        self.call("save_items", assignments=[self.essay(), self.essay(title="Quiz")])
+        with mock.patch.object(webhook, "SETTLE", 0.8):
+            self.call("save_items", assignments=[self.essay(due_date=on(8)), self.essay(title="Quiz", due_date=on(8)), self.essay(title="Quiz", due_date=on(9))])
+            self.call("change_items", items=[{"item": "Essay 2", "due_date": on(8)}])
+            self.call("save_items", assignments=[self.essay(title="Quiz", due_date=on(8), same_as="new")])
+            time.sleep(1.5)
+        self.assertEqual(self.texts(r), [f"Hermes didn’t save, because it was unclear:\n“Quiz”, {on(9)}, which may be your “Quiz”"])
+
     def test_long_and_many(self):
         self.do(*({"type": "todo.add", "todo": {"id": f"t{n}", "text": f"{n} " + "x" * 300, "status": "todo", "completedAt": None, "sortOrder": 0, "createdAt": "2026-12-22T10:00:00Z", "source": "manual"}} for n in range(9)))
         r = self.listen()
@@ -126,7 +152,7 @@ class MessageTest(test_agents.AgentTest):
             self.assertEqual(self.texts(r), [])
             self.assertIn("1 added", self.call("save_items", assignments=[self.essay(due_date=on(8), same_as="new")]))
             time.sleep(1.2)
-        self.assertEqual(self.texts(r), ["Hermes didn’t save, because it was unclear:\n“Essay 3”, which may be your “Essay 3”"])
+        self.assertEqual(self.texts(r), [f"Hermes didn’t save, because it was unclear:\n“Essay 3”, {on(8)}, which may be your “Essay 3”"])
 
     def test_the_switches(self):
         self.mine()

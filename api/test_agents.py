@@ -143,7 +143,7 @@ class AgentTest(unittest.TestCase):
 
     def test_a_to_do_done_before_is_unclear(self):
         self.call("save_items", todos=[{"title": "Buy milk", "done": True}])
-        self.assertIn("“Buy milk”, done, id", self.call("save_items", todos=[{"title": "Buy milk"}]))
+        self.assertIn("“Buy milk”, done, id", self.call("save_items", self.reader, todos=[{"title": "Buy milk"}]))
         self.assertIn("1 added", self.call("save_items", todos=[{"title": "Buy milk", "same_as": "new"}]))
         self.assertEqual(self.call("save_items", todos=[{"title": "Buy milk"}]), "1 already there")
 
@@ -366,6 +366,89 @@ class AgentTest(unittest.TestCase):
         self.call("change_items", items=[{"item": self.id("assignments", "Essay 2"), "title": "Essay two"}])
         self.call("undo_mine", what="today")
         self.assertEqual(self.snap(), before)
+
+    # --- what a code review found
+    def times(self, kind, title):
+        x = self.one(kind, title)
+        return self.local(x, "startsAt")[5:], self.local(x, "endsAt")[5:]
+
+    def test_an_end_that_is_given_counts(self):
+        self.call("save_items", exams=[{"title": "Final", "class": "Art", "date": on(9), "start": "10:00", "end": "12:00"}], events=[{"title": "Trip", "date": on(6), "last_day": on(8)}])
+        self.call("change_items", items=[{"item": "Final", "start": "11:00", "end": "12:00"}, {"item": "Trip", "date": on(7), "last_day": on(8)}])
+        self.assertEqual(self.times("exams", "Final"), (f"{on(9)[5:]} 11:00", f"{on(9)[5:]} 12:00"))
+        self.assertEqual(self.times("events", "Trip"), (f"{on(7)[5:]} 00:00", f"{on(9)[5:]} 00:00"))
+        self.call("save_items", exams=[{"title": "Final", "class": "Art", "date": on(9), "start": "09:00", "end": "12:00"}])
+        self.assertEqual(self.times("exams", "Final"), (f"{on(9)[5:]} 09:00", f"{on(9)[5:]} 12:00"))
+
+    def test_all_means_the_usual_ones(self):
+        lecture = {"title": "Lecture", "date": on(1), "start": "10:00", "end": "10:50", "repeat_on": "daily", "repeat_until": on(5)}
+        self.call("save_items", events=[lecture])
+        first = agents.short("events", min(self.snap()["events"], key=lambda e: e["startsAt"])["id"])
+        self.call("change_items", items=[{"item": first, "start": "14:00"}])
+        at = lambda: [self.local(e, "startsAt")[11:] for e in sorted(self.snap()["events"], key=lambda e: e["startsAt"])]
+        self.call("change_items", items=[{"item": "Lecture", "start": "11:00", "meetings": "all"}])
+        self.assertEqual(at()[1:], ["11:00"] * 4)
+        self.call("change_items", items=[{"item": first, "start": "09:00", "meetings": "one"}])
+        self.call("change_items", items=[{"item": first, "start": "09:00", "meetings": "all"}])  # what the named one has already
+        self.assertEqual(at(), ["09:00"] * 5)
+
+    def test_a_repeating_event_sent_again_differently(self):
+        lecture = {"title": "Lecture", "date": on(1), "start": "10:00", "end": "10:50", "repeat_on": "daily", "repeat_until": on(5)}
+        self.call("save_items", events=[lecture])
+        for more in ({"end": "12:00"}, {"notes": "Room 5"}, {"calendar": "Club"}):
+            self.assertIn("change_items", self.call("save_items", events=[{**lecture, **more}]), more)
+
+    def test_undo_goes_on_past_what_is_taken_back(self):
+        self.call("save_items", todos=[{"title": "First"}])
+        self.call("save_items", todos=[{"title": "Second"}])
+        self.http.post("/api/history/undo", json={"run": self.runs()[0]["run"]})
+        self.assertIn("1 undone", self.call("undo_mine", what="last"))
+        self.assertEqual(self.titles("todos"), [])
+        self.call("save_items", todos=[{"title": "First"}])
+        self.call("save_items", todos=[{"title": "Second"}])
+        self.do({"type": "todo.rename", "targetId": self.one("todos", "Second")["id"], "text": "Mine now"})
+        self.assertIn("0 undone, 1 left", self.call("undo_mine", what="last"))  # but not past what you changed
+        self.assertEqual(sorted(self.titles("todos")), ["First", "Mine now"])
+
+    def test_undo_takes_the_new_calendar_too(self):
+        before = self.snap()
+        self.call("save_items", events=[{"title": "Practice", "date": on(1), "calendar": "Club"}, {"title": "Match", "date": on(2), "calendar": "Club"}])
+        self.assertEqual(self.call("undo_mine", what="last"), "3 undone")
+        self.assertEqual(self.snap(), before)
+
+    def test_a_look_loses_only_what_changed(self):
+        self.call("change_items", calendars=[{"name": "Work", "color": "#111111"}])
+        tid = next(c["id"] for c in self.snap()["calendars"] if c["name"] == "Work")
+        self.http.patch("/api/prefs", json={"calendarLooks": {tid: {"name": "Shifts", "color": "#222222"}}})
+        self.call("change_items", calendars=[{"name": "Shifts", "color": "#34d399"}])
+        self.assertEqual(self.http.get("/api/prefs").json()["prefs"]["calendarLooks"], {tid: {"name": "Shifts"}})
+        self.assertEqual(self.http.get("/api/history").status_code, 200)
+
+    def test_a_refused_email_stays_as_it_is(self):
+        self.call("save_items", emails=[{"from": "Dr. Lee", "subject": "Lab", "received": f"{on(0)}T08:00", "need": "Answer"}])
+        self.assertIn("1 refused", self.call("change_items", items=[{"item": self.id("emails", "Lab"), "need": "Nothing", "due_date": "Friday"}]))
+        self.assertEqual(self.one("emails", "Lab")["need"], "Answer")
+
+    def test_an_id_wins_over_the_same_name(self):
+        quiz = {"title": "Quiz", "class": "Art", "due_date": on(3)}
+        self.call("save_items", assignments=[quiz, {**quiz, "due_date": on(10)}])
+        tid = next(agents.short("assignments", x["id"]) for x in self.snap()["assignments"] if self.local(x, "dueAt").startswith(on(3)))
+        self.call("save_items", assignments=[{**quiz, "due_date": on(10), "due_time": "09:00", "same_as": tid}])
+        self.assertEqual(sorted(self.local(x, "dueAt") for x in self.snap()["assignments"]), [f"{on(10)} 09:00", f"{on(10)} 23:59"])
+
+    def test_whole_numbers_with_a_point(self):
+        self.call("save_items", todos=[{"title": "Print"}])
+        self.assertIn("Print", self.call("read_items", self.reader, limit=5.0, days=3.0))
+        self.call("set_plan", day=on(1), put=[{"item": "Print", "minutes": 30.0}])
+        self.assertIsInstance(self.snap()["plan"][0]["minutes"], int)
+
+    def test_errors_without_reading_say_no_more_than_a_date(self):
+        self.call("save_items", self.reader, events=[{"title": "Therapy", "date": on(1), "start": "10:00", "repeat_on": "daily", "repeat_until": on(5)}], todos=[{"title": "Call bank", "done": True}],
+                  assignments=[self.essay(done=True), self.essay(**{"class": "Art"})])
+        self.assertEqual(self.call("delete_items", items=[{"item": "Therapy"}]).count("-"), 2)  # one date
+        self.assertNotIn("done", self.call("set_plan", day=on(1), put=[{"item": "Call bank"}]))
+        self.assertNotIn("done", self.call("delete_items", items=[{"item": "Essay 2"}]))
+        self.assertNotIn("done", self.call("save_items", todos=[{"title": "Call bank"}]))
 
     # --- reading
     def test_reading(self):
