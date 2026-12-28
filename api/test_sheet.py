@@ -418,6 +418,11 @@ class SheetTest(unittest.TestCase):
         self.assertEqual([(r["title"], r["options"][0]["events"], r["options"][0]["after"]["startsAt"][:16], r["options"][0]["after"]["notes"]) for r in got["rows"]],
                          [("Physics", 51, "2027-01-11T09:00", "B2"), ("Art", 34, "2027-01-12T13:00", "Hall 1")])
         self.ask(rows, 422, first="soon")
+        # as a registrar writes it: from the first to the last day of classes, whatever weekday that is
+        got = self.ask("Class\tDays\tStart Date\tEnd Date\tStart Time\tEnd Time\nPhysics\tMWF\t1/11/2027\t4/30/2027\t10:10 AM\t11:00 AM\nArt\tTTh\t1/11/2027\t4/30/2027\t2:00 PM\t3:15 PM")
+        meetings = [r["options"][0]["mutations"][0]["events"] for r in got["rows"]]
+        self.assertEqual([(len(m), m[0]["startsAt"][:16], m[0]["endsAt"][:16], m[-1]["startsAt"][:10]) for m in meetings],
+                         [(48, "2027-01-11T10:10", "2027-01-11T11:00", "2027-04-30"), (32, "2027-01-12T14:00", "2027-01-12T15:15", "2027-04-29")])
 
     def test_a_status_column(self):
         got = self.ask("Name,Class,Due,Status\nA,Art,2030-01-02,Not started\nB,Art,2030-01-02,In progress\nC,Art,2030-01-02,Done\nD,Art,2030-01-02,Submitted")
