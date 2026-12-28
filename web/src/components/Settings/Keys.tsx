@@ -5,7 +5,7 @@ import { request } from '../../data/session.ts'
 import { Act, Twice } from '../Actions.tsx'
 import { Segmented } from '../Segmented.tsx'
 import { Field } from '../SignIn/Field.tsx'
-import { cap, Code, Current, Form, need, Row, took, useAct, useCopy, used, type Account, type Keep, type Key } from './parts.tsx'
+import { cap, Code, Current, Form, need, prove, Row, took, useAct, useCopy, used, type Account, type Keep, type Key } from './parts.tsx'
 
 const KINDS: { id: Key['may']; label: string; ariaLabel: string }[] = [{ id: 'agent', label: 'Agent', ariaLabel: 'Agent' }, { id: 'usage', label: 'Claude usage', ariaLabel: 'Claude usage' }, { id: 'import', label: 'Import', ariaLabel: 'Import' }]
 const CAN = {
@@ -17,8 +17,8 @@ const CAN = {
 const claude = (url: string, key: string) => `claude mcp add --transport http dashboard ${url}/mcp --header "Authorization: Bearer ${key}"`
 const hermes = (url: string, key: string) => `mcp_servers:\n  dashboard:\n    url: "${url}/mcp"\n    headers:\n      Authorization: "Bearer ${key}"`
 
-/** url: the dashboard's own address, as the server knows it. */
-export function Keys({ account, url, keep }: { account: Account; url: string; keep: Keep }) {
+/** url: the dashboard's own address, as the server knows it. passkey: you have one that works here. */
+export function Keys({ account, url, passkey, keep }: { account: Account; url: string; passkey: boolean; keep: Keep }) {
   const { act, error } = useAct(keep), { said, copy } = useCopy()
   const [open, setOpen] = useState(false)
   const [may, setMay] = useState<Key['may']>('agent')
@@ -29,12 +29,13 @@ export function Keys({ account, url, keep }: { account: Account; url: string; ke
   const then = (change: () => void, find: string) => { flushSync(change); section.current?.querySelector<HTMLElement>(find)?.focus() }
   const create = async (v: Record<string, string>) => {
     if (!v.name.trim()) return need('name', 'Give it a name.')
-    if (!v.password) return need('password', 'Enter your current password.')
+    const by = await prove(v, passkey)
+    if (by === 'stay' || !by.ok) return by
     // An agent's dates and times are read in your zone; the browser's stands in if your profile has none.
-    const got = await request<Account & { key: string }>('POST', '/keys', { password: v.password, name: v.name.trim(), may, ...(may === 'agent' && { zone: Intl.DateTimeFormat().resolvedOptions().timeZone }) })
+    const got = await request<Account & { key: string }>('POST', '/keys', { ...by.data, name: v.name.trim(), may, ...(may === 'agent' && { zone: Intl.DateTimeFormat().resolvedOptions().timeZone }) })
     if (got.ok) setMade(m => ({ key: got.data.key, may, nth: (m?.nth ?? 0) + 1 }))
     else if (got.status === 409) return { ...got, field: 'name', text: 'Another agent has this name. History tells agents apart by name.' }
-    return took(got, keep)
+    return took(got, keep, by.data)
   }
   // All of it on screen, as far as it fits: it opens below everything else.
   useEffect(() => { if (made) section.current?.querySelector('.sig-made')?.scrollIntoView({ block: 'start' }) }, [made])
@@ -45,7 +46,7 @@ export function Keys({ account, url, keep }: { account: Account; url: string; ke
       <div className="pop-section">
         <h3 className="h" tabIndex={-1}>Agents</h3>
         {!agents.length && <p className="set-note">No agents yet. An agent, such as Claude Code or Hermes, can put things in for you.</p>}
-        {agents.map(a => <Agent key={a.id} agent={a} username={account.username} keep={keep} remove={() => act('DELETE', `/keys/${a.id}`)} />)}
+        {agents.map(a => <Agent key={a.id} agent={a} username={account.username} passkey={passkey} keep={keep} remove={() => act('DELETE', `/keys/${a.id}`)} />)}
         {agents.some(a => !a.read) && <p className="set-note">Without “Can read”, an agent sees only the title and date of things that match what it sends.</p>}
       </div>
       <div className="pop-section">
@@ -85,7 +86,7 @@ export function Keys({ account, url, keep }: { account: Account; url: string; ke
             </div>
             <Field label="Name" name="name" autoCapitalize="sentences" maxLength={60} autoFocus error={error('name')} />
             <input type="text" name="username" autoComplete="username" value={account.username} readOnly hidden />
-            <Current error={error} />
+            <Current error={error} passkey={passkey} />
           </>}</Form>
         ) : <div className="sig-end"><Act label="new key" onClick={() => { setMade(null); setOpen(true) }} /></div>}
       </div>
@@ -96,8 +97,8 @@ export function Keys({ account, url, keep }: { account: Account; url: string; ke
 const ON_OFF = [{ id: 'on', label: 'On', ariaLabel: 'On' }, { id: 'off', label: 'Off', ariaLabel: 'Off' }]
 type See = 'read' | 'emails'
 
-/** One agent: when it was last here, and its two switches. Seeing more asks for your password, seeing less doesn't. */
-function Agent({ agent, username, keep, remove }: { agent: Key; username: string; keep: Keep; remove: () => unknown }) {
+/** One agent: when it was last here, and its two switches. Seeing more asks for your password or passkey, seeing less doesn't. */
+function Agent({ agent, username, passkey, keep, remove }: { agent: Key; username: string; passkey: boolean; keep: Keep; remove: () => unknown }) {
   const { act, error } = useAct(keep)
   const [asking, setAsking] = useState<See | null>(null)
   const block = useRef<HTMLDivElement>(null)
@@ -108,8 +109,9 @@ function Agent({ agent, username, keep, remove }: { agent: Key; username: string
     void act('PATCH', `/keys/${agent.id}`, { read: what === 'emails', emails: false })
   }
   const allow = async (v: Record<string, string>) => {
-    if (!v.password) return need('password', 'Enter your current password.')
-    return took(await request<Account>('PATCH', `/keys/${agent.id}`, { read: true, emails: asking === 'emails', password: v.password }), keep)
+    const by = await prove(v, passkey)
+    if (by === 'stay' || !by.ok) return by
+    return took(await request<Account>('PATCH', `/keys/${agent.id}`, { read: true, emails: asking === 'emails', ...by.data }), keep, by.data)
   }
   /** Closes the form and goes back to the switch that opened it. */
   const done = () => {
@@ -133,7 +135,7 @@ function Agent({ agent, username, keep, remove }: { agent: Key; username: string
       {asking && (
         <Form key={asking} name={asking === 'read' ? `Let ${agent.name} read` : `Let ${agent.name} read emails`} submit="Allow" onSend={allow} onDone={done}>{error => <>
           <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
-          <Current error={error} autoFocus />
+          <Current error={error} passkey={passkey} autoFocus />
         </>}</Form>
       )}
       {error}

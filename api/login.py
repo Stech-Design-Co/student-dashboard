@@ -253,24 +253,37 @@ class Tries:
 tries = Tries()
 
 
-def confirm(user: int, password: str) -> str:
-    """The current password again, before something that would let a borrowed session stay."""
+def confirm(user: int, body: "Body"):
+    """The current password again, before something that would let a borrowed session stay, or your passkey's answer where the body
+    is a Proof. Gives back what still_in has to find unchanged."""
+    answer = getattr(body, "passkey", None)
+    if (body.password is None) == (answer is None):
+        raise stop(422, "password: send it or a passkey's answer, one of the two")
+    if answer:
+        import passkeys  # it is built on this file
+        return passkeys.confirm(user, answer)
     with store.db() as con:
         (known,) = con.execute("SELECT password_hash FROM users WHERE id = ?", (user,)).fetchone()
-    if not fits(known, password, ("confirm", user)):
+    if not fits(known, body.password, ("confirm", user)):
         raise stop(403, "that is not your current password")
     tries.right(("confirm", user))
     return known
 
 
-def still_in(con: sqlite3.Connection, request: Request, password_hash: str | None = None) -> None:
-    """First thing in a transaction that adds or changes a way in: this device may have been signed out,
-    or the password changed, while we were busy. Writing first also holds off others until we are done."""
+def still_in(con: sqlite3.Connection, request: Request, known=None) -> None:
+    """First thing in a transaction that adds or changes a way in: this device may have been signed out, or the password
+    changed or the passkey removed, while we were busy. Writing first also holds off others until we are done.
+    known: what confirm gave back."""
     user = request.state.user
     if not con.execute("UPDATE sessions SET used = used WHERE id = ? AND user_id = ?", (request.state.session, user)).rowcount:
         raise stop(401, "sign in first")
-    if password_hash and not con.execute("SELECT 1 FROM users WHERE id = ? AND password_hash = ?", (user, password_hash)).fetchone():
-        raise stop(403, "that is not your current password")
+    if isinstance(known, str):
+        if not con.execute("SELECT 1 FROM users WHERE id = ? AND password_hash = ?", (user, known)).fetchone():
+            raise stop(403, "that is not your current password")
+    elif known:
+        import passkeys
+        if not passkeys.keep(con, known):
+            raise stop(403, "that passkey didn't work")
 
 
 # --- One-time links ----------------------------------------------------------------------------
@@ -539,6 +552,19 @@ class DeviceChange(Body):
     days: int | None = Field(None, ge=1, le=MAX_COOKIE_DAYS)
 
 
+class Answer(Body):
+    """What a passkey answered a challenge with (passkeys.py)."""
+    id: str = Field(min_length=1, max_length=100)
+    credential: dict
+
+
+class Proof(Body):
+    """A change your passkey approves as well as your password: a new key, letting an agent see more, the address for messages.
+    The ways in and back in (password, email, passkeys) have no such body: with your PIN alone nobody can lock you out."""
+    password: str | None = Field(None, min_length=1, max_length=1024)
+    passkey: Answer | None = None
+
+
 class NewPassword(Body):
     password: str = Password
     newPassword: str = Password
@@ -549,18 +575,16 @@ class NewEmail(Body):
     email: str | None
 
 
-class NewKey(Body):
-    password: str = Password
+class NewKey(Proof):
     name: str = Field(min_length=1, max_length=200)
     may: Literal["usage", "import", "agent"]
     zone: str | None = Field(None, max_length=100)  # the browser's, for a profile without one: an agent's times need it
 
 
-class Reading(Body):
+class Reading(Proof):
     """What an agent may see. Emails only along with the rest."""
     read: bool
     emails: bool
-    password: str | None = Field(None, min_length=1, max_length=1024)
 
 
 @routes.get("/api/account")
@@ -578,7 +602,7 @@ def change_account(body: AccountChange, request: Request):
 @routes.put("/api/account/password")
 def change_password(body: NewPassword, request: Request):
     user = request.state.user
-    known = confirm(user, body.password)
+    known = confirm(user, body)
     new = make_hash(body.newPassword)
     with store.db() as con:
         still_in(con, request, known)
@@ -594,7 +618,7 @@ def change_email(body: NewEmail, request: Request):
     user = request.state.user
     if body.email is not None:
         check_address(body.email)
-    known = confirm(user, body.password)
+    known = confirm(user, body)
     link = None
     with store.db() as con:
         still_in(con, request, known)
@@ -646,7 +670,7 @@ def remove_other_devices(request: Request):
 @routes.post("/api/keys")
 def make_key(body: NewKey, request: Request):
     user, name = request.state.user, named(body.name)
-    known = confirm(user, body.password)
+    known = confirm(user, body)
     token = "sd_" + secret()
     with store.db() as con:
         still_in(con, request, known)
@@ -663,11 +687,11 @@ def make_key(body: NewKey, request: Request):
 
 @routes.patch("/api/keys/{id}")
 def change_reading(id: str, body: Reading, request: Request):
-    """Seeing more needs the password again, seeing less doesn't."""
+    """Seeing more needs the password or a passkey again, seeing less doesn't."""
     user, may = request.state.user, AGENT[body.read + body.emails]
     if body.emails and not body.read:
         raise stop(422, "emails: needs read too")
-    known = confirm(user, body.password) if body.password else None
+    known = confirm(user, body) if body.password or body.passkey else None
     with store.db() as con:
         still_in(con, request, known)
         row = con.execute("SELECT may FROM keys WHERE id = ? AND user_id = ?", (row_id(id), user)).fetchone()

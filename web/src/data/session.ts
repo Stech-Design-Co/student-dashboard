@@ -101,6 +101,14 @@ export async function getPasskey(o: Options) {
   return answer(c, { clientDataJSON: text(r.clientDataJSON), authenticatorData: text(r.authenticatorData), signature: text(r.signature), userHandle: r.userHandle && text(r.userHandle) })
 }
 
+/** A passkey's answer for one change the server takes it for instead of the password. Nothing back: you closed the system's dialog. */
+export async function confirmWithPasskey(): Promise<Answer<{ id: string; credential: object }> | undefined> {
+  const ask = await request<{ id: string; options: object }>('POST', '/passkeys/confirm')
+  if (!ask.ok) return ask
+  try { return { ok: true, data: { id: ask.data.id, credential: await getPasskey(ask.data.options) } } }
+  catch (e) { return cancelled(e) ? undefined : { ok: false, status: 0, text: 'The passkey didn’t work. Try your password.' } }
+}
+
 export async function makePasskey(o: Options) {
   const c = (await navigator.credentials.create({ publicKey: { ...(o as PublicKeyCredentialCreationOptions), challenge: bytes(o.challenge), user: { ...o.user, id: bytes(o.user.id) }, excludeCredentials: ids(o.excludeCredentials) } })) as PublicKeyCredential
   const r = c.response as AuthenticatorAttestationResponse

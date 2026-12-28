@@ -1,11 +1,13 @@
 """Passkeys, with the webauthn package doing all the checking. The routes are listed in README.md.
 
 The device must keep the passkey itself (so no username is needed) and check who holds it (face, finger or PIN).
+It signs you in, and stands in for the password where login.py takes a Proof.
 """
 import secrets
 import sqlite3
 import threading
 import time
+from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request
@@ -16,7 +18,7 @@ from webauthn.helpers.structs import AuthenticatorSelectionCriteria, PublicKeyCr
 
 import login
 import store
-from login import Body, open_to_all, stop
+from login import Answer, Body, open_to_all, stop
 
 routes = APIRouter()
 LASTS = 300  # seconds a challenge can be answered
@@ -55,17 +57,12 @@ class Challenges:
         return challenge if ends > time.monotonic() else None
 
 
-# Apart, so that a stranger asking to sign in over and over can't push out one that is being made.
-making, signing = Challenges(), Challenges()
+# Apart, so that none can be used in another's place, and a stranger asking to sign in over and over can't push out one that is being made.
+making, signing, confirming = Challenges(), Challenges(), Challenges()
 
 
 class New(Body):
     password: str = login.Password
-
-
-class Answer(Body):
-    id: str = Field(min_length=1, max_length=100)
-    credential: dict
 
 
 class Add(Answer):
@@ -75,7 +72,7 @@ class Add(Answer):
 @routes.post("/api/passkeys/new")
 def new_passkey(body: New, request: Request):
     user = request.state.user
-    login.confirm(user, body.password)
+    login.confirm(user, body)
     with store.db() as con:
         me = login.person(con, user)
         have = [PublicKeyCredentialDescriptor(id=i) for (i,) in con.execute("SELECT id FROM passkeys WHERE user_id = ?", (user,))]
@@ -119,6 +116,68 @@ def remove_passkey(id: str, request: Request):
     return login.account(request)
 
 
+class Used(NamedTuple):
+    """A passkey whose answer held, and what to write about it."""
+    user: int
+    id: bytes
+    count: int  # as it was
+    new: int
+
+
+def checked(challenge: bytes | None, credential: dict, owner: int | None = None) -> Used | None:
+    """The passkey that answered this challenge, if all of it holds: its signature, this dashboard's address, face, finger or PIN,
+    a count that went up, and, with an owner, that it is theirs. None whatever was wrong."""
+    try:
+        key = base64url_to_bytes(credential["rawId"])
+    except Exception:  # whatever is wrong with what was sent
+        return None
+    with store.db() as con:
+        row = con.execute("SELECT p.user_id, p.public_key, p.count, u.tag FROM passkeys p JOIN users u ON u.id = p.user_id WHERE p.id = ?", (key,)).fetchone()
+    if not challenge or not row:
+        return None
+    user, public_key, count, tag = row
+    if owner is not None and user != owner:
+        return None
+    rp, origin = relying_party()
+    try:
+        answer = verify_authentication_response(credential=credential, expected_challenge=challenge, expected_rp_id=rp, expected_origin=origin,
+                                                credential_public_key=public_key, credential_current_sign_count=count, require_user_verification=True)
+        handle = credential["response"].get("userHandle")  # whom the device thinks it is, when it says
+        if handle is not None and base64url_to_bytes(handle) != tag.encode():
+            return None
+    except Exception:
+        return None
+    return Used(user, key, count, answer.new_sign_count)
+
+
+def keep(con: sqlite3.Connection, used: Used) -> bool:
+    """Writes that it was used. False: removed, or used by someone else, while we were checking."""
+    return con.execute("UPDATE passkeys SET count = ?, used = ? WHERE id = ? AND count = ?", (used.new, int(time.time()), used.id, used.count)).rowcount == 1
+
+
+def confirm(user: int, answer: Answer) -> Used:
+    """One try at a passkey instead of the password (login.confirm). Counted apart from the password's tries: what fails here never
+    keeps you from your password, and what holds here never gives anyone more tries at it."""
+    login.tries.start(("passkey", user))
+    used = checked(confirming.take(answer.id, user), answer.credential, user)
+    if not used:
+        raise stop(403, "that passkey didn't work")
+    login.tries.right(("passkey", user))
+    return used
+
+
+@routes.post("/api/passkeys/confirm")
+def ask_to_confirm(request: Request):
+    """A challenge for one change of this person's that their passkey approves instead of the password."""
+    user = request.state.user
+    with store.db() as con:
+        have = [PublicKeyCredentialDescriptor(id=i) for (i,) in con.execute("SELECT id FROM passkeys WHERE user_id = ?", (user,))]
+    if not have:
+        raise stop(404, "you have no passkey")
+    options = generate_authentication_options(rp_id=relying_party()[0], allow_credentials=have, user_verification=UserVerificationRequirement.REQUIRED)
+    return {"id": confirming.put(options.challenge, user), "options": options_to_json_dict(options)}
+
+
 @routes.post("/api/passkeys/ask")
 @open_to_all
 def ask_to_sign_in():
@@ -130,29 +189,10 @@ def ask_to_sign_in():
 @open_to_all
 def sign_in(body: Answer, request: Request):
     refused = stop(401, "that passkey didn't work")  # the same whatever was wrong
-    challenge = signing.take(body.id, None)
-    if not challenge:
+    used = checked(signing.take(body.id, None), body.credential)
+    if not used:
         raise refused
-    try:
-        key = base64url_to_bytes(body.credential["rawId"])
-    except Exception:
-        raise refused from None
     with store.db() as con:
-        row = con.execute("SELECT p.user_id, p.public_key, p.count, u.tag FROM passkeys p JOIN users u ON u.id = p.user_id WHERE p.id = ?", (key,)).fetchone()
-    if not row:
-        raise refused
-    user, public_key, count, tag = row
-    rp, origin = relying_party()
-    try:
-        checked = verify_authentication_response(credential=body.credential, expected_challenge=challenge, expected_rp_id=rp, expected_origin=origin,
-                                                 credential_public_key=public_key, credential_current_sign_count=count, require_user_verification=True)
-        handle = body.credential["response"].get("userHandle")  # whom the device thinks it is, when it says
-        if handle is not None and base64url_to_bytes(handle) != tag.encode():
-            raise refused
-    except Exception:
-        raise refused from None
-    with store.db() as con:
-        # Removed, or used by someone else, while we were checking: then nothing is written and nobody is signed in.
-        if not con.execute("UPDATE passkeys SET count = ?, used = ? WHERE id = ? AND count = ?", (checked.new_sign_count, int(time.time()), key, count)).rowcount:
-            raise refused
-        return login.signed_in(con, user, request)
+        if not keep(con, used):
+            raise refused  # nothing is written and nobody is signed in
+        return login.signed_in(con, used.user, request)
