@@ -700,9 +700,13 @@ class Preview:
         """The nearest thing you have or that stands above it: (in how many details it differs, days apart, _, item, its cells, where)."""
         group, given = {"events": "calendar"}.get(kind, "course"), {f for f in c if c[f]} - {"done", *ONLY_NEW}
         close, tried = [], 0
+        of_group: dict = {}  # a class's or calendar's name -> whether it is this one's: there are few of them and many items
         for item, theirs, where in self.known[kind]:
-            if group in FIELDS[kind] and (group == "course" or c.get(group)) and typed.key(theirs[group]) != typed.key(full[group]):
-                continue
+            if group in FIELDS[kind] and (group == "course" or c.get(group)):
+                if theirs[group] not in of_group:
+                    of_group[theirs[group]] = typed.key(theirs[group]) == typed.key(full[group])
+                if not of_group[theirs[group]]:
+                    continue
             if kind == "events" and theirs["date"] != full["date"]:  # a lecture has the same name every time
                 continue
             self.hurry()
