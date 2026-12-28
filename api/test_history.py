@@ -586,11 +586,11 @@ class PastPlanTest(unittest.TestCase):
                 rows.append((1, 1, self.start + 3600 * 13 + n * 60, "device", "Edge", kind, key, json.dumps(x), json.dumps(x)))
             con.executemany("INSERT INTO history (user_id, run, at, via, name, kind, item, before, after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
             self.assertGreaterEqual(con.execute("SELECT count(*) FROM history").fetchone()[0], 20_000)
-        took = []
+        took = []  # its own computing time: a busy machine is no fault of ours
         for _ in range(3):
-            began = time.perf_counter()
+            began = time.process_time()
             got = self.plan(0, 23)["plan"]  # early on, so nearly every entry is a later one to take back
-            took.append(time.perf_counter() - began)
+            took.append(time.process_time() - began)
         self.assertEqual(len(got["plan"]), 300)
         self.assertLess(min(took), 0.2, took)
 
