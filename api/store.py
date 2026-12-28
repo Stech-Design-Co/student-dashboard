@@ -46,9 +46,10 @@ CREATE INDEX history_runs ON history (user_id, run);
 CREATE INDEX history_items ON history (user_id, kind, item, id);
 """
 # An email's text and what an agent wrote for it: see mailbox.py. Kept apart, so that no history, message or list ever holds it.
-# item: the email's id. attachments: their names, as JSON. by: the agent the draft is from. at: seconds, when it was last written.
+# item: the email's id. attachments: their names, as JSON. by: the agent the draft is from. edited: you changed the draft, so an agent leaves it
+# alone. at: seconds, when it was last written.
 MAIL = """
-CREATE TABLE mail (user_id INTEGER NOT NULL, item TEXT NOT NULL, text TEXT, summary TEXT, draft TEXT, attachments TEXT NOT NULL DEFAULT '[]', by TEXT, at INTEGER NOT NULL, PRIMARY KEY (user_id, item));
+CREATE TABLE mail (user_id INTEGER NOT NULL, item TEXT NOT NULL, text TEXT, summary TEXT, draft TEXT, attachments TEXT NOT NULL DEFAULT '[]', by TEXT, edited INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (user_id, item));
 """
 # touched: holds more than sample data. username: null until someone takes the account. tag: the person's public id, never used again.
 # session_days: how long a new device stays signed in without being used; null is no limit. history_days: how long history is kept; null is forever.
