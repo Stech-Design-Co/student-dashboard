@@ -47,4 +47,6 @@ export interface DataSource {
   pastPlan(until: Date): Promise<PastPlan>
   /** The local copy has just been written. */
   savePrefs?(): void
+  /** The display settings as the backend has them this moment; nothing here changes. Throws when it can't be reached. */
+  peekPrefs?(): Promise<Prefs>
 }

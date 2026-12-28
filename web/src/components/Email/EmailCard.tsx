@@ -2,7 +2,7 @@ import { AnimatePresence, useIsPresent } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { useDispatch, useNow, useSnapshot, useSource, useUi } from '../../data/DataProvider.tsx'
 import { dayDiff, fmtClock, fmtReceived } from '../../data/derive.ts'
-import { dayKey, planView, wakeTimes } from '../../data/plan.ts'
+import { planDay, planView, wakeTimes } from '../../data/plan.ts'
 import type { DataSource } from '../../data/source.ts'
 import type { Email, MailText, Ref } from '../../data/types.ts'
 import { Floating } from '../Calendar/EventPopover.tsx'
@@ -158,7 +158,7 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
   if (!email || !shown) return null
   const at = new Date(email.receivedAt), ref: Ref = `email:${id}`, done = email.status === 'completed'
   const asleep = !done && !!email.snoozedUntil && Date.parse(email.snoozedUntil) > now.getTime()
-  const view = planView(snapshot, now), planned = [...view.today, ...view.done].some(t => t.ref === ref)
+  const view = planView(snapshot, now, ui), planned = [...view.today, ...view.done].some(t => t.ref === ref)
   const times = wakeTimes(email, now), agent = mail?.draftBy || 'your agent', Agent = mail?.draftBy || 'Your agent'
   const button = draft === null && mail !== null && mail.asked !== 'writing' && (mail.asked === 'failed' || !ui.draftsAuto)
   /** Its row leaves: the next one gets the focus. */
@@ -216,7 +216,7 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
           {done ? act('Not done', () => { dispatch({ type: 'email.setStatus', targetId: id, status: 'todo' }); close() })
             : act('Done', () => leave(() => dispatch({ type: 'email.setStatus', targetId: id, status: 'completed' })))}
           {!done && email.need !== null && (planned ? act('Take out of plan', () => dispatch({ type: 'plan.remove', ref }))
-            : act('Add to today’s plan', () => dispatch({ type: 'plan.put', ref, day: dayKey(now), before: null })))}
+            : act('Add to today’s plan', () => dispatch({ type: 'plan.put', ref, day: planDay(now, ui.planDayStart), before: null })))}
           {asleep ? act('Bring back', () => { dispatch({ type: 'email.snooze', targetId: id, until: null }); close() })
             : !done && times.length > 0 && act('Snooze', () => setSnoozing(true), 'snooze')}
         </div>

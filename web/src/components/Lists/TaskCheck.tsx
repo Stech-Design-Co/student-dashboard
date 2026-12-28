@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check } from '../icons.tsx'
 
 import { useTwice } from './useHold.ts'
 
-interface Props { text: string; done: boolean; onToggle: () => void; onRename: (text: string) => void; /** Stands in the box while it isn't ticked. */ mark?: string; /** What it belongs to, in small print after the name. */ of?: string | null }
+interface Props { text: string; done: boolean; onToggle: () => void; onRename: (text: string) => void; /** Stands in the box while it isn't ticked. */ mark?: string; /** What it belongs to, in small print after the name. */ of?: string | null; /** Right after the name. */ after?: ReactNode; /** On a line of its own under it. */ under?: ReactNode }
 
 /** A name being changed, in its own place. Enter or leaving saves, Esc doesn't. back: the keys ended it, so take the focus back. */
 export function NameField({ text, onRename, onEnd }: { text: string; onRename: (text: string) => void; onEnd: (back: boolean) => void }) {
@@ -21,7 +21,7 @@ export function NameField({ text, onRename, onEnd }: { text: string; onRename: (
 }
 
 /** A box to tick and a name: click to tick, double-click the name (or F2 on the box) to change it. */
-export function TaskCheck({ text, done, onToggle, onRename, mark, of }: Props) {
+export function TaskCheck({ text, done, onToggle, onRename, mark, of, after, under }: Props) {
   const [editing, setEditing] = useState(false), box = useRef<HTMLInputElement>(null)
   const edit = () => setEditing(true)
   const { click, dblclick } = useTwice(onToggle, edit)
@@ -33,8 +33,8 @@ export function TaskCheck({ text, done, onToggle, onRename, mark, of }: Props) {
       </label>
       {editing
         ? <NameField text={text} onRename={onRename} onEnd={back => { setEditing(false); if (back) box.current?.focus() }} />
-        : of ? <span className="tx-in" onClick={e => click(e.detail)} onDoubleClick={dblclick}><span className="tx">{text}</span><span className="tx-of" title={of}>{of}</span></span>
-        : <span className="tx" onClick={e => click(e.detail)} onDoubleClick={dblclick}>{text}</span>}
+        : of || under ? <span className="tx-in" onClick={e => click(e.detail)} onDoubleClick={dblclick}><span className="tx">{text}{after}</span>{of && <span className="tx-of" title={of}>{of}</span>}{under}</span>
+        : <span className="tx" onClick={e => click(e.detail)} onDoubleClick={dblclick}>{text}{after}</span>}
     </div>
   )
 }

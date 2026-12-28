@@ -109,7 +109,7 @@ async function run({ width, height, scale }, mode, ok) {
   await right(row('.agenda-panel', 'Revise limits').locator('.tx')); await pick('Move to tomorrow'); ok(!(await agenda()).includes('Revise limits'), 'moved to tomorrow')
 
   // Emails on Home.
-  await right(p.locator('.email-panel .ri').first()); ok(/^Mark done(,Add its reply to today’s plan|,Take out of the plan)?$/.test(await items()), `email: ${await items()}`); await shot('menu-email', p.locator('.email-panel')); await p.keyboard.press('Escape'); await wait()
+  await right(p.locator('.email-panel .ri').first()); ok(/^Mark done(,Add to today’s plan|,Take out of the plan)?$/.test(await items()), `email: ${await items()}`); await shot('menu-email', p.locator('.email-panel')); await p.keyboard.press('Escape'); await wait()
 
   // The last row of the lowest pane, at its far corner: the menu flips and stays on screen.
   const last = p.locator('.todo .ri').last(), b = await last.boundingBox(); await right(last, { x: b.width - 3, y: b.height - 3 }); ok(await onScreen(), 'stays on screen'); await p.keyboard.press('Escape')

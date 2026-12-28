@@ -129,6 +129,17 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 
 **Undo** goes from the newest entry to the oldest, detail by detail: what you changed since stays yours, and `left` says what was left alone and why. It is itself a run, so it can be undone too.
 
+### The plan on a past day
+
+| Route | Answer |
+|---|---|
+| `GET /api/plan?until=<moment>` | `{"since", "plan"}`: since when History reaches for you (null: there is none), and the plan as it stood at that moment, `{"plan", "assignments", "exams", "todos", "emails"}`, only what was planned. `plan` is null for a moment before `since`. 422 without a moment that names its offset |
+
+Nothing is saved for this: `history.stood` works it out. Each item is as the last change made by then left it, else as the first later change found it, else as it is now. What you erased, what is older than you keep History, and sample data are not in it.
+
+- **Offline changes** count for when they were made, not when they arrived. If something else changed the same item in between and arrived first, that change shows in the past too.
+- **Order.** History notes where a planned thing stood only when something about it changes: moving it alone writes no entry. So a past day shows the order as it was last recorded, and otherwise today's: if you drag things around after a day, that day shows the new order.
+
 ## Emails
 
 `mailbox.py`. An agent can send an email's text, a summary, a draft and the names of its attachments with the email (`docs/agents.md`). They are kept in a table of their own, `mail`, so History, messages, spreadsheets and the saved snapshot never hold them. All of it is plain text; line ends become one kind, and signs nobody sees are taken out. All of it needs a sign-in, never a key.
@@ -177,7 +188,7 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 | `undo_mine` | takes back the agent's last call, or its whole day |
 | `read_items` | what is due, on the calendar and planned; a search. Listed only for agents that may read |
 
-An id is six characters, made from the item's kind and real id. Answers are plain text, counts first, sent once. The descriptions of all tools together stay under 6,000 characters (`test_agents.py`), because every agent pays for them. One problem doesn't stop the rest of a call; each call is saved in one go and is one run in the history. One call works 8 seconds at most, one agent 20 seconds a minute, in threads of their own, because everyone else waits meanwhile. The key is looked up again right before the work. A new kind of mutation isn't needed: changes go through `apply_mutation` like any other, only emails are added in place. With automatic drafts off (the person's display settings, `draftsAuto`), the tools don't offer `draft`, and one sent anyway is refused. `read_items` shows summaries to agents that may read emails, and no agent is ever shown a text or a draft.
+An id is six characters, made from the item's kind and real id. Answers are plain text, counts first, sent once. The descriptions of all tools together stay under 6,000 characters (`test_agents.py`), because every agent pays for them. One problem doesn't stop the rest of a call; each call is saved in one go and is one run in the history. One call works 8 seconds at most, one agent 20 seconds a minute, in threads of their own, because everyone else waits meanwhile. The key is looked up again right before the work. Until the hour in the person's `planDayStart` preference (0, 2 or 3; 3 when unset), in their time zone, the plan is still the day before's: `read_items` says so and lists that day with today, along with what rolled over to it, and `set_plan` takes `day: "today"` for it. A new kind of mutation isn't needed: changes go through `apply_mutation` like any other, only emails are added in place. With automatic drafts off (the person's display settings, `draftsAuto`), the tools don't offer `draft`, and one sent anyway is refused. `read_items` shows summaries to agents that may read emails, and no agent is ever shown a text or a draft.
 
 ## Messages
 

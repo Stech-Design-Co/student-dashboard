@@ -131,6 +131,13 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "your wording of a draft": ("mailbox.py", 'held = "draft" in new and', "held = False and", "test_mailbox"),
     "a held draft told only to readers": ("agents.py", 'if "draft" in said and not self.who.emails:', "if False:", "test_mailbox"),
     "automatic drafts off": ("agents.py", 'if "draft" in new and not self.drafts:', "if False:", "test_mailbox"),
+    "the plan's day for agents": ("agents.py", "timedelta(days=now.hour < start)", "timedelta(0)", "test_agents"),
+    "what stays behind, for agents": ("agents.py", "if rolled and (y is None or not self.moved_on(p, y)):", "if rolled and y is None:", "test_agents"),
+    "no past before history": ("history.py", "if first and moment.timestamp() >= since else None", "if first else None", "test_history"),
+    "the past as it was": ("history.py", "if at <= moment), False)", "), False)", "test_history"),
+    "a past plan is your own": ("history.py", """'$.next') FROM history WHERE user_id = ? AND kind = 'plan'""", """'$.next') FROM history WHERE ? AND kind = 'plan'""", "test_history"),
+    "past things are your own": ("history.py", "WHERE user_id = ? AND kind = ? AND item IN", "WHERE ? AND kind = ? AND item IN", "test_history"),
+    "the past is kept only so long": ("history.py", "int(time.time()) - days * DAY if days else 0", "0", "test_history"),
 }
 
 

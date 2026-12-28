@@ -222,7 +222,7 @@ const PARTS = {
     ok(await home.evaluate(e => [...e.querySelectorAll('.em, .em > *')].every(x => x.getBoundingClientRect().right <= e.getBoundingClientRect().right + 1)), 'long texts are cut, not pushed out')
     await shot('highlights', p)
     // The same three on the Emails page and in Today's plan.
-    await home.locator('.ri', { hasText: 'Priya' }).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Add its reply to today’s plan' }).click(); await wait(p)
+    await home.locator('.ri', { hasText: 'Priya' }).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Add to today’s plan' }).click(); await wait(p)
     ok((await p.locator('.agenda-panel').innerText()).includes('Send Priya the lab data'), 'in today’s plan')
     await home.locator('.ri', { hasText: 'Career' }).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Mark done' }).click(); await wait(p, 900)
     await p.locator('.bp-nav').getByRole('button', { name: 'Emails', exact: true }).click(); await wait(p, 700)

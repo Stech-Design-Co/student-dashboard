@@ -51,6 +51,7 @@ class AgentTest(unittest.TestCase):
         api.mcp.calls.clear()
         self.user = store.add_user()
         store.set_profile(self.user, {"name": "Alex", "school": None, "timeZone": "America/New_York"})
+        store.set_prefs(self.user, {"planDayStart": 0})  # or these tests would read differently after midnight
         self.hermes, self.reader = key(self.user, "Hermes"), key(self.user, "Claude Code", "agent+read")
         self.n = 0
 
@@ -582,6 +583,44 @@ class AgentTest(unittest.TestCase):
         codes = [self.rpc("tools/list", {}, self.hermes).status_code for _ in range(agents.MAX_CALLS + 1)]
         self.assertEqual((set(codes[:-1]), codes[-1]), ({200}, 429))
         self.assertEqual(self.rpc("tools/list", {}, self.reader).status_code, 200)
+
+    def test_before_the_day_begins_the_plan_is_still_the_day_before(self):
+        self.call("save_items", todos=[{"title": "Print it"}])
+
+        def at(hour, minute, prefs):
+            class Then(datetime):
+                @classmethod
+                def now(cls, tz=None):
+                    return datetime(2027, 3, 10, hour, minute, tzinfo=tz)
+            store.set_prefs(self.user, prefs)
+            self.call("set_plan", take_off=["Print it"])
+            with mock.patch.object(agents, "datetime", Then):
+                planned = self.call("set_plan", day="today", put=[{"item": "Print it"}])
+                return planned, [p["day"] for p in self.snap()["plan"]], self.call("read_items", self.reader, kinds=["plan"])
+
+        for hour, minute, prefs, day, still in ((2, 59, {}, "2027-03-09", 3), (3, 0, {}, "2027-03-10", 0), (1, 59, {"planDayStart": 2}, "2027-03-09", 2), (0, 30, {"planDayStart": 0}, "2027-03-10", 0), (2, 30, {"planDayStart": "x"}, "2027-03-09", 3)):
+            planned, days, read = at(hour, minute, prefs)
+            self.assertEqual((planned, days), ("1 planned", [day]), (hour, minute, prefs))
+            self.assertEqual(f"The plan is still on {day} until {still}:00." in read, bool(still), read)
+            self.assertIn("Today is 2027-03-10, Wednesday.", read)
+            self.assertIn(f"{day} ", read.split("Plan:")[1])  # yesterday's plan is listed: it is today's
+        with mock.patch.object(agents, "datetime", type("Night", (datetime,), {"now": classmethod(lambda cls, tz=None: datetime(2027, 3, 10, 1, 0, tzinfo=tz))})):
+            store.set_prefs(self.user, {})
+            said = self.call("set_plan", day="2027-03-10", put=[{"item": "Print it"}])
+        self.assertEqual(said, "1 planned\nThe plan is still on 2027-03-09 until 3:00. 2027-03-10 is the plan after it.")
+
+    def test_the_plan_tells_what_rolled_over(self):
+        self.call("save_items", assignments=[self.essay(title="Late", due_date="2027-03-08"), self.essay(title="Soon", due_date="2027-03-20")], todos=[{"title": "Print it"}, {"title": "Done one"}],
+                  exams=[{"title": "Over", "class": "Art", "date": "2027-03-09", "start": "09:00", "end": "11:00"}])
+        self.call("set_plan", day="2027-03-08", put=[{"item": x} for x in ("Late", "Soon", "Print it", "Done one", "Over")])
+        self.call("change_items", items=[{"item": "Done one", "done": True}])
+        noon = type("Noon", (datetime,), {"now": classmethod(lambda cls, tz=None: datetime(2027, 3, 10, 12, 0, tzinfo=tz))})
+        for prefs, moved in (({}, ["Soon", "Print it"]), ({"planPastDue": "roll"}, ["Late", "Soon", "Print it"]), ({"planUnfinished": "clear"}, []), ({"planUnfinished": "clear", "planPastDue": "roll"}, ["Late"])):
+            store.set_prefs(self.user, prefs)
+            with mock.patch.object(agents, "datetime", noon):
+                read = self.call("read_items", self.reader, kinds=["plan"])
+                self.assertNotIn("rolled over", self.call("read_items", self.reader, kinds=["plan"], **{"from": "2027-03-10"}))
+            self.assertEqual(re.findall(r"2027-03-10 \w+ “(.+?)”.*, rolled over from 2027-03-08", read), moved, (prefs, read))
 
     def test_cost(self):
         for may in login.AGENT:

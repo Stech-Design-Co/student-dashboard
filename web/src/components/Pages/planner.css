@@ -1,0 +1,24 @@
+/* Planner: the head with the day and its arrows, and a past day (PastDay.tsx). The rows are pages.css's. */
+.pg-main > .panel-head > span:empty { display: none; } /* the head has no title of the panel's own */
+.pl-head { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; }
+.pl-head .h { margin: 0; }
+.pl-date, .pl-when, .pl-back { font-family: var(--mono); font-size: 1.2rem; line-height: 1; text-transform: uppercase; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-right { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.8rem 1.6rem; margin-left: auto; }
+.pg .pl-right > .t2 { margin: 0; }
+.pl-back { min-height: 3rem; padding: 0 0.4rem; border: 0; border-radius: var(--radius-cell); background: none; font-weight: 450; color: var(--accent-text); cursor: pointer; }
+.pl-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pl-nav { display: flex; gap: 0.6rem; }
+.pl-nav .gb.ic { flex: none; width: 3.4rem; height: 3.4rem; min-width: 0; min-height: 0; padding: 0; }
+/* Still there to be reached, and to say why. */
+html[data-theme] .pl-nav .gb[aria-disabled="true"] { opacity: 0.35; cursor: default; background: none; scale: 1; }
+.pl-h { margin: 1.8rem 0 0.4rem; }
+html[data-theme] .pg .row.pl-past { min-height: 5.6rem; }
+.pl-when { margin-left: auto; padding-left: 1.2rem; }
+/* A record: nothing on it lights up as if it could be pressed. */
+.pg .pl-past .tk { cursor: default; }
+html[data-theme] .pg .pl-past .tk:hover .tg::before, html[data-theme] .pg .pl-past .tk:hover .tg::after { opacity: 0.55; }
+html[data-theme] .pg .pl-past .tk:hover .tg.none svg { opacity: 0; }
+@media (max-width: 720px) {
+  .pl-nav .gb.ic { width: 4.4rem; height: 4.4rem; }
+  .pl-back { min-height: 4.4rem; }
+}

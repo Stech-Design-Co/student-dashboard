@@ -170,6 +170,7 @@ export class HttpSource implements DataSource {
     void this.sync(true)
     return () => { this.clean = null }
   }
+  peekPrefs(): Promise<Prefs> { return this.askPrefs(null, false) }
   savePrefs(): void {
     clearTimeout(this.pause)
     this.pause = setTimeout(() => void this.sync(), PAUSE_MS)

@@ -1,5 +1,5 @@
 import type { Assignment, CalendarEvent, Email, Exam, Snapshot } from '../types.ts'
-import { dayKey } from '../plan.ts'
+import { planDay } from '../plan.ts'
 import { iso } from './fixtures.ts'
 
 export type MockState = 'empty' | 'busy' | 'heavy'
@@ -18,7 +18,7 @@ export function withState(s: Snapshot, state: MockState): Snapshot {
   return {
     ...s,
     emails: Array.from({ length: 80 }, (_, i) => ({ ...s.emails[i % 6], id: `busy-m-${i}`, need: i % 5 === 1 ? long : s.emails[i % 6].need, from: i % 9 === 2 ? 'The Office of Undergraduate Academic Integrity and Student Conduct' : s.emails[i % 6].from })),
-    plan: [...ids.map(i => ({ ref: `assignment:busy-as-${i}` as const, day: dayKey(today, i === 8 ? -6 : 0), minutes: i * 30 || null, doneAt: null })), ...[1, 5, 9].map(i => ({ ref: `todo:busy-td-${i}` as const, day: dayKey(today, 1), minutes: null, doneAt: null })), { ref: 'exam:busy-ex-3' as const, day: dayKey(today), minutes: null, doneAt: null }],
+    plan: [...ids.map(i => ({ ref: `assignment:busy-as-${i}` as const, day: planDay(today, 3, i === 8 ? -6 : 0), minutes: i * 30 || null, doneAt: null })), ...[1, 5, 9].map(i => ({ ref: `todo:busy-td-${i}` as const, day: planDay(today, 3, 1), minutes: null, doneAt: null })), { ref: 'exam:busy-ex-3' as const, day: planDay(today, 3), minutes: null, doneAt: null }],
     assignments: Array.from({ length: 60 }, (_, i) => ({ ...a, id: `busy-as-${i}`, sortOrder: i, dueAt: at(a.dueAt, i - 4),
       title: i % 7 === 1 ? long : i % 7 === 3 ? 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft' : `Problem set ${i + 1}`,
       course: i % 5 === 0 ? 'Introduction to Computational Fluid Dynamics and Heat Transfer' : a.course })),
@@ -58,6 +58,6 @@ function heavy(s: Snapshot): Snapshot {
   })
   const emails = Array.from({ length: 24 }, (_, i): Email => ({ ...s.emails[i % 6], id: i < 6 ? s.emails[i].id : `hv-m-${i}`, ...(i > 11 ? { status: 'completed' as const, completedAt: D(-i, 9) } : {}) }))
   const open = assignments.filter(a => a.status === 'todo')
-  const plan = open.slice(0, 6).map((a, i) => ({ ref: `assignment:${a.id}` as const, day: dayKey(now, i ? (i > 4 ? 1 : 0) : -1), minutes: [30, 60, null, 90, 45, null][i], doneAt: null }))
+  const plan = open.slice(0, 6).map((a, i) => ({ ref: `assignment:${a.id}` as const, day: planDay(now, 3, i ? (i > 4 ? 1 : 0) : -1), minutes: [30, 60, null, 90, 45, null][i], doneAt: null }))
   return { ...s, assignments, exams, events, emails, plan }
 }

@@ -51,7 +51,7 @@ const CHECKS = {
     const { ctx, p, errors, text, shot } = await open(theme, 'planner')
     ok(String((await lists(p)).today) === 'todo:td-1,assignment:as-1,exam:ex-1,assignment:as-2', `today: ${(await lists(p)).today}`)
     await drag(p, li('todo:td-1'), li('todo:td-1'), 0.9)
-    ok(/from yesterday/.test((await text(li('todo:td-1')))[0]), 'yesterday’s unfinished is there and says so')
+    ok(/rolled over from yesterday/i.test((await text(li('todo:td-1')))[0]), 'yesterday’s unfinished is there and says so')
     ok(/4 things, at least 2 h 30/.test((await text('.pg-main .panel-head'))[0]), 'count and rough length')
     await drag(p, li('assignment:as-3'), li('assignment:as-1'), 0.2)
     ok((await lists(p)).today[1] === 'assignment:as-3', `dragged in above: ${(await lists(p)).today}`)
@@ -130,7 +130,7 @@ const CHECKS = {
     await p.getByLabel('Plan Laundry for today').click(); await p.waitForTimeout(300)
     // The sample plan is made fresh each day, so only what I did myself can be left over.
     await p.clock.setSystemTime(new Date('2026-11-06T09:00:00')); await p.reload(); await go('planner')
-    ok(/from Wednesday/.test((await text(li('todo:td-3')))[0]), 'two days later it is still there'); ok(!/late|overdue|missed/i.test((await text('.pg-main'))[0]), 'without scolding')
+    ok(/rolled over from wednesday/i.test((await text(li('todo:td-3')))[0]), 'two days later it is still there'); ok(!/late|overdue|missed/i.test((await text('.pg-main'))[0]), 'without scolding')
     await ctx.close()
   },
   async assignments(theme, ok) {
@@ -143,7 +143,7 @@ const CHECKS = {
     await p.getByLabel('Search assignments').fill('zzz'); await p.waitForTimeout(500); await p.getByText('Show all').click(); await p.waitForTimeout(500); ok(await rows() === 80, 'Show all')
     await p.getByRole('button', { name: 'Open', exact: true }).click(); await p.waitForTimeout(500)
     const plan = p.locator('.act[data-act="plan"][aria-pressed="false"]').first(), name = (await plan.getAttribute('aria-label')).match(/^Plan (.*) for today/)[1]
-    await plan.click(); await p.locator('.pg .tk').first().click(); await p.waitForTimeout(1000); ok(await rows() === openCount - 1, 'ticked one off')
+    await plan.click(); await p.locator('.pg li.row').filter({ hasNotText: name }).first().locator('.tk').click(); // another one: ticked, the planned one would leave today await p.waitForTimeout(1000); ok(await rows() === openCount - 1, 'ticked one off')
     await go('planner'); ok((await text('.pl-zone:not(.later)'))[0].includes(name), `${name} is in today`)
     await p.reload(); await go('assignments'); ok(await p.getByRole('button', { name: 'By class' }).getAttribute('aria-pressed') === 'true', 'remembers by class')
     ok(!errors.length, errors.join()); await ctx.close()

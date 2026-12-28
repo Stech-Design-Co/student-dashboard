@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -456,6 +457,142 @@ class HistoryTest(unittest.TestCase):
         began = time.perf_counter()
         self.do(*({"type": "assignment.update", "targetId": f"a{n % 80}", "patch": {"title": f"T{n}"}} for n in range(100)))
         self.assertLess(time.perf_counter() - began, 1)
+
+
+class PastPlanTest(unittest.TestCase):
+    """GET /api/plan: how the plan stood at a moment. Changes are sent with the time they were made, days ago."""
+
+    act_as, do, all, runs, undo = HistoryTest.act_as, HistoryTest.do, HistoryTest.all, HistoryTest.runs, HistoryTest.undo
+
+    def setUp(self):
+        HistoryTest.setUp(self)
+        self.start = int(time.time()) - 20 * DAY
+
+    def when(self, day, hour=12):
+        return datetime.fromtimestamp(self.start + day * DAY + hour * 3600, timezone.utc).isoformat()
+
+    def add(self, n, **over):
+        return {"type": "todo.add", "todo": {**todo(n)["todo"], **over}}
+
+    def on(self, day, *muts, hour=12):
+        self.do(*muts, at=self.when(day, hour))
+
+    def plan(self, day, hour=23):
+        r = self.http.get("/api/plan", params={"until": self.when(day, hour)})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def shown(self, day, hour=23):
+        """The planned things then, as (ref, its text, done or not), in order."""
+        got = self.plan(day, hour)["plan"]
+        things = {f"{kind[:-1]}:{x['id']}": x for kind in ("assignments", "exams", "todos", "emails") for x in got[kind]}
+        self.assertEqual(sorted(things), sorted(p["ref"] for p in got["plan"]))  # only what it points at
+        return [(p["ref"], things[p["ref"]].get("text") or things[p["ref"]].get("title"), bool(p["doneAt"]) or things[p["ref"]]["status"] == "completed") for p in got["plan"]]
+
+    def put(self, n, day=0, before=None):
+        return {"type": "plan.put", "ref": f"todo:t{n}", "day": f"2027-01-{day + 1:02}", "before": before}
+
+    def three(self):
+        self.on(0, *(self.add(n) for n in (1, 2, 3)), *(self.put(n) for n in (1, 2, 3)))
+
+    def test_it_stands_as_it_did(self):
+        self.three()
+        self.on(1, {"type": "todo.rename", "targetId": "t1", "text": "New name"}, {"type": "todo.setStatus", "targetId": "t2", "status": "completed"}, {"type": "plan.length", "ref": "todo:t3", "minutes": 30})
+        self.assertEqual(self.shown(0), [("todo:t1", "Task 1", False), ("todo:t2", "Task 2", False), ("todo:t3", "Task 3", False)])
+        self.assertEqual(self.shown(1), [("todo:t1", "New name", False), ("todo:t2", "Task 2", True), ("todo:t3", "Task 3", False)])
+        self.assertEqual([p.get("minutes") for p in self.plan(0)["plan"]["plan"]], [None, None, None])
+        self.assertNotIn("next", self.plan(1)["plan"]["plan"][0])
+
+    def test_the_order_of_then(self):
+        self.three()
+        self.on(0, self.add(4), self.put(4, before="todo:t2"), hour=13)
+        self.on(1, {"type": "plan.remove", "ref": "todo:t2"})
+        self.on(2, {"type": "plan.remove", "ref": "todo:t3"}, self.put(1, day=2))
+        self.assertEqual([r for r, _, _ in self.shown(0)], ["todo:t1", "todo:t4", "todo:t2", "todo:t3"])
+        self.assertEqual([r for r, _, _ in self.shown(1)], ["todo:t1", "todo:t4", "todo:t3"])
+        self.assertEqual([r for r, _, _ in self.shown(2)], ["todo:t4", "todo:t1"])
+
+    def test_deleted_added_again_undone_and_erased(self):
+        self.three()
+        self.on(1, {"type": "todo.delete", "targetId": "t1"}, {"type": "todo.setStatus", "targetId": "t2", "status": "completed"})
+        self.on(2, self.add(1))  # added again, as the page's own Undo does
+        refs = lambda day: [r for r, _, _ in self.shown(day)]
+        self.assertEqual((refs(0), refs(1), refs(2)), (["todo:t1", "todo:t2", "todo:t3"], ["todo:t2", "todo:t3"], ["todo:t1", "todo:t2", "todo:t3"]))
+        self.undo(ids=[e["id"] for e in self.all() if e["item"] == "t2" and e["after"]["status"] == "completed"])  # taken back now
+        self.assertEqual([done for _, _, done in self.shown(1)], [True, False])  # that evening it was ticked all the same
+        self.assertEqual([done for _, _, done in self.shown(21)], [False, False, False])  # and after the undo, not
+        self.on(3, {"type": "todo.delete", "targetId": "t1"})
+        self.assertEqual(self.http.delete("/api/deleted").json(), {"erased": 1})
+        self.assertEqual((refs(0), refs(2)), (["todo:t2", "todo:t3"], ["todo:t2", "todo:t3"]))  # erased is gone from the past too
+
+    def test_two_changes_of_one_second(self):
+        self.three()
+        self.on(1, {"type": "todo.rename", "targetId": "t1", "text": "First"}, {"type": "todo.rename", "targetId": "t1", "text": "Second"})
+        self.assertEqual(self.shown(1)[0][1], "Second")
+
+    def test_a_change_made_offline_belongs_to_the_day_it_was_made(self):
+        self.three()
+        self.on(2, {"type": "todo.rename", "targetId": "t3", "text": "Later"})
+        self.on(0, {"type": "todo.setStatus", "targetId": "t1", "status": "completed"}, hour=22)  # arrives after what was done on day 2
+        self.assertEqual([done for _, _, done in self.shown(0)], [True, False, False])
+        self.assertEqual([done for _, _, done in self.shown(0, 21)], [False, False, False])
+
+    def test_no_guess_before_history_begins(self):
+        self.assertEqual(self.plan(0), {"since": None, "plan": None})
+        self.on(5, self.add(1), self.put(1))
+        self.assertEqual(self.plan(4), {"since": self.when(5).replace("+00:00", "Z"), "plan": None})
+        self.assertEqual([r for r, _, _ in self.shown(5)], ["todo:t1"])
+
+    def test_what_is_older_than_history_is_kept_counts_as_gone(self):
+        with mock.patch.object(store.time, "time", return_value=time.time() - 200 * DAY):
+            self.do(self.add(1), self.put(1))
+        with store.db() as con:
+            con.execute("UPDATE users SET history_days = 90")  # and nothing saved since, so the entries are still in the file
+        old = self.http.get("/api/plan", params={"until": datetime.fromtimestamp(time.time() - 100 * DAY, timezone.utc).isoformat()}).json()
+        self.assertIsNone(old["plan"])
+        self.assertAlmostEqual(datetime.fromisoformat(old["since"]).timestamp(), time.time() - 90 * DAY, delta=60)
+
+    def test_what_is_no_moment(self):
+        for bad in ({}, {"until": ""}, {"until": "yesterday"}, {"until": "2027-01-22"}, {"until": "2027-01-22T02:59:59"}, {"until": "2027-13-01T00:00:00Z"}):
+            self.assertEqual(self.http.get("/api/plan", params=bad).status_code, 422, bad)
+
+    def test_nobody_sees_anothers_past(self):
+        self.on(0, self.add(1), self.put(1))
+        other = store.add_user()
+        self.act_as(other)
+        self.assertEqual(self.plan(1), {"since": None, "plan": None})
+        self.on(0, self.add(1, text="Sam's"), self.add(2), self.put(2), self.put(1))
+        self.on(0, {"type": "plan.remove", "ref": "todo:t1"}, hour=14)
+        self.on(1, {"type": "todo.rename", "targetId": "t1", "text": "Sam's, renamed"}, {"type": "plan.remove", "ref": "todo:t2"})
+        self.act_as(1)
+        self.on(2, {"type": "plan.length", "ref": "todo:t1", "minutes": 5})
+        self.assertEqual(self.shown(1), [("todo:t1", "Task 1", False)])
+
+    def test_sample_data_is_not_part_of_the_past(self):
+        store.seed({**store.empty()["snapshot"], "todos": [{**todo(9)["todo"], "source": "mock"}], "plan": [{"ref": "todo:t9", "day": "2027-01-01", "minutes": None, "doneAt": None}]})
+        self.act_as(1)
+        self.on(1, self.add(1), self.put(1))
+        self.assertEqual([r for r, _, _ in self.shown(2)], ["todo:t1"])
+
+    def test_twenty_thousand_entries_are_quick(self):
+        self.on(0, *(self.add(n) for n in range(300)), *(self.put(n) for n in range(300)))
+        with store.db() as con:
+            rows = []
+            for n in range(19_400):
+                t = n % 300
+                ref, item = f"todo:t{t}", {**todo(t)["todo"], "text": f"Task {t}, take {n}", "sortOrder": t}
+                entry = {"ref": ref, "day": "2027-01-01", "minutes": n % 90, "doneAt": None, "next": f"todo:t{t + 1}" if t < 299 else None}
+                kind, key, x = ("plan", ref, entry) if n % 2 else ("todos", f"t{t}", item)
+                rows.append((1, 1, self.start + 3600 * 13 + n * 60, "device", "Edge", kind, key, json.dumps(x), json.dumps(x)))
+            con.executemany("INSERT INTO history (user_id, run, at, via, name, kind, item, before, after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+            self.assertGreaterEqual(con.execute("SELECT count(*) FROM history").fetchone()[0], 20_000)
+        took = []
+        for _ in range(3):
+            began = time.perf_counter()
+            got = self.plan(0, 23)["plan"]  # early on, so nearly every entry is a later one to take back
+            took.append(time.perf_counter() - began)
+        self.assertEqual(len(got["plan"]), 300)
+        self.assertLess(min(took), 0.2, took)
 
 
 if __name__ == "__main__":
