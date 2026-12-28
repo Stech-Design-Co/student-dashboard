@@ -1,4 +1,4 @@
-"""Do the tests of login, history and spreadsheets really test? Takes one protection away at a time, on a copy, and expects them to fail.
+"""Do the tests of login, history, spreadsheets, agents and messages really test? Takes one protection away at a time, on a copy, and expects them to fail.
 
 python break_it.py [word ...]    all, or those whose name holds a word
 """
@@ -69,6 +69,34 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "changed after looking": ("app.py", 'any(differs(item, c["was"], (f,)) for f in c["was"])', "False", "test_sheet"),
     "a spreadsheet can't delete": ("app.py", 'if any(m["type"] not in SHEET', 'if any(False and m["type"] not in SHEET', "test_sheet"),
     "a sheet sent twice": ("app.py", '            if first["mid"] in applied:\n', "            if False:\n", "test_sheet"),
+    "the agents' door": ("agents.py", '            self.too_many(who)\n        except HTTPException as e:', '            self.too_many(who)\n        except HTTPException as e:\n            scope["agent"] = login.Agent(1, 1, "x", True, True)\n            return await self.manager.handle_request(scope, receive, send)', "test_agents"),
+    "only agents' keys at /mcp": ("login.py", "key_of(given, AGENT.__contains__)", "key_of(given, bool)", "test_agents"),
+    "an agent's key under /api/": ("login.py", "may in MAY and MAY[may].fullmatch(path)", "(may not in MAY or MAY[may].fullmatch(path))", "test_agents"),
+    "reading is a switch": ("login.py", 'return Agent(user, tid, name, may != "agent", may == AGENT[2])', "return Agent(user, tid, name, True, may == AGENT[2])", "test_agents"),
+    "emails are another": ("login.py", 'may != "agent", may == AGENT[2])', 'may != "agent", True)', "test_agents"),
+    "an email in the plan": ("agents.py", '"an email" if where == "email" and not self.who.emails else ', "", "test_agents"),
+    "deleted emails": ("agents.py", 'if (e["kind"] != "emails" or self.who.emails) and ', "if ", "test_agents"),
+    "restoring needs reading": ("agents.py", "== tid] if self.who.read else []", "== tid]", "test_agents"),
+    "undo without reading": ("agents.py", '        if self.who.read:\n            return "\\n".join(out + [f"“', '        if True:\n            return "\\n".join(out + [f"“', "test_agents"),
+    "seeing more needs the password": ("login.py", "if may > row[0] and not known:", "if False:"),
+    "an agent's own name": ("login.py", "AND name = ? COLLATE NOCASE AND may LIKE 'agent%'", "AND name = ? AND 0", ),
+    "a change of its own per call": ("store.py", 'alone = via in ("import", "undo", "agent")', 'alone = via in ("import", "undo")', "test_agents"),
+    "undo only its own": ("agents.py", "WHERE user_id = ? AND name = ? AND via IN ('agent', 'undo') AND at > ?\"", "WHERE user_id = ? AND (name = ? OR 1) AND via IN ('agent', 'undo') AND at > ?\"", "test_agents"),
+    "what is unclear isn't saved": ("agents.py", 'if said != "new" and (near :=', 'if False and (near :=', "test_agents"),
+    "a title on one line": ("agents.py", 'text = " ".join(str(text or "").split())', 'text = str(text or "")', "test_agents"),
+    "no joining of classes": ("agents.py", "if key(new) != key(old) and key(new) in self.p.courses:", "if False:", "test_agents"),
+    "a feed's calendar": ("agents.py", 'if tid != OWN_CALENDAR and (old["source"]', 'if False and (old["source"]', "test_agents"),
+    "changes in a day": ("agents.py", "if today + more > MAX_CHANGES:", "if False:", "test_agents"),
+    "calls in a minute": ("agents.py", "if len(last) == MAX_CALLS and", "if False and", "test_agents"),
+    "items in a call": ("agents.py", "if sum(map(len, lists.values())) > MAX_ITEMS:", "if False:", "test_agents"),
+    "nothing from inside": ("agents.py", "The dashboard couldn't do that; the reason is in its log.", "{e}\" + str(e) + \"", "test_agents"),
+    "listed hosts": ("webhook.py", "    if not (f\"{u.hostname}:{port}\" in hosts()", "    if False and not (f\"{u.hostname}:{port}\" in hosts()", "test_webhook"),
+    "no name in the address": ("webhook.py", "u.username is None and u.password is None and ", "", "test_webhook"),
+    "messages are signed": ("webhook.py", 'f"{tid}.{at}.".encode() + body', "body", "test_webhook"),
+    "no emails in messages": ("webhook.py", 'if kind in (*sheet.KINDS, "calendars"):', 'if kind != "plan":', "test_webhook"),
+    "the address needs the password": ("webhook.py", "known = login.confirm(user, body.password)", "known = None", "test_webhook"),
+    "the secret is shown once": ("webhook.py", '"last": hook.get("last"), **more}', '"last": hook.get("last"), "secret": hook.get("secret"), **more}', "test_webhook"),
+    "messages can be off": ("webhook.py", "if not hook or not hook[kind] or", "if not hook or", "test_webhook"),
 }
 
 

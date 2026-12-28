@@ -296,9 +296,8 @@ class Call:
             found, same = self.find(said, (kind,))
             if c.get("days"):
                 raise Bad("a repeating event that is there already: change it with change_items and meetings, or delete it and save it as new")
-        if said:
-            self.settled.append(who)
         if same:
+            self.settled.append(who)
             now = self.cells(kind, same)
             before = len(self.st["steps"])
             self.update(kind, same, {f: v for f, v in c.items()}, now)
@@ -307,11 +306,13 @@ class Call:
         new = self.p.new(kind, c)
         if said != "new" and (near := self.near(kind, c, new)):
             if near is True:
+                self.settled.append(who)
                 self.count["already there"] += 1
                 return
             self.unclear.append(f"{ONE[kind]} “{line(c['title'], 120)}”{', ' + c['date'] if c.get('date') else ''}: you have {self.name(kind, near)}, id {short(kind, near['id'])}")
             self.unsettled.append((*who, line(c["title"], 80), line(near.get("title") or near.get("text"), 80)))
             return
+        self.settled.append(who)
         self.do(*new["mutations"])
         first = new["mutations"][0]
         self.claimed.update(y["id"] for y in first.get("events") or [first[ONE[kind].replace("-", "")]])  # the next of that name is another one
@@ -682,7 +683,7 @@ class Door:
     """/mcp. The package's own route is behind no check of the app's, so every request passes here first: only an agent's key gets in."""
 
     def __init__(self, app, told=None):
-        """app: how a change is applied (change, drop_sample, bring_calendars). told: hears what a call changed and left unclear."""
+        """app: how a change is applied (change, drop_sample, bring_calendars). told: hears what a call changed, left unclear and settled."""
         self.app, self.told, self.manager = app, told, None
         self.calls: dict = {}  # key -> when its last calls were. In memory.
         self.counting = threading.Lock()

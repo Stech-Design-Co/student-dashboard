@@ -21,7 +21,7 @@ from functools import lru_cache
 from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parent / "data")
-VERSION = 5  # of the layout below (PRAGMA user_version); db() upgrades an older one
+VERSION = 6  # of the layout below (PRAGMA user_version); db() upgrades an older one
 KEEP = 14  # daily copies
 SAMPLE = ".sample"  # the source of made-up data; no real source can have this name
 FED = ("assignments", "exams", "events", "calendars")
@@ -47,10 +47,11 @@ CREATE INDEX history_items ON history (user_id, kind, item, id);
 """
 # touched: holds more than sample data. username: null until someone takes the account. tag: the person's public id, never used again.
 # session_days: how long a new device stays signed in without being used; null is no limit. history_days: how long history is kept; null is forever.
+# webhook: where messages go, as JSON; see webhook.py. Its secret is kept as it is, since every message is signed with it.
 SCHEMA = """
 CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, time_zone TEXT, school TEXT, ordered INTEGER NOT NULL DEFAULT 0,
   touched INTEGER NOT NULL DEFAULT 0, generated_at TEXT NOT NULL, email TEXT, password_hash TEXT, classes TEXT NOT NULL DEFAULT '[]', prefs TEXT,
-  username TEXT COLLATE NOCASE, tag TEXT, session_days INTEGER DEFAULT 30, history_days INTEGER);
+  username TEXT COLLATE NOCASE, tag TEXT, session_days INTEGER DEFAULT 30, history_days INTEGER, webhook TEXT);
 CREATE TABLE items (user_id INTEGER NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, place INTEGER, source TEXT, shown TEXT, sent TEXT, memo TEXT,
   PRIMARY KEY (user_id, kind, id));
 CREATE TABLE plan (user_id INTEGER NOT NULL, place INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY (user_id, place));
@@ -62,6 +63,7 @@ UPGRADE = {  # from this version to the next
     3: "ALTER TABLE users ADD COLUMN username TEXT COLLATE NOCASE; ALTER TABLE users ADD COLUMN tag TEXT; UPDATE users SET tag = lower(hex(randomblob(8)));"
        "ALTER TABLE users ADD COLUMN session_days INTEGER DEFAULT 30;" + LOGIN,
     4: "ALTER TABLE users ADD COLUMN history_days INTEGER;" + HISTORY,
+    5: "ALTER TABLE users ADD COLUMN webhook TEXT;",
 }
 
 

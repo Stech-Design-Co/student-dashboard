@@ -26,6 +26,7 @@ import login
 import passkeys
 import sheet
 import store
+import webhook
 from history import differs, groups
 from store import FED, now
 
@@ -320,7 +321,7 @@ def change(st: dict, m: dict) -> None:
     apply_mutation(st["snapshot"], m)
 
 
-mcp = agents.Door(sys.modules[__name__])
+mcp = agents.Door(sys.modules[__name__], webhook.told)
 
 
 @asynccontextmanager
@@ -335,6 +336,7 @@ app.add_route("/mcp", mcp)
 app.include_router(login.routes)
 app.include_router(passkeys.routes)
 app.include_router(history.routes)
+app.include_router(webhook.routes)
 
 
 @app.middleware("http")
