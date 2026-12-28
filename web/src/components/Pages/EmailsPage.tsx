@@ -12,6 +12,7 @@ import { useListMotion } from '../Lists/listMotion.ts'
 import { useHold } from '../Lists/useHold.ts'
 import { Act, fmtDay, passTick } from './parts.tsx'
 import { useRowMenu } from '../Lists/RowMenu.tsx'
+import { useEmailCard, useUnsaved } from '../Email/EmailCard.tsx'
 
 /** One to-do per mail, however often you press it. */
 const todoId = (e: Email) => `mail-${e.id}`
@@ -25,7 +26,7 @@ export function EmailsPage() {
   const [said, setSaid] = useState('')
   const hold = useHold(emails, (id, status) => { passTick(id); dispatch({ type: 'email.setStatus', targetId: id, status }) })
   const name = (e: Email) => e.need ?? e.subject
-  const menu = useRowMenu()
+  const menu = useRowMenu(), { show, card, openId } = useEmailCard(), unsaved = useUnsaved()
 
   const cancel = (e: Email) => {
     setAsking(null)
@@ -47,12 +48,12 @@ export function EmailsPage() {
     return (
       <motion.li key={e.id} data-row={e.id} className="row" {...rowMotion} onContextMenu={menu.email(e.id)} onKeyDown={k => { if (k.key === 'Escape' && asking === e.id) cancel(e) }}>
         <DueTag days={e.need && e.dueAt ? dueDays(e.dueAt, now) : null} done={hold.shown(e.id, e.status) === 'completed'} onToggle={() => hold.toggle(e.id)} name={name(e)}>
-          <span className="tx">
+          <button type="button" className="tx em-open" data-mail={e.id} aria-haspopup="dialog" aria-expanded={openId === e.id} onClick={b => show(e.id, b.currentTarget)}>
             <span className="t1">{name(e)}</span>
             <span className="t2">
-              {asleep ? `Back ${fmtDay(e.snoozedUntil!, now)}, ${fmtClock(new Date(e.snoozedUntil!))} · ` : e.need && e.dueAt && open ? `By ${fmtDay(e.dueAt, now)} · ` : ''}{e.from}{e.need && ` · ${e.subject}`}{!open && isTodo && ' · in your to-dos'}
+              {asleep ? `Back ${fmtDay(e.snoozedUntil!, now)}, ${fmtClock(new Date(e.snoozedUntil!))} · ` : e.need && e.dueAt && open ? `By ${fmtDay(e.dueAt, now)} · ` : ''}{e.from}{e.need && ` · ${e.subject}`}{!open && isTodo && ' · in your to-dos'}{unsaved.has(e.id) && ' · draft not saved'}
             </span>
-          </span>
+          </button>
         </DueTag>
         {open && e.need !== null && (
           <span className="acts">
@@ -90,6 +91,7 @@ export function EmailsPage() {
         </div>
       </Panel>
       <p className="sr-only" role="status">{said}</p>
+      {card}
     </>
   )
 }

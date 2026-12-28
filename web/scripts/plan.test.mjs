@@ -121,9 +121,10 @@ test('your own name for something in the plan: the thing keeps its own, it survi
   for (const m of [{ type: 'todo.rename', targetId: 'td-1', text: ' ' }, { type: 'plan.rename', ref: 'exam:ex-1' }]) assert.ok(!isMutation({ mid: 'z', at, ...m }))
 })
 
-test('a reply to an email: planned like the rest, done with the email, and never offered by itself', () => {
+test('an email in the plan: named by what it needs, else a reply; planned like the rest, done with the email, and never offered by itself', () => {
   const s = run(bare(), put('email:m3'), put('email:gone')), v = planView(s, NOW)
-  assert.deepEqual([refs(v.today), v.today[0].title, v.pick.some(t => t.kind === 'email')], [['email:m3'], 'Reply to Priya Nair', false])
+  assert.deepEqual([refs(v.today), v.today[0].title, v.pick.some(t => t.kind === 'email')], [['email:m3'], 'Send Priya the lab data', false])
+  assert.equal(planView(run(bare(), put('email:m1')), NOW).today[0].title, 'Reply to Dr. Okafor') // only news
   assert.deepEqual(refs(planView(run(s, { type: 'email.setStatus', targetId: 'm3', status: 'completed' }), NOW).done), ['email:m3'])
   assert.deepEqual(refs(planView(run(s, { type: 'email.snooze', targetId: 'm3', until: later(2).toISOString() }), NOW).today), ['email:m3'])
 })

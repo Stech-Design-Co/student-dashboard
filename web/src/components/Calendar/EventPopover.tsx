@@ -46,7 +46,7 @@ function useFloating(box: RefObject<HTMLDivElement | null>, anchor: HTMLElement 
 }
 
 /** Glass that fades in with a 2px rise. No transform: the rise is margin-top, so backdrop-filter stays live every frame. */
-function Floating({ boxRef, className, label, children, onKeyDown }: { boxRef: RefObject<HTMLDivElement | null>; className: string; label: string; children: ReactNode; onKeyDown?: (e: React.KeyboardEvent) => void }) {
+export function Floating({ boxRef, className, label, children, onKeyDown }: { boxRef: RefObject<HTMLDivElement | null>; className: string; label: string; children: ReactNode; onKeyDown?: (e: React.KeyboardEvent) => void }) {
   const m = useMotion()
   return createPortal(
     <motion.div ref={boxRef} className={`gl cal-float ${className}`} role="dialog" aria-label={label} tabIndex={-1}
