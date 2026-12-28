@@ -7,7 +7,7 @@ import type { Source } from '../../data/types.ts'
 import { hourLabel } from '../Calendar/dates.ts'
 import { SelectField } from '../Fields/SelectField.tsx'
 import { Segmented } from '../Segmented.tsx'
-import { Gear, TILES } from '../icons.tsx'
+import { Gear, SECTION_ICONS, TILES } from '../icons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
 import { PickerPop } from '../Blueprint/AccentPicker.tsx'
 import { isHex, remember } from '../Blueprint/accent.ts'
@@ -509,10 +509,12 @@ const BODY: Record<SectionId, () => React.JSX.Element> = {
 }
 
 const Tile = ({ id }: { id: SectionId }) => { const I = TILES[id]; return <span className={`nav-tile ${id}`} aria-hidden="true"><I size="1.5rem" weight="fill" /></span> }
+/** A thin line icon, as the pages have in the sidebar. */
+const Line = ({ id }: { id: SectionId }) => { const I = SECTION_ICONS[id]; return <span className="bp-ic"><I size={18} /></span> }
 
 /** Section list and the chosen section's controls. The pill comes from the owner, which outlives this (see usePillMotion). */
 export function SettingsPages({ section, setSection, pill }: { section: SectionId; setSection: (s: SectionId) => void; pill: ReturnType<typeof usePillMotion> }) {
-  const Body = BODY[section], liquid = useUi().ui.theme === 'liquid'
+  const Body = BODY[section], { theme } = useUi().ui
   // Accounts come with the server: with sample data there is nothing to sign in to.
   const accounts = useSource().name === 'http'
   return (
@@ -521,7 +523,8 @@ export function SettingsPages({ section, setSection, pill }: { section: SectionI
         {SECTIONS.filter(s => accounts || s.id !== 'signin').map(s => (
           <button key={s.id} type="button" className={section === s.id ? 'nav on' : 'nav'} aria-current={section === s.id} onClick={() => setSection(s.id)}>
             {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" {...pill} aria-hidden="true" />}
-            {liquid && <Tile id={s.id} />}
+            {theme === 'liquid' && <Tile id={s.id} />}
+            {theme === 'blueprint' && <Line id={s.id} />}
             <span className="nav-label">{s.name}</span>
           </button>
         ))}

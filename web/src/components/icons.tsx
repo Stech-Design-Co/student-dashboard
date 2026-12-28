@@ -6,8 +6,8 @@ import {
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 import {
-  ArrowDownUp, ArrowLeft, ArrowRight, Calendar as LuDate, Check as LuCheck, ChevronDown as LuDown, CircleDashed, Clock as LuClock, GraduationCap as LuCap, GripVertical, History, House as LuHouse, Layers, ListOrdered, LoaderCircle, LogOut,
-  Mail, Minus as LuMinus, PanelLeft, Pencil as LuPencil, Pipette as LuPipette, Plus as LuPlus, SlidersHorizontal, SquareCheckBig, TextAlignStart, X as LuX, type LucideIcon,
+  ArrowDownUp, ArrowLeft, ArrowRight, BookOpen, Calendar as LuDate, Check as LuCheck, ChevronDown as LuDown, CircleDashed, Clock as LuClock, Gauge as LuGauge, GraduationCap as LuCap, GripVertical, History, House as LuHouse, Info as LuInfo, Layers, ListOrdered, LoaderCircle, LogOut,
+  Mail, Minus as LuMinus, Palette, PanelLeft, Pencil as LuPencil, Pipette as LuPipette, Plug, Plus as LuPlus, ShieldCheck, SlidersHorizontal, SquareCheckBig, TextAlignStart, User as LuUser, X as LuX, type LucideIcon,
 } from 'lucide-react'
 import { useUi } from '../data/DataProvider.tsx'
 import { LqDay, LqGear, LqHome, LqMail, LqSidebar, LqTasks } from './Liquid/icons.tsx'
@@ -63,6 +63,12 @@ export const HomeIcon = mk(House, LuHouse, 16, LqHome)
 export const ChecklistIcon = mk(ListChecks, SquareCheckBig, 16, LqTasks)
 export const MailIcon = mk(EnvelopeSimple, Mail, 16, LqMail)
 export const PlannerIcon = mk(ListNumbers, ListOrdered, 16, LqDay)
+
+/** The settings sections, and the rows that open them in the menu under your name. Blueprint draws them; Liquid has its tiles. */
+export const SECTION_ICONS = {
+  profile: mk(User, LuUser, 16), signin: mk(Key, ShieldCheck, 16), classes: mk(Books, BookOpen, 16), calendar: mk(CalendarDots, LuDate, 16),
+  usage: mk(ChartDonut, LuGauge, 16), data: mk(Database, Plug, 16), appearance: mk(PaintBrush, Palette, 16), about: mk(Info, LuInfo, 16),
+}
 
 /** Liquid's settings sections: white shapes on coloured tiles (liquid.css). */
 export const TILES: Record<string, Icon> = { appearance: PaintBrush, profile: User, classes: Books, signin: Key, calendar: CalendarDots, usage: ChartDonut, data: Database, about: Info }
