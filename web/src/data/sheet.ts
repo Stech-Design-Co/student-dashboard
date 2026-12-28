@@ -22,14 +22,14 @@ export const previewSheet = (data: Blob, chosen: Chosen, extra: Extra) =>
   request<Preview>('POST', `/sheet/preview?${new URLSearchParams({ zone: zone(), chosen: JSON.stringify(chosen), ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) })}`, data, false, WAIT_MS)
 export const applySheet = (changes: Pick<Option, 'mutations' | 'was'>[]) => request<Applied>('POST', '/sheet/apply', { changes }, false, WAIT_MS)
 
-/** Saves your things as an Excel file. Returns what went wrong, or ''. */
-export async function exportSheet(): Promise<string> {
+/** Saves your things as an Excel file, or an empty one to fill in. Returns what went wrong, or ''. */
+export async function exportSheet(empty = false): Promise<string> {
   const failed = 'Export needs the server, and it can’t be reached. Try again.'
   try {
-    const res = await call(`/sheet?${new URLSearchParams({ zone: zone() })}`, { cache: 'no-store', signal: AbortSignal.timeout(WAIT_MS) })
+    const res = await call(`/sheet?${new URLSearchParams({ zone: zone(), ...(empty && { empty: '1' }) })}`, { cache: 'no-store', signal: AbortSignal.timeout(WAIT_MS) })
     if (!res.ok) return res.status < 500 ? String(((await res.json().catch(() => null)) as { detail?: string[] } | null)?.detail?.[0] ?? failed) : 'Something went wrong on the server. Try again.'
     const url = URL.createObjectURL(await res.blob()), a = document.createElement('a')
-    a.href = url; a.download = `dashboard-${new Date().toLocaleDateString('sv')}.xlsx`; document.body.appendChild(a); a.click(); a.remove()
+    a.href = url; a.download = empty ? 'dashboard-empty.xlsx' : `dashboard-${new Date().toLocaleDateString('sv')}.xlsx`; document.body.appendChild(a); a.click(); a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
     return ''
   } catch { return failed }

@@ -56,7 +56,7 @@ The code is `merge` in `api/app.py`; each row above has a test in `api/test_app.
 
 This is you changing things, not a feed, so the rule above doesn't apply: what you import counts as your own change, and no feed takes it back.
 
-**Export** gives an Excel file with a tab each for assignments, exams, events and to-dos. **Import** takes that file back, any other `.xlsx` or CSV file, or rows you paste. You always see what would change first, and nothing is saved until you say so.
+**Export** gives an Excel file with a tab each for assignments, exams, events and to-dos. **Import** takes that file back, any other `.xlsx` or CSV file, or rows you paste. You always see what would change first, and nothing is saved until you say so. The page says what works, with a sample to copy and an empty Excel file to fill in.
 
 | Row | What happens |
 |---|---|

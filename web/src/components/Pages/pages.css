@@ -119,7 +119,14 @@
 .im p { margin: 0; }
 .im ul { list-style: none; margin: 0; padding: 0; }
 .im-area { padding-inline: 0.3rem; margin-inline: -0.3rem; } /* room for a focus ring */
-.im-start { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4rem; padding-top: 0.6rem; }
+.im-start { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto 1fr; gap: 2.4rem 4rem; padding-top: 0.6rem; }
+.im-start section + section:not(.im-works) { grid-column: 2; grid-row: 1 / span 2; } /* What works stands under Export, beside Import */
+.im-works { grid-column: 1; padding-top: 1.6rem; border-top: 1px solid var(--line);
+  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.8rem 1.6rem; margin: 0; } dt { color: var(--text-2); } dd { margin: 0; }
+  code { font-family: var(--mono); font-size: 1.25rem; white-space: nowrap; }
+  .im-head, pre { align-self: stretch; }
+  pre { box-sizing: border-box; margin: -0.6rem 0 0; padding: 1rem 1.2rem; border: 1px solid var(--line); border-radius: var(--radius-control); font: 1.25rem/1.6 var(--mono); tab-size: 12; overflow-x: auto; }
+}
 .im-start section { display: flex; flex-direction: column; align-items: flex-start; gap: 1.2rem; }
 .im-start .h, .im-read .h, .im-group .h, .im-head .h { margin: 0; }
 .im .im-big { min-height: 3.6rem; padding: 0 1.8rem; }
@@ -167,7 +174,8 @@
 .im-acts { display: flex; flex-wrap: wrap; gap: 1.2rem; margin: 1.6rem 0 1rem; }
 @media (max-width: 1100px) { .im-foot { position: sticky; bottom: 0; background: var(--bg); padding-bottom: 0.8rem; } }
 @media (max-width: 720px) {
-  .im-start { grid-template-columns: minmax(0, 1fr); gap: 3rem; }
+  .im-start { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 3rem; }
+  .im-start section + section:not(.im-works), .im-works { grid-column: auto; grid-row: auto; }
   .im-row, .im-problem .im-row, .im-unclear .im-row { grid-template-columns: minmax(0, 1fr); row-gap: 0.4rem; }
   .im-problem .im-row, .im-unclear .im-row { grid-template-columns: 2.2rem minmax(0, 1fr); }
   .im-row .im-what { justify-self: start; text-align: left; padding-left: 4.4rem; }
