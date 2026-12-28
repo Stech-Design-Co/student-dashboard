@@ -9,7 +9,7 @@
     "build": "tsc -p . && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p .",
-    "test": "node --test scripts/data.test.mjs scripts/time.test.mjs scripts/plan.test.mjs scripts/lanes.test.mjs scripts/layout.test.mjs scripts/drift.test.mjs scripts/nav.test.mjs scripts/accent.test.mjs scripts/class-names.test.mjs scripts/fields.test.mjs scripts/series.test.mjs",
+    "test": "node --test scripts/data.test.mjs scripts/time.test.mjs scripts/plan.test.mjs scripts/lanes.test.mjs scripts/layout.test.mjs scripts/drift.test.mjs scripts/nav.test.mjs scripts/accent.test.mjs scripts/class-names.test.mjs scripts/fields.test.mjs scripts/series.test.mjs scripts/zoom.test.mjs",
     "fields:check": "node scripts/fields-check.mjs",
     "contracts:check": "node scripts/contracts-check.mjs",
     "screenshots": "node scripts/screenshots.mjs",

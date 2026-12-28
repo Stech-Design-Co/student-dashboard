@@ -240,6 +240,11 @@ async function panes(only) {
     const top = () => p.locator('.wk-scroll').evaluate(e => e.scrollTop / e.querySelector('.col').offsetHeight)
     await p.getByLabel('Next week').click(); await p.getByLabel('Previous week').click(); await p.waitForTimeout(300); const t0 = await top()
     await p.setViewportSize({ width: 1707, height: 760 }); await p.waitForTimeout(500); ok(t0 > 0.2 && Math.abs(await top() - t0) < 0.02, `the calendar keeps its hour after Next, Previous and a resize: ${t0}, ${await top()}`)
+    // A zoom makes the window fewer pixels high while the highlight under the menus lies where it was: the sidebar, which fits, must not scroll.
+    await p.setViewportSize({ width: 1707, height: 903 }); await p.locator('.bp-me').hover(); await p.waitForTimeout(300); await p.mouse.move(100, 600)
+    await p.setViewportSize({ width: 1366, height: 660 }); await p.waitForTimeout(300)
+    const over = () => p.locator('.bp-side').evaluate(s => s.scrollHeight - s.clientHeight)
+    ok(await over() === 0, `the sidebar fits and doesn't scroll after a resize: ${await over()}`)
     // 200% browser zoom on a 2560 screen, where the text is at its largest for the width.
     await p.setViewportSize({ width: 1280, height: 640 }); await p.evaluate(() => document.documentElement.style.setProperty('--zoom', '2')); await p.waitForTimeout(400)
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.pn-panes').getBoundingClientRect().right <= innerWidth), 'fits at 200% zoom')
