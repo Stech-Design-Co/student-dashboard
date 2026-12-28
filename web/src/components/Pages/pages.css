@@ -183,6 +183,8 @@
   .im ul.im-cols { grid-template-columns: minmax(0, 1fr); }
   .im .sig-act, .im .im-big, .im .fd-btn, .im-take, .im-unclear fieldset > label { min-height: 4.4rem; }
   .im .sbtn.im-go { min-height: 4.8rem; }
+  .im-works pre, .im-paste textarea { tab-size: 11; } /* the sample's four columns fit the narrow width */
+  .im-works pre { font-size: 1.15rem; }
 }
 
 /* ---- Where the panels go ------------------------------------------------------------- */
