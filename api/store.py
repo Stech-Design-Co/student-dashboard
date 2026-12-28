@@ -16,13 +16,13 @@ import threading
 import time
 import zoneinfo
 from contextlib import closing, contextmanager, suppress
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parent / "data")
 VERSION = 7  # of the layout below (PRAGMA user_version); db() upgrades an older one
-KEEP = 14  # daily copies
+KEEP = 14  # daily copies, and days
 SAMPLE = ".sample"  # the source of made-up data; no real source can have this name
 FED = ("assignments", "exams", "events", "calendars")
 LISTS = (*FED, "todos", "emails")
@@ -346,12 +346,38 @@ def _write(con: sqlite3.Connection, user: int, st: dict, touched: bool) -> None:
     con.executemany("INSERT OR IGNORE INTO changes VALUES (?, ?)", [(user, m) for m in st["applied"]])
 
 
+swept = None  # the folder and day of the last sweep
+
+
+def sweep() -> None:
+    """Once a day, whoever is first: what has had its days goes for everyone, also for who hasn't been here for a while, and so do old copies."""
+    global swept
+    today = DATA_DIR, f"{datetime.now():%Y-%m-%d}"
+    if swept == today or not path().exists():
+        return
+    with db() as con:
+        for (user,) in con.execute("SELECT id FROM users").fetchall():
+            forget_old(con, user)
+    _prune()
+    swept = today
+
+
+def _prune() -> None:
+    """At most KEEP copies, none older than KEEP days, but always the newest."""
+    oldest = f"{datetime.now() - timedelta(days=KEEP):%Y-%m-%d}"
+    for n, old in enumerate(reversed(backups())):
+        if n and (n >= KEEP or old.name[len("dashboard-"):][:10] < oldest):
+            old.unlink(missing_ok=True)
+
+
 def _copy(version: int = 0) -> None:
     """The day's first save keeps a copy of the database as it was before it, made with SQLite's own backup.
     version: of the layout an upgrade is about to replace; it gets a copy of its own, whatever the day already has."""
     f = DATA_DIR / "backups" / f"dashboard-{datetime.now():%Y-%m-%d}{f'-layout{version}' if version else ''}.db"
     if (f.exists() and not version) or not path().exists():
         return
+    if not version:
+        sweep()  # first, or the new copy would hold what is due to go
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(f".{secrets.token_hex(4)}.tmp")  # a half-made copy must never count as one; two at once each have their own
     try:
@@ -367,8 +393,7 @@ def _copy(version: int = 0) -> None:
         tmp.unlink()
         raise _damaged("is damaged")
     os.replace(tmp, f)
-    for old in backups()[:-KEEP]:
-        old.unlink(missing_ok=True)
+    _prune()
 
 
 def seed(snapshot: dict, force: bool = False) -> None:

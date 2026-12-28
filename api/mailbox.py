@@ -63,34 +63,42 @@ def _bytes(row: dict) -> int:
     return sum(len((row[f] or "").encode()) for f in LONGEST) + len(json.dumps(row["attachments"], ensure_ascii=False).encode())
 
 
-def keep(st: dict, user: int, item: str, new: dict, agent: str) -> tuple[bool, bool]:
-    """Puts what an agent sent beside what is kept for this email, to be saved along with it (store.save). A draft you have changed stays
-    yours until you empty it. Returns: did your draft stand in the way of the agent's, and is anything different."""
+def taken(con: sqlite3.Connection, user: int) -> float:
+    """Bytes the person's texts take already."""
+    return con.execute(f"SELECT total({SIZE}) FROM mail WHERE user_id = ?", (user,)).fetchone()[0]
+
+
+def keep(st: dict, user: int, item: str, new: dict, agent: str) -> tuple[set, bool]:
+    """Puts what an agent sent beside what is kept for this email, to be saved along with it (store.save). What an email said doesn't change:
+    its text and attachment names are filled in once, or an agent misled by one email could rewrite another, and History wouldn't show it.
+    A draft you have changed stays yours until you empty it. Returns: what stays although the agent sent something else, and is anything different."""
     with store.db() as con:
         row = st.get("mail", {}).get(item) or read(con, user, item)
-        if "mail_bytes" not in st:  # once a call: what the person's texts take already
-            st["mail_bytes"] = con.execute(f"SELECT total({SIZE}) FROM mail WHERE user_id = ?", (user,)).fetchone()[0]
-    held = "draft" in new and bool(row["edited"] and row["draft"]) and new["draft"] != row["draft"]
-    after = {**row, **{f: v for f, v in new.items() if not (held and f == "draft")}}
+        if "mail_bytes" not in st:  # once a call
+            st["mail_bytes"] = taken(con, user)
+    held = {f for f, v in new.items() if row[f] and v != row[f] and (f in ("text", "attachments") or f == "draft" and row["edited"])}
+    after = {**row, **{f: v for f, v in new.items() if f not in held}}
     if after["draft"] != row["draft"]:
         after.update(by=agent if after["draft"] else row["by"], edited=0)
     if after == row:
         return held, False
-    if st["mail_bytes"] + _bytes(after) > MOST:
+    more = _bytes(after) - _bytes(row)
+    if more > 0 and st["mail_bytes"] + more > MOST:
         raise Bad(f"the user's {MOST // 1_000_000} MB for email texts are full")
-    st["mail_bytes"] += _bytes(after)
+    st["mail_bytes"] += more
     st.setdefault("mail", {})[item] = after
     return held, True
 
 
 def undone(user: int, st: dict, entries: list[dict]) -> None:
-    """An email whose saving is taken back leaves no text behind. One you deleted and restored, then undid again, keeps it."""
+    """An email whose saving is taken back leaves no text behind, unless you worked on its draft: that waits, in case you bring the email
+    back, for as long as History could. One you deleted and restored, then undid again, keeps it."""
     there = {x["id"] for x in st["snapshot"]["emails"]}
     with store.db() as con:
         for e in entries:
             if e["kind"] == "emails" and not e["before"] and e["item"] not in there:
                 (first,) = con.execute("SELECT min(id) FROM history WHERE user_id = ? AND kind = 'emails' AND item = ?", (user, e["item"])).fetchone()
-                if first == e["id"]:
+                if first == e["id"] and not read(con, user, e["item"])["edited"]:
                     st.setdefault("mail", {})[e["item"]] = None
 
 
@@ -168,6 +176,10 @@ def save_draft(id: str, body: Draft, request: Request):
             store.forget_mail(con, user)
             _there(con, user, id)
             row = read(con, user, id)
-            store.put_mail(con, user, id, {**row, "draft": draft if draft.strip() else None, "edited": 1})
+            new = {**row, "draft": draft if draft.strip() else None, "edited": 1}
+            more = _bytes(new) - _bytes(row)
+            if more > 0 and taken(con, user) + more > MOST:
+                raise stop(413, "no room left for email texts")
+            store.put_mail(con, user, id, new)
             store.forget_mail(con, user)  # nothing typed late brings back what has had its days
     return {"ok": True}

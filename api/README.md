@@ -155,9 +155,9 @@ Nothing is saved for this: `history.stood` works it out. Each item is as the las
 
 **Limits:** 50,000 characters of text, 10,000 of draft, 300 of summary, 20 attachment names of 200 each, and 50 MB of all this for one person. An agent's email that is over one is refused; the rest of its call goes through.
 
-**How long:** plain news (no `need`) from when it came, the others from when they were marked done. An open email that needs something keeps its text. A deleted one keeps it until it is restored or erased. Erasing, or History running out of what could restore it, takes the text along, and so does undoing the save that added the email. The sweep runs whenever something is saved or emails are read, so nothing has to be changed for it to happen. A removed text is overwritten in the file (`secure_delete`); daily copies hold it up to 14 days more.
+**How long:** plain news (no `need`) from when it came, the others from when they were marked done. An open email that needs something keeps its text. A deleted one keeps it until it is restored or erased. Erasing, or History running out of what could restore it, takes the text along, and so does undoing the save that added the email, unless you had edited its draft: then it waits for as long as History could bring the email back. The sweep runs whenever that person saves something or reads emails, and once a day for everyone (`store.sweep`, before the day's copy or with the first snapshot asked for). A removed text is overwritten in the file (`secure_delete`); daily copies hold it up to 14 days more, or until someone next opens the dashboard.
 
-**Your draft stays yours:** once you have edited a draft, an agent saving the email again replaces the rest but not the draft. Empty it and an agent may write one again.
+**What stays:** an agent fills in a text and attachment names once; after that they can't be changed or emptied, because History would not show it. It may replace a summary, and a draft until you have edited it; then it is yours. Empty it and an agent may write one again.
 
 ## Spreadsheets
 
@@ -218,7 +218,7 @@ One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git
 | `sessions`, `links`, `keys`, `passkeys` | who may come in, and until when. Of secrets only a hash |
 
 - **Saving** replaces one person's rows in a single transaction: all or nothing.
-- **Copies:** the first save of a day first copies the database to `backups/dashboard-<date>.db`; the last 14 are kept. An upgrade of the layout makes one of its own, `dashboard-<date>-layout<old version>.db`. They cover a bad import, not a dead disk.
+- **Copies:** the first save of a day first copies the database to `backups/dashboard-<date>.db`; 14 at most are kept, none older than 14 days, but always the newest. An upgrade of the layout makes one of its own, `dashboard-<date>-layout<old version>.db`. They cover a bad import, not a dead disk.
 - **Damaged:** the API answers 503, names the copies in its log and leaves the file alone. To go back, stop the API and put a copy in place of `dashboard.db`.
 - **Reset:** stop the API and delete `dashboard.db`.
 - **Layout version:** `PRAGMA user_version`; a later layout upgrades from it.

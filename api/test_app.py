@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import types
 import unittest
+from datetime import datetime, timedelta
 from contextlib import closing
 from pathlib import Path
 from unittest import mock
@@ -130,14 +131,24 @@ class ApiTest(unittest.TestCase):
         self.http.post("/api/mutations", json=[todo(1)])
         folder, today = store.DATA_DIR / "backups", store.backups()[0]
         for n in range(1, 21):
-            (folder / f"dashboard-2000-01-{n:02}.db").write_bytes(b"x")
+            (folder / f"dashboard-{datetime.now() - timedelta(days=n % 14, hours=0):%Y-%m-%d}-layout{n}.db").write_bytes(b"x")
+        (old := folder / "dashboard-2000-01-01.db").write_bytes(b"x")
         self.http.post("/api/mutations", json=[todo(2)])
-        self.assertEqual(len(store.backups()), 21)  # today's copy is there already: one a day
+        self.assertEqual(len(store.backups()), 22)  # today's copy is there already: one a day
         today.unlink()
         self.http.post("/api/mutations", json=[todo(3)])
-        self.assertEqual(len(store.backups()), 14)
+        self.assertEqual((len(store.backups()), old.exists()), (14, False))
+        for f in store.backups():
+            f.unlink()
+        for n in (1, 2):
+            (folder / f"dashboard-2000-01-0{n}.db").write_bytes(b"x")
+        store._prune()
+        self.assertEqual([f.name for f in store.backups()], ["dashboard-2000-01-02.db"])  # too old, but the newest there is
+        today = store.DATA_DIR / "backups" / today.name
+        self.http.post("/api/mutations", json=[todo(4)])
+        self.assertEqual([f.name for f in store.backups()], [today.name])
         with closing(sqlite3.connect(today)) as con:  # a whole database, as it was before that save
-            self.assertEqual(con.execute("SELECT count(*) FROM changes").fetchone(), (2,))
+            self.assertEqual(con.execute("SELECT count(*) FROM changes").fetchone(), (3,))
 
     def test_two_people_never_see_or_change_each_others_data(self):
         self.http.post("/api/mutations", json=[todo(1)])

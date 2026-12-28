@@ -431,6 +431,7 @@ def body_of(data: bytes, v: Draft202012Validator):
 @app.get("/api/snapshot")
 def get_snapshot(user: int = Depends(current_user)):
     with store.lock:
+        store.sweep()
         snap = store.load(user)["snapshot"]
         mailbox.show(user, snap)
         return snap

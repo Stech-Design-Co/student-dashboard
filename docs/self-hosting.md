@@ -163,7 +163,7 @@ Everything you entered is in `api/data`:
 | File | What |
 |---|---|
 | `api/data/dashboard.db` | the database |
-| `api/data/backups/` | a dated copy made before the first change of each day, and one before an update changes the database; the last 14 |
+| `api/data/backups/` | a dated copy made before the first change of each day, and one before an update changes the database; at most 14, none older than 14 days, but always the newest |
 
 The copies are on the same disk, so they do not protect you from losing the machine. Copy them somewhere else regularly. They are safe to copy while the app runs. Only the app's user can read them, which is the first user of most servers (1000); as someone else, use `sudo`:
 

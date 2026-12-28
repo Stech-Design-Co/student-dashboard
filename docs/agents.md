@@ -1,6 +1,6 @@
 # Agents: let Claude Code or Hermes fill the dashboard
 
-"Put my physics syllabus in", "the quiz moved to Friday", "plan my Monday": an agent of yours can do that here, over MCP, the way AI programs talk to other programs. Everything it does stands in History under its name, and one press undoes it.
+"Put my physics syllabus in", "the quiz moved to Friday", "plan my Monday": an agent of yours can do that here, over MCP, the way AI programs talk to other programs. Everything it adds or changes stands in History under its name, and one press undoes it. The one exception is what it writes beside an email: a new summary or draft isn't in History, because History never holds what an email says.
 
 ## What an agent may do
 

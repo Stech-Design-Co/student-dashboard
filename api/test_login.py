@@ -730,6 +730,16 @@ class LoginTest(unittest.TestCase):
         self.assertEqual(alex.delete(f"/api/passkeys/{b64(device.id)}").json()["passkeys"], [])
         self.assertEqual(self.use_passkey(device).status_code, 401)
 
+    def test_one_person_cannot_push_out_anothers_question(self):
+        alex, sam = self.join("alex"), self.join("sam")
+        for c in (alex, sam):
+            self.add_passkey(c)
+        asked = alex.post("/api/passkeys/confirm").json()["id"]
+        for _ in range(passkeys.EACH + 3):
+            self.assertEqual(sam.post("/api/passkeys/confirm").status_code, 200)
+        self.assertIn(asked, passkeys.confirming.of)
+        self.assertEqual(len(passkeys.confirming.of), 1 + passkeys.EACH)
+
     def test_challenges_are_bounded(self):
         with mock.patch.object(passkeys, "MOST", 3):
             ids = [self.browser().post("/api/passkeys/ask").json()["id"] for _ in range(5)]

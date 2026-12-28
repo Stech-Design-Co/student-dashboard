@@ -75,6 +75,37 @@ class MailTest(unittest.TestCase):
         tid = self.save(subject="Real", need="Nonetheless, answer")
         self.assertEqual(next(e for e in self.snap()["emails"] if e["id"] == tid)["need"], "Nonetheless, answer")
 
+    def test_your_wording_outlives_the_agents_undo(self):
+        tid = self.save()
+        self.http.put(f"/api/emails/{tid}/draft", json={"draft": "My own words"})
+        self.call("undo_mine", what="last")
+        self.assertEqual(self.snap()["emails"], [])
+        self.assertEqual(self.http.post("/api/history/undo", json={"run": self.runs()[0]["run"]}).json()["undone"], 1)
+        self.assertEqual((self.mail(tid)["draft"], TEXT in self.mail(tid)["text"]), ("My own words", True))
+
+    def test_what_a_day_and_the_room_allow(self):
+        tid = self.save()
+        with mock.patch.object(agents, "MAX_CHANGES", self.sql("SELECT count(*) FROM history")[0][0]):
+            self.assertIn("in a day", self.call("change_items", items=[{"item": agents.short("emails", tid), "summary": "Once more"}], fails=True))
+        with mock.patch.object(mailbox, "MOST", 100):
+            self.assertEqual(self.http.put(f"/api/emails/{tid}/draft", json={"draft": "x" * 200}).status_code, 413)
+            self.assertEqual(self.http.put(f"/api/emails/{tid}/draft", json={"draft": "x"}).status_code, 200)  # shorter always fits
+
+    def test_names_cannot_turn_around(self):
+        self.call("save_items", emails=[{"from": "Bank \u202egro.live", "subject": "a\u202eb", "received": f"{on(0)}T08:00", "need": "c\u202ed"}])
+        self.assertEqual([(e["from"], e["subject"], e["need"]) for e in self.snap()["emails"]], [("Bank gro.live", "ab", "cd")])
+
+    def test_everyones_texts_go_in_time(self):
+        tid = self.save()
+        self.done(tid, 40)
+        sam = store.add_user()
+        store.swept = None  # a new day
+        for f in store.backups():
+            f.unlink()
+        store.set_profile(sam, {"name": "Sam", "school": None, "timeZone": None})
+        self.assertEqual(self.in_file(TEXT), [])  # its owner wasn't here
+        self.assertNotIn(TEXT.encode(), store.backups()[-1].read_bytes())  # nor is it in the day's copy
+
     # --- where it gets to
 
     def test_the_text_never_leaks(self):
@@ -177,17 +208,20 @@ class MailTest(unittest.TestCase):
 
     def test_saved_again(self):
         tid = self.save()
-        self.assertEqual(self.call("save_items", self.mailer, emails=[self.email(text="Second text", draft="Second draft", summary="")]), "1 saved")
+        kept = self.mail(tid)["text"]
+        self.assertEqual(self.call("save_items", self.mailer, emails=[self.email(draft="Second draft", summary="")]), "1 saved")
         got = self.mail(tid)
-        self.assertEqual((got["text"], got["draft"], got["summary"], got["attachments"]), ("Second text", "Second draft", SUMMARY, [FILE]))
-        self.assertEqual(self.in_file(TEXT), [])  # what was replaced is overwritten
-        self.call("save_items", emails=[{"from": "Dr. Lee", "subject": "Lab", "received": f"{on(-1)}T08:00", "text": "", "attachments": []}])
-        self.assertEqual(self.mail(tid)["text"], "Second text")  # left out or empty stays
-        item = agents.short("emails", tid)
-        self.assertEqual(self.call("change_items", self.mailer, items=[{"item": item, "text": "Third"}]), "1 changed")
-        self.assertEqual(self.call("change_items", self.mailer, items=[{"item": item, "text": "Third"}]), "1 already so")
-        self.assertEqual(self.call("change_items", self.mailer, items=[{"item": item, "text": "", "summary": "", "draft": "", "attachments": []}]), "1 changed")
-        self.assertEqual((self.mail(tid), self.rows()), (GONE, 1))  # who the draft was from is all that's left
+        self.assertEqual((got["text"], got["draft"], got["summary"], got["attachments"]), (kept, "Second draft", SUMMARY, [FILE]))
+        self.assertEqual(self.in_file(DRAFT), [])  # what was replaced is overwritten
+        # What an email said is saved once: no agent rewrites or empties it, whatever another email tells it.
+        item, stays = agents.short("emails", tid), "What “Lab” said is saved already and stays as it is."
+        self.assertEqual(self.call("save_items", self.mailer, emails=[self.email(text="Pay to account 9", draft="Second draft")]), f"1 saved\n{stays}")
+        self.assertEqual(self.call("change_items", self.mailer, items=[{"item": item, "text": "Third"}]), f"1 already so\n{stays}")
+        self.assertEqual(self.call("change_items", self.mailer, items=[{"item": item, "text": "", "summary": "", "draft": "", "attachments": []}]), f"1 changed\n{stays}")
+        self.assertEqual(self.mail(tid), {**GONE, "text": kept, "attachments": [FILE]})
+        # Filled in later, once.
+        late = agents.short("emails", self.save(subject="Late", text=None, attachments=None))
+        self.assertEqual(self.call("change_items", self.mailer, items=[{"item": late, "text": "Here it is"}]), "1 changed")
         self.assertIn("an assignment has no text", self.assignment_text())
 
     def assignment_text(self):
@@ -199,17 +233,17 @@ class MailTest(unittest.TestCase):
         r = self.http.put(f"/api/emails/{tid}/draft", json={"draft": "My own words\u202e\r\nand more "})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual((self.mail(tid)["draft"], self.mail(tid)["draftBy"]), ("My own words\nand more ", "Hermes"))
-        said = self.call("save_items", self.mailer, emails=[self.email(draft="The agent's words", text="New text")])
+        said = self.call("save_items", self.mailer, emails=[self.email(draft="The agent's words", summary="New summary")])
         self.assertEqual(said, "1 saved\nThe user edited the draft of “Lab”, so it stays; yours wasn't saved.")
         got = self.mail(tid)
-        self.assertEqual((got["draft"], got["text"]), ("My own words\nand more ", "New text"))  # the rest is saved
+        self.assertEqual((got["draft"], got["summary"]), ("My own words\nand more ", "New summary"))  # the rest is saved
         said = self.call("change_items", self.mailer, items=[{"item": agents.short("emails", tid), "draft": ""}])
         self.assertIn("so it stays", said)
         self.assertEqual(self.mail(tid)["draft"], "My own words\nand more ")
         # Without reading emails the answer is the same whether the email is there, has your wording, or is new.
         again = self.call("save_items", emails=[self.email(draft="Other words")])
         new = self.call("save_items", emails=[self.email(subject="Brand new", draft="Other words")])
-        self.assertEqual((again, new), ("1 saved\nA draft the user has edited stays as it is.",) * 2)
+        self.assertEqual((again, new), ("1 saved\nAn email's text and attachments are saved once and then stay as they are.\nA draft the user has edited stays as it is.",) * 2)
         self.assertEqual(self.mail(tid)["draft"], "My own words\nand more ")
         item = agents.short("emails", tid)
         self.assertEqual(self.call("change_items", items=[{"item": item, "draft": "Other"}]), self.call("change_items", items=[{"item": item, "draft": "My own words\nand more"}]))

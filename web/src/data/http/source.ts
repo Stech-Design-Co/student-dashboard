@@ -154,7 +154,7 @@ export class HttpSource implements DataSource {
   async saveDraft(id: string, draft: string): Promise<string | null> {
     try {
       const res = await call(`/emails/${encodeURIComponent(id)}/draft`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft }), keepalive: true, signal: AbortSignal.timeout(TIMEOUT_MS) }) // the last words outlive a page that closes
-      return res.ok ? null : res.status === 422 ? 'Not saved: it is too long.' : res.status === 404 ? 'Not saved: the email is gone.' : 'Not saved: the server didn’t take it.'
+      return res.ok ? null : res.status === 422 ? 'Not saved: it is too long.' : res.status === 413 ? 'Not saved: there is no room left for email texts.' : res.status === 404 ? 'Not saved: the email is gone.' : 'Not saved: the server didn’t take it.'
     } catch { return 'Not saved: the server can’t be reached.' }
   }
   async pastPlan(until: Date): Promise<PastPlan> {

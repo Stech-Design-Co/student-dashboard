@@ -540,7 +540,7 @@ class AgentTest(unittest.TestCase):
         for bad in ({"days": 0}, {"limit": 0}, {"from": "today"}, {"kinds": ["emails"]}, {"kinds": ["usage"]}):
             self.assertIn("Nothing was changed.", self.call("read_items", self.reader, fails=True, **bad), bad)
         mail = key(self.user, "Mail", "agent+read+emails")
-        self.assertIn("Dr. Lee: “Lab report”. “Answer”", self.call("read_items", mail, kinds=["emails"]))
+        self.assertIn("“Dr. Lee”: “Lab report”. “Answer”", self.call("read_items", mail, kinds=["emails"]))
         self.assertIn(f"{on(1)} {self.id('emails', 'Lab report')} “Answer”", self.call("read_items", mail))  # its name in the plan: what it needs
 
     def many(self):

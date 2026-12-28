@@ -21,6 +21,7 @@ import store
 from login import Answer, Body, open_to_all, stop
 
 routes = APIRouter()
+EACH = 5  # challenges open at once for one person
 LASTS = 300  # seconds a challenge can be answered
 MOST = 10_000  # challenges kept of each sort
 MAX_ID = 1023  # bytes; the longest passkey id the standard allows
@@ -43,6 +44,9 @@ class Challenges:
     def put(self, challenge: bytes, owner: int | None) -> str:
         key = secrets.token_urlsafe(16)
         with self.lock:
+            its = [k for k, (_, who, _) in self.of.items() if owner is not None and who == owner]
+            if len(its) >= EACH:  # one person can't push out another's
+                del self.of[its[0]]
             if len(self.of) >= MOST:
                 del self.of[next(iter(self.of))]  # the oldest
             self.of[key] = challenge, owner, time.monotonic() + LASTS
