@@ -428,7 +428,7 @@ function ProfileSection() {
       {profile && <>
         <Row label="School"><ProfileInput field="school" label="School" value={profile.school ?? ''} max={80} /></Row>
         <Row label="Time zone"><TimeZoneSelect value={profile.timeZone ?? ''} /></Row>
-        <p className="set-note">Agents read and write times in this zone. This page follows your device.</p>
+        <p className="set-note">Your agents use this time zone. The page itself uses the one of the device you’re on.</p>
       </>}
     </div>
   )

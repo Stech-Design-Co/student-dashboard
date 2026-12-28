@@ -28,7 +28,8 @@ export function Twice({ label, name, onGo, onArm }: { label: string; name?: stri
     land()
   }
   return (<>
-    <button type="button" className={armed ? 'sig-act danger' : 'sig-act'} aria-label={armed ? again : name} onClick={e => void press(e.currentTarget)}>
+    <button type="button" className={armed ? 'sig-act danger' : 'sig-act'} aria-label={armed ? again : name} onClick={e => void press(e.currentTarget)}
+      onKeyDown={e => { if (armed && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setArmed(false); onArm?.(false) } }}>
       {armed ? 'click again' : label}
     </button>
     <span className="sig-said" role="status">{armed && again}</span>

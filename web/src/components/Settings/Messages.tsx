@@ -66,7 +66,7 @@ export function Messages({ hook, username, shown, keep }: { hook: Webhook; usern
           extra={hook.url && <RemoveHere label="Remove address" send={v => save(v, null)} done={done} />}>{error => <>
           <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
           <Field label="Address" name="url" inputMode="url" maxLength={500} autoFocus defaultValue={hook.url ?? ''} placeholder="https://host/path" error={error('url')}
-            hint={`Messages can go to ${hook.hosts.join(', ')}.${hook.url ? ' Saving makes a new secret.' : ''}`} />
+            hint={error('url') ? undefined : `Messages can go to ${hook.hosts.join(', ')}.${hook.url ? ' Saving makes a new secret.' : ''}`} />
           <Current error={error} />
         </>}</Form>
       )}

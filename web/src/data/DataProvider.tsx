@@ -52,8 +52,8 @@ export interface UiPrefs { /** Yours, at the foot of Blueprint's sidebar. */ nam
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null; trayTopSplit: number | null }
 /** While the API can't be reached: how often to look whether it's back. */
 const BACK_MS = 15_000
-/** How old the data may get while the tab is on screen. */
-const FRESH_MS = 5 * 60_000
+/** How old the data may get while the tab is on screen: an agent may be filling it. And when you come back to it. */
+const FRESH_MS = 60_000, RETURN_MS = 10_000
 const UI_KEY_V1 = 'sd.ui.v1'
 /** How it looked last on this device, for the sign-in page. Nothing personal in it. */
 export const LOOK_KEY = 'sd.look'
@@ -218,13 +218,13 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     addEventListener('online', look)
     return () => { clearInterval(t); removeEventListener('online', look) }
   }, [offline, load])
-  // A tab left open: fetch again every few minutes, and at once when you come back to it. A hidden tab doesn't ask.
+  // A tab left open: fetch again every minute, and at once when you come back to it. A hidden tab doesn't ask.
   useEffect(() => {
     if (offline) return // looked after above
-    const look = () => { if (document.visibilityState === 'visible' && Date.now() - asked.current >= FRESH_MS) load(true) }
-    const t = setInterval(look, 60_000)
-    document.addEventListener('visibilitychange', look)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', look) }
+    const look = (age: number) => { if (document.visibilityState === 'visible' && Date.now() - asked.current >= age) load(true) }
+    const t = setInterval(() => look(FRESH_MS), 15_000), back = () => look(RETURN_MS)
+    document.addEventListener('visibilitychange', back); addEventListener('focus', back)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); removeEventListener('focus', back) }
   }, [offline, load])
   // Changes made in another tab: add the ones this tab doesn't have.
   useEffect(() => source.watch(more => setLog(l => {

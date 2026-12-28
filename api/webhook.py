@@ -55,7 +55,7 @@ def target(url: str) -> tuple[str, str, int, str]:
     if not fine:
         raise login.stop(422, "url: write it as https://host/path")
     if not (f"{u.hostname}:{port}" in hosts() or (port in (80, 443) and u.hostname in hosts())):
-        raise login.stop(422, f"url: messages can go to {', '.join(hosts()) or 'no host yet'}")
+        raise login.stop(422, f"url: not an address on the list; messages can go to {', '.join(hosts()) or 'no host yet'}")
     return u.scheme, u.hostname, port, (u.path or "/") + (f"?{u.query}" if u.query else "")
 
 

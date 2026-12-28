@@ -44,7 +44,7 @@ export function Keys({ account, url, keep }: { account: Account; url: string; ke
         <h3 className="h" tabIndex={-1}>Agents</h3>
         {!agents.length && <p className="set-note">No agents yet. An agent, such as Claude Code or Hermes, can put things in for you.</p>}
         {agents.map(a => <Agent key={a.id} agent={a} username={account.username} keep={keep} remove={() => act('DELETE', `/keys/${a.id}`)} />)}
-        {agents.length > 0 && <p className="set-note">Without “Can read”, an agent sees only the title and date of things that match what it sends.</p>}
+        {agents.some(a => !a.read) && <p className="set-note">Without “Can read”, an agent sees only the title and date of things that match what it sends.</p>}
       </div>
       <div className="pop-section">
         <h3 className="h" tabIndex={-1}>Keys for scripts</h3>

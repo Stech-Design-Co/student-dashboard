@@ -36,7 +36,7 @@ python3 tools/claude_usage.py http://localhost:8787 --key-file ~/.dashboard-key 
 
 ## Every 10 minutes, on Linux
 
-Asking much more often gains nothing: an open dashboard looks for new numbers every 5 minutes, and too many requests may be turned away.
+Asking much more often gains nothing: the numbers change slowly, and too many requests may be turned away.
 
 1. `/etc/systemd/system/claude-usage.service`, run as the user who is signed in to Claude Code:
    ```ini

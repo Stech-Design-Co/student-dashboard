@@ -77,8 +77,8 @@ const CHECKS = {
     const hide = v => p.evaluate(v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (v ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')) }, v)
     await p.goto(base); await p.locator('.cal-title').waitFor(); await add('Typed before'); await p.waitForTimeout(300)
     const field = p.locator('.add input').first(); await field.fill('half a tho'); const n = asked
-    rename('Moved to room 12'); await p.clock.fastForward('02:00'); await p.waitForTimeout(300); ok(asked === n, 'not every minute')
-    await p.clock.fastForward('04:30'); ok(await seen('Moved to room 12'), 'newer data comes by itself')
+    rename('Moved to room 12'); await p.clock.fastForward('00:30'); await p.waitForTimeout(300); ok(asked === n, 'not all the time')
+    await p.clock.fastForward('01:00'); ok(await seen('Moved to room 12'), 'newer data comes by itself')
     ok(await field.inputValue() === 'half a tho' && await field.evaluate(e => e === document.activeElement), 'what I was typing stays'); ok(await p.locator('.todo .cb', { hasText: 'Typed before' }).count() === 1, 'my own change is there once')
     // A pop-up that was open during the refresh must not write its old title back.
     await p.locator('.wev', { hasText: 'Moved to room 12' }).first().click(); await p.locator('.cp').waitFor(); rename('Cancelled'); await p.clock.fastForward('06:00'); ok(await seen('Cancelled'), 'also behind an open pop-up')
