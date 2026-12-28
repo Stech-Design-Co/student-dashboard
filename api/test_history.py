@@ -73,6 +73,14 @@ class HistoryTest(unittest.TestCase):
 
     # --- Keeping ---
 
+    def test_a_run_of_nothing_but_a_new_color(self):
+        self.do({"type": "calendar.add", "calendar": CAL})
+        with store.db() as con:
+            con.execute("UPDATE history SET at = at - 3600")  # long enough ago to be a run of its own
+        self.do({"type": "calendar.update", "targetId": CAL["id"], "patch": {"color": "#00ff00"}})
+        got = self.http.get("/api/history").json()["runs"][0]
+        self.assertEqual((got["changed"], got["done"]), (1, 0))
+
     def test_a_change_keeps_old_and_new_who_and_when(self):
         self.do({"type": "assignment.add", "assignment": hw(1)}, {"type": "assignment.update", "targetId": "a1", "patch": {"title": "New"}})
         new, old = self.all()

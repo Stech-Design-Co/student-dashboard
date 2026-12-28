@@ -170,8 +170,8 @@ def runs(request: Request, before: int = 2**62):
     with store.db() as con:
         rows = con.execute("""SELECT run, max(id) AS last, min(at), max(at), via, name, count(*),
             sum(before IS NULL AND kind NOT IN ('plan', 'classes')), sum(after IS NULL AND kind NOT IN ('plan', 'classes')), sum(before IS NULL AND kind = 'plan'), sum(after IS NULL AND kind = 'plan'),
-            sum(before IS NOT NULL AND after IS NOT NULL AND ((json_extract(after, '$.status') = 'completed' AND json_extract(before, '$.status') = 'todo')
-              OR (json_extract(after, '$.doneAt') IS NOT NULL AND json_extract(before, '$.doneAt') IS NULL)))
+            coalesce(sum(before IS NOT NULL AND after IS NOT NULL AND ((json_extract(after, '$.status') = 'completed' AND json_extract(before, '$.status') = 'todo')
+              OR (json_extract(after, '$.doneAt') IS NOT NULL AND json_extract(before, '$.doneAt') IS NULL))), 0)
             FROM history WHERE user_id = ? AND kind != 'away' GROUP BY run HAVING last < ? ORDER BY last DESC LIMIT ?""", (request.state.user, min(before, 2**62), PAGE + 1)).fetchall()
         only = {e["id"]: e for e in entries(con, request.state.user, f"id IN ({','.join(str(r[1]) for r in rows if r[6] == 1)})", ())}
     return {"runs": [{"run": r, "from": when(a), "to": when(b), "via": via, "name": name, "count": n, "added": add, "deleted": gone, "planned": put, "unplanned": out, "done": done, "changed": n - add - gone - put - out - done,
