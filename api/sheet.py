@@ -582,9 +582,12 @@ class Preview:
                     raise Bad(f"It has two different times: {c[f]} and {more}.")
                 c[f] = more
         if c.get("days") and not tid:  # a schedule, which only says the weekdays
+            first = c.get("date") or self.first
+            if last := "" if c.get("until") else c.pop("last", ""):  # when it stops, not when each meeting ends; and its first day is when classes start
+                c["until"], c["date"] = last, ""
             c["until"] = c.get("until") or self.until_day
-            if not c.get("date") and self.first and (days := typed.parse_days(c["days"])):
-                day = date.fromisoformat(self.first)
+            if not c.get("date") and first and (days := typed.parse_days(c["days"])):
+                day = date.fromisoformat(first)
                 c["date"] = next(f"{d}" for n in range(7) if (d := day + timedelta(days=n)).weekday() in days)
             if not c.get("date") or not c["until"]:
                 raise Bad("It repeats, but the first or the last day is missing. Fill them in above.")

@@ -75,7 +75,7 @@ This is you changing things, not a feed, so the rule above doesn't apply: what y
 - **Names.** "PHYSICS" and "physics " are the class you have. "Homework 3" and "Homework 4" are never taken for each other. Events with the same name are only compared on the same day.
 - **Dates** can be written like `12/28`, `Dec 28` or `2026-12-28`, with a time behind it if you like. `3/4` is March 4. Without a year it's the coming one, or the one that went by in the last 30 days. An assignment without a time is due at 11:59 PM.
 - **Repeating events** are for new rows: "Repeats on" (`Mon, Wed` or `MWF`), "Every" (1 or 2 weeks) and "Until". Each meeting becomes an event of its own, at most 400.
-- **A class schedule** with days and times but no dates ("MWF, 9:00-9:50") works too: say when classes start and end, above the rows. A room goes into the notes.
+- **A class schedule** with days and times but no dates ("MWF, 9:00-9:50") works too: say when classes start and end, above the rows. With a start and an end date in each row, those count. A room goes into the notes.
 - **Plain text** can be a table with tabs, commas, `|` or lined-up columns, or a simple list. Dots, numbers and boxes in front of a line go; a ticked box means done.
 - **Headings** are recognized in many wordings ("Course", "Due", "Location"). Without headings the columns are guessed from what's in them. You can correct every column.
 - **A calendar you don't have yet** is added along with its events.
