@@ -187,10 +187,8 @@ function TimeZoneSelect({ value }: { value: string }) {
 export function BlueprintMode() {
   const { ui, setBlueprint } = useUi()
   return (
-    <Row label="Mode">
-      <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
-        options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
-    </Row>
+    <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
+      options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
   )
 }
 function BlueprintAccents() {
@@ -233,7 +231,7 @@ function BlueprintAppearance() {
   return (
     <>
       <ThemePicker />
-      <div className="pop-section"><BlueprintMode /></div>
+      <div className="pop-section"><Row label="Mode"><BlueprintMode /></Row></div>
       <div className="pop-section">
         <h3 className="h">Accent · <span className="h-val">{BLUEPRINT_ACCENTS.find(a => a.id === bp.accent)?.name ?? bp.accent}</span></h3>
         <BlueprintAccents />

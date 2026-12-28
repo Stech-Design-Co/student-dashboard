@@ -6,9 +6,8 @@ import { GoImport, SettingsPages, type SectionId } from '../Settings/SettingsMen
 const FADE_MS = 160 // .bp-dialog's fade in blueprint.css: the contents stay until it ends
 
 /** Settings as a frosted native dialog: the browser traps focus, returns it, and blocks the page behind. */
-export function BlueprintSettings({ open, onClose, onImport }: { open: boolean; onClose: () => void; onImport: () => void }) {
+export function BlueprintSettings({ open, section, setSection, onClose, onImport }: { open: boolean; section: SectionId; setSection: (s: SectionId) => void; onClose: () => void; onImport: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [section, setSection] = useState<SectionId>('profile')
   const [shown, setShown] = useState(open)
   const pill = usePillMotion('expand', 'y')
   if (open && !shown) setShown(true)

@@ -155,7 +155,7 @@ async function behaviour() {
     // Delete with Settings open must not reach the event selected behind it.
     const ev = p.locator('.wev.evt:visible').first(), count = () => p.locator('.wev.evt').count(), had = await count()
     await ev.focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Escape')
-    await p.locator('.bp-me').focus(); await p.keyboard.press('Enter'); await p.locator('.bp-profile .cm-item').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
+    await p.locator('.bp-me').focus(); await p.keyboard.press('Enter'); await p.locator('.bp-profile').getByRole('button', { name: 'All settings' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
     ok(await count() === had, 'Delete in Settings leaves events alone')
     await pick('Liquid')
     const back = await root(); ok(JSON.stringify(back) === JSON.stringify(liquid), `Liquid differs after a visit to Blueprint: ${JSON.stringify([liquid, back])}`)

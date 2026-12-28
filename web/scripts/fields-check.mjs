@@ -123,7 +123,7 @@ async function run({ width, height, scale }, theme, mode, ok) {
 
   // Settings: hours and the time zone.
   if (theme === 'blueprint') {
-    await p.locator('.bp-me').click(); await p.locator('.bp-profile .cm-item').click()
+    await p.locator('.bp-me').click(); await p.locator('.bp-profile >> text=All settings').click()
   } else await p.getByRole('button', { name: 'Settings', exact: true }).click()
   await wait(600)
   const set = p.locator(theme === 'blueprint' ? '.bp-dialog' : '.pop.open')
