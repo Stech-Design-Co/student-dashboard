@@ -71,7 +71,10 @@ Examples: `examples/mutation-event-add.json`, `mutation-event-update.json`, `mut
 - Usage color (defaults; adjustable in Settings): `≥ 80` used red `#C24944`, `≥ 60` yellow `#FBB315`, else blue `#257DE0` (Claude app colors).
 - Reset text: same day → `resets in Nh`/`Nm`; within 7 days → `resets Fri`; else `resets Nov 14`.
 - Done lists sort by `completedAt` desc; open lists by `sortOrder` asc.
-- Plan (`web/src/data/plan.ts`): the order of `plan` is your order, over all days. Today shows every unfinished item planned for today or earlier, so nothing left over is lost.
+- Plan (`web/src/data/plan.ts`): the order of `plan` is your order, over all days. `day` is a plan day, which begins at the hour in `planDayStart` (0, 2 or 3; 3 when unset): until then `planDay` gives the date before. Due dates, the calendar and exams keep the real date. What was ticked belongs to the plan day of its time.
+  - What was planned for an earlier day and isn't done: past due (dated before the current plan day began) follows `planPastDue` (`clear` to start with), everything else `planUnfinished` (`roll` to start with). `roll` shows it today. `clear` leaves it out, and it is offered to pick again, an email too. An exam that is over always leaves. Planned for today or later by hand, anything stays.
+  - The rule is applied as the plan is read. The stored `plan` isn't changed, so another setting shows at once, past days included.
+  - `planSeen` (preference, `YYYY-MM-DD`): the last plan day some device has shown. The first visit of a day is the one that finds it older (`useFirstVisit`).
 - Calendar: an assignment draws as a 1-hour block starting at the top of the hour containing `dueAt`.
 
 ## Calendars and all-day events
