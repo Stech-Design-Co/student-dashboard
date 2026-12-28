@@ -86,7 +86,7 @@ export function AgendaPanel() {
           </DoneSection>
         </div>
       </div>
-      <AddTask id="add-agenda" label="Add to today’s agenda" placeholder="New task" onAdd={add} />
+      <AddTask id="add-agenda" label="Add to today’s plan" placeholder="New task" onAdd={add} />
     </Panel>
   )
 }
