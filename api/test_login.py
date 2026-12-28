@@ -1115,6 +1115,12 @@ class LoginTest(unittest.TestCase):
         self.addCleanup(root.removeHandler, handler)
         root.addHandler(handler)
         root.setLevel(logging.DEBUG)
+        # A server started by another suite in this process has given these a way out of their own, past root.
+        for name in ("uvicorn", "uvicorn.error"):
+            one = logging.getLogger(name)
+            for field, was, now in (("propagate", one.propagate, True), ("level", one.level, logging.NOTSET), ("disabled", one.disabled, False)):
+                self.addCleanup(setattr, one, field, was)
+                setattr(one, field, now)
         with redirect_stderr(logged), redirect_stdout(logged):
             server = self.mail_server()
             os.environ.update(SMTP_USER="mailer", SMTP_PASSWORD="made-up mail password")
