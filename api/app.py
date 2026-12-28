@@ -23,6 +23,7 @@ from referencing.jsonschema import DRAFT202012
 import agents
 import history
 import login
+import mailbox
 import passkeys
 import sheet
 import store
@@ -336,6 +337,7 @@ app.add_route("/mcp", mcp)
 app.include_router(login.routes)
 app.include_router(passkeys.routes)
 app.include_router(history.routes)
+app.include_router(mailbox.routes)
 app.include_router(webhook.routes)
 
 
@@ -429,7 +431,9 @@ def body_of(data: bytes, v: Draft202012Validator):
 @app.get("/api/snapshot")
 def get_snapshot(user: int = Depends(current_user)):
     with store.lock:
-        return store.load(user)["snapshot"]
+        snap = store.load(user)["snapshot"]
+        mailbox.show(user, snap)
+        return snap
 
 
 @app.get("/api/profile")
@@ -570,6 +574,7 @@ def undo(body: Undo, request: Request, user: int = Depends(current_user)):
             return JSONResponse({"detail": ["no such change"]}, status_code=404)
         st = store.load(user)
         done, left = history.undo(st, found, planned)
+        mailbox.undone(user, st, found)
         bring_calendars(st)
         if done or left:
             st["snapshot"]["generatedAt"] = now()

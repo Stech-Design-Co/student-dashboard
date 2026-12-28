@@ -540,7 +540,7 @@ class AgentTest(unittest.TestCase):
             self.assertIn("Nothing was changed.", self.call("read_items", self.reader, fails=True, **bad), bad)
         mail = key(self.user, "Mail", "agent+read+emails")
         self.assertIn("Dr. Lee: “Lab report”. “Answer”", self.call("read_items", mail, kinds=["emails"]))
-        self.assertIn("Reply to Dr. Lee", self.call("read_items", mail))
+        self.assertIn(f"{on(1)} {self.id('emails', 'Lab report')} “Answer”", self.call("read_items", mail))  # its name in the plan: what it needs
 
     def many(self):
         self.call("save_items", events=[{"title": f"Shift {n}", "date": on(2)} for n in range(1, 11)])
@@ -635,7 +635,7 @@ class AgentTest(unittest.TestCase):
     def test_an_agents_key_opens_nothing_else(self):
         api.app.dependency_overrides.clear()
         tried = 0
-        for route in login.routes.routes + api.history.routes.routes + api.passkeys.routes.routes + api.app.routes:
+        for route in login.routes.routes + api.history.routes.routes + api.mailbox.routes.routes + api.passkeys.routes.routes + api.app.routes:
             path = getattr(route, "path", "")
             if not path.startswith("/api/") or getattr(getattr(route, "endpoint", None), "open_to_all", False):
                 continue

@@ -550,14 +550,19 @@ class LoginTest(unittest.TestCase):
         alex.post("/api/mutations", json=[todo(1)])
         self.key(alex)
         self.add_passkey(alex)
+        [(user,)] = self.sql("SELECT id FROM users WHERE username = 'alex'")
+        st = store.load(user)
+        st["snapshot"]["emails"].append({"id": "e1", "from": "Dr. Lee", "subject": "Lab", "receivedAt": "2026-11-01T08:00:00Z", "need": "Answer", "dueAt": None, "status": "todo", "completedAt": None, "snoozedUntil": None, "source": "manual"})
+        store.save(user, st)
         before = self.account(alex), alex.get("/api/snapshot").json()
-        ids = {"/api/devices/{id}": before[0]["devices"][0]["id"], "/api/keys/{id}": before[0]["keys"][0]["id"], "/api/passkeys/{id}": before[0]["passkeys"][0]["id"]}
+        ids = {"/api/devices/{id}": before[0]["devices"][0]["id"], "/api/keys/{id}": before[0]["keys"][0]["id"], "/api/passkeys/{id}": before[0]["passkeys"][0]["id"], "/api/emails/{id}": "e1"}
         with_id = {(m, p.replace("1", "{id}")) for m, p in self.closed_routes() if p.endswith("/1")}
-        self.assertEqual(with_id, {("PATCH", "/api/devices/{id}"), ("DELETE", "/api/devices/{id}"), ("PATCH", "/api/keys/{id}"), ("DELETE", "/api/keys/{id}"), ("DELETE", "/api/passkeys/{id}")})
+        self.assertEqual(with_id, {("PATCH", "/api/devices/{id}"), ("DELETE", "/api/devices/{id}"), ("PATCH", "/api/keys/{id}"), ("DELETE", "/api/keys/{id}"), ("DELETE", "/api/passkeys/{id}"), ("GET", "/api/emails/{id}")})
         for method, path in sorted(with_id):
             body = {"read": False, "emails": False} if (method, path) == ("PATCH", "/api/keys/{id}") else {"name": "Sam's", "days": 1}
             r = sam.request(method, path.replace("{id}", str(ids[path])), json=body)
             self.assertEqual(r.status_code, 404, (method, path))
+        self.assertEqual(sam.put("/api/emails/e1/draft", json={"draft": "Sam's"}).status_code, 404)
         self.assertEqual(sam.delete("/api/devices").status_code, 200)
         sam.patch("/api/account", json={"days": 1})
         self.assertEqual((self.account(alex), alex.get("/api/snapshot").json()), before)

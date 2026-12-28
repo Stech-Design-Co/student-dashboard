@@ -29,6 +29,7 @@ from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 
 import history
 import login
+import mailbox
 import sheet
 import store
 import typed
@@ -63,9 +64,11 @@ SAVE = {
     "events": _object("title date", "start end last_day calendar notes repeat_on repeat_every repeat_until same_as",
                       repeat_on={"type": "string", "description": "Mon, Wed"}, repeat_every={"enum": [1, 2], "description": "weeks"}),
     "todos": _object("title", "done same_as", done=B),
-    "emails": _object("from subject received", "need due_date", need={"type": "string", "description": "what the user has to do; none: it's only news"}),
+    "emails": _object("from subject received", "need due_date summary text draft attachments", need={"type": "string", "description": "what the user has to do; none: it's only news"},
+                      summary={**S, "description": "one or two lines"}, text={**S, "description": "the whole email, plain text"}, draft={**S, "description": "a reply, if it needs one"},
+                      attachments={**_list(S), "description": "their file names"}),
 }
-CHANGE = _object("item", "title class due_date due_time date start end last_day room link calendar notes need done meetings", done=B, meetings=MEETINGS)
+CHANGE = _object("item", "title class due_date due_time date start end last_day room link calendar notes need done meetings summary text draft attachments", done=B, meetings=MEETINGS, attachments=_list(S))
 CLASS = _object("name new_name")
 CALENDAR = _object("name", "new_name color", color={"type": "string", "description": "#34d399"})
 DELETE = _object("item", "class date meetings", meetings=MEETINGS)
@@ -74,18 +77,24 @@ WHAT = ("plan", "assignments", "exams", "events", "todos", "classes", "calendars
 ABOUT = "The user's own dashboard: classes, work, exams, calendar, to-dos and each day's plan. Dates are 2027-01-22, times 23:59, in the user's time zone."
 
 
-def tools(who: login.Agent) -> list[types.Tool]:
-    """In the same order every time, so an agent's cache keeps working. What it can't do isn't listed."""
-    change = {"items": _list(CHANGE), "classes": _list(CLASS), "calendars": _list(CALENDAR), **({"restore": _list(S)} if who.read else {})}
+def drafting(prefs: dict) -> bool:
+    """Settings > Emails, "Automatic drafts": on unless switched off."""
+    return prefs.get("draftsAuto") is not False
+
+
+def tools(who: login.Agent, drafts: bool = True) -> list[types.Tool]:
+    """In the same order every time, so an agent's cache keeps working. What it can't do isn't listed, nor a draft the user doesn't want."""
+    offered = lambda x: x if drafts else {**x, "properties": {f: v for f, v in x["properties"].items() if f != "draft"}}
+    change = {"items": _list(offered(CHANGE)), "classes": _list(CLASS), "calendars": _list(CALENDAR), **({"restore": _list(S)} if who.read else {})}
     made = [
         ("save_items", "Add items, or update those already there: same title, class and date. Up to 100 a call. Give only what you know; a field left out keeps its value. "
-                       "If the answer calls an item unclear, send it again with same_as: the id it names, or \"new\".", _object("", " ".join(SAVE), **{k: _list(x) for k, x in SAVE.items()})),
+                       "If the answer calls an item unclear, send it again with same_as: the id it names, or \"new\".", _object("", " ".join(SAVE), **{k: _list(offered(x)) for k, x in SAVE.items()})),
         ("change_items", "Change just the named fields of items. item: an id or exact title, as it is now; an empty string clears a field. A repeating event: meetings says which. Also rename classes; rename, recolor or add calendars"
                          + ("; restore deleted items by id." if who.read else "."), _object("", " ".join(change), **change)),
         ("delete_items", "Delete items. item: an id or exact title; class and date tell two of one name apart. The user can restore them.", _object("items", "", items=_list(DELETE))),
         ("set_plan", "Put work on a day's plan, in this order, after what is there; what is planned already moves. item: an id or exact title. Events can't be planned.",
          _object("", "day put take_off", put=_list(PUT), take_off=_list(S))),
-        ("undo_mine", "Take back your own last change, or all of yours from today.", _object("what", "", what={"enum": ["last", "today"]})),
+        ("undo_mine", "Take back your own last change, or all of yours from today. A new text or draft of an email isn't a change it can take back.", _object("what", "", what={"enum": ["last", "today"]})),
     ]
     if who.read:
         kinds = [*WHAT, *(["emails"] if who.emails else [])]
@@ -168,6 +177,7 @@ class Call:
         self.today = datetime.now(zone).date()
         looks = prefs.get("calendarLooks")
         self.looks = looks if isinstance(looks, dict) else {}
+        self.drafts = drafting(prefs)
         self.p = sheet.Preview(self.snap, self.looks, zone, self.today, 1 if prefs.get("weekStart") == 1 else 0, "")
         self.p.table = self.p.line = self.p.kind = ""
         self.p.until, self.p.room = time.monotonic() + MAX_SECONDS, 600_000  # characters: well over a day's changes
@@ -420,15 +430,35 @@ class Call:
         at = at if at.tzinfo else at.replace(tzinfo=self.zone)
         sheet._day(f"{at.date()}", "received")
         due = check("due_date", x.get("due_date") or "")
+        said = self.wording(x)
         new = {"from": clean(x["from"]), "subject": clean(x["subject"]), "receivedAt": at.isoformat(), **({"need": clean(x["need"])} if clean(x.get("need", "")) else {}), **({"dueAt": self.due(due)} if due else {})}
         same = next((y for y in self.snap["emails"] if (y["from"], y["subject"]) == (new["from"], new["subject"]) and abs(datetime.fromisoformat(y["receivedAt"]) - at) < timedelta(minutes=1)), None)
+        tid = same["id"] if same else uuid4().hex
+        held, _ = mailbox.keep(self.st, self.who.user, tid, said, self.who.name)  # before anything changes: what is refused stays out whole
         self.count["saved"] += 1  # not whether it was there: this agent may not see emails
+        self.drafted(said, held, new["subject"])
         if same:
             new.pop("receivedAt")
             same.update(new)
         else:
-            self.snap["emails"].append({"id": uuid4().hex, "need": None, "dueAt": None, "status": "todo", "completedAt": None, "snoozedUntil": None, "source": "manual", **new})
+            self.snap["emails"].append({"id": tid, "need": None, "dueAt": None, "status": "todo", "completedAt": None, "snoozedUntil": None, "source": "manual", **new})
         store.step(self.st)
+
+    def wording(self, x: dict, clear: bool = False) -> dict:
+        """An email's summary, text, draft and attachment names, as they are kept (mailbox.py). clear: an empty one empties; else it is left out."""
+        new = mailbox.checked(x)
+        if not clear:
+            new = {f: v for f, v in new.items() if v}
+        if "draft" in new and not self.drafts:
+            raise Bad("draft: the user has switched automatic drafts off; send it without one")
+        return new
+
+    def drafted(self, said: dict, held: bool, subject: str) -> None:
+        """An agent that may not read emails hears the rule with every draft, never whether it applied: that would say the email is there."""
+        if "draft" in said and not self.who.emails:
+            self.says.append("A draft the user has edited stays as it is.")
+        elif held:
+            self.says.append(f"The user edited the draft of “{line(subject, 80)}”, so it stays; yours wasn't saved.")
 
     def due(self, day: str) -> str:
         return sheet.moment(sheet._day(day, "due_date"), "23:59", self.zone).isoformat()
@@ -444,14 +474,14 @@ class Call:
     def change_one(self, x: dict) -> None:
         kind, item = self.meant({f: x[f] for f in ("item", "meetings") if f in x})
         given = {f: v for f, v in x.items() if f not in ("item", "meetings")}
-        fields = {"need", "due_date", "done"} if kind == "emails" else CELLS[kind]
+        fields = {"need", "due_date", "done", *mailbox.FIELDS} if kind == "emails" else CELLS[kind]
         if no := [f for f in given if f not in fields]:
             raise Bad(f"{'an' if ONE[kind][0] in 'aeiou' else 'a'} {ONE[kind]} has no {', '.join(no)}")
         if not given:
             raise Bad("say what to change")
-        steps = len(self.st["steps"])
+        steps, wrote = len(self.st["steps"]), False
         if kind == "emails":
-            self.change_email(item, given)
+            wrote = self.change_email(item, given)
         else:
             c = {fields[f]: check(f, v) for f, v in given.items()}
             if empty := [f for f in given if f in REQUIRED and not c[fields[f]]]:
@@ -464,7 +494,7 @@ class Call:
             self.update(kind, item, c, now, x.get("meetings", "one"))
             if item.get("series") and "meetings" not in x and (n := sum(e.get("series") == item["series"] for e in self.snap["events"])) > 1:
                 self.says.append(f"Only the meeting on {now['date']} of {n}; for more, say meetings: later or all.")
-        self.count["changed" if len(self.st["steps"]) > steps else "already so"] += 1
+        self.count["changed" if wrote or len(self.st["steps"]) > steps else "already so"] += 1
 
     def meant(self, x: dict) -> tuple[str, dict]:
         """An id, or the title of just one thing. So an agent that can't read needs no made-up details to change something."""
@@ -472,15 +502,20 @@ class Call:
             return self.find(x["item"])
         return self.by_name(x)
 
-    def change_email(self, item: dict, given: dict) -> None:
+    def change_email(self, item: dict, given: dict) -> bool:
+        """True if what is kept beside the email changes: its summary, text, draft or attachment names."""
         due = check("due_date", given.get("due_date", ""))
         new = {**({"need": clean(given["need"]) or None} if "need" in given else {}), **({"dueAt": self.due(due) if due else None} if "due_date" in given else {})}
         if len(new.get("need") or "") > 500:
             raise Bad("need: up to 500 characters")
+        said = self.wording(given, clear=True)
+        held, wrote = mailbox.keep(self.st, self.who.user, item["id"], said, self.who.name) if said else (False, False)
+        self.drafted(said, held, item["subject"])
         item.update(new)
         if "done" in given and given["done"] != (item["status"] == "completed"):
             self.do(sheet._change("email.setStatus", targetId=item["id"], status="completed" if given["done"] else "todo"))
         store.step(self.st)
+        return wrote or bool(said) and not self.who.emails  # without reading it isn't told whether it was so already
 
     def rename_class(self, x: dict) -> None:
         old, new = self.p.courses.get(key(x["name"])), line(clean(x["new_name"]), 500)
@@ -650,6 +685,7 @@ class Call:
                         more = [{**x, "title": "an email"} for x in more]
                     store.step(self.st)
                     done, left = done + n, left + more
+                mailbox.undone(self.who.user, self.st, found)
                 if not one or done or any("changed since" in x["why"] or "plan" in x["why"] for x in left):
                     break
                 done, left, before = 0, [], "Your last change was taken back already; this is the one before.\n"  # by the person
@@ -674,6 +710,7 @@ class Call:
         has = lambda *texts: all(w in " ".join(t or "" for t in texts).casefold() for w in words)
         planned = {p["ref"]: p for p in self.snap["plan"]}
         parts, told = {}, set()  # told: repeating events whose notes were shown
+        summed = mailbox.summaries(self.who.user) if "emails" in kinds and self.who.emails else {}
         for kind in kinds:
             rows = []
             if kind in ("classes", "calendars"):
@@ -684,7 +721,7 @@ class Call:
                     if first <= date.fromisoformat(p["day"]) <= last:
                         where, _, tid = p["ref"].partition(":")
                         y = next((y for y in self.snap[f"{where}s"] if y["id"] == tid), None)
-                        title = None if y is None else "an email" if where == "email" and not self.who.emails else p.get("title") or y.get("title") or y.get("text") or f"Reply to {y['from']}"
+                        title = None if y is None else "an email" if where == "email" and not self.who.emails else p.get("title") or y.get("title") or y.get("text") or y.get("need") or f"Reply to {y['from']}"
                         if title and has(title):
                             rows.append((p["day"], f"{p['day']} {short(f'{where}s', tid)} “{line(title)}”" + (f", {p['minutes']} min" if p["minutes"] else "") + (", done" if p["doneAt"] or y["status"] == "completed" else "")))
                 parts[kind] = [r for _, r in sorted(rows, key=lambda r: r[0])]
@@ -697,7 +734,7 @@ class Call:
                 if kind == "emails":
                     at = datetime.fromisoformat(y["receivedAt"]).astimezone(self.zone)
                     if has(y["from"], y["subject"], y["need"]) and (words or not done):
-                        rows.append((f"{at:%Y-%m-%d %H:%M}", f"{short(kind, y['id'])} {at:%Y-%m-%d} {line(y['from'], 80)}: “{line(y['subject'])}”" + (f". “{line(y['need'])}”" if y["need"] else "")
+                        rows.append((f"{at:%Y-%m-%d %H:%M}", f"{short(kind, y['id'])} {at:%Y-%m-%d} {line(y['from'], 80)}: “{line(y['subject'])}”" + (f". “{line(y['need'])}”" if y["need"] else "") + (f". Summary: “{line(summed[y['id']], 300)}”" if y["id"] in summed else "")
                                      + (f", due {datetime.fromisoformat(y['dueAt']).astimezone(self.zone).date()}" if y["dueAt"] else "") + (", done" if done else "")))
                     continue
                 c = self.cells(kind, y)
@@ -766,7 +803,8 @@ class Door:
             last.append([now, 0])
 
     async def list(self, ctx, _params) -> types.ListToolsResult:
-        return types.ListToolsResult(tools=tools(ctx.request.scope["agent"]))
+        who = ctx.request.scope["agent"]
+        return types.ListToolsResult(tools=await anyio.to_thread.run_sync(lambda: tools(who, drafting(store.prefs(who.user))), limiter=self.seats))
 
     async def call(self, ctx, params) -> types.CallToolResult:
         text, fine = await anyio.to_thread.run_sync(self.work, ctx.request.scope["agent"], params.name, params.arguments or {}, limiter=self.seats)
@@ -816,7 +854,7 @@ class Door:
             self.app.bring_calendars(st)
             store.step(st)
             steps = list(st["steps"])
-            if steps:
+            if steps or st.get("mail"):  # a new text alone is no change in History, and is saved all the same
                 self.not_too_many(who, len(steps))
                 st["snapshot"]["generatedAt"] = store.now()
                 store.save(who.user, st, who=("undo" if name == "undo_mine" else "agent", who.name))
