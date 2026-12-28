@@ -81,7 +81,7 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "seeing more needs the password": ("login.py", "if may > row[0] and not known:", "if False:"),
     "an agent's own name": ("login.py", "AND name = ? COLLATE NOCASE AND may LIKE 'agent%'", "AND name = ? AND 0", ),
     "a change of its own per call": ("store.py", 'alone = via in ("import", "undo", "agent")', 'alone = via in ("import", "undo")', "test_agents"),
-    "undo only its own": ("agents.py", "WHERE user_id = ? AND name = ? AND via IN ('agent', 'undo') AND at > ?\"", "WHERE user_id = ? AND (name = ? OR 1) AND via IN ('agent', 'undo') AND at > ?\"", "test_agents"),
+    "undo only its own": ("agents.py", "WHERE user_id = ? AND name = ? AND via IN", "WHERE user_id = ? AND (name = ? OR 1) AND via IN", "test_agents"),
     "what is unclear isn't saved": ("agents.py", 'if said != "new" and (near :=', 'if False and (near :=', "test_agents"),
     "a title on one line": ("agents.py", 'text = " ".join(str(text or "").split())', 'text = str(text or "")', "test_agents"),
     "no joining of classes": ("agents.py", "if key(new) != key(old) and key(new) in self.p.courses:", "if False:", "test_agents"),

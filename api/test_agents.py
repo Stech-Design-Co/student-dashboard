@@ -297,6 +297,9 @@ class AgentTest(unittest.TestCase):
         self.assertNotIn("Lab", listed)  # an email, which this one may not see
         tid = re.search(r"(\w{6}) assignment", listed)[1]
         self.assertIn("there is no restore", self.call("change_items", restore=[tid], fails=True))
+        with store.lock:  # also past the tool's own list of fields
+            call = agents.Call(store.load(self.user), login.agent(f"Bearer {self.hermes}"), NY, {}, api)
+            self.assertRaises(agents.Bad, call.restore, tid)
         self.assertEqual(self.call("change_items", self.reader, restore=[tid]), "1 restored")
         self.assertEqual(sorted(x["course"] for x in self.snap()["assignments"]), ["Art", "History"])
         self.assertIn("nothing deleted", self.call("change_items", self.reader, restore=[tid]))
@@ -333,6 +336,12 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(sorted(self.titles("todos")), ["Secret", "The other one's"])
         self.assertEqual(self.call("undo_mine", self.reader, what="last"), "1 undone")
         self.assertEqual(self.call("undo_mine", self.reader, what="last"), "You have nothing to undo.")
+
+    def test_undo_without_reading_names_nothing(self):
+        self.call("save_items", assignments=[self.essay(link="https://example.com/1")])
+        self.call("change_items", items=[{"id": self.id("assignments", "Essay 2"), "link": "https://example.com/2"}])
+        self.do({"type": "assignment.update", "targetId": self.one("assignments", "Essay 2")["id"], "patch": {"title": "Secret", "url": "https://example.com/3"}})
+        self.assertEqual(self.call("undo_mine", what="last"), "0 undone, 1 left alone:\n1: changed since: url")
 
     def test_undo_step_by_step_and_the_whole_day(self):
         before = self.snap()
