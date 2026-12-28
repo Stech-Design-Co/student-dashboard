@@ -162,7 +162,7 @@ const CHECKS = {
     const back = called
     for (const panel of ['.email-panel', '.agenda-panel']) {
       const head = p.locator(`${panel} .done-head`); ok(/1/.test(await head.textContent()) && await head.getAttribute('aria-expanded') === 'false', `${panel}: one done, folded`)
-      await head.click(); await wait(); await p.locator(`${panel} .done-body label${panel === '.email-panel' ? ' .tg' : ''}`).first().click(); await p.waitForFunction(b => [...document.querySelectorAll('.agenda-panel .ag .tx')].some(e => e.textContent === b), back); await wait()
+      await head.click(); await wait(); await p.locator(`${panel} .done-body label`).first().click({ position: { x: 10, y: 10 } }) /* its box: the words open an email */; await p.waitForFunction(b => [...document.querySelectorAll('.agenda-panel .ag .tx')].some(e => e.textContent === b), back); await wait()
       ok((await mails()).includes(was[2]) && (await names(p)).filter(n => n === back).length === 1 && await left('.email-panel .done-body li') === 0, `restored from ${panel}: ${await mails()} | ${await names(p)}`)
       await rows.filter({ hasText: back }).locator('.cb-box').click(); await gone(); await wait()
     }
