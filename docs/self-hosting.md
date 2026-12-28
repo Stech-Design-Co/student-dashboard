@@ -59,7 +59,7 @@ Run the same command again for each person you want to let in. Each sees only th
 | The same for everyone | `python -m login signout --all` |
 | Delete someone and all their data | `python -m login remove alex` |
 
-Scripts that send data need a key: Settings > Sign-in and devices.
+Scripts that send data need a key: Settings > Security > Agents.
 
 Every change is kept and can be undone, by anyone in their own account: the menu under your name > History. What someone erases there is gone from the database, but the daily copies in `api/data/backups` still hold it for up to 14 days, and so do backups of your own.
 
@@ -195,7 +195,7 @@ To restore, run these from the `student-dashboard` folder:
    ```bash
    docker compose exec dashboard python -m login signout --all
    ```
-   Two things this doesn't end: passkeys and accounts removed since that copy work again. Remove them once more, in Settings > Sign-in and devices and with `docker compose exec dashboard python -m login remove alex`.
+   Two things this doesn't end: passkeys and accounts removed since that copy work again. Remove them once more, in Settings > Security and with `docker compose exec dashboard python -m login remove alex`.
 
 ## Update
 

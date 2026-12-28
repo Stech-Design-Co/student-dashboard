@@ -37,7 +37,7 @@ html[data-theme="blueprint"] {
   .si-link { align-self: flex-start; min-height: 3.6rem; margin: 0 0 -0.8rem -1rem; padding: 0 1rem; border: 0; border-radius: var(--radius-control); background: none; color: var(--text-2); font: inherit; font-size: 1.3rem; cursor: pointer; &:hover { color: var(--text); } }
 }
 
-/* The fields, the same in every theme: Settings > Sign-in and devices has them too. `html[data-theme]` weighs what the page's own rules do, so their order decides. */
+/* The fields, the same in every theme: Settings > Security has them too. `html[data-theme]` weighs what the page's own rules do, so their order decides. */
 html[data-theme] {
   .si-f { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; text-align: left;
     label { color: var(--text-2); font-size: 1.3rem; }

@@ -134,7 +134,8 @@
 @media (max-width: 720px) { .pop .pop-body:has(.cls) { max-height: calc(var(--pop-h) - 14rem); } .bp-dialog .bp-dialog-in { max-height: var(--dh); } }
 @media (max-width: 720px) { .cls-btn.gb { width: 4rem; height: 4rem; } .cls-row { grid-template-columns: minmax(0, 1fr) 4rem 4rem; } }
 
-/* Sign-in and devices: ruled rows with words on the left, and what you can do in brackets on the right. A long list scrolls in the pane. */
+/* Security: tabs across the top, then ruled rows with words on the left, and what you can do in brackets on the right. A long list scrolls in the pane. */
+.sig-tabs { display: flex; margin-bottom: 1.4rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--line); }
 .pop .pop-body:has(.sig) { max-height: calc(var(--pop-h) - 8rem); overflow-y: auto; margin-inline: -0.6rem; padding-inline: 0.6rem; }
 .sig-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.2rem; min-height: 5.2rem; padding: 0.6rem 0; box-sizing: border-box; border-bottom: 1px solid var(--line); }
 .sig-text { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
@@ -167,6 +168,7 @@
 .sig-foot .gb.accent[aria-disabled="true"] { opacity: 0.6; }
 .sig-remove { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-right: auto; }
 @media (max-width: 720px) {
+  .sig-tabs .sg { min-height: 4.4rem; }
   .sig-act, .sig-do .fd-btn { min-height: 4.4rem; }
   .sig-pen { width: 4.4rem; height: 4.4rem; }
   .sig-form .gi, .sig-key.gi { min-height: 4.4rem; }

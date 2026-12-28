@@ -22,7 +22,7 @@ import './settings.css'
 export type SectionId = 'appearance' | 'profile' | 'signin' | 'classes' | 'calendar' | 'usage' | 'data' | 'about'
 const SECTIONS: { id: SectionId; name: string }[] = [
   { id: 'profile', name: 'Profile' },
-  { id: 'signin', name: 'Sign-in and devices' },
+  { id: 'signin', name: 'Security' },
   { id: 'classes', name: 'Classes' },
   { id: 'calendar', name: 'Calendar' },
   { id: 'usage', name: 'Claude usage' },

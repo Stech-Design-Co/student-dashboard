@@ -79,7 +79,8 @@ async function signIn(p, name, password = PASS) {
   await field(p, 'Username').fill(name); await field(p, 'Password').fill(password); await field(p, 'Password').press('Enter')
 }
 const menu = async (p, item) => { await p.locator('.bp-me').click(); await wait(p, 250); await p.locator('.bp-profile').getByRole('button', { name: item }).click() }
-const settings = async p => { await menu(p, 'All settings'); await p.locator('.pop-nav >> text=Sign-in and devices').click(); await p.getByRole('heading', { name: 'Devices' }).waitFor(); await wait(p) }
+const settings = async p => { await menu(p, 'All settings'); await p.locator('.pop-nav >> text=Security').click(); await p.getByRole('heading', { name: 'Devices' }).waitFor(); await wait(p) }
+const tab = async (p, name) => { await p.getByRole('tab', { name, exact: true }).click(); await wait(p, 300) }
 
 /** Where the keyboard is, by its name; after an action it must never be nowhere (BODY). */
 const at = p => p.evaluate(() => { const a = document.activeElement; return a === document.body ? 'BODY' : a.getAttribute('aria-label') || (a.matches('.sig-key') ? 'the key' : a.textContent) })
@@ -329,6 +330,14 @@ const PARTS = {
     await days.click(); await p.getByRole('option', { name: '7 days', exact: true }).click()
     await days.filter({ hasText: '7 days' }).waitFor()
     await p.getByRole('group', { name: /new devices/i }).getByRole('button', { name: 'No limit' }).click(); await wait(p)
+    // Real tabs: one stop for Tab, the arrows and Home and End choose.
+    const signIns = p.getByRole('tab', { name: 'Sign-in', exact: true }), agents = p.getByRole('tab', { name: 'Agents', exact: true })
+    const chosen = async t => await t.getAttribute('aria-selected') === 'true' && await t.evaluate(e => e === document.activeElement) && await p.getByRole('tabpanel').count() === 1 && await p.getByRole('tabpanel').getAttribute('id') === await t.getAttribute('aria-controls')
+    await signIns.focus()
+    await p.keyboard.press('ArrowRight'); ok(await chosen(agents), 'right: Agents'); await p.keyboard.press('ArrowRight'); ok(await chosen(signIns), 'and round again')
+    await p.keyboard.press('ArrowLeft'); ok(await chosen(agents), 'left, round'); await p.keyboard.press('Home'); ok(await chosen(signIns), 'Home'); await p.keyboard.press('End'); ok(await chosen(agents), 'End')
+    ok(await agents.getAttribute('tabindex') === '0' && await signIns.getAttribute('tabindex') === '-1', 'one stop for Tab')
+    await p.keyboard.press('Tab'); ok(await at(p) === 'new key', `Tab goes into the panel: ${await at(p)}`)
     await p.getByRole('button', { name: 'new key' }).click()
     const form = p.getByRole('form', { name: 'New key' })
     await p.keyboard.press('Escape'); await focus(p, ok, 'new key', 'Esc on the key form')
@@ -339,7 +348,7 @@ const PARTS = {
     await p.locator('.pop-body').evaluate(e => { e.scrollTop = 9999 }); await wait(p, 100)
     const off = p.evaluate(async () => {
       let most = 0
-      for (const until = performance.now() + 1500; performance.now() < until; await new Promise(requestAnimationFrame)) { const [a, b] = ['.sg-pill', '.on'].map(s => document.querySelector(`.sig .seg ${s}`).getBoundingClientRect()); most = Math.max(most, Math.abs(a.top + a.height / 2 - b.top - b.height / 2)) }
+      for (const until = performance.now() + 1500; performance.now() < until; await new Promise(requestAnimationFrame)) { const [a, b] = ['.sg-pill', '.on'].map(s => document.querySelector(`.sig-tabs ${s}`).getBoundingClientRect()); most = Math.max(most, Math.abs(a.top + a.height / 2 - b.top - b.height / 2)) }
       return Math.round(most)
     })
     await form.getByRole('button', { name: 'Make key' }).click()
@@ -352,12 +361,15 @@ const PARTS = {
     await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await button(p, 'Copy').click(); await p.getByText('Copied.').waitFor()
     ok(await off < 3, `the brackets left their option by ${await off}px`)
     await shot('settings', p)
+    // The key is shown once: a look at the other tab must not lose it.
+    await tab(p, 'Sign-in'); await tab(p, 'Agents'); ok(await p.locator('.sig-key').inputValue() === key, 'still there after a look at the other tab')
     await button(p, 'Done').click(); ok(await p.locator('.sig-key').count() === 0, 'gone after Done')
     await focus(p, ok, 'new key', 'Done')
     await button(p, 'Remove key Usage script').click()
     ok(await armed(p).getAttribute('aria-label') === 'Click again to remove key Usage script' && await p.getByRole('status').filter({ hasText: 'Click again to remove key Usage script' }).count() === 1, 'armed, it keeps its name and says so')
     await armed(p).click(); await p.getByText('No keys yet.').waitFor()
     await focus(p, ok, 'Keys for scripts and agents', 'removing the last key')
+    await tab(p, 'Sign-in')
     await button(p, 'Sign out Alex’s phone').click(); await armed(p).click(); await button(p, 'Sign out Alex’s phone').waitFor({ state: 'detached' })
     await wait(p, 300); ok(await at(p) !== 'BODY', 'focus after signing a device out')
     await task(phone, 'From a removed phone'); await heading(phone, 'Sign in')
@@ -378,7 +390,7 @@ const PARTS = {
     ok(!('sd.who' in await kept(p)), 'signing out this one signs out')
   },
 
-  /** Atrium and Liquid are put away, but Settings > Sign-in and devices shares its fields with the sign-in page. */
+  /** Atrium and Liquid are put away, but Settings > Security shares its fields with the sign-in page. */
   async 'settings forms in the other themes'({ w, ok, shot }) {
     const p = await w.page(); await p.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('sd.themes', '1') })
     await join(p, w, 'alex')
@@ -388,7 +400,7 @@ const PARTS = {
       await nav('Appearance'); await p.locator('button.sw', { hasText: theme }).click(); await wait(p, 1200)
       // The new theme draws its own dashboard and gear.
       if (!await p.locator('.pop-nav').count()) await p.getByRole('button', { name: 'Settings', exact: true }).click()
-      await nav('Sign-in and devices'); await button(p, 'Change password').click()
+      await nav('Security'); await button(p, 'Change password').click()
       const form = p.getByRole('form', { name: 'Change password' }); await form.getByRole('button', { name: 'Save' }).click(); await form.getByRole('alert').waitFor(); await wait(p, 300)
       const bad = await form.evaluate(f => {
         const css = (s, k) => getComputedStyle(f.querySelector(s))[k], box = s => f.querySelector(s).getBoundingClientRect()
@@ -450,6 +462,7 @@ const PARTS = {
       await p.keyboard.press('Escape'); await wait(p, 1200)
       await p.locator('.bp-me').click(); await wait(p, 300); await see('menu'); await p.keyboard.press('Escape')
       await settings(p); await see('settings')
+      await tab(p, 'Agents'); await see('settings-agents')
       await p.getByRole('button', { name: 'new key' }).click(); await p.getByRole('form', { name: 'New key' }).scrollIntoViewIfNeeded(); await see('settings-newkey')
       await p.context().close()
     }

@@ -1,4 +1,4 @@
-/* Actions in brackets, as on Settings > Sign-in and devices and on History (look: `.sig-act`, settings.css). */
+/* Actions in brackets, as on Settings > Security and on History (look: `.sig-act`, settings.css). */
 import { useEffect, useState, type MouseEvent } from 'react'
 
 export const Act = ({ label, name, onClick, expanded, autoFocus }: { label: string; name?: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void; expanded?: boolean; autoFocus?: boolean }) => (
