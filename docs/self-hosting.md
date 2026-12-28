@@ -102,6 +102,9 @@ SMTP_USER=dashboard@example.com
 SMTP_PASSWORD=the-mail-password
 SMTP_FROM=dashboard@example.com
 
+# Only if it should send messages about what agents changed: the hosts it may send to. See agents.md.
+WEBHOOK_HOSTS=hermes.example.ts.net:8644
+
 # User and group the app runs as. They must be able to write to api/data.
 PUID=1000
 PGID=1000

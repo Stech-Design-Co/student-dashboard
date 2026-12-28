@@ -1,0 +1,97 @@
+# Agents: let Claude Code or Hermes fill the dashboard
+
+"Put my physics syllabus in", "the quiz moved to Friday", "plan my Monday": an agent of yours can do that here, over MCP, the way AI programs talk to other programs. Everything it does stands in History under its name, and one press undoes it.
+
+## What an agent may do
+
+| May | May not |
+|---|---|
+| Add and change assignments, exams, events, to-dos and emails | See anything, until you switch "Can read" on |
+| Move things to Deleted, from where you can restore them | Erase for good |
+| Fill a day's plan | Change settings, keys or your account |
+| Rename classes; add, rename and recolor calendars | Join two classes, delete a calendar, change a feed's calendar |
+| Undo its own changes | Undo yours, or another agent's |
+
+Without "Can read" an agent learns only one thing: if what it adds looks like something you have, the answer names that title and date. Emails have a switch of their own.
+
+At most 100 items at once, 1,000 changes a day and 60 calls a minute per agent.
+
+## Connect Claude Code
+
+1. In the dashboard: Settings > Security > Agents. Make a key of the kind "Agent", and copy it.
+2. In a terminal, with your own address, and the key in place of `<key>`:
+   ```bash
+   claude mcp add --transport http dashboard https://my-server.example.ts.net/mcp --header "Authorization: Bearer <key>"
+   ```
+3. Try it: *"Add a to-do to my dashboard: try this out."*
+
+The key is a password for this one agent. Claude Code keeps it in its own settings file. If it gets out, remove the key in Settings, and it is out at once.
+
+Claude on the web can't connect: it needs a public address and another way to sign in.
+
+## Connect Hermes
+
+Make a key of its own for it, then add this to `~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  dashboard:
+    url: "https://my-server.example.ts.net/mcp"
+    headers:
+      Authorization: "Bearer <key>"
+```
+
+Any other program that speaks MCP over HTTP works the same way.
+
+## Every evening: what's due tomorrow?
+
+The dashboard has no schedule of its own; your agent has. Switch "Can read" on for it, and give it an automation such as:
+
+> Every day at 8 PM: ask the dashboard what is due and planned tomorrow, and send me one short message. If there is nothing, send nothing.
+
+A script that only sends lists needs no agent: use an import key ([imports.md](imports.md)).
+
+## Messages to you
+
+The dashboard can tell you when something changed that you didn't do yourself:
+
+| Message | When |
+|---|---|
+| Your things changed | An agent changed or deleted something you entered, or moved an exam or a due date. Old and new, one message per call |
+| Unclear | An agent left something unclear and unsaved for 10 minutes |
+
+They go to a webhook: an address that takes short signed notes, such as Hermes's. They never say what is in an email.
+
+1. The person running the server names the hosts that may be sent to, in `.env`, then runs `docker compose up -d` again. A host without a port means the usual ones, 443 and 80:
+   ```
+   WEBHOOK_HOSTS=hermes.example.ts.net:8644
+   ```
+2. In Settings > Security > Messages, enter the address, such as `http://hermes.example.ts.net:8644/webhooks/dashboard`. Copy the secret it shows.
+3. In Hermes's `~/.hermes/config.yaml`:
+   ```yaml
+   platforms:
+     webhook:
+       enabled: true
+       extra:
+         port: 8644
+         routes:
+           dashboard:
+             secret: "<the secret>"
+             deliver: "telegram"
+             deliver_only: true
+             prompt: "{data.text}"
+   ```
+   With `deliver_only` the text is passed on as it is, which costs nothing. Without it the agent reads each message first and can act on it, which costs tokens.
+4. Press "Send a test" in the dashboard.
+
+A message is tried three times within about a minute, then dropped; Settings shows how the last one went. The format is [Standard Webhooks](https://www.standardwebhooks.com), so other programs can check it too.
+
+## If it fails
+
+| You see | Do |
+|---|---|
+| `unknown key`, 401 | The key was removed or cut off while copying. Make a new one |
+| `this key is not allowed to do that`, 403 | It is a script's key. Make one of the kind "Agent" |
+| 400, `Invalid host header` | The address isn't one the dashboard knows: see `ALLOWED_HOSTS` in [self-hosting.md](self-hosting.md) |
+| Times are off | Set your time zone in Settings > Profile |
+| No tab "Messages" | `WEBHOOK_HOSTS` is empty |

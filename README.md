@@ -8,6 +8,7 @@ A desktop dashboard for students: week-first calendar, assignments, exams, to-do
 ## Status and running
 
 `docs/dev.md` is the step-by-step for a local dev server.
+To let Claude Code or another agent fill it: [docs/agents.md](docs/agents.md).
 To host it on your own server (everyone gets their own account): [docs/self-hosting.md](docs/self-hosting.md).
 The login is new and nobody outside the project has tested it, so keep it on a private network.
 
@@ -25,7 +26,7 @@ Other scripts, all from `web/`:
 |---|---|
 | `npm run build` | typecheck + production build to `web/dist/` |
 | `npm run typecheck` | `tsc` only |
-| `npm test` | saving: two tabs, damaged data, undo, the outbox; event times. The API has its own: `python -m unittest` in `api/`; `python break_it.py` there takes the protections of login, history and spreadsheets away one by one and expects those tests to fail |
+| `npm test` | saving: two tabs, damaged data, undo, the outbox; event times. The API has its own: `python -m unittest` in `api/`; `python break_it.py` there takes the protections of login, history, spreadsheets, agents and messages away one by one and expects those tests to fail |
 | `npm run contracts:check` | validates `contracts/examples/*.json` and the live mock fixtures against the JSON Schemas |
 | `npm run screenshots` | builds, serves, screenshots six states into `design/screenshots/`, fails on layout breaks |
 | `npm run blueprint:check` | Blueprint in every view, state and pop-up at seven sizes, dark and light, into `web/.shots/`; fails on layout breaks, console errors or blur in a panel. Optional arguments: folder, name filter |
@@ -51,7 +52,7 @@ web/            Vite + React + TypeScript app
   src/components/{Lists,Usage,Calendar,Settings}/
   src/styles/   tokens, base, liquid.css and blueprint.css (themes)
 tools/          claude_usage.py: your Claude limits to the dashboard (docs/claude-usage.md)
-api/            local FastAPI app: /api/snapshot, mutations, profile, ingest (SQLite), accounts and keys, spreadsheets
+api/            local FastAPI app: /api/snapshot, mutations, profile, ingest (SQLite), accounts and keys, spreadsheets, agents at /mcp
 design/         wireframe sources, screenshots, reviews/ (interface and motion reviews)
 docs/           running it locally, what an import may change, the plan for going live
 ```

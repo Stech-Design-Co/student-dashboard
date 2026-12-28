@@ -49,7 +49,7 @@ If `web/dist` exists, the API serves it too, so the app and the API share one ad
 | Asks with | Gets |
 |---|---|
 | the cookie `__Host-dashboard`, plus `X-Dashboard-User: <user.id>` naming the person the page shows | everything of that person. Without the header, or with another person's id: 409. Ended or unknown session: 401 |
-| `Authorization: Bearer sd_...`, a key | only `POST /api/ingest/usage` (kind `usage`) or `POST /api/ingest/*` (kind `import`); anything else 403, unknown key 401 |
+| `Authorization: Bearer sd_...`, a key | only `POST /api/ingest/usage` (kind `usage`) or `POST /api/ingest/*` (kind `import`); anything else 403, unknown key 401. Kind `agent`: only `/mcp`, see [Agents](#agents) |
 | nothing | the routes marked *open* |
 
 Errors are `{"detail": ["reason", ...]}`. After five wrong passwords: 429 with `{"detail", "wait": seconds}`, 30 s and doubling to 15 minutes. "Password again" means the body holds `password`, the current one: wrong is 403, and the same waits count.
@@ -73,17 +73,18 @@ Errors are `{"detail": ["reason", ...]}`. After five wrong passwords: 429 with `
 | `PUT /api/account/email` | password again, `email` or null | the account; a new address waits until its link is opened |
 | `PATCH /api/devices/{id}` | `name`, `days` | the account |
 | `DELETE /api/devices/{id}`, `DELETE /api/devices` | | the account; the second signs out all but this one |
-| `POST /api/keys` | password again, `name`, `may`: `usage` or `import` | the account plus `"key"`, shown this once |
+| `POST /api/keys` | password again, `name`, `may`: `usage`, `import` or `agent`, and optionally `zone`, the browser's time zone, which a profile without one takes over from an agent's key | the account plus `"key"`, shown this once; 409 if another agent has the name |
+| `PATCH /api/keys/{id}` | `read`, `emails` (needs `read`): what an agent may see. Password again, but only to see more | the account; 404 if it isn't an agent |
 | `DELETE /api/keys/{id}` | | the account |
 | `POST /api/passkeys/new` | password again | `{"id", "options"}`; options as for `navigator.credentials.create` |
 | `POST /api/passkeys` | `id`, `credential`, `name` | the account |
 | `DELETE /api/passkeys/{id}` | | the account; id as base64url |
 
-`Device`: `{"id", "name", "made", "used", "days", "current"}`. `Key`: `{"id", "name", "may", "made", "used"}`. `Passkey`: `{"id", "name", "made", "used"}`. Times are ISO; `used` can be null; `days` null means no limit. Another person's id answers 404, like one that doesn't exist.
+`Device`: `{"id", "name", "made", "used", "days", "current"}`. `Key`: `{"id", "name", "may", "made", "used"}`, an agent's also `read` and `emails`. `Passkey`: `{"id", "name", "made", "used"}`. Times are ISO; `used` can be null; `days` null means no limit. Another person's id answers 404, like one that doesn't exist.
 
 Also: a new password (changed or by link) cancels reset and confirm links already sent, and leaves passkeys and keys as they are. More than one address to confirm in a minute: 429. More than 20 keys, or a passkey that can't be checked: 422; one that is there already: 409. Bodies over 1 MB (20 MB for mutations and imports): 413.
 
-Settings, all from the environment: `DASHBOARD_URL`, `ALLOWED_HOSTS`, `DATA_DIR`, and for mail `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`. The commands (`python -m login`) print their own help.
+Settings, all from the environment: `DASHBOARD_URL`, `ALLOWED_HOSTS`, `DATA_DIR`, and for mail `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, and `WEBHOOK_HOSTS` for messages. The commands (`python -m login`) print their own help.
 
 Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKEN`: what stands after `#` is never sent to a server.
 
@@ -119,7 +120,7 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 | `GET /api/history/settings` | | `{"days", "removes": {"90": 12, "365": 0}}`: how long it is kept (null: forever), and how many entries each choice would take out now |
 | `PATCH /api/history/settings` | `days`: 90, 365 or null | the same; older entries go at once |
 
-`Run`: `{"run", "from", "to", "via", "name", "count", "added", "changed", "deleted", "done", "planned", "unplanned", "last", "entry"}`. Changes by the same hand less than 10 minutes apart. `via`: `device`, `key`, `import`, `undo` or `server`, and `name` is the device's or key's, as it was then (`"Hermes, canvas"` for an import that names a source). Each import and each undo is a run of its own. `done`: ticked, `planned` and `unplanned`: put in the plan or taken off it, none of them counted under the others; the list of classes counts under `changed`. `last`: its newest entry. `entry`: the entry itself when there is only one, else null.
+`Run`: `{"run", "from", "to", "via", "name", "count", "added", "changed", "deleted", "done", "planned", "unplanned", "last", "entry"}`. Changes by the same hand less than 10 minutes apart. `via`: `device`, `key`, `import`, `agent`, `undo` or `server`, and `name` is the device's or key's, as it was then (`"Hermes, canvas"` for an import that names a source). Each import, each call of an agent and each undo is a run of its own. `done`: ticked, `planned` and `unplanned`: put in the plan or taken off it, none of them counted under the others; the list of classes counts under `changed`. `last`: its newest entry. `entry`: the entry itself when there is only one, else null.
 
 `Entry`: `{"id", "at", "kind", "item", "before", "after"}`, and for `plan` also `title`, the name of what is planned (null if nothing knows it any more). `kind`: `assignments`, `exams`, `events`, `calendars`, `todos`, `emails`, `plan` (`item` is a ref such as `todo:t1`) or `classes` (`item` is the name). `before` null: added; `after` null: deleted. `sortOrder`, `next` and `place` in them say where it stood.
 
@@ -139,13 +140,43 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 
 `tables`: `{"name", "kind", "heads", "columns", "own", "sample", "count"}` for each table found; `own`: it has the ids of an export. `fields`: every kind's fields with their headings. `exported`: the hidden tab was there.
 
+## Agents
+
+`agents.py`: an MCP server at `/mcp`, with the official package `mcp`. It takes both protocols, 2026-07-28 and the older ones, answers with JSON and keeps no sessions. What it is for and how to connect: `docs/agents.md`.
+
+`/mcp` isn't under `/api/`, so `login.guard` doesn't cover it: `Door` does. It lets in keys of the kind `agent` and nothing else, no cookie either. Host names, other websites, body sizes and the missing request log are as everywhere.
+
+| Tool | Does |
+|---|---|
+| `save_items` | adds up to 100 items, or updates those already there (same name, class and date). What only looks alike isn't saved but named with an id |
+| `change_items` | changes the named details by id; renames classes; adds, renames and recolors calendars; restores |
+| `delete_items` | by id, or by title, class and date |
+| `set_plan` | puts work on a day's plan, or takes it off |
+| `undo_mine` | takes back the agent's last call, or its whole day |
+| `read_items` | what is due, on the calendar and planned; a search. Listed only for agents that may read |
+
+An id is six characters, made from the item's kind and real id. Answers are plain text, counts first, sent once. The descriptions of all tools together stay under 6,000 characters (`test_agents.py`), because every agent pays for them. One problem doesn't stop the rest of a call; each call is saved in one go and is one run in the history. A new kind of mutation isn't needed: changes go through `apply_mutation` like any other, only emails are added in place.
+
+## Messages
+
+`webhook.py`: signed notes to an address of the person's, in the format of standardwebhooks.com. Off while `WEBHOOK_HOSTS` is empty; only those hosts can be sent to, without redirects.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/webhook` | | `{"hosts": [allowed], "url", "changed", "unclear", "last": {"at", "why"} or null}`; `why` is empty if the last one arrived |
+| `PUT /api/webhook` | password again, `url` or null | the same, plus `"secret"` for a new address, shown this once |
+| `PATCH /api/webhook` | `changed`, `unclear`: which messages | the same; 404 without an address |
+| `POST /api/webhook/test` | | sends one now and answers with how it went; 404; 429 within 5 seconds |
+
+The body sent is `{"type": "dashboard.changed", "dashboard.unclear" or "dashboard.test", "timestamp", "data": {"text", "agent"}}`. Three tries (at once, after 10 and after 45 seconds) with the same `webhook-id`. What is unclear is only remembered in memory.
+
 ## Data
 
 One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git-ignored. `store.py` owns it.
 
 | Table | Holds |
 |---|---|
-| `users` | each person: name, school, time zone, display settings, and username, password (Argon2id hash) and confirmed email |
+| `users` | each person: name, school, time zone, display settings, and username, password (Argon2id hash) and confirmed email, and where messages go. The secret for signing those is kept as it is |
 | `items` | per person: every record as you see it and as its source last sent it |
 | `plan` | per person: the planned items, in order |
 | `changes` | per person: the `mid`s already applied |
