@@ -7,14 +7,14 @@ import { useListMotion } from './listMotion.ts'
 /** What an empty list says, instead of an empty space. Blueprint says it in its own style (blueprint.css), Atrium leaves the space. */
 export const None = ({ when, children }: { when: boolean; children: string }) => (useUi().ui.theme === 'liquid' && when ? <p className="t2 none-yet">{children}</p> : null)
 
-interface Props { count: number; open: boolean; onToggle: () => void; children: ReactNode }
+interface Props { /** What dealt with is called here: an email is resolved, everything else done. */ word?: string; count: number; open: boolean; onToggle: () => void; children: ReactNode }
 
 /**
  * Collapsed-by-default "Done · N" section at the bottom of a list. Hidden when empty; it folds in
  * and out on the list's reflow spring so the panel edge never jumps by the header's height.
  * The count pulses when a row lands in it, so a completion shows where it went.
  */
-export function DoneSection({ count, open, onToggle, children }: Props) {
+export function DoneSection({ word = 'Done', count, open, onToggle, children }: Props) {
   const { reflow } = useListMotion()
   const scope = useRef<HTMLSpanElement>(null)
   const prev = useRef(count)
@@ -37,7 +37,7 @@ export function DoneSection({ count, open, onToggle, children }: Props) {
     // same time multiplies the two shrinks (fold height x shrinking content): ~14px frame steps.
     <Collapse open={count > 0} closeDelay={200} transition={reflow}>
       <button type="button" className="done-head" aria-expanded={open} onClick={onToggle}>
-        <ChevronDown /><span className="h">Done · <span className="dn" ref={scope}>{shownCount.current}</span></span>
+        <ChevronDown /><span className="h">{word} · <span className="dn" ref={scope}>{shownCount.current}</span></span>
       </button>
       <Collapse open={open && count > 0} className="done-body" transition={reflow}>
         <ul>{children}</ul>

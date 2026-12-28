@@ -16,7 +16,7 @@ import './email.css'
 /** "Dr. Okafor" is O, "Priya Nair" is PN: titles don't count. */
 const initials = (name: string) => name.split(' ').filter(w => !w.endsWith('.')).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 
-/** What's dealt with (its reply ticked in the agenda, or done on the Emails page) folds into Done; unticked there, it is back here and in the agenda.
+/** What's dealt with (its reply ticked in the agenda, or done on the Emails page) folds into Resolved; reopened there, it is back here and in the agenda.
  *  Newest first until you move one; that order is kept with your settings. Only Blueprint has the handles: Liquid's cards stand in columns. */
 export function EmailPanel() {
   const { ui, setOrder, setDoneOpen } = useUi(), dispatch = useDispatch(), { row } = useListMotion(), sort = ui.theme === 'blueprint'
@@ -52,11 +52,11 @@ export function EmailPanel() {
         })}
       </AnimatePresence></ul>
       <None when={!all.length}>No emails yet.</None>
-      <DoneSection count={done.length} open={ui.doneOpen.highlights} onToggle={() => setDoneOpen('highlights', !ui.doneOpen.highlights)}>
+      <DoneSection word="Resolved" count={done.length} open={ui.doneOpen.highlights} onToggle={() => setDoneOpen('highlights', !ui.doneOpen.highlights)}>
         <AnimatePresence initial={false}>
           {done.map(m => (
             <motion.li key={m.id} className="row" {...row} onContextMenu={menu.email(m.id)}><span className="gs" aria-hidden="true" />
-              <DueTag days={null} done={hold.shown(m.id, 'completed') === 'completed'} onToggle={() => hold.toggle(m.id)} name={`${m.from}, ${m.subject}`}><button type="button" className="tx em-open" data-mail={m.id} aria-haspopup="dialog" aria-expanded={openId === m.id} onClick={e => show(m.id, e.currentTarget)}><span className="t1">{m.from}</span><span className="t2">{m.subject}</span></button></DueTag>
+              <DueTag resolves days={null} done={hold.shown(m.id, 'completed') === 'completed'} onToggle={() => hold.toggle(m.id)} name={`${m.from}, ${m.subject}`}><button type="button" className="tx em-open" data-mail={m.id} aria-haspopup="dialog" aria-expanded={openId === m.id} onClick={e => show(m.id, e.currentTarget)}><span className="t1">{m.from}</span><span className="t2">{m.subject}</span></button></DueTag>
             </motion.li>
           ))}
         </AnimatePresence>

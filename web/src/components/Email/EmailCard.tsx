@@ -1,12 +1,14 @@
-import { AnimatePresence, useIsPresent } from 'motion/react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { useDispatch, useNow, useSnapshot, useSource, useUi } from '../../data/DataProvider.tsx'
 import { dayDiff, fmtClock, fmtReceived } from '../../data/derive.ts'
 import { planDay, planView, wakeTimes } from '../../data/plan.ts'
 import type { DataSource } from '../../data/source.ts'
 import type { Email, MailText, Ref } from '../../data/types.ts'
 import { Floating } from '../Calendar/EventPopover.tsx'
-import { InfoIcon } from '../icons.tsx'
+import { expand } from '../../motion.ts'
+import { Close, InfoIcon } from '../icons.tsx'
+import { Writing } from './Writing.tsx'
 import '../Calendar/calendar.css'
 import './email.css'
 
@@ -33,10 +35,10 @@ function send(source: DataSource, id: string, text: string, base: string | null,
 export const useUnsaved = () => useSyncExternalStore(f => { watching.add(f); return () => { watching.delete(f) } }, () => marked)
 
 /** The mark of a draft, and of the button that will ask for one. */
-export const DraftIcon = ({ size = 18 }: { size?: number }) => (
-  <svg width={`${size / 10}rem`} height={`${size / 10}rem`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" aria-hidden="true">
+export const DraftIcon = ({ size = 18, busy }: { size?: number; /** Its points light up one after another. */ busy?: boolean }) => (
+  <svg className={busy ? 'mc-net busy' : 'mc-net'} width={`${size / 10}rem`} height={`${size / 10}rem`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" aria-hidden="true">
     <path d="M13.52 3.87L18.28 6.63M19.8 9.25v5.5M18.28 17.37l-4.76 2.76M10.48 20.13l-4.76-2.76M4.2 14.75v-5.5M5.72 6.63l4.76-2.76M12 4.75v5.5M18.28 8.37l-4.76 2.76M18.28 15.63l-4.76-2.76M12 19.25v-5.5M5.72 15.63l4.76-2.76M5.72 8.37l4.76 2.76M12.88 4.52l6.04 10.46M11.12 4.52L5.08 14.98M12.88 19.48l6.04-10.46M11.12 19.48L5.08 9.02" />
-    {[[12, 3], [19.8, 7.5], [19.8, 16.5], [12, 21], [4.2, 16.5], [4.2, 7.5], [12, 12]].map(([x, y]) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.75" strokeWidth="1.4" />)}
+    {[[12, 3], [19.8, 7.5], [19.8, 16.5], [12, 21], [4.2, 16.5], [4.2, 7.5], [12, 12]].map(([x, y], i) => <circle key={`${x} ${y}`} style={{ '--i': i } as CSSProperties} cx={x} cy={y} r="1.75" strokeWidth="1.4" />)}
   </svg>
 )
 
@@ -93,6 +95,8 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
   /** Your words from before, when the draft has changed since. */
   const [older, setOlder] = useState<string | null>(null)
   const base = useRef<string | null>(null)
+  /** A draft was asked for here, and what is left of that: it is being written, or has just come. */
+  const [asked, setAsked] = useState<'writing' | 'come' | 'failed' | null>(null), still = useReducedMotion()
   const typed = useRef<string | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const save = useCallback((leaving = false) => {
@@ -105,12 +109,12 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
   const load = useCallback(() => {
     setGot(null)
     void (sending.get(id) ?? Promise.resolve('')).then(() => source.mail(id)).then(mail => {
-      const mine = unsaved.get(id), there = mail?.draft || null, still = mine && mine.base === there
+      const mine = unsaved.get(id), there = mail?.draft || null, holds = mine && mine.base === there
       base.current = there
-      if (still) typed.current = mine.text
-      setDraft(still ? mine.text : mail?.draft ?? null) // an empty one is a field you emptied
-      setOlder(mine && !still && mine.text !== there ? mine.text : null)
-      if (mine && !still) { unsaved.delete(id); tell() }
+      if (holds) typed.current = mine.text
+      setDraft(holds ? mine.text : mail?.draft ?? null) // an empty one is a field you emptied
+      setOlder(mine && !holds && mine.text !== there ? mine.text : null)
+      if (mine && !holds) { unsaved.delete(id); tell() }
       setGot({ mail })
       save()
     }, () => setGot('failed'))
@@ -129,7 +133,7 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
   useEffect(() => { if (shown) box.current?.focus({ preventScroll: true }) }, [shown])
   const mail = got && got !== 'failed' ? got.mail : null
   // As tall as the draft is when it opens, up to the most the style allows; typing doesn't move the card about.
-  useLayoutEffect(() => { const f = field.current; if (f) f.style.height = `${f.scrollHeight + 2}px` }, [draft === null, shown])
+  useLayoutEffect(() => { const f = field.current; if (f) f.style.height = `${f.scrollHeight + 2}px` }, [draft === null, asked, shown])
   useLayoutEffect(() => {
     const row = from.closest('li')
     row?.setAttribute('data-lit', '')
@@ -173,7 +177,8 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
   const asleep = !done && !!email.snoozedUntil && Date.parse(email.snoozedUntil) > now.getTime()
   const view = planView(snapshot, now, ui), planned = [...view.today, ...view.done].some(t => t.ref === ref)
   const times = wakeTimes(email, now), agent = mail?.draftBy || 'your agent', Agent = mail?.draftBy || 'Your agent'
-  const button = !draft && mail !== null && mail.asked !== 'writing' && (mail.asked === 'failed' || !ui.draftsAuto)
+  const writing = asked === 'writing' || (mail?.asked === 'writing' && !draft), failed = !draft && !writing && (asked === 'failed' || (mail?.asked === 'failed' && !asked))
+  const button = !draft && mail !== null && mail.asked !== 'writing' && (failed || writing || !ui.draftsAuto)
   /** Its row leaves: the next one gets the focus. */
   const leave = (change: () => void) => {
     const rows = [...(from.closest('.panel, .pg') ?? document).querySelectorAll<HTMLElement>('[data-mail]')], i = rows.indexOf(from)
@@ -184,12 +189,26 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
     // A page over plain http, other than this computer's, has no clipboard.
     try { await navigator.clipboard.writeText(draft!); setCopied(draft) } catch { field.current?.select(); setProblem('Couldn’t copy. It is selected: copy it yourself.') }
   }
+  const askFor = async () => {
+    if (writing) return
+    setAsked('writing'); setProblem('')
+    if (!source.askDraft) { // the look of it is there, the way to an agent isn't yet
+      await new Promise(r => setTimeout(r, 2600))
+      setAsked(null); setProblem('No agent is connected to this button yet.')
+      return
+    }
+    const came = await source.askDraft(id).catch(() => null)
+    if (came === null) return setAsked('failed')
+    base.current = came; setDraft(came); setAsked('come')
+    setTimeout(() => { if (document.activeElement === document.body) box.current?.focus({ preventScroll: true }) }) // the button that had the focus is gone
+  }
   const act = (label: string, onClick: () => void, name?: string, focus?: boolean) => (
     <button key={name ?? label} type="button" className="gb sbtn cp-btn" data-act={name} autoFocus={focus} onClick={onClick}>{label}</button>
   )
 
   return (
     <Floating boxRef={box} className="cp mc" label={`Email: ${email.subject}`}>
+      <button type="button" className="gb mc-x" aria-label="Close" onClick={() => close()}><Close /></button>
       <p className="cp-kind">Email · {dayDiff(at, now) <= 0 ? 'Today' : fmtReceived(email.receivedAt, now)}</p>
       <h2 className="cp-title ro" dir="auto">{email.subject}</h2>
       <p className="mc-from">From: <b><bdi>{email.from}</bdi></b></p>
@@ -201,23 +220,23 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
         {!!mail?.attachments.length && <p className="mc-files"><InfoIcon />
           <span>{mail.attachments.length === 1 ? '1 attachment' : `${mail.attachments.length} attachments`}, not kept here: <bdi>{mail.attachments.join(', ')}</bdi></span></p>}
       </div>
-      {draft !== null && (
-        <div className="mc-draft">
+      {(draft !== null || writing) && (
+        <motion.div className="mc-unfold" initial={asked && !still ? { height: 0, opacity: 0 } : false} animate={{ height: 'auto', opacity: 1 }} transition={expand}><div className="mc-draft">
           <div className="mc-drafthead">
-            <DraftIcon /><span>Draft from {agent}</span>
-            <button type="button" className="sig-act" aria-label="Copy the draft" onClick={() => void copy()}>{copied === draft ? 'copied' : 'copy'}</button>
+            <DraftIcon busy={writing} /><span role="status">{writing ? `${Agent} is writing…` : `Draft from ${agent}`}</span>
+            {!writing && <button type="button" className="sig-act" aria-label="Copy the draft" onClick={() => void copy()}>{copied === draft ? 'copied' : 'copy'}</button>}
           </div>
-          <textarea ref={field} className="mc-field" dir="auto" maxLength={10_000} aria-label={`Draft of your reply to ${email.from}`} value={draft}
-            onChange={e => { setDraft(e.target.value); setProblem(''); typed.current = e.target.value; clearTimeout(timer.current); timer.current = setTimeout(save, PAUSE_MS) }} onBlur={() => save()} />
-        </div>
+          {writing ? <Writing /> : <textarea ref={field} className={asked === 'come' ? 'mc-field come' : 'mc-field'} dir="auto" maxLength={10_000} aria-label={`Draft of your reply to ${email.from}`} value={draft!}
+            onChange={e => { setDraft(e.target.value); setProblem(''); typed.current = e.target.value; clearTimeout(timer.current); timer.current = setTimeout(save, PAUSE_MS) }} onBlur={() => save()} />}
+        </div></motion.div>
       )}
       <p className="mc-problem" role="status">{problem}{!problem && older !== null && <>The draft was changed since you typed here, and yours wasn’t saved. <button type="button" className="sig-act"
         onClick={() => { setDraft(older); typed.current = older; setOlder(null); save(); field.current?.focus() }}>use yours</button></>}</p>
-      {((email.dueAt && email.need !== null) || button || mail?.asked) && (
+      {((email.dueAt && email.need !== null) || button) && (
         <div className="mc-due">
           {email.dueAt && email.need !== null && <span className="mc-date">Due {longDate(new Date(email.dueAt), now)}</span>}
-          {mail?.asked && !draft && <span className="mc-state" role="status">{mail.asked === 'writing' ? `${Agent} is writing…` : 'No draft came, try again'}</span>}
-          {button && <button type="button" className="gb accent mc-ask" aria-disabled="true" aria-label="Draft a reply" title="Not connected yet"><DraftIcon size={28} /></button>}
+          {failed && <span className="mc-state" role="status">No draft came, try again</span>}
+          {button && <button type="button" className="gb accent mc-ask" aria-disabled={writing} aria-label="Draft a reply" title={writing ? undefined : `Let ${agent} draft a reply`} onClick={() => void askFor()}><DraftIcon size={28} busy={writing} /></button>}
         </div>
       )}
       {snoozing ? (
@@ -227,8 +246,8 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
         </div>
       ) : (
         <div className="cp-actions mc-actions">
-          {done ? act('Not done', () => { dispatch({ type: 'email.setStatus', targetId: id, status: 'todo' }); close() })
-            : act('Done', () => leave(() => dispatch({ type: 'email.setStatus', targetId: id, status: 'completed' })))}
+          {done ? act('Reopen', () => { dispatch({ type: 'email.setStatus', targetId: id, status: 'todo' }); close() })
+            : act('Resolve', () => leave(() => dispatch({ type: 'email.setStatus', targetId: id, status: 'completed' })))}
           {!done && email.need !== null && (planned ? act('Take out of plan', () => dispatch({ type: 'plan.remove', ref }), 'plan')
             : act('Add to today’s plan', () => dispatch({ type: 'plan.put', ref, day: planDay(now, ui.planDayStart), before: null }), 'plan'))}
           {asleep ? act('Bring back', () => { dispatch({ type: 'email.snooze', targetId: id, until: null }); close() })

@@ -84,7 +84,7 @@ export function words(e: Entry, s: Snapshot, day: Day = fmtShortDate): string {
   const calendar = (id: string) => s.calendars.find(c => c.id === id)?.name ?? 'a deleted one'
   const said = fields.map(f => {
     switch (f) {
-      case 'status': return b.status === 'completed' ? 'ticked' : 'unticked'
+      case 'status': return kind === 'emails' ? (b.status === 'completed' ? 'resolved' : 'reopened') : b.status === 'completed' ? 'ticked' : 'unticked'
       case 'completedAt': return fields.includes('status') ? '' : 'changed'
       case 'doneAt': return b.doneAt ? (a.doneAt ? 'changed' : 'ticked') : 'unticked'
       case 'dueAt': {

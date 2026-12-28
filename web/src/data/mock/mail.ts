@@ -47,7 +47,7 @@ Before you register:
 
 University Registrar
 Example University`),
-    summary: 'Spring registration closes November 15, 11:59 PM. Check for holds first.', draft: null, draftBy: 'Hermes', attachments: ['spring-course-list.pdf'], asked: 'writing',
+    summary: 'Spring registration closes November 15, 11:59 PM. Check for holds first.', draft: null, draftBy: 'Hermes', attachments: ['spring-course-list.pdf'],
   },
   m5: {
     text: 'Hello all,\n\nThe project groups are on the course page. Find yours, write to the others this week, and agree on a topic by the end of the month.\n\nProf. Lindqvist',
@@ -57,6 +57,15 @@ Example University`),
     text: 'Hi Alex,\n\nThe internship fair is next week and we still need your RSVP. Please reply to this email with yes or no, and with the two companies you most want to meet.\n\nCareer Services',
     summary: 'Career Services wants a yes or no for the internship fair, and your two favorite companies.', draft: null, draftBy: 'Hermes', attachments: [], asked: 'failed',
   },
+}
+
+/** What the made-up agent answers when the draft button asks it. */
+export const REPLIES: Record<string, string> = {
+  m1: 'Hi Dr. Okafor,\n\nThanks for letting us know. I will be there on Thursday, and I will bring problems 5.12 and 6.3.\n\nAlex',
+  m2: 'Hello,\n\nThank you for grading Homework 7. Could you tell me where I lost the two points on problem 4?\n\nAlex',
+  m4: 'Dear Registrar,\n\nI have a hold on my account from last semester. Could you tell me what is missing, so I can register before November 15?\n\nThank you,\nAlex',
+  m5: 'Hello Prof. Lindqvist,\n\nI found my group and wrote to the others. We will send you our topic by the end of the month.\n\nAlex',
+  m6: 'Hello,\n\nYes, I will be at the internship fair. The two companies I most want to meet are Example Robotics and Example Energy.\n\nAlex',
 }
 
 /** What a list shows of it: enough for a row. */

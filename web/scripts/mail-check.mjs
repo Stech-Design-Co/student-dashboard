@@ -131,7 +131,7 @@ const PARTS = {
     const said = (await card(p).innerText()).replace(/\s+/g, ' ')
     ok(/email · yesterday|email · today/i.test(said) && said.includes('From: Priya Nair') && said.includes('Did you write down') && said.includes('2 attachments, not kept here: lab3.pdf, rubric.docx') && said.includes('Draft from Hermes') && /due (mon|tue|wed|thu|fri|sat|sun),/i.test(said), `the card says: ${said}`)
     ok((await draft(p).inputValue()) === REPLY, 'the draft is there to edit')
-    ok((await card(p).locator('.mc-actions button').allInnerTexts()).join('|') === 'Done|Add to today’s plan|Snooze', 'what to do with it')
+    ok((await card(p).locator('.mc-actions button').allInnerTexts()).join('|') === 'Resolve|Add to today’s plan|Snooze', 'what to do with it')
     ok(await card(p).evaluate(e => e === document.activeElement) && (await inside(p)).length === 0, `the card has the focus, nothing sticks out: ${await inside(p)}`)
     await shot('card', p)
     await button(p, 'Copy the draft').click(); await wait(p, 200)
@@ -142,8 +142,8 @@ const PARTS = {
     // The keyboard: Enter opens, Tab goes through the card, Esc comes back.
     await p.keyboard.press('Enter'); await card(p).waitFor(); await wait(p, 500)
     const stops = []
-    for (let i = 0; i < 6; i++) { await p.keyboard.press('Tab'); stops.push(await at(p)) }
-    ok(stops.includes('Copy the draft') && stops.some(s => s.startsWith('Draft of your reply')) && stops.includes('Done') && stops.includes('Snooze') && !stops.includes('BODY'), `Tab: ${stops.join(' / ').slice(0, 300)}`)
+    for (let i = 0; i < 7; i++) { await p.keyboard.press('Tab'); stops.push(await at(p)) }
+    ok(stops.includes('Copy the draft') && stops.some(s => s.startsWith('Draft of your reply')) && stops.includes('Resolve') && stops.includes('Close') && stops.includes('Snooze') && !stops.includes('BODY'), `Tab: ${stops.join(' / ').slice(0, 300)}`)
     await button(p, 'Snooze').click()
     ok((await card(p).locator('.mc-actions button').allInnerTexts()).at(-1) === 'Cancel' && await at(p) !== 'BODY', 'the choices stand where the buttons were')
     await shot('snooze', p)
@@ -156,7 +156,7 @@ const PARTS = {
     ok((await at(p)).includes('Priya'), `a click elsewhere: ${await at(p)}`)
     await open(p, 'Priya'); await row(p, 'Canvas').click(); await wait(p, 600)
     ok(await card(p).count() === 1 && (await card(p).innerText()).includes('Grade posted'), 'another row')
-    ok((await card(p).locator('.mc-actions button').allInnerTexts()).join('|') === 'Done|Snooze' && await draft(p).count() === 0 && !(await card(p).innerText()).includes('Due '), 'news has Done and Snooze')
+    ok((await card(p).locator('.mc-actions button').allInnerTexts()).join('|') === 'Resolve|Snooze' && await draft(p).count() === 0 && !(await card(p).innerText()).includes('Due '), 'news has Resolve and Snooze')
     await row(p, 'Canvas').click(); await card(p).waitFor({ state: 'detached' })
 
     // Long and odd: the text scrolls inside, stays plain text, and the card stays on screen with its middle where it can.
@@ -254,7 +254,7 @@ const PARTS = {
     await p.locator('.em-open', { hasText: 'Canvas' }).click(); await card(p).waitFor(); await wait(p, 500)
     await call('save_items', { emails: [{ ...sent(EMAILS[1]), need: 'Look at the comments' }] })
     await p.evaluate(() => { const real = Date.now; Date.now = () => real() + 120_000; dispatchEvent(new Event('focus')); Date.now = real }); await wait(p, 1500)
-    await button(p, 'Done').click(); await card(p).waitFor({ state: 'detached' }); await wait(p, 900)
+    await button(p, 'Resolve').click(); await card(p).waitFor({ state: 'detached' }); await wait(p, 900)
     ok((await api(p, 'GET', '/snapshot')).emails.find(e => e.from === 'Canvas').status === 'completed', 'Done on a card whose row has moved')
     await p.locator('.bp-nav').getByRole('button', { name: 'Home', exact: true }).click(); await wait(p, 900)
     await open(p, 'Priya'); await card(p).getByRole('button', { name: 'Add to today’s plan' }).focus(); await p.keyboard.press('Enter'); await wait(p)
@@ -264,13 +264,13 @@ const PARTS = {
     await shot('planned', p)
     await button(p, 'Take out of plan').click(); await wait(p)
     ok(!(await p.locator('.agenda-panel').innerText()).includes('Send Priya'), 'and out again')
-    await button(p, 'Done').click(); await card(p).waitFor({ state: 'detached' }); await wait(p, 900)
+    await button(p, 'Resolve').click(); await card(p).waitFor({ state: 'detached' }); await wait(p, 900)
     ok((await api(p, 'GET', '/snapshot')).emails.find(e => e.from === 'Priya Nair').status === 'completed' && (await at(p)).includes('Registrar'), `Done, and on to the next row: ${await at(p)}`)
     // Done, opened again from the fold.
     await home(p).locator('.done-head').click(); await wait(p, 500)
     await home(p).locator('.em-open', { hasText: 'Priya' }).click(); await card(p).waitFor(); await wait(p, 500)
-    ok((await card(p).locator('.mc-actions button').allInnerTexts()).join('|') === 'Not done', 'a done email')
-    await button(p, 'Not done').click(); await wait(p, 900)
+    ok((await card(p).locator('.mc-actions button').allInnerTexts()).join('|') === 'Reopen', 'a done email')
+    await button(p, 'Reopen').click(); await wait(p, 900)
     await open(p, 'Priya'); await button(p, 'Snooze').click(); await card(p).getByRole('button', { name: 'Tomorrow', exact: true }).click(); await card(p).waitFor({ state: 'detached' }); await wait(p, 900)
     ok(await row(p, 'Priya').count() === 0 && await at(p) !== 'BODY', `snoozed: ${await at(p)}`)
 
@@ -305,7 +305,10 @@ const PARTS = {
     // The draft button: there when there is no draft, and does nothing.
     await open(p, 'Career')
     const ask = card(p).getByRole('button', { name: 'Draft a reply' })
-    ok(await ask.getAttribute('title') === 'Not connected yet' && await ask.getAttribute('aria-disabled') === 'true', 'the button')
+    ok(await ask.getAttribute('title') === 'Let your agent draft a reply', `the button: ${await ask.getAttribute('title')}`)
+    await ask.click(); await wait(p, 900)
+    ok(await card(p).locator('.mc-writing').count() === 1 && await ask.getAttribute('aria-disabled') === 'true', 'pressed: it looks for an agent')
+    await wait(p, 2600); ok((await card(p).innerText()).includes('No agent is connected to this button yet.') && await card(p).locator('.mc-writing').count() === 0, 'and says that none is connected')
     await ask.click({ force: true }); await wait(p, 300)
     ok(await card(p).count() === 1 && await draft(p).count() === 0, 'it does nothing yet')
     await shot('draft-button', p)

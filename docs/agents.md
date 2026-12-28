@@ -62,7 +62,7 @@ An agent that reads your mailbox can send more than the sender and subject. With
 | `draft` | a reply, if it needs one | 10,000 characters |
 | `attachments` | their names; the files aren't kept | 20 names |
 
-Pictures, links and formatting are not kept: the dashboard shows an email as plain text. Texts go 30 days after an email is done (news: after it came), or as long as Settings > Emails says.
+Pictures, links and formatting are not kept: the dashboard shows an email as plain text. Texts go 30 days after an email is resolved (news: after it came), or as long as Settings > Emails says.
 
 The draft shows on the email's card, where you can edit it and copy it. To have it in your mail program too, give your agent this sentence:
 

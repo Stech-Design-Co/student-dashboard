@@ -43,6 +43,8 @@ export interface DataSource {
   mail(id: string): Promise<MailText | null>
   /** Your wording of its draft. null when saved, otherwise why not. */
   saveDraft(id: string, draft: string): Promise<string | null>
+  /** Asks your agent for a draft of a reply; null if none came. A source without it has nobody to ask yet. */
+  askDraft?(id: string): Promise<string | null>
   /** The plan as it stood at that moment. Throws when the backend can't be reached. */
   pastPlan(until: Date): Promise<PastPlan>
   /** The local copy has just been written. */

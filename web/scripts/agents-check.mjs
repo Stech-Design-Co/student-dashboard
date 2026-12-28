@@ -224,7 +224,7 @@ const PARTS = {
     // The same three on the Emails page and in Today's plan.
     await home.locator('.ri', { hasText: 'Priya' }).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Add to today’s plan' }).click(); await wait(p)
     ok((await p.locator('.agenda-panel').innerText()).includes('Send Priya the lab data'), 'in today’s plan')
-    await home.locator('.ri', { hasText: 'Career' }).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Mark done' }).click(); await wait(p, 900)
+    await home.locator('.ri', { hasText: 'Career' }).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Resolve' }).click(); await wait(p, 900)
     await p.locator('.bp-nav').getByRole('button', { name: 'Emails', exact: true }).click(); await wait(p, 700)
     const needs = await p.locator('.pg-main .list-scroll > ul > li .t1').allInnerTexts()
     ok(needs.length === 2 && needs.includes('Send Priya the lab data') && await p.locator('.pg-main .done-head').innerText().then(t => t.includes('1')), `the Emails page agrees: ${needs}`)

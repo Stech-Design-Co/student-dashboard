@@ -47,7 +47,7 @@ export function EmailsPage() {
     const isTodo = todos.some(t => t.id === todoId(e)), open = e.status === 'todo', asleep = open && snoozed.includes(e)
     return (
       <motion.li key={e.id} data-row={e.id} className="row" {...rowMotion} onContextMenu={menu.email(e.id)} onKeyDown={k => { if (k.key === 'Escape' && asking === e.id) cancel(e) }}>
-        <DueTag days={e.need && e.dueAt ? dueDays(e.dueAt, now) : null} done={hold.shown(e.id, e.status) === 'completed'} onToggle={() => hold.toggle(e.id)} name={name(e)}>
+        <DueTag resolves days={e.need && e.dueAt ? dueDays(e.dueAt, now) : null} done={hold.shown(e.id, e.status) === 'completed'} onToggle={() => hold.toggle(e.id)} name={name(e)}>
           <button type="button" className="tx em-open" data-mail={e.id} aria-haspopup="dialog" aria-expanded={openId === e.id} onClick={b => show(e.id, b.currentTarget)}>
             <span className="t1">{name(e)}</span>
             <span className="t2">
@@ -78,7 +78,7 @@ export function EmailsPage() {
         <div className="list-scroll">
           {list(needs)}
           {!needs.length && <p className="pg-none">{emails.length ? 'Nobody is waiting for you.' : 'No emails yet.'}</p>}
-          <DoneSection count={done.length} open={ui.doneOpen.emails} onToggle={() => setDoneOpen('emails', !ui.doneOpen.emails)}>{done.map(row)}</DoneSection>
+          <DoneSection word="Resolved" count={done.length} open={ui.doneOpen.emails} onToggle={() => setDoneOpen('emails', !ui.doneOpen.emails)}>{done.map(row)}</DoneSection>
           <Drift />
         </div>
       </Panel>

@@ -62,7 +62,7 @@ export function EmailsSection() {
       )}
       {error && <p className="set-err" role="alert">{error}</p>}
       {!agent && <p className="set-note">Summaries are written by your agent. Make it a key in Settings &gt; Security first.</p>}
-      {keep && <p className="set-note">An email’s time starts when you mark it done, or when it came if it is only news. Texts take the most space, and daily copies keep a removed one up to 14 more days.</p>}
+      {keep && <p className="set-note">An email’s time starts when you resolve it, or when it came if it is only news. Texts take the most space, and daily copies keep a removed one up to 14 more days.</p>}
     </div>
   )
 }

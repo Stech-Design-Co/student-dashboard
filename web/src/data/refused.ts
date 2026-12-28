@@ -19,7 +19,7 @@ export function describe(m: Mutation, s: Snapshot): string {
     case 'plan.rename': return `Rename ${planned(m.ref)} in your plan`
     case 'todo.rename': return `Rename ${named(s.todos, m.targetId, 'task')} to “${m.text}”`
     case 'plan.setDone': return `Mark today’s work on ${planned(m.ref)} as ${m.done ? 'done' : 'not done'}`
-    case 'email.setStatus': return `Mark ${mail(m.targetId)} as ${m.status === 'completed' ? 'done' : 'not done'}`
+    case 'email.setStatus': return `${m.status === 'completed' ? 'Resolve' : 'Reopen'} ${mail(m.targetId)}`
     case 'email.snooze': return m.until ? `Snooze ${mail(m.targetId)}` : `Bring back ${mail(m.targetId)}`
     case 'assignment.setStatus': return `Mark ${named(s.assignments, m.targetId, 'assignment')} as ${m.status === 'completed' ? 'done' : 'not done'}`
     case 'exam.setStatus': return `Mark ${named(s.exams, m.targetId, 'exam')} as ${m.status === 'completed' ? 'done' : 'not done'}`
