@@ -2,13 +2,15 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState, type DragEvent, type KeyboardEvent } from 'react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { dueDays, dueTag } from '../../data/derive.ts'
-import { planDay, planView, type Planned } from '../../data/plan.ts'
+import { planDate, planDay, planView, type Planned } from '../../data/plan.ts'
+import { useFirstVisit } from '../../data/planVisit.ts'
 import { uid } from '../../data/storage.ts'
 import type { Ref } from '../../data/types.ts'
 import { Close, Grip } from '../icons.tsx'
 import { AddTask } from '../Lists/AddTask.tsx'
 import { DoneSection } from '../Lists/DoneSection.tsx'
 import { useListMotion, useReorderKey } from '../Lists/listMotion.ts'
+import { rolled } from '../Lists/Rolled.tsx'
 import { TaskCheck } from '../Lists/TaskCheck.tsx'
 import { useRowMenu } from '../Lists/RowMenu.tsx'
 import { dropSpot, REF_TYPE } from '../Lists/useReorder.ts'
@@ -25,6 +27,7 @@ export function AgendaPanel() {
   const refs = today.map(t => t.ref), dep = useReorderKey(refs), hold = usePlanTick([...today, ...done])
   const [drag, setDrag] = useState<Ref | null>(null)
   const [over, setOver] = useState<{ before: string | null } | null>(null)
+  const fresh = useFirstVisit(), date = planDate(now, ui.planDayStart)
 
   const put = (ref: Ref, before: string | null) => {
     const i = refs.indexOf(ref)
@@ -56,7 +59,8 @@ export function AgendaPanel() {
     e.preventDefault(); put(ref, (to < i ? refs[to] : refs[to + 1]) ?? null)
   }
 
-  const task = (t: Planned, n?: string) => <TaskCheck text={taskName(t)} of={taskOf(t)} mark={n} done={hold.shown(t.ref, t.status) === 'completed'} onToggle={() => hold.toggle(t.ref)} onRename={text => rename(t, text)} />
+  // n: its place in the plan. Without one it is in Done, where nothing says it rolled over.
+  const task = (t: Planned, n?: string) => <TaskCheck {...(n ? rolled(t, fresh, date) : {})} text={taskName(t)} of={taskOf(t)} mark={n} done={hold.shown(t.ref, t.status) === 'completed'} onToggle={() => hold.toggle(t.ref)} onRename={text => rename(t, text)} />
   /** Where it comes from, and by when. */
   const from = (t: Planned) => t.kind !== 'todo' && <span className="ag-from">{t.kind === 'exam' ? 'Exam' : t.kind === 'email' ? 'Email' : 'Due'}{t.date && ` ${dueTag(dueDays(t.date, now))}`}</span>
 

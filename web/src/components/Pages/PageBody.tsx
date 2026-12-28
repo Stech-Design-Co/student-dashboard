@@ -20,6 +20,7 @@ export function PageBody({ page, className, go }: { page: string; className: str
   const once = (e: MouseEvent) => {
     const gap = e.timeStamp - last.current
     if (gap < 30) return // a label passing its click on to its checkbox
+    if ((e.target as Element).closest('[data-again]')) return // the Planner's arrows: pressed fast on purpose
     last.current = e.timeStamp
     if (e.detail > 1 && gap < AGAIN_MS) { e.preventDefault(); e.stopPropagation() }
   }

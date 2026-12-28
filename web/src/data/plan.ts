@@ -11,7 +11,11 @@ export const dayKey = (d: Date, plus = 0): string => {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + plus), p = (n: number) => String(n).padStart(2, '0')
   return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`
 }
-const noon = (day: string) => new Date(`${day}T12:00`)
+export const noon = (day: string) => new Date(`${day}T12:00`)
+
+/** A day `ago` days before the plan's `today`, in words: "yesterday", "Friday", and from a week back "Dec 12". */
+export const dayWords = (ago: number, today: Date): string => ago === 1 ? 'yesterday'
+  : new Date(today.getFullYear(), today.getMonth(), today.getDate() - ago).toLocaleDateString('en-US', ago < 7 ? { weekday: 'long' } : { month: 'short', day: 'numeric' })
 
 /** When a day begins (midnight, 2 or 3 AM) and what moves on to the next one: Settings > Daily plan. */
 export interface PlanRules { planDayStart: number; planUnfinished: 'roll' | 'clear'; planPastDue: 'roll' | 'clear' }
@@ -25,6 +29,10 @@ export const planEnd = (day: string, start: number): Date => {
   const d = noon(day)
   return new Date(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, start).getTime() - 1)
 }
+
+/** Whether something unfinished goes back to its list, not on to the day that begins at `began`. date: when it is due or taking place. */
+export const clears = (date: string | null, began: number, rules: PlanRules): boolean =>
+  (date && Date.parse(date) < began ? rules.planPastDue : rules.planUnfinished) === 'clear'
 
 /** A visit's look at a plan day. */
 export interface Visit { day: string; first: boolean }
@@ -64,7 +72,7 @@ export function planView(s: Snapshot, now: Date, rules: PlanRules): { today: Pla
     const item: Planned = { ...t, status: at ? 'completed' : 'todo', completedAt: at, name: p.title || null, minutes: p.minutes, daysLeft: Math.max(0, dayDiff(noon(p.day), noon(today))) }
     if (at) { if (planDay(new Date(at), start) === today) { out.done.push(item); placed.add(p.ref) } continue }
     if (over.has(p.ref)) continue
-    if (p.day < today && (t.date && Date.parse(t.date) < began ? rules.planPastDue : rules.planUnfinished) === 'clear') { cleared.set(p.ref, item.daysLeft); continue }
+    if (p.day < today && clears(t.date, began, rules)) { cleared.set(p.ref, item.daysLeft); continue }
     out[p.day > today ? 'later' : 'today'].push(item); placed.add(p.ref)
   }
   out.done.sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
