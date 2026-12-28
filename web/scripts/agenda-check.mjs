@@ -145,24 +145,24 @@ const CHECKS = {
     await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'custom' && (await saved()).split(',').length === 5, 'there after a reload')
     for (const bad of ['"accent":"#12"', '"accent":7,"recentAccents":"x"', '"accent":"url(x)","recentAccents":[1,null,"#zzzzzz"]']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{${v}}}}`), bad); await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'orange' && await p.locator('.bp-recent').count() === 0, `damaged: ${bad}`) }
   },
-  /** An email dragged in is your reply to it. Ticked, the email is dealt with; its own list keeps its order. Also: what a name in the agenda says about its course. */
+  /** An email dragged in is named by what it needs. Ticked, the email is dealt with; its own list keeps its order. Also: what a name in the agenda says about its course. */
   async mail(p, ok) {
-    const left = sel => p.locator(sel).evaluateAll(l => l.filter(e => e.offsetHeight > 2).length) /* the checks' clock is slow to clear away a row that has closed */, gone = () => p.waitForFunction(() => ![...document.querySelectorAll('.agenda-panel .ag')].some(e => e.offsetHeight > 2 && e.textContent.includes('Reply to Priya')))
-    const wait = () => p.waitForTimeout(600), mails = () => p.locator('.em-list li').evaluateAll(l => l.filter(e => e.offsetHeight > 2).map(e => e.querySelector('.em-from')?.textContent).filter(Boolean)), was = await mails(), rows = p.locator('.agenda-panel .ag')
+    const left = sel => p.locator(sel).evaluateAll(l => l.filter(e => e.offsetHeight > 2).length) /* the checks' clock is slow to clear away a row that has closed */, gone = () => p.waitForFunction(() => ![...document.querySelectorAll('.agenda-panel .ag')].some(e => e.offsetHeight > 2 && e.textContent.includes('Send Priya')))
+    const wait = () => p.waitForTimeout(600), mails = () => p.locator('.em-list li').evaluateAll(l => l.filter(e => e.offsetHeight > 2).map(e => e.querySelector('.em-from')?.textContent).filter(Boolean)), was = await mails(), rows = p.locator('.agenda-panel .ag'), called = 'Send Priya the lab data'
     ok((await rows.filter({ hasText: 'Lab report' }).locator('.tx-of').textContent()) === 'Physics', 'an assignment names its course'); ok((await rows.filter({ hasText: 'Midterm' }).locator('.tx-of').textContent()) === 'Calculus', 'so does an exam')
     await p.locator('.em-list .ri').nth(2).dragTo(rows.first(), { targetPosition: { x: 80, y: 3 } }); await wait()
-    ok((await names(p))[0] === `Reply to ${was[2]}` && (await mails()).join() === was.join(), `reply on top, the email stays: ${await names(p)}`)
+    ok(was[2] === 'Priya Nair' && (await names(p))[0] === called && (await mails()).join() === was.join(), `named by what it needs, on top, the email stays: ${await names(p)}`)
     const reply = rows.first(); ok((await reply.locator('.tx-of').textContent()).startsWith('Can you send') && /^Email \d+d$/.test(await reply.locator('.ag-from').textContent()), 'with its subject, and by when')
     ok(await p.evaluate(() => document.documentElement.dataset.plan === undefined), 'the drop hint is gone')
     await p.locator('.em-list .ri').nth(0).dragTo(p.locator('.em-list .ri').nth(1), { targetPosition: { x: 80, y: 40 } }); await wait(); ok((await mails())[1] === was[0] && !(await names(p)).includes(`Reply to ${was[0]}`), 'moving one in its own list still works')
-    await p.reload({ waitUntil: 'networkidle' }); ok((await names(p))[0] === `Reply to ${was[2]}`, 'there after a reload')
-    await p.getByRole('button', { name: 'Planner', exact: true }).click(); await wait(); ok((await p.locator('.pl-zone:not(.later) .t1').allTextContents()).includes(`Reply to ${was[2]}`), 'in the Planner too'); await p.getByRole('button', { name: 'Home', exact: true }).click(); await wait()
+    await p.reload({ waitUntil: 'networkidle' }); ok((await names(p))[0] === called, 'there after a reload')
+    await p.getByRole('button', { name: 'Planner', exact: true }).click(); await wait(); ok((await p.locator('.pl-zone:not(.later) .t1').allTextContents()).includes(called), 'in the Planner too'); await p.getByRole('button', { name: 'Home', exact: true }).click(); await wait()
     await rows.first().locator('.cb-box').click(); await gone(); await wait(); ok(!(await mails()).includes(was[2]) && await left('.agenda-panel .ag') === 4, `ticked: the email is dealt with: ${await mails()} | ${await names(p)}`)
     // Folded into Done in both places, and restored from either one it is back in both.
-    const back = `Reply to ${was[2]}`
+    const back = called
     for (const panel of ['.email-panel', '.agenda-panel']) {
       const head = p.locator(`${panel} .done-head`); ok(/1/.test(await head.textContent()) && await head.getAttribute('aria-expanded') === 'false', `${panel}: one done, folded`)
-      await head.click(); await wait(); await p.locator(`${panel} .done-body label`).first().click(); await p.waitForFunction(b => [...document.querySelectorAll('.agenda-panel .ag .tx')].some(e => e.textContent === b), back); await wait()
+      await head.click(); await wait(); await p.locator(`${panel} .done-body label`).first().click({ position: { x: 10, y: 10 } }) /* its box: the words open an email */; await p.waitForFunction(b => [...document.querySelectorAll('.agenda-panel .ag .tx')].some(e => e.textContent === b), back); await wait()
       ok((await mails()).includes(was[2]) && (await names(p)).filter(n => n === back).length === 1 && await left('.email-panel .done-body li') === 0, `restored from ${panel}: ${await mails()} | ${await names(p)}`)
       await rows.filter({ hasText: back }).locator('.cb-box').click(); await gone(); await wait()
     }

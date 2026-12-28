@@ -243,6 +243,8 @@ def _forget(con, user: int, found: list[dict]) -> None:
         con.execute("UPDATE items SET sent = json_object('id', id), memo = '{}' WHERE user_id = ? AND kind = ? AND id = ? AND shown IS NULL AND sent IS NOT NULL", (user, e["kind"], e["item"]))
         con.execute("DELETE FROM history WHERE user_id = ? AND ((kind = ? AND item = ?) OR (kind = 'plan' AND item = ?) OR (kind = 'away' AND item = ?))", (user, e["kind"], e["item"], ref, f"{e['kind']}:{e['item']}"))
         con.execute("DELETE FROM plan WHERE user_id = ? AND json_extract(item, '$.ref') = ?", (user, ref))
+        if e["kind"] == "emails":  # its text goes with it (mailbox.py)
+            con.execute("DELETE FROM mail WHERE user_id = ? AND item = ?", (user, e["item"]))
 
 
 @routes.delete("/api/deleted")

@@ -260,6 +260,12 @@ html[data-theme="blueprint"] {
   .em-from { grid-area: from; font-weight: 500; } .em-when { grid-area: when; } .em-subj { grid-area: subj; font-size: 1.3rem; }
   .em-chip, .em-chip.acc { grid-area: chip; padding: 0; border: 0; background: none; font-size: 1.2rem; font-weight: 400; color: var(--text-dim); }
   .em-chip.acc { color: var(--text); }
+  /* With the text on the server a row shows the agent's summary, two lines at most, or the subject and how the text starts, one line. */
+  .em.has-sum { grid-template: "from when" auto "sum sum" auto / minmax(0, 1fr) auto; }
+  .em.has-pre { grid-template: "from when" auto "subj subj" auto "pre pre" auto / minmax(0, 1fr) auto; }
+  .em-sum { grid-area: sum; margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 1.3rem; color: var(--text); }
+  .em-pre { grid-area: pre; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.2rem; color: var(--text-dim); }
+  .em:is(.has-sum, .has-pre) .em-chip { grid-area: auto; grid-column: 1 / -1; }
 
   .uz { flex: 1; height: auto; min-height: 0; justify-content: flex-start; padding-top: 1rem; overflow-y: auto; } /* gauges are taller than a short window's cell */
   .uz-t { display: grid; gap: 0.5rem; font-size: 2.2rem; letter-spacing: -0.015em; }

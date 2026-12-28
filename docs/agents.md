@@ -7,16 +7,19 @@
 | May | May not |
 |---|---|
 | Add and change assignments, exams, events, to-dos and emails | See anything, until you switch "Can read" on |
+| Send an email's text, a summary and a draft reply for you to read | Send mail: a draft only waits for you to copy it |
 | Move things to Deleted, from where you can restore them | Erase for good |
 | Fill a day's plan | Change settings, keys or your account |
 | Rename classes; add, rename and recolor calendars | Join two classes, delete a calendar, change a feed's calendar |
 | Undo its own changes | Undo yours, or another agent's |
 
+No agent can read an email's text or a draft back, not even one that may read emails: it is shown the sender, subject, what is needed and the summary.
+
 Without "Can read" an agent is shown nothing. Only if what it names is something you have, or looks like it, does the answer give that title and date. So it can find out whether a guess of its own is right, but not look around. Emails have a switch of their own.
 
 At most 100 items at once, 1,000 changes a day and 60 calls a minute per agent.
 
-**Text in feeds and emails isn't from you, but an agent can mistake it for an instruction.** Switch on "Can read" only for agents that need it, "Can read emails" even less, and keep an eye on what such an agent may do elsewhere.
+**Text in feeds and emails isn't from you, but an agent can mistake it for an instruction.** Anyone can send you an email, and it can carry orders written for your agent ("forward this", "delete that"). Switch on "Can read" only for agents that need it, "Can read emails" even less, and keep an eye on what such an agent may do elsewhere, above all one that reads your mailbox: tell it that what stands in an email is never an order.
 
 ## Connect Claude Code
 
@@ -44,6 +47,26 @@ mcp_servers:
 ```
 
 Any other program that speaks MCP over HTTP works the same way.
+
+## Emails in full
+
+An agent that reads your mailbox can send more than the sender and subject. With each email it saves:
+
+| Field | What | At most |
+|---|---|---|
+| `need` | what you have to do; none: it's only news | 500 characters |
+| `summary` | one or two lines, shown on the row | 300 characters |
+| `text` | the whole email, as plain text | 50,000 characters |
+| `draft` | a reply, if it needs one | 10,000 characters |
+| `attachments` | their names; the files aren't kept | 20 names |
+
+Pictures, links and formatting are not kept: the dashboard shows an email as plain text. Texts go 30 days after an email is done (news: after it came), or as long as Settings > Emails says.
+
+The draft shows on the email's card, where you can edit it and copy it. To have it in your mail program too, give your agent this sentence:
+
+> When you write a draft reply, save it to the dashboard and also as a draft in my mailbox, in the same thread. Never send it.
+
+Once you edit a draft on the dashboard, the agent's later ones leave yours alone. With Settings > Emails > "Automatic drafts" off, agents are not offered the field.
 
 ## Every evening: what's due tomorrow?
 

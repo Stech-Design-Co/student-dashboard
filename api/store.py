@@ -275,8 +275,32 @@ def save(user: int, st: dict, touched: bool = True, who: tuple[str, str] = ("ser
     step(st)
     with db() as con:
         _write(con, user, st, touched)
+        for item, row in st.pop("mail", {}).items():  # what an email says is saved with it, or not at all
+            put_mail(con, user, item, row)
         _remember(con, user, st["steps"], *who)
     st["steps"] = []
+
+
+def put_mail(con: sqlite3.Connection, user: int, item: str, row: dict | None) -> None:
+    """What is kept for one email (mailbox.py), in place of what was; None, or a row with nothing in it, keeps nothing."""
+    con.execute("DELETE FROM mail WHERE user_id = ? AND item = ?", (user, item))
+    if row and any(row[f] for f in ("text", "summary", "draft", "attachments", "by")):
+        con.execute('INSERT INTO mail (user_id, item, text, summary, draft, attachments, "by", edited, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    (user, item, row["text"], row["summary"], row["draft"], json.dumps(row["attachments"], ensure_ascii=False), row["by"], row["edited"], int(time.time())))
+
+
+# Emails whose text has had its days: plain news since it came, the others since they were marked done. An open one that needs something stays.
+EXPIRED = """SELECT id FROM items WHERE user_id = ? AND kind = 'emails' AND shown IS NOT NULL
+  AND julianday(json_extract(shown, CASE WHEN json_extract(shown, '$.need') IS NULL THEN '$.receivedAt' ELSE '$.completedAt' END)) < julianday('now') - ?"""
+
+
+def forget_mail(con: sqlite3.Connection, user: int) -> None:
+    """An email's text goes when it has been kept as long as you say, or when nothing can bring its email back: not there, nor in History."""
+    (days,) = con.execute("SELECT mail_days FROM users WHERE id = ?", (user,)).fetchone()
+    if days is not None:
+        con.execute(f"DELETE FROM mail WHERE user_id = ? AND item IN ({EXPIRED})", (user, user, days))
+    con.execute("""DELETE FROM mail WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.user_id = mail.user_id AND i.kind = 'emails' AND i.id = mail.item AND i.shown IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM history h WHERE h.user_id = mail.user_id AND h.kind = 'emails' AND h.item = mail.item)""", (user,))
 
 
 def _remember(con: sqlite3.Connection, user: int, steps: list, via: str, name: str) -> None:
@@ -298,6 +322,7 @@ def forget_old(con: sqlite3.Connection, user: int) -> None:
     old = "user_id = ? AND shown IS NULL AND sent IS NOT NULL AND (SELECT history_days FROM users WHERE id = user_id) IS NOT NULL AND NOT EXISTS (SELECT 1 FROM history h WHERE h.user_id = items.user_id AND h.kind = items.kind AND h.item = items.id)"
     con.execute(f"DELETE FROM items WHERE {old} AND json_extract(memo, '$.gone')", (user,))
     con.execute(f"UPDATE items SET sent = json_object('id', id), memo = '{{}}' WHERE {old} AND sent != json_object('id', id)", (user,))
+    forget_mail(con, user)
 
 
 def _write(con: sqlite3.Connection, user: int, st: dict, touched: bool) -> None:
@@ -356,7 +381,11 @@ def seed(snapshot: dict, force: bool = False) -> None:
     feed = {SAMPLE: {k: {x["id"]: {"item": x} for x in snapshot[k] if x["id"] != "cal-personal"} for k in FED}}
     if all(c["id"] != "cal-personal" for c in snapshot["calendars"]):
         snapshot = {**snapshot, "calendars": [*snapshot["calendars"], personal()]}
-    save(user, {"snapshot": snapshot, "applied": [], "feed": feed, "ordered": False}, touched=False)
+    # An email's text goes where texts are kept, and what a list shows of it is worked out when it is read, never saved.
+    texts = snapshot.pop("mail", {})
+    snapshot = {**snapshot, "emails": [{f: v for f, v in e.items() if f not in ("preview", "summary", "draft")} for e in snapshot["emails"]]}
+    mail = {i: {**{f: m[f] for f in ("text", "summary", "draft", "attachments")}, "by": m["draftBy"], "edited": 0} for i, m in texts.items()}
+    save(user, {"snapshot": snapshot, "applied": [], "feed": feed, "ordered": False, "mail": mail}, touched=False)
 
 
 if __name__ == "__main__":

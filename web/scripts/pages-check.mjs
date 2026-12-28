@@ -157,7 +157,7 @@ const CHECKS = {
     await p.getByLabel('Snooze Send Priya the lab data').click(); await p.getByText('Tomorrow', { exact: true }).click(); await p.waitForTimeout(500)
     ok((await needs()).length === 3 && /Back tomorrow, 8 AM/.test((await text('.pg-side'))[0]), `snoozed until tomorrow at 8: ${await needs()} / ${await text('.pg-side')}`)
     await p.getByLabel('Make RSVP for the internship fair a to-do').click(); await p.waitForTimeout(500); ok((await needs()).length === 2, 'became a to-do')
-    await p.locator('.pg-main .tk').first().click(); await p.waitForTimeout(700); ok((await needs()).length === 1, 'done')
+    await p.locator('.pg-main .tk input').first().click(); await p.waitForTimeout(700); ok((await needs()).length === 1, 'done') /* the box ticks; the words open the email */
     await p.locator('.pg-main .done-head').click(); await p.waitForTimeout(500); ok(/in your to-dos/.test((await text('.pg-main .done-body'))[0]), 'Done says where it went'); await shot(`emails-used-${theme}`)
     await p.locator('nav[aria-label="Pages"] button, [aria-label="Page"] button').first().click(); await p.locator('.email-panel').waitFor(); await p.waitForTimeout(500)
     ok(await p.locator('.em-list li').count() === 3, `Home drops them too: ${await p.locator('.em-list li').count()}`)

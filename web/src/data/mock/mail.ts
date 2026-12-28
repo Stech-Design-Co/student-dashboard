@@ -47,7 +47,7 @@ Before you register:
 
 University Registrar
 Example University`),
-    summary: 'Spring registration closes November 15, 11:59 PM. Check for holds first.', draft: null, draftBy: null, attachments: ['spring-course-list.pdf'], asked: 'writing',
+    summary: 'Spring registration closes November 15, 11:59 PM. Check for holds first.', draft: null, draftBy: 'Hermes', attachments: ['spring-course-list.pdf'], asked: 'writing',
   },
   m5: {
     text: 'Hello all,\n\nThe project groups are on the course page. Find yours, write to the others this week, and agree on a topic by the end of the month.\n\nProf. Lindqvist',
@@ -55,7 +55,7 @@ Example University`),
   },
   m6: {
     text: 'Hi Alex,\n\nThe internship fair is next week and we still need your RSVP. Please reply to this email with yes or no, and with the two companies you most want to meet.\n\nCareer Services',
-    summary: 'Career Services wants a yes or no for the internship fair, and your two favorite companies.', draft: null, draftBy: null, attachments: [], asked: 'failed',
+    summary: 'Career Services wants a yes or no for the internship fair, and your two favorite companies.', draft: null, draftBy: 'Hermes', attachments: [], asked: 'failed',
   },
 }
 

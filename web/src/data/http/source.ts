@@ -32,6 +32,9 @@ const isSnapshot = (v: unknown): v is Snapshot => {
 
 const isProfile = (v: unknown): v is Profile => !!v && (['name', 'school', 'timeZone'] as const).every(k => { const x = (v as Profile)[k]; return x === null || typeof x === 'string' })
 
+/** What an email says stays on the server: the saved copy goes without the start of its text and its summary. */
+const bare = (s: Snapshot): Snapshot => ({ ...s, emails: s.emails.map(({ preview: _p, summary: _s, ...e }) => e) })
+
 /** An API or a saved copy from before these lists existed. */
 const filled = (s: Snapshot): Snapshot => ({ ...s, emails: Array.isArray(s.emails) ? s.emails : [], plan: Array.isArray(s.plan) ? s.plan : [], classes: Array.isArray(s.classes) ? s.classes : [] })
 
@@ -97,7 +100,7 @@ export class HttpSource implements DataSource {
       const snapshot = this.acked.slice(seen).reduce(applyMutation, filled(body))
       // Another tab may have added a change this answer is too old to know: then its copy stays.
       const touched = this.last()?.touched ?? 0
-      if (touched < began || touched === this.stamp) writeJson(this.keys.last, { at: new Date().toISOString(), snapshot } satisfies Last)
+      if (touched < began || touched === this.stamp) writeJson(this.keys.last, { at: new Date().toISOString(), snapshot: bare(snapshot) } satisfies Last)
       this.setOffline(null)
       if (this.pending().length) void this.flush()
       void this.loadProfile()
@@ -150,8 +153,8 @@ export class HttpSource implements DataSource {
   }
   async saveDraft(id: string, draft: string): Promise<string | null> {
     try {
-      const res = await call(`/emails/${encodeURIComponent(id)}/draft`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft }), signal: AbortSignal.timeout(TIMEOUT_MS) })
-      return res.ok ? null : res.status === 422 ? 'Not saved: it is too long.' : 'Not saved: the email is gone.'
+      const res = await call(`/emails/${encodeURIComponent(id)}/draft`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft }), keepalive: true, signal: AbortSignal.timeout(TIMEOUT_MS) }) // the last words outlive a page that closes
+      return res.ok ? null : res.status === 422 ? 'Not saved: it is too long.' : res.status === 404 ? 'Not saved: the email is gone.' : 'Not saved: the server didn’t take it.'
     } catch { return 'Not saved: the server can’t be reached.' }
   }
   async pastPlan(until: Date): Promise<PastPlan> {

@@ -95,7 +95,7 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 
 | Endpoint | Body | Effect |
 |---|---|---|
-| `GET /api/snapshot` | none | current `Snapshot` |
+| `GET /api/snapshot` | none | current `Snapshot`; each email with kept text also has `preview`, `summary` and `draft` (below) |
 | `GET /api/profile` | none | `{"name", "school", "timeZone"}`, null when never set |
 | `PATCH /api/profile` | any of those keys (null clears) | the full profile; 422 `{"detail": [...]}` if too long, unknown, or not a time zone (on Windows, which has no time zone data, only its shape is checked) |
 | `GET /api/prefs` | none | `{"prefs": {...}}`, the person's display settings; `{}` when none were sent yet |
@@ -129,6 +129,25 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 
 **Undo** goes from the newest entry to the oldest, detail by detail: what you changed since stays yours, and `left` says what was left alone and why. It is itself a run, so it can be undone too.
 
+## Emails
+
+`mailbox.py`. An agent can send an email's text, a summary, a draft and the names of its attachments with the email (`docs/agents.md`). They are kept in a table of their own, `mail`, so History, messages, spreadsheets and the saved snapshot never hold them. All of it is plain text; line ends become one kind, and signs nobody sees are taken out. All of it needs a sign-in, never a key.
+
+`GET /api/snapshot` adds `preview` (the first 200 characters of the text, on one line), `summary` and `draft` (true or false) to each email as it is read. Nothing saves them.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/emails/{id}` | | `{"text", "summary", "draft", "draftBy", "attachments": [name]}`, nulls and `[]` when nothing is kept; 404 if you have no such email, or it is deleted |
+| `PUT /api/emails/{id}/draft` | `draft`, up to 10,000 characters | `{"ok": true}`; 404; 422. An empty one removes it. `draftBy` stays |
+| `GET /api/emails/settings` | | `{"days", "removes": {"30": 2, "90": 0, "365": 0}}`: how long texts are kept (null: forever), and how many emails each choice would empty now |
+| `PATCH /api/emails/settings` | `days`: 30, 90, 365 or null | the same; what has had its days goes at once |
+
+**Limits:** 50,000 characters of text, 10,000 of draft, 300 of summary, 20 attachment names of 200 each, and 50 MB of all this for one person. An agent's email that is over one is refused; the rest of its call goes through.
+
+**How long:** plain news (no `need`) from when it came, the others from when they were marked done. An open email that needs something keeps its text. A deleted one keeps it until it is restored or erased. Erasing, or History running out of what could restore it, takes the text along, and so does undoing the save that added the email. The sweep runs whenever something is saved or emails are read, so nothing has to be changed for it to happen. A removed text is overwritten in the file (`secure_delete`); daily copies hold it up to 14 days more.
+
+**Your draft stays yours:** once you have edited a draft, an agent saving the email again replaces the rest but not the draft. Empty it and an agent may write one again.
+
 ## Spreadsheets
 
 `sheet.py`, with dates, times and names read by `typed.py`. What a row does is in `docs/imports.md`, "Spreadsheets". Needs a sign-in, never a key. `zone` is the time zone the times are written in, such as `America/New_York`.
@@ -158,7 +177,7 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 | `undo_mine` | takes back the agent's last call, or its whole day |
 | `read_items` | what is due, on the calendar and planned; a search. Listed only for agents that may read |
 
-An id is six characters, made from the item's kind and real id. Answers are plain text, counts first, sent once. The descriptions of all tools together stay under 6,000 characters (`test_agents.py`), because every agent pays for them. One problem doesn't stop the rest of a call; each call is saved in one go and is one run in the history. One call works 8 seconds at most, one agent 20 seconds a minute, in threads of their own, because everyone else waits meanwhile. The key is looked up again right before the work. A new kind of mutation isn't needed: changes go through `apply_mutation` like any other, only emails are added in place.
+An id is six characters, made from the item's kind and real id. Answers are plain text, counts first, sent once. The descriptions of all tools together stay under 6,000 characters (`test_agents.py`), because every agent pays for them. One problem doesn't stop the rest of a call; each call is saved in one go and is one run in the history. One call works 8 seconds at most, one agent 20 seconds a minute, in threads of their own, because everyone else waits meanwhile. The key is looked up again right before the work. A new kind of mutation isn't needed: changes go through `apply_mutation` like any other, only emails are added in place. With automatic drafts off (the person's display settings, `draftsAuto`), the tools don't offer `draft`, and one sent anyway is refused. `read_items` shows summaries to agents that may read emails, and no agent is ever shown a text or a draft.
 
 ## Messages
 
@@ -179,7 +198,7 @@ One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git
 
 | Table | Holds |
 |---|---|
-| `users` | each person: name, school, time zone, display settings, and username, password (Argon2id hash) and confirmed email, and where messages go. The secret for signing those is kept as it is |
+| `users` | each person: name, school, time zone, display settings, how long email texts are kept, and username, password (Argon2id hash) and confirmed email, and where messages go. The secret for signing those is kept as it is |
 | `items` | per person: every record as you see it and as its source last sent it |
 | `plan` | per person: the planned items, in order |
 | `changes` | per person: the `mid`s already applied |
