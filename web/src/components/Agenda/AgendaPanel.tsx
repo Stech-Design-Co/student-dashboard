@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState, type DragEvent, type KeyboardEvent } from 'react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { dueDays, dueTag } from '../../data/derive.ts'
-import { dayKey, planView, type Planned } from '../../data/plan.ts'
+import { planDay, planView, type Planned } from '../../data/plan.ts'
 import { uid } from '../../data/storage.ts'
 import type { Ref } from '../../data/types.ts'
 import { Close, Grip } from '../icons.tsx'
@@ -21,7 +21,7 @@ import './agenda.css'
  *  it stays there too. An assignment or exam in here is a reference: its name and its tick belong to the plan. A to-do is the to-do itself. An email is your reply to it: ticked, the email is dealt with. */
 export function AgendaPanel() {
   const { row } = useListMotion(), now = useNow(), dispatch = useDispatch(), { ui, setDoneOpen } = useUi()
-  const { today, done } = planView(useSnapshot(), now)
+  const { today, done } = planView(useSnapshot(), now, ui)
   const refs = today.map(t => t.ref), dep = useReorderKey(refs), hold = usePlanTick([...today, ...done])
   const [drag, setDrag] = useState<Ref | null>(null)
   const [over, setOver] = useState<{ before: string | null } | null>(null)
@@ -29,7 +29,7 @@ export function AgendaPanel() {
   const put = (ref: Ref, before: string | null) => {
     const i = refs.indexOf(ref)
     if (before === ref || (i >= 0 && (refs[i + 1] ?? null) === before)) return // dropped where it was
-    dispatch({ type: 'plan.put', ref, day: dayKey(now), before: before as Ref | null })
+    dispatch({ type: 'plan.put', ref, day: planDay(now, ui.planDayStart), before: before as Ref | null })
   }
   const add = (text: string) => {
     const id = uid()

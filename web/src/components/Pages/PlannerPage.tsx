@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useMemo, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { dueClass, dueDays, dueTag } from '../../data/derive.ts'
-import { dayKey, fmtMinutes, planView, type Kind, type Planned, type Task } from '../../data/plan.ts'
+import { fmtMinutes, planDate, planDay, planView, type Kind, type Planned, type Task } from '../../data/plan.ts'
 import { uid } from '../../data/storage.ts'
 import type { Ref } from '../../data/types.ts'
 import { Close, Grip, Plus } from '../icons.tsx'
@@ -25,9 +25,10 @@ const KINDS: { id: Kind; name: string }[] = [{ id: 'assignment', name: 'Assignme
 /** Per kind while all kinds are shown, so the to-dos aren't below 80 assignments. */
 const SOME = 8
 
-const since = (t: Planned, now: Date): string => {
+/** today: the date the plan is on (planDate). */
+const since = (t: Planned, today: Date): string => {
   if (!t.daysLeft) return ''
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - t.daysLeft)
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - t.daysLeft)
   return ` · from ${t.daysLeft === 1 ? 'yesterday' : t.daysLeft < 7 ? d.toLocaleDateString(undefined, { weekday: 'long' }) : 'earlier'}`
 }
 
@@ -35,7 +36,8 @@ export function PlannerPage() {
   const { row: rowMotion } = useListMotion()
   const snapshot = useSnapshot(), dispatch = useDispatch(), now = useNow()
   const { ui, setDoneOpen } = useUi()
-  const view = useMemo(() => planView(snapshot, now), [snapshot, now])
+  const view = useMemo(() => planView(snapshot, now, ui), [snapshot, now, ui])
+  const dayOf = (list: 'today' | 'later') => planDay(now, ui.planDayStart, list === 'today' ? 0 : 1)
   const [drag, setDrag] = useState<Ref | null>(null)
   const [over, setOver] = useState<{ list: ListId; before: Ref | null } | null>(null)
   const [said, setSaid] = useState('')
@@ -56,7 +58,7 @@ export function PlannerPage() {
   const place = (ref: Ref, list: ListId, before: Ref | null = null) => {
     const here = list === 'pick' ? [] : view[list], i = here.findIndex(t => t.ref === ref)
     if (before === ref || (i >= 0 && (here[i + 1]?.ref ?? null) === before)) return // dropped where it was
-    if (list !== 'pick') dispatch({ type: 'plan.put', ref, day: dayKey(now, list === 'today' ? 0 : 1), before })
+    if (list !== 'pick') dispatch({ type: 'plan.put', ref, day: dayOf(list), before })
     else if (!view.pick.some(t => t.ref === ref)) dispatch({ type: 'plan.remove', ref })
     setSaid(`${nameOf(ref)}: ${list === 'pick' ? 'out of the plan' : list === 'today' ? 'planned for today' : 'moved to tomorrow'}`)
   }
@@ -65,7 +67,7 @@ export function PlannerPage() {
   const add = (text: string) => {
     const id = uid()
     dispatch({ type: 'todo.add', todo: { id, text, status: 'todo', completedAt: null, sortOrder: 0, createdAt: new Date().toISOString(), source: 'manual' } })
-    dispatch({ type: 'plan.put', ref: `todo:${id}`, day: dayKey(now), before: null })
+    dispatch({ type: 'plan.put', ref: `todo:${id}`, day: dayOf('today'), before: null })
     setSaid(`${text}: planned for today`)
   }
 
@@ -98,7 +100,7 @@ export function PlannerPage() {
       const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1
       if (to < 0 || to >= items.length) return
       e.preventDefault()
-      dispatch({ type: 'plan.put', ref: t.ref, day: dayKey(now, list === 'today' ? 0 : 1), before: (to < i ? items[to] : items[to + 1])?.ref ?? null })
+      dispatch({ type: 'plan.put', ref: t.ref, day: dayOf(list), before: (to < i ? items[to] : items[to + 1])?.ref ?? null })
       setSaid(`${name}: ${to + 1} of ${items.length}`)
     }
     return (
@@ -107,7 +109,7 @@ export function PlannerPage() {
           <button type="button" className="grip" aria-label={`Move ${name}, use arrow keys`} onKeyDown={keys}><Grip /></button>
           {tick(t, <>
             {first && <span className="t2 pl-first">First up</span>}
-            {named(t, text => renamePlanned(t, text))}<span className="t2">{taskInfo(t, now, taskOf(t))}{since(t, now)}</span>
+            {named(t, text => renamePlanned(t, text))}<span className="t2">{taskInfo(t, now, taskOf(t))}{since(t, planDate(now, ui.planDayStart))}</span>
           </>)}
           <span className="acts">
             <SelectField className={t.minutes ? 'act' : 'act none'} label={`Rough length of ${name}`} value={String(t.minutes ?? '')} onChange={v => dispatch({ type: 'plan.length', ref: t.ref, minutes: Number(v) || null })}

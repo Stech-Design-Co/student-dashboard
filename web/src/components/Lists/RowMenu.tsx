@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type M
 import { AnimatePresence } from 'motion/react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import type { CalendarItem } from '../../data/derive.ts'
-import { dayKey, planView } from '../../data/plan.ts'
+import { planDay, planView } from '../../data/plan.ts'
 import { uid } from '../../data/storage.ts'
 import type { Assignment, Exam, Ref } from '../../data/types.ts'
 import { ContextMenu, type MenuItem } from '../Calendar/EventPopover.tsx'
@@ -53,10 +53,10 @@ export function MenuProvider({ children }: { children: ReactNode }) {
       const r = row.getBoundingClientRect(), mouse = e.button === 2
       show(found[0], found[1], mouse ? e.clientX : r.left + 40, mouse ? e.clientY : r.bottom, row)
     }
-    const view = () => planView(snapshot, now)
+    const view = () => planView(snapshot, now, ui)
     const today = (ref: Ref) => { const v = view(); return [...v.today, ...v.done].some(t => t.ref === ref) }
     const takeOut = (ref: Ref): MenuItem => ({ label: 'Take out of the plan', run: () => dispatch({ type: 'plan.remove', ref }) })
-    const put = (ref: Ref, plus: number) => dispatch({ type: 'plan.put', ref, day: dayKey(now, plus), before: null })
+    const put = (ref: Ref, plus: number) => dispatch({ type: 'plan.put', ref, day: planDay(now, ui.planDayStart, plus), before: null })
     const agenda = (ref: Ref, can: boolean, add = 'Add to today’s plan'): MenuItem[] =>
       today(ref) ? [takeOut(ref)] : can ? [{ label: add, run: () => put(ref, 0) }] : []
     /** Ticked as its own box would, where the row has one. */
