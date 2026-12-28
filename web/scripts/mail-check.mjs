@@ -135,7 +135,9 @@ const PARTS = {
     ok(await card(p).evaluate(e => e === document.activeElement) && (await inside(p)).length === 0, `the card has the focus, nothing sticks out: ${await inside(p)}`)
     await shot('card', p)
     await button(p, 'Copy the draft').click(); await wait(p, 200)
-    ok(await p.evaluate(() => navigator.clipboard.readText()) === REPLY && (await button(p, 'Copy the draft').innerText()).toLowerCase().includes('copied'), 'copied')
+    ok(await p.evaluate(() => navigator.clipboard.readText()) === REPLY && await button(p, 'Copied').count() === 1, 'copied')
+    const x = await card(p).evaluate(c => { const m = r => [r.left + r.width / 2, r.top + r.height / 2], one = b => { const [a, d] = [m(b.getBoundingClientRect()), m(b.querySelector('svg').getBoundingClientRect())]; return Math.hypot(a[0] - d[0], a[1] - d[1]) }; return [...c.querySelectorAll('.mc-x, .mc-copy')].map(one) })
+    ok(x.length === 2 && x.every(d => d < 0.05), `the icons stand in the middle of their buttons: ${x}`)
     await shut(p)
     ok((await at(p)).includes('Priya'), `Esc closes, the focus is back on the row: ${await at(p)}`)
 
@@ -162,6 +164,7 @@ const PARTS = {
     // Long and odd: the text scrolls inside, stays plain text, and the card stays on screen with its middle where it can.
     await open(p, 'Registrar')
     ok(await card(p).locator('.mc-body').evaluate(e => e.scrollHeight > e.clientHeight + 100), 'a long text scrolls inside the card')
+    ok(await card(p).evaluate(e => e.offsetHeight <= innerHeight * 0.7 + 1), 'a long email leaves the page in sight')
     c = await beside(p, 'Registrar')
     ok(c.top >= 11 && c.bottom >= 11, `on screen: ${JSON.stringify(c)}`)
     await card(p).locator('.mc-body').evaluate(e => { e.scrollTop = 500 }); await wait(p, 200)

@@ -7,7 +7,7 @@ import type { DataSource } from '../../data/source.ts'
 import type { Email, MailText, Ref } from '../../data/types.ts'
 import { Floating } from '../Calendar/EventPopover.tsx'
 import { expand } from '../../motion.ts'
-import { Close, InfoIcon } from '../icons.tsx'
+import { Check, Close, Copy, InfoIcon } from '../icons.tsx'
 import { Writing } from './Writing.tsx'
 import '../Calendar/calendar.css'
 import './email.css'
@@ -224,7 +224,7 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
         <motion.div className="mc-unfold" initial={asked && !still ? { height: 0, opacity: 0 } : false} animate={{ height: 'auto', opacity: 1 }} transition={expand}><div className="mc-draft">
           <div className="mc-drafthead">
             <DraftIcon busy={writing} /><span role="status">{writing ? `${Agent} is writing…` : `Draft from ${agent}`}</span>
-            {!writing && <button type="button" className="sig-act" aria-label="Copy the draft" onClick={() => void copy()}>{copied === draft ? 'copied' : 'copy'}</button>}
+            {!writing && <button type="button" className="gb mc-copy" aria-label={copied === draft ? 'Copied' : 'Copy the draft'} title={copied === draft ? 'Copied' : 'Copy the draft'} onClick={() => void copy()}>{copied === draft ? <Check /> : <Copy />}</button>}
           </div>
           {writing ? <Writing /> : <textarea ref={field} className={asked === 'come' ? 'mc-field come' : 'mc-field'} dir="auto" maxLength={10_000} aria-label={`Draft of your reply to ${email.from}`} value={draft!}
             onChange={e => { setDraft(e.target.value); setProblem(''); typed.current = e.target.value; clearTimeout(timer.current); timer.current = setTimeout(save, PAUSE_MS) }} onBlur={() => save()} />}
