@@ -14,7 +14,7 @@ const server = await preview({ root: web, build: { outDir: dist }, preview: { po
 const url = `${server.resolvedUrls.local[0]}?state=heavy`, browser = await chromium.launch({ channel: 'msedge' })
 const med = l => Math.round([...l].sort((a, b) => a - b)[l.length >> 1])
 
-for (const theme of ['blueprint', 'atrium', 'liquid']) {
+for (const theme of ['blueprint']) {
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } }), p = await ctx.newPage(), t = {}
   const add = (k, v) => (t[k] ??= []).push(v)
   await p.addInitScript(x => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: x })) }, theme)

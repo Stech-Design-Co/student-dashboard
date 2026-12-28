@@ -13,7 +13,9 @@ fixtures; run `npm run contracts:check` from `web/`. `web/src/data/types.ts` mir
 | Calendar | `id`, `name`, `color` (`#rrggbb`), `source` |
 | CalendarEvent | `id`, `title`, `startsAt`, `endsAt`, `allDay`, `calendarId` (must reference a `Snapshot.calendars` id), `notes?` (string or null), `kind` (`class`/`personal`/`other`), `source` |
 | Todo | `id`, `text`, `status`, `completedAt`, `sortOrder`, `createdAt`, `source` |
-| Email | `id`, `from`, `subject`, `receivedAt`, `need` (what it asks of you; null when it's only news), `dueAt` (nullable), `status`, `completedAt`, `snoozedUntil` (nullable), `source` |
+| Email | `id`, `from`, `subject`, `receivedAt`, `need` (what it asks of you; null when it's only news), `dueAt` (nullable), `status`, `completedAt`, `snoozedUntil` (nullable), `source`; and, only as the server sends it, `preview?` (the start of its text, up to 200 characters), `summary?` (up to 300, by an agent), `draft?` (is there one) |
+| MailText | `GET /api/emails/{id}`, fetched when an email is opened: `text`, `summary`, `draft`, `draftBy` (each null when there is none), `attachments` (names) |
+| PastPlan | `GET /api/plan?until=`: `since` (when History begins; null without any) and `plan`: the `plan`, `assignments`, `exams`, `todos` and `emails` as they stood at that moment, only what was planned; null before `since` |
 | PlanItem | `ref` (`assignment:<id>`, `exam:<id>`, `todo:<id>` or `email:<id>`), `day` (local `YYYY-MM-DD`), `title?` (what you call it in your plan; null or missing: its own name), `minutes` (rough length or null), `doneAt` (this piece of work is done; the assignment or exam itself is untouched; a to-do or email is marked done itself instead) |
 | Usage | `windows` (empty when nothing is connected, otherwise exactly one `five_hour` and one `seven_day`, each `percentUsed` 0–100 and `resetsAt`, null while no window is running), `updatedAt`, `source` |
 | Profile | `name` (up to 24), `school` (up to 80), `timeZone` (IANA, such as `America/New_York`); each null until set. Not part of the Snapshot: `GET`/`PATCH /api/profile` |

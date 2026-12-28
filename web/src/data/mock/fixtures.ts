@@ -1,3 +1,4 @@
+import { inList } from './mail.ts'
 import type { Assignment, Calendar, CalendarEvent, Email, Exam, PlanItem, Snapshot, Todo } from '../types.ts'
 
 export const iso = (d: Date): string => {
@@ -69,7 +70,7 @@ export function makeSnapshot(now: Date): Snapshot {
 
   // The same six mails as Home's Email Highlights (EmailPanel.tsx).
   const mail = (id: string, from: string, subject: string, received: Date, need: string | null, due: Date | null): Email =>
-    ({ id, from, subject, receivedAt: iso(received), need, dueAt: due && iso(due), snoozedUntil: null, ...base })
+    ({ id, from, subject, receivedAt: iso(received), need, dueAt: due && iso(due), snoozedUntil: null, ...inList(id), ...base })
   const ago = (h: number) => new Date(now.getTime() - h * 3_600_000)
   const emails: Email[] = [
     mail('m1', 'Dr. Okafor', 'Re: Thermo midterm review session moved to Thursday', ago(2), null, null),

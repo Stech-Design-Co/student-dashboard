@@ -1,6 +1,8 @@
 import type { DataSource, Refused } from '../source.ts'
-import type { Mutation, Snapshot } from '../types.ts'
+import type { MailText, Mutation, PastPlan, Snapshot } from '../types.ts'
 import { makeSnapshot } from './fixtures.ts'
+import { MAIL } from './mail.ts'
+import { pastPlan } from './past.ts'
 import { isState, withState } from './states.ts'
 import { appendLog, readLog, watchLog } from '../log.ts'
 import { writeJson } from '../storage.ts'
@@ -27,6 +29,11 @@ export class MockSource implements DataSource {
     override('five_hour', 'session'); override('seven_day', 'weekly')
     return s
   }
+  /** Drafts you change last as long as the page. */
+  private drafts = new Map<string, string>()
+  async mail(id: string): Promise<MailText | null> { return MAIL[id] ? { ...MAIL[id], draft: this.drafts.get(id) ?? MAIL[id].draft } : null }
+  async saveDraft(id: string, draft: string): Promise<string | null> { this.drafts.set(id, draft); return null }
+  async pastPlan(until: Date): Promise<PastPlan> { return pastPlan(new Date(), until) }
   async commit(m: Mutation): Promise<void> { appendLog(LOG_KEY, m) }
   pending(): Mutation[] { return readLog(LOG_KEY) }
   clear(): void { writeJson(LOG_KEY, []) }

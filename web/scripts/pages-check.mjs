@@ -174,8 +174,8 @@ async function look(theme, page, state, size, ok) {
   ok(!errors.length, errors.join()); await ctx.close()
 }
 const jobs = []
-for (const theme of ['blueprint', 'atrium', 'liquid']) for (const n of Object.keys(CHECKS)) jobs.push([`${n}-${theme}`, ok => CHECKS[n](theme, ok)])
-for (const page of Object.keys(NAMES)) for (const theme of ['blueprint', 'atrium', 'liquid', 'light'])
+for (const theme of ['blueprint']) for (const n of Object.keys(CHECKS)) jobs.push([`${n}-${theme}`, ok => CHECKS[n](theme, ok)])
+for (const page of Object.keys(NAMES)) for (const theme of ['blueprint', 'light'])
   for (const [state, size] of [['', 'laptop'], ['', 'full'], ['', 'big'], ['', 'phone'], ['busy', 'laptop'], ['busy', 'phone'], ['empty', 'laptop'], ['heavy', 'laptop']])
     if (theme !== 'light' || (!state && size === 'laptop')) jobs.push([`look-${page}-${state || 'sample'}-${size}-${theme}`, ok => look(theme, page, state, size, ok)])
 

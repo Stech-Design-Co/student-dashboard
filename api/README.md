@@ -181,6 +181,7 @@ One SQLite file, `dashboard.db`, in `api/data/` or the folder in `DATA_DIR`; git
 | `plan` | per person: the planned items, in order |
 | `changes` | per person: the `mid`s already applied |
 | `history` | per person: every change, one item before and after, who and when. Never rewritten; only erasing and the keeping time take entries out |
+| `mail` | per person: an email's text, summary, draft and the names of its attachments. Nowhere else, so not in the history either |
 | `sessions`, `links`, `keys`, `passkeys` | who may come in, and until when. Of secrets only a hash |
 
 - **Saving** replaces one person's rows in a single transaction: all or nothing.

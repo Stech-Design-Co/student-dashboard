@@ -16,15 +16,19 @@ import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVE
 import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
 import { CalendarsSection } from './CalendarsSection.tsx'
 import { ClassesSection } from './ClassesSection.tsx'
+import { EmailsSection } from './EmailsSection.tsx'
+import { PlanSection } from './PlanSection.tsx'
 import { SignInSection } from './SignInSection.tsx'
 import './settings.css'
 
-export type SectionId = 'appearance' | 'profile' | 'signin' | 'classes' | 'calendar' | 'usage' | 'data' | 'about'
+export type SectionId = 'appearance' | 'profile' | 'signin' | 'classes' | 'calendar' | 'plan' | 'emails' | 'usage' | 'data' | 'about'
 const SECTIONS: { id: SectionId; name: string }[] = [
   { id: 'profile', name: 'Profile' },
   { id: 'signin', name: 'Security' },
   { id: 'classes', name: 'Classes' },
   { id: 'calendar', name: 'Calendar' },
+  { id: 'plan', name: 'Daily plan' },
+  { id: 'emails', name: 'Emails' },
   { id: 'usage', name: 'Claude usage' },
   { id: 'data', name: 'Connected services' },
   { id: 'appearance', name: 'Appearance' },
@@ -501,6 +505,8 @@ const BODY: Record<SectionId, () => React.JSX.Element> = {
   signin: SignInSection,
   classes: ClassesSection,
   calendar: CalendarSection,
+  plan: PlanSection,
+  emails: EmailsSection,
   usage: UsageSection,
   data: DataSection,
   about: About,

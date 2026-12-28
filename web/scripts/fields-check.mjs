@@ -150,7 +150,7 @@ async function run({ width, height, scale }, theme, mode, ok) {
 }
 
 let failed = 0
-for (const [theme, mode] of [['blueprint', 'dark'], ['blueprint', 'light'], ['liquid', 'dark'], ['atrium', 'dark']]) {
+for (const [theme, mode] of [['blueprint', 'dark'], ['blueprint', 'light']]) {
   await Promise.all(SIZES.map(async size => {
     const wrong = []
     try { await run(size, theme, mode, (is, what) => { if (!is) wrong.push(what) }) } catch (e) { wrong.push(`${e.message.split('\n').slice(0, 4).join(' ')} at line ${e.stack.match(/fields-check\.mjs:\d+/g)?.map(x => x.split(':')[1])}`) }

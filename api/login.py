@@ -690,7 +690,7 @@ def remove_key(id: str, request: Request):
 # --- Commands ----------------------------------------------------------------------------------
 
 # What a person has, besides their row in users. Every table with a user_id.
-OWNED = ("items", "plan", "changes", "history", "sessions", "links", "keys", "passkeys")
+OWNED = ("items", "plan", "changes", "history", "mail", "sessions", "links", "keys", "passkeys")
 
 
 def find(con: sqlite3.Connection, username: str) -> tuple[int, str]:

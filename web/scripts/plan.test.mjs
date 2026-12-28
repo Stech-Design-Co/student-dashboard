@@ -6,6 +6,8 @@ const { makeSnapshot } = await import('../src/data/mock/fixtures.ts')
 const { withState } = await import('../src/data/mock/states.ts')
 const { applyMutation } = await import('../src/data/reduce.ts')
 const { byWeek, dayKey, fmtMinutes, mailView, planView, wakeTimes } = await import('../src/data/plan.ts')
+const { pastPlan } = await import('../src/data/mock/past.ts')
+const { MAIL } = await import('../src/data/mock/mail.ts')
 const { arrange, keepOrder } = await import('../src/data/derive.ts')
 const { isMutation } = await import('../src/data/log.ts')
 const { describe } = await import('../src/data/refused.ts')
@@ -124,4 +126,12 @@ test('a reply to an email: planned like the rest, done with the email, and never
   assert.deepEqual([refs(v.today), v.today[0].title, v.pick.some(t => t.kind === 'email')], [['email:m3'], 'Reply to Priya Nair', false])
   assert.deepEqual(refs(planView(run(s, { type: 'email.setStatus', targetId: 'm3', status: 'completed' }), NOW).done), ['email:m3'])
   assert.deepEqual(refs(planView(run(s, { type: 'email.snooze', targetId: 'm3', until: later(2).toISOString() }), NOW).today), ['email:m3'])
+})
+
+test('sample data: a past day reads like a plan, none before History, and every email has its text', () => {
+  const evening = n => new Date(2026, 10, 4 - n, 23, 59), of = n => { const { plan } = pastPlan(NOW, evening(n)); return planView({ ...bare(), ...plan }, evening(n)) }
+  assert.deepEqual([refs(of(1).today), refs(of(1).done).sort()], [['todo:td-1'], ['assignment:as-1', 'assignment:as-3', 'todo:td-5']])
+  assert.deepEqual([refs(of(2).today), refs(of(3).done)], [['todo:td-5'], ['todo:td-7']])
+  assert.equal(pastPlan(NOW, evening(4)).plan, null)
+  assert.ok(bare().emails.every(e => MAIL[e.id].text.replace(/\s+/g, ' ').startsWith(e.preview) && e.draft === !!MAIL[e.id].draft))
 })

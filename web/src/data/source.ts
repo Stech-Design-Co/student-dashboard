@@ -1,4 +1,4 @@
-import type { Mutation, Snapshot } from './types.ts'
+import type { MailText, Mutation, PastPlan, Snapshot } from './types.ts'
 import type { Prefs } from './prefs.ts'
 
 /** The backend can't be reached. since: when the data shown was loaded; null when no copy of it could be kept. */
@@ -39,6 +39,12 @@ export interface DataSource {
   /** Keeps the display settings in step with the backend; a source without it leaves them in this browser.
    *  clean: a saved copy as the app reads it. changed: the local copy (UI_KEY) now holds something else. Returns the unsubscribe. */
   syncPrefs?(clean: (v: Prefs) => Prefs, changed: () => void): () => void
+  /** An email in full; null if it has none, or is gone. Throws when the backend can't be reached. */
+  mail(id: string): Promise<MailText | null>
+  /** Your wording of its draft. null when saved, otherwise why not. */
+  saveDraft(id: string, draft: string): Promise<string | null>
+  /** The plan as it stood at that moment. Throws when the backend can't be reached. */
+  pastPlan(until: Date): Promise<PastPlan>
   /** The local copy has just been written. */
   savePrefs?(): void
 }

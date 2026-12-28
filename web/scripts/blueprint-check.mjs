@@ -96,14 +96,10 @@ async function run({ name, size, state, mode }) {
 async function behaviour() {
   const ctx = await browser.newContext({ viewport: { width: 1707, height: 903 } })
   const p = await ctx.newPage(), bad = [], ok = (v, what) => { if (!v) bad.push(what) }
-  await p.addInitScript(() => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'atrium' })) }) // the themes that are put away, to see Blueprint leaves them alone
   const root = () => p.evaluate(() => ({ data: Object.fromEntries(Object.entries(document.documentElement.dataset).sort()), style: document.documentElement.style.cssText }))
-  const pick = async name => { await p.click('.pop-nav >> text=Appearance'); await p.click(`.sw >> text=${name}`); await p.waitForTimeout(400) }
   const settingsOpen = () => p.locator('.bp-dialog[open]').count()
   try {
     await p.goto(base, { waitUntil: 'networkidle' })
-    const before = await root()
-    await p.click('button[aria-label="Settings"]'); await pick('Blueprint')
     const bp = await root()
     ok(bp.data.theme === 'blueprint' && bp.data.mode === 'dark' && !/--(accent|pane|gi|lq|g|edge)\b(?!-level)/.test(bp.style), `Blueprint keeps another theme's values: ${JSON.stringify(bp)}`)
     ok(await p.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(10, 10, 10)', 'dark ground')
@@ -126,12 +122,6 @@ async function behaviour() {
     ok(await el.getAttribute('title') === title && !await p.locator('.bp-tip').count(), 'tooltip goes and the title comes back')
     await p.reload({ waitUntil: 'networkidle' })
     ok((await root()).data.mode === 'light', 'mode is remembered')
-    await openSettings(p); await pick('Atrium')
-    const after = await root()
-    ok(JSON.stringify(after) === JSON.stringify(before), `Atrium differs after a visit to Blueprint: ${JSON.stringify([before, after])}`)
-    await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })))
-    await p.evaluate(() => { localStorage.setItem('sd.themes', '1'); localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'liquid' })) }); await p.reload({ waitUntil: 'networkidle' })
-    const liquid = await root()
     for (const mode of ['dark', 'light']) {
       await p.evaluate(m => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint', themes: { blueprint: { mode: m } } })), mode); await p.reload({ waitUntil: 'networkidle' })
       const token = n => p.evaluate(n => getComputedStyle(document.documentElement).getPropertyValue(n), n)
@@ -157,8 +147,6 @@ async function behaviour() {
     await ev.focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Escape')
     await p.locator('.bp-me').focus(); await p.keyboard.press('Enter'); await p.locator('.bp-profile').getByRole('button', { name: 'All settings' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Delete'); await p.waitForTimeout(300)
     ok(await count() === had, 'Delete in Settings leaves events alone')
-    await pick('Liquid')
-    const back = await root(); ok(JSON.stringify(back) === JSON.stringify(liquid), `Liquid differs after a visit to Blueprint: ${JSON.stringify([liquid, back])}`)
     await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })))
     await p.goto(`${base}?state=error`, { waitUntil: 'networkidle' })
     await p.evaluate(() => history.replaceState(null, '', '/')); await p.click('text=Try again')

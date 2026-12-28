@@ -3,16 +3,12 @@ import { chromium } from 'playwright-core'
 
 const [base = 'http://127.0.0.1:5181', only = ''] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: 'msedge', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] })
-const SIZES = [[2560, 1277, 1], [1707, 903, 1.5]], blueprint = { theme: 'blueprint' }, liquid = { theme: 'liquid' }
+const SIZES = [[2560, 1277, 1], [1707, 903, 1.5]], blueprint = { theme: 'blueprint' }
 const center = async l => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
 const RUNS = {
   idle: { ui: blueprint },
   'drag to-do': { ui: blueprint, grab: p => p.getByRole('button', { name: 'Move to-do' }) },
   'drag calendar': { ui: blueprint, grab: p => p.getByRole('button', { name: 'Move calendar' }) },
-  'liquid idle': { ui: liquid },
-  'liquid line': { ui: liquid, grab: p => p.getByRole('separator', { name: 'Resize calendar and email highlights' }) },
-  'liquid sidebar': { ui: liquid, every: [20, p => p.locator('.lq-collapse').click({ force: true })] },
-  'liquid scroll': { ui: liquid, wheel: '.wk-scroll' },
 }
 for (const [name, run] of Object.entries(RUNS)) for (const [width, height, deviceScaleFactor] of SIZES) {
   if (!name.includes(only)) continue

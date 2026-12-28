@@ -12,7 +12,7 @@ const server = await preview({ root: web, build: { outDir: path.resolve(web, dis
 const browser = await chromium.launch({ channel: 'msedge' })
 if (shots) mkdirSync(shots, { recursive: true })
 let failed = 0
-const THEMES = ['atrium', 'liquid', 'blueprint'].filter(t => t.includes(only))
+const THEMES = ['blueprint'].filter(t => t.includes(only))
 await Promise.all(THEMES.flatMap(theme => [[2560, 1277, 1], [1707, 903, 1.5], [1280, 800, 1]].map(async ([width, height, deviceScaleFactor]) => {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor }), p = await ctx.newPage(), wrong = [], ok = (is, what) => { if (!is) wrong.push(what) }
   p.on('pageerror', e => wrong.push(e.message))

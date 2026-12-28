@@ -48,6 +48,17 @@
     },
     "source": {
       "$ref": "https://dashboard.example/common.schema.json#/$defs/source"
+    },
+    "preview": {
+      "type": ["string", "null"],
+      "maxLength": 200
+    },
+    "summary": {
+      "type": ["string", "null"],
+      "maxLength": 300
+    },
+    "draft": {
+      "type": "boolean"
     }
   }
 }

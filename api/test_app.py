@@ -161,7 +161,7 @@ class ApiTest(unittest.TestCase):
         self.assertNotIn("a1", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
 
     def test_older_databases_upgrade_and_keep_everything(self):
-        for commit, version in (("e52b1ac", 1), ("9c69b39", 2), ("bc80731", 3), ("8f56969", 4)):  # the last of each version
+        for commit, version in (("e52b1ac", 1), ("9c69b39", 2), ("bc80731", 3), ("8f56969", 4), ("b6a4cc0", 5), ("ccb74fb", 6)):  # the last of each version
             with self.subTest(version=version):
                 if not shutil.which("git"):
                     self.skipTest("needs git")
@@ -196,6 +196,8 @@ class ApiTest(unittest.TestCase):
                     self.assertEqual((con.execute("PRAGMA user_version").fetchone(), con.execute("SELECT name FROM users").fetchone()), ((version,), ("Alex",)))
                 with closing(sqlite3.connect(store.path())) as con:
                     self.assertEqual(con.execute("PRAGMA user_version").fetchone(), (store.VERSION,))
+                with store.db() as con:
+                    self.assertEqual(con.execute("SELECT mail_days, (SELECT count(*) FROM mail) FROM users WHERE id = ?", (first,)).fetchone(), (30, 0))
                 self.assertEqual(self.http.patch("/api/prefs", json={"accent": "teal"}).json(), {"prefs": {"accent": "teal"}})
 
     def test_prefs_merge_and_replace(self):

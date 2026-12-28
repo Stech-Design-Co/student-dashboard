@@ -33,7 +33,11 @@ export interface Todo {
 export interface Email {
   id: Id; from: string; subject: string; receivedAt: DateTime; need: string | null; dueAt: DateTime | null
   status: Status; completedAt: DateTime | null; snoozedUntil: DateTime | null; source: Source
+  /** Only as the source sends it: the start of the text, what an agent made of it, and whether a draft is there. The rest is a MailText. */
+  preview?: string | null; summary?: string | null; draft?: boolean
 }
+/** An email in full, fetched when it is opened and kept nowhere in the browser. asked: a draft was asked for (only sample data has this so far). */
+export interface MailText { text: string | null; summary: string | null; draft: string | null; draftBy: string | null; attachments: string[]; asked?: 'writing' | 'failed' }
 /** What a planned thing points at, such as `assignment:as-1`. */
 export type Ref = `${'assignment' | 'exam' | 'todo' | 'email'}:${string}`
 /** Your order is the order of the list. day is local, YYYY-MM-DD. title: your own name for it here. doneAt: this piece of work is done, the assignment or exam itself is untouched. A to-do or an email is simply done. */
@@ -47,6 +51,8 @@ export interface Snapshot {
   /** Classes you keep in the list yourself, with or without work in them. classNames() adds the ones your work names. */
   classes: string[]
 }
+/** The plan as it stood at some moment, with what it points at. since: when that begins to be known. plan: null before then. */
+export interface PastPlan { since: DateTime | null; plan: Pick<Snapshot, 'plan' | 'assignments' | 'exams' | 'todos' | 'emails'> | null }
 
 interface MutationBase { mid: string; at: DateTime }
 export type Mutation = MutationBase & (

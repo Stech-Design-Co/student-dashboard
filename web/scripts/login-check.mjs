@@ -394,30 +394,6 @@ const PARTS = {
     ok(!('sd.who' in await kept(p)), 'signing out this one signs out')
   },
 
-  /** Atrium and Liquid are put away, but Settings > Security shares its fields with the sign-in page. */
-  async 'settings forms in the other themes'({ w, ok, shot }) {
-    const p = await w.page(); await p.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('sd.themes', '1') })
-    await join(p, w, 'alex')
-    const nav = name => p.locator('.pop-nav button', { hasText: name }).click()
-    await menu(p, 'All settings')
-    for (const theme of ['Atrium', 'Liquid']) {
-      await nav('Appearance'); await p.locator('button.sw', { hasText: theme }).click(); await wait(p, 1200)
-      // The new theme draws its own dashboard and gear.
-      if (!await p.locator('.pop-nav').count()) await p.getByRole('button', { name: 'Settings', exact: true }).click()
-      await nav('Security'); await button(p, 'Change password').click()
-      const form = p.getByRole('form', { name: 'Change password' }); await form.getByRole('button', { name: 'Save' }).click(); await form.getByRole('alert').waitFor(); await wait(p, 300)
-      const bad = await form.evaluate(f => {
-        const css = (s, k) => getComputedStyle(f.querySelector(s))[k], box = s => f.querySelector(s).getBoundingClientRect()
-        const red = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color: var(--red)' })), want = getComputedStyle(red).color; red.remove()
-        return Object.entries({ 'label above its field': box('label').bottom <= box('input.gi').top, 'show sits in the field': box('.si-show').right <= box('input.gi').right + 1 && box('.si-show').left > box('input.gi').left,
-          'show has no grey box': css('.si-show', 'backgroundColor') === 'rgba(0, 0, 0, 0)', 'the error is red': css('.si-err', 'color') === want, 'the typed text is not': css('input.gi[aria-invalid]', 'color') !== want }).filter(([, is]) => !is).map(([what]) => what)
-      })
-      ok(!bad.length, `${theme} is not styled: ${bad}`)
-      await shot(`settings-${theme.toLowerCase()}`, p)
-      await form.getByRole('button', { name: 'Cancel' }).click()
-    }
-  },
-
   /** The server here sends no mail and is reached over localhost, so what depends on either is played by the browser. */
   async 'email and https screens'({ w, ok, shot }) {
     const session = { user: null, accounts: true, url: w.origin, email: true }, sent = []

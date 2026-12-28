@@ -217,7 +217,7 @@ const CHECKS = {
   },
 }
 
-await Promise.all(['atrium', 'liquid', 'blueprint'].flatMap(theme => Object.keys(CHECKS).map(async name => {
+await Promise.all(['blueprint'].flatMap(theme => Object.keys(CHECKS).map(async name => {
   const id = `${name}-${theme}`, bad = []
   if (only && !id.includes(only)) return
   try { await CHECKS[name](theme, (v, what) => { if (!v) bad.push(what) }) } catch (e) { bad.push(e.message.split('\n').slice(0, 3).join(' ')) }

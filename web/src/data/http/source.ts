@@ -1,5 +1,5 @@
 import type { DataSource, Offline, Profile, Refused } from '../source.ts'
-import type { Mutation, Snapshot } from '../types.ts'
+import type { MailText, Mutation, PastPlan, Snapshot } from '../types.ts'
 import { appendLog, readLog, watchLog } from '../log.ts'
 import { applyMutation } from '../reduce.ts'
 import { mine, readJson, writeJson } from '../storage.ts'
@@ -140,6 +140,24 @@ export class HttpSource implements DataSource {
     try { this.keepProfile(await this.askProfile(patch)); return null } catch (e) {
       return String(e).includes('HTTP 422') ? 'Not saved: the server didn’t accept that.' : 'Not saved: the server can’t be reached. Try again later.'
     }
+  }
+
+  async mail(id: string): Promise<MailText | null> {
+    const res = await call(`/emails/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return await res.json() as MailText
+  }
+  async saveDraft(id: string, draft: string): Promise<string | null> {
+    try {
+      const res = await call(`/emails/${encodeURIComponent(id)}/draft`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft }), signal: AbortSignal.timeout(TIMEOUT_MS) })
+      return res.ok ? null : res.status === 422 ? 'Not saved: it is too long.' : 'Not saved: the email is gone.'
+    } catch { return 'Not saved: the server can’t be reached.' }
+  }
+  async pastPlan(until: Date): Promise<PastPlan> {
+    const res = await call(`/plan?until=${encodeURIComponent(until.toISOString())}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return await res.json() as PastPlan
   }
 
   syncPrefs(clean: Clean, changed: () => void): () => void {

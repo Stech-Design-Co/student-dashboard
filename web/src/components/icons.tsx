@@ -67,8 +67,8 @@ export const PlannerIcon = mk(ListNumbers, ListOrdered, 16, LqDay)
 /** The settings sections, and the rows that open them in the menu under your name. Blueprint draws them; Liquid has its tiles. */
 export const SECTION_ICONS = {
   profile: mk(User, LuUser, 16), signin: mk(Key, ShieldCheck, 16), classes: mk(Books, BookOpen, 16), calendar: mk(CalendarDots, LuDate, 16),
-  usage: mk(ChartDonut, LuGauge, 16), data: mk(Database, Plug, 16), appearance: mk(PaintBrush, Palette, 16), about: mk(Info, LuInfo, 16),
+  plan: mk(ListChecks, ListOrdered, 16), emails: mk(EnvelopeSimple, Mail, 16), usage: mk(ChartDonut, LuGauge, 16), data: mk(Database, Plug, 16), appearance: mk(PaintBrush, Palette, 16), about: mk(Info, LuInfo, 16),
 }
 
 /** Liquid's settings sections: white shapes on coloured tiles (liquid.css). */
-export const TILES: Record<string, Icon> = { appearance: PaintBrush, profile: User, classes: Books, signin: Key, calendar: CalendarDots, usage: ChartDonut, data: Database, about: Info }
+export const TILES: Record<string, Icon> = { appearance: PaintBrush, profile: User, classes: Books, signin: Key, calendar: CalendarDots, plan: ListChecks, emails: EnvelopeSimple, usage: ChartDonut, data: Database, about: Info }
