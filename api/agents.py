@@ -544,7 +544,7 @@ class Call:
         found = [(k, y) for k in sheet.KINDS for y in self.snap[k] if key(y.get("title") or y.get("text") or "") == key(x["item"])
                  and (not x.get("class") or key(y.get("course") or "") == key(x["class"])) and (not day or self.cells(k, y).get("date") == day)]
         if not found:
-            raise Bad("there is no such item")
+            raise Bad(self.unknown())
         series = {y.get("series") for _, y in found}
         if len(found) > 1 and len(series) == 1 and None not in series:
             if x.get("meetings") == "all":
@@ -555,6 +555,10 @@ class Call:
         if len(found) > 1:
             raise Bad("there are several: " + "; ".join(f"{ONE[k]} {self.name(k, y)}, id {short(k, y['id'])}" for k, y in found[:5]))
         return found[0]
+
+    def unknown(self) -> str:
+        """And what helps, or an agent goes on guessing at titles."""
+        return "there is no such item; " + ("look for it with read_items" if self.who.read else "don't guess: ask the user for the exact title, or to switch on “Can read” for you in Settings")
 
     # --- set_plan
     def set_plan(self, day: str = "", put=(), take_off=()) -> str:
@@ -574,7 +578,7 @@ class Call:
             found = [(k, y) for k in ("assignments", "exams", "todos") for y in self.snap[k] if key(y.get("title") or y["text"]) == key(item)]
             found = [f for f in found if f[1]["status"] == "todo"] or found
         if not found:
-            raise Bad("there is no such item")
+            raise Bad(self.unknown())
         if len(found) > 1:
             raise Bad("there are several: " + "; ".join(f"{ONE[k]} {self.name(k, y)}, id {short(k, y['id'])}" for k, y in found[:5]))
         kind, y = found[0]
