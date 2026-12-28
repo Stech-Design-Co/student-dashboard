@@ -68,6 +68,13 @@ class MailTest(unittest.TestCase):
         raw = store.path().read_bytes()
         return [w for w in words if w.encode() in raw]
 
+    def test_none_written_out_is_no_task(self):
+        for need in ("none: it's only news", "None", "none."):
+            tid = self.save(subject=need, need=need)
+            self.assertIsNone(next(e for e in self.snap()["emails"] if e["id"] == tid)["need"])
+        tid = self.save(subject="Real", need="Nonetheless, answer")
+        self.assertEqual(next(e for e in self.snap()["emails"] if e["id"] == tid)["need"], "Nonetheless, answer")
+
     # --- where it gets to
 
     def test_the_text_never_leaks(self):

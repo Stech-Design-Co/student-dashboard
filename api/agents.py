@@ -64,8 +64,8 @@ SAVE = {
     "events": _object("title date", "start end last_day calendar notes repeat_on repeat_every repeat_until same_as",
                       repeat_on={"type": "string", "description": "Mon, Wed"}, repeat_every={"enum": [1, 2], "description": "weeks"}),
     "todos": _object("title", "done same_as", done=B),
-    "emails": _object("from subject received", "need due_date summary text draft attachments", need={"type": "string", "description": "what the user has to do; none: it's only news"},
-                      summary={**S, "description": "one or two lines"}, text={**S, "description": "the whole email, plain text"}, draft={**S, "description": "a reply, if it needs one"},
+    "emails": _object("from subject received", "need due_date summary text draft attachments", need={"type": "string", "description": "what the user has to do; leave it out if it's only news"},
+                      summary={**S, "description": "one or two lines"}, text={**S, "description": "the whole email as plain text, no HTML"}, draft={**S, "description": "a reply, if it needs one"},
                       attachments={**_list(S), "description": "their file names"}),
 }
 CHANGE = _object("item", "title class due_date due_time date start end last_day room link calendar notes need done meetings summary text draft attachments", done=B, meetings=MEETINGS, attachments=_list(S))
@@ -75,6 +75,12 @@ DELETE = _object("item", "class date meetings", meetings=MEETINGS)
 PUT = _object("item", "minutes", minutes=N)
 WHAT = ("plan", "assignments", "exams", "events", "todos", "classes", "calendars", "deleted")
 ABOUT = "The user's own dashboard: classes, work, exams, calendar, to-dos and each day's plan. Dates are 2027-01-22, times 23:59, in the user's time zone."
+
+
+def task(need: str) -> str | None:
+    """What an email asks of you. Some models write "none: only news" where nothing belongs."""
+    need = clean(need)
+    return None if re.match(r"none\b", need, re.I) else need or None
 
 
 def drafting(prefs: dict) -> bool:
@@ -431,7 +437,7 @@ class Call:
         sheet._day(f"{at.date()}", "received")
         due = check("due_date", x.get("due_date") or "")
         said = self.wording(x)
-        new = {"from": clean(x["from"]), "subject": clean(x["subject"]), "receivedAt": at.isoformat(), **({"need": clean(x["need"])} if clean(x.get("need", "")) else {}), **({"dueAt": self.due(due)} if due else {})}
+        new = {"from": clean(x["from"]), "subject": clean(x["subject"]), "receivedAt": at.isoformat(), **({"need": task(x["need"])} if task(x.get("need", "")) else {}), **({"dueAt": self.due(due)} if due else {})}
         same = next((y for y in self.snap["emails"] if (y["from"], y["subject"]) == (new["from"], new["subject"]) and abs(datetime.fromisoformat(y["receivedAt"]) - at) < timedelta(minutes=1)), None)
         tid = same["id"] if same else uuid4().hex
         held, _ = mailbox.keep(self.st, self.who.user, tid, said, self.who.name)  # before anything changes: what is refused stays out whole
@@ -505,7 +511,7 @@ class Call:
     def change_email(self, item: dict, given: dict) -> bool:
         """True if what is kept beside the email changes: its summary, text, draft or attachment names."""
         due = check("due_date", given.get("due_date", ""))
-        new = {**({"need": clean(given["need"]) or None} if "need" in given else {}), **({"dueAt": self.due(due) if due else None} if "due_date" in given else {})}
+        new = {**({"need": task(given["need"])} if "need" in given else {}), **({"dueAt": self.due(due) if due else None} if "due_date" in given else {})}
         if len(new.get("need") or "") > 500:
             raise Bad("need: up to 500 characters")
         said = self.wording(given, clear=True)
