@@ -54,6 +54,8 @@ If `web/dist` exists, the API serves it too, so the app and the API share one ad
 
 Errors are `{"detail": ["reason", ...]}`. After five wrong passwords: 429 with `{"detail", "wait": seconds}`, 30 s and doubling to 15 minutes. "Password again" means the body holds `password`, the current one: wrong is 403, and the same waits count.
 
+"Password or passkey" means the body holds exactly one of the two, both or neither is 422: `password`, or `passkey`, which is `{"id", "credential"}`: the `id` from `POST /api/passkeys/confirm` and what `navigator.credentials.get` gave for its options. The passkey has to be one of this person's, and the device has to have checked face, finger or PIN. A challenge works once, within 5 minutes, and only for this: not to sign in and not to add a passkey. A refused answer is 403, `that passkey didn't work`, whatever was wrong; these tries have waits of their own, so they never keep anyone from the password, and a passkey that holds doesn't clear the password's. A new password, email address or passkey takes the password only (with `passkey` in the body: 422), so whoever knows a device's PIN can't lock its owner out.
+
 `User` is `{"id", "username", "first"}`. `id` is a made-up tag that is never used again; `first` is true for the account that took over the data from before there were accounts.
 
 | Endpoint | Body | Answer |
@@ -73,11 +75,12 @@ Errors are `{"detail": ["reason", ...]}`. After five wrong passwords: 429 with `
 | `PUT /api/account/email` | password again, `email` or null | the account; a new address waits until its link is opened |
 | `PATCH /api/devices/{id}` | `name`, `days` | the account |
 | `DELETE /api/devices/{id}`, `DELETE /api/devices` | | the account; the second signs out all but this one |
-| `POST /api/keys` | password again, `name`, `may`: `usage`, `import` or `agent`, and optionally `zone`, the browser's time zone, which a profile without one takes over from an agent's key | the account plus `"key"`, shown this once; 409 if another agent has the name |
-| `PATCH /api/keys/{id}` | `read`, `emails` (needs `read`): what an agent may see. Password again, but only to see more | the account; 404 if it isn't an agent |
+| `POST /api/keys` | password or passkey, `name`, `may`: `usage`, `import` or `agent`, and optionally `zone`, the browser's time zone, which a profile without one takes over from an agent's key | the account plus `"key"`, shown this once; 409 if another agent has the name |
+| `PATCH /api/keys/{id}` | `read`, `emails` (needs `read`): what an agent may see. Password or passkey, but only to see more | the account; 404 if it isn't an agent |
 | `DELETE /api/keys/{id}` | | the account |
 | `POST /api/passkeys/new` | password again | `{"id", "options"}`; options as for `navigator.credentials.create` |
 | `POST /api/passkeys` | `id`, `credential`, `name` | the account |
+| `POST /api/passkeys/confirm` | | `{"id", "options"}` for one "password or passkey" change, with only this person's passkeys allowed; 404 if they have none |
 | `DELETE /api/passkeys/{id}` | | the account; id as base64url |
 
 `Device`: `{"id", "name", "made", "used", "days", "current"}`. `Key`: `{"id", "name", "may", "made", "used"}`, an agent's also `read` and `emails`. `Passkey`: `{"id", "name", "made", "used"}`. Times are ISO; `used` can be null; `days` null means no limit. Another person's id answers 404, like one that doesn't exist.
@@ -164,7 +167,7 @@ An id is six characters, made from the item's kind and real id. Answers are plai
 | Route | Body | Answer |
 |---|---|---|
 | `GET /api/webhook` | | `{"hosts": [allowed], "url", "changed", "unclear", "last": {"at", "why"} or null}`; `why` is empty if the last one arrived |
-| `PUT /api/webhook` | password again, `url` or null | the same, plus `"secret"` for a new address, shown this once |
+| `PUT /api/webhook` | password or passkey (see "Signing in"), `url` or null | the same, plus `"secret"` for a new address, shown this once |
 | `PATCH /api/webhook` | `changed`, `unclear`: which messages | the same; 404 without an address |
 | `POST /api/webhook/test` | | sends one now and answers with how it went; 404; 429 within 5 seconds |
 

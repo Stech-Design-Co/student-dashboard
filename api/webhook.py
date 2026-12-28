@@ -239,8 +239,7 @@ def shown(user: int, **more) -> dict:
     return {"hosts": hosts(), "url": hook.get("url"), "changed": hook.get("changed", True), "unclear": hook.get("unclear", True), "last": hook.get("last"), **more}
 
 
-class Address(login.Body):
-    password: str = login.Password
+class Address(login.Proof):
     url: str | None = Field(max_length=500)  # null: no messages any more
 
 
@@ -260,7 +259,7 @@ def set_webhook(body: Address, request: Request):
     user, secret = request.state.user, None
     if body.url is not None:
         target(body.url)
-    known = login.confirm(user, body.password)
+    known = login.confirm(user, body)
     with store.db() as con:
         login.still_in(con, request, known)
         if body.url is not None:

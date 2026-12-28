@@ -160,7 +160,8 @@ class LoginTest(unittest.TestCase):
         every = mock.patch.object(login, "CONFIRM_EVERY", 0)  # has a test of its own
         every.start()
         self.addCleanup(every.stop)
-        passkeys.making, passkeys.signing = passkeys.Challenges(), passkeys.Challenges()
+        for challenges in (passkeys.making, passkeys.signing, passkeys.confirming):
+            challenges.of.clear()  # not made anew: that the three are apart is under test
         for patch in (mock.patch.object(login, "URL", PAGE), mock.patch.dict(os.environ)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -221,6 +222,15 @@ class LoginTest(unittest.TestCase):
         c = c or self.browser()
         asked = c.post("/api/passkeys/ask").json()
         return c.post("/api/passkeys/sign-in", json={"id": asked["id"], "credential": device.get(asked["options"], **how)})
+
+    def answer(self, c, device, **how):
+        """This person's passkey's answer to a confirmation, as a change sends it instead of the password."""
+        asked = c.post("/api/passkeys/confirm")
+        self.assertEqual(asked.status_code, 200, asked.text)
+        return {"id": asked.json()["id"], "credential": device.get(asked.json()["options"], **how)}
+
+    def make_a_key(self, c, passkey, **more):
+        return c.post("/api/keys", json={"name": "x", "may": "import", "passkey": passkey, **more})
 
     def mail_server(self, trusted=True, port=0, **how):
         """Turns email on, pointed at a made-up server."""
@@ -719,6 +729,157 @@ class LoginTest(unittest.TestCase):
         with mock.patch.object(passkeys, "MOST", 3):
             ids = [self.browser().post("/api/passkeys/ask").json()["id"] for _ in range(5)]
         self.assertEqual(list(passkeys.signing.of), ids[2:])
+
+    # --- a passkey instead of the password ---
+
+    def test_a_passkey_instead_of_the_password(self):
+        os.environ["WEBHOOK_HOSTS"] = "127.0.0.1:9"
+        alex = self.join("alex")
+        device = self.add_passkey(alex)
+        asked = alex.post("/api/passkeys/confirm").json()
+        options = asked["options"]
+        self.assertEqual((options["rpId"], options["userVerification"], [c["id"] for c in options["allowCredentials"]]), ("dash.example.com", "required", [b64(device.id)]))
+        made = self.make_a_key(alex, {"id": asked["id"], "credential": device.get(options)}, may="agent", name="Hermes")
+        self.assertEqual(made.status_code, 200, made.text)
+        self.assertTrue(made.json()["key"].startswith("sd_"))
+        tid = made.json()["keys"][0]["id"]
+        for emails in (False, True):  # seeing more
+            r = alex.patch(f"/api/keys/{tid}", json={"read": True, "emails": emails, "passkey": self.answer(alex, device)})
+            self.assertEqual((r.status_code, r.json()["keys"][0]["emails"]), (200, emails))
+        r = alex.put("/api/webhook", json={"url": "http://127.0.0.1:9/x", "passkey": self.answer(alex, device)})
+        self.assertEqual((r.status_code, r.json()["url"], r.json()["secret"][:6]), (200, "http://127.0.0.1:9/x", "whsec_"))
+        r = alex.put("/api/webhook", json={"url": None, "passkey": self.answer(alex, device)})
+        self.assertEqual((r.status_code, r.json()["url"]), (200, None))
+        self.assertEqual(self.sql("SELECT count, used IS NOT NULL FROM passkeys"), [(5, 1)])  # kept as when signing in
+
+    def test_a_passkey_never_changes_the_ways_in(self):
+        self.mail_server()
+        alex = self.join("alex")
+        device = self.add_passkey(alex)
+        before = self.sql("SELECT password_hash, email FROM users"), self.sql("SELECT count(*) FROM links")
+        ways = [("PUT", "/api/account/password", {"newPassword": OTHER}), ("PUT", "/api/account/email", {"email": ADDRESS}),
+                ("PUT", "/api/account/email", {"email": None}), ("POST", "/api/passkeys/new", {})]
+        for method, path, body in ways:
+            answer = self.answer(alex, device)
+            for proof in ({"passkey": answer}, {"passkey": answer, "password": GOOD}):
+                self.assertEqual(alex.request(method, path, json={**body, **proof}).status_code, 422, (path, list(proof)))
+        self.assertEqual((self.sql("SELECT password_hash, email FROM users"), self.sql("SELECT count(*) FROM links")), before)
+        self.assertEqual(len(passkeys.making.of), 0)
+
+    def test_the_password_or_a_passkey_never_both_and_never_neither(self):
+        os.environ["WEBHOOK_HOSTS"] = "127.0.0.1:9"
+        alex = self.join("alex")
+        device = self.add_passkey(alex)
+        tid = self.key(alex, may="agent", name="Hermes")["keys"][0]["id"]
+        asks = [("POST", "/api/keys", {"name": "x", "may": "import"}), ("PATCH", f"/api/keys/{tid}", {"read": True, "emails": False}),
+                ("PUT", "/api/webhook", {"url": "http://127.0.0.1:9/x"})]
+        before = self.account(alex), alex.get("/api/webhook").json()
+        for method, path, body in asks:
+            answer = self.answer(alex, device)
+            self.assertEqual(alex.request(method, path, json={**body, "password": GOOD, "passkey": answer}).status_code, 422, path)
+            self.assertIn(answer["id"], passkeys.confirming.of)  # not used up
+            self.assertEqual(alex.request(method, path, json=body).status_code, 403 if method == "PATCH" else 422, path)
+            for bad in ({}, {"id": "x"}, {**answer, "more": 1}, "yes"):
+                self.assertEqual(alex.request(method, path, json={**body, "passkey": bad}).status_code, 422, (path, bad))
+        self.assertEqual((self.account(alex), alex.get("/api/webhook").json()), before)
+
+    def test_every_bad_confirmation_gets_the_same_answer(self):
+        alex, sam = self.join("alex"), self.join("sam")
+        device, sams = self.add_passkey(alex), self.add_passkey(sam)
+        send = lambda passkey: self.make_a_key(alex, passkey)
+        good = self.answer(alex, device)
+        self.assertEqual(send(good).status_code, 200)  # count 1
+        made = self.sql("SELECT count(*) FROM keys")
+        thief = Device()
+        thief.id, thief.user = device.id, device.user
+
+        def signing():
+            asked = self.browser().post("/api/passkeys/ask").json()
+            return {"id": asked["id"], "credential": device.get(asked["options"], count=90)}
+
+        def making():
+            asked = alex.post("/api/passkeys/new", json={"password": GOOD}).json()
+            return {"id": asked["id"], "credential": device.get({"challenge": asked["options"]["challenge"], "rpId": asked["options"]["rp"]["id"]}, count=90)}
+
+        def anothers_challenge():
+            asked = sam.post("/api/passkeys/confirm").json()
+            return {"id": asked["id"], "credential": device.get(asked["options"], count=90)}
+
+        def late():
+            answer = self.answer(alex, device, count=90)
+            passkeys.confirming.of[answer["id"]] = (*passkeys.confirming.of[answer["id"]][:2], time.monotonic() - 1)
+            return answer
+
+        bad = {"used twice": lambda: good,
+               "too late": late,
+               "another address": lambda: self.answer(alex, device, origin="https://dash.example.net", count=90),
+               "no face or PIN": lambda: self.answer(alex, device, checked=False, count=90),
+               "same counter": lambda: self.answer(alex, device, count=1),
+               "another key": lambda: self.answer(alex, thief, count=90),
+               "unknown passkey": lambda: self.answer(alex, Device(), user=device.user, count=90),
+               "Sam's passkey": lambda: self.answer(alex, sams, count=90),
+               "Sam's challenge": anothers_challenge,
+               "a sign-in challenge": signing,
+               "a challenge to add one": making,
+               "nonsense": lambda: {"id": self.answer(alex, device)["id"], "credential": {"rawId": 5}}}
+        for name, passkey in bad.items():
+            login.tries = login.Tries()
+            r = send(passkey())
+            self.assertEqual((r.status_code, r.json()), (403, {"detail": ["that passkey didn't work"]}), name)
+        self.assertEqual(self.sql("SELECT count(*) FROM keys"), made)
+        self.assertEqual(self.sql("SELECT count FROM passkeys WHERE user_id = 1"), [(1,)])  # no refusal moved it
+
+    def test_a_confirmation_signs_nobody_in_and_adds_no_passkey(self):
+        alex = self.join("alex")
+        device = self.add_passkey(alex)
+        r = self.browser().post("/api/passkeys/sign-in", json=self.answer(alex, device))
+        self.assertEqual((r.status_code, "set-cookie" in r.headers), (401, False))
+        asked = alex.post("/api/passkeys/confirm").json()
+        other = Device()
+        options = {"challenge": asked["options"]["challenge"], "rp": {"id": "dash.example.com"}, "user": {"id": device.user}}
+        self.assertEqual(alex.post("/api/passkeys", json={"id": asked["id"], "credential": other.make(options), "name": "x"}).status_code, 422)
+        self.assertEqual(self.sql("SELECT count(*) FROM passkeys"), [(1,)])
+
+    def test_only_someone_with_a_passkey_is_asked_for_one(self):
+        alex, sam = self.join("alex"), self.join("sam")
+        self.add_passkey(sam)
+        r = alex.post("/api/passkeys/confirm")
+        self.assertEqual((r.status_code, r.json()), (404, {"detail": ["you have no passkey"]}))
+        self.assertEqual(self.browser().post("/api/passkeys/confirm").status_code, 401)
+        self.assertEqual(len(passkeys.confirming.of), 0)
+
+    def test_a_passkey_gone_or_used_while_it_was_checked_adds_no_way_in(self):
+        alex = self.join("alex")
+        device = self.add_passkey(alex)
+        answer = self.answer(alex, device)
+        self.sql("DELETE FROM passkeys")  # between the challenge and the answer
+        self.assertEqual(self.make_a_key(alex, answer).status_code, 403)
+        device = self.add_passkey(alex)
+        real = passkeys.checked
+        for meanwhile, status in (("UPDATE passkeys SET count = count + 9", 403), ("DELETE FROM sessions WHERE 0", 200), ("DELETE FROM passkeys", 403), ("DELETE FROM sessions", 401)):
+            if not self.sql("SELECT 1 FROM passkeys"):
+                device = self.add_passkey(alex)
+            def then(*args, meanwhile=meanwhile):
+                used = real(*args)
+                self.sql(meanwhile)
+                return used
+            answer = self.answer(alex, device, count=self.sql("SELECT count FROM passkeys")[0][0] + 1)
+            with mock.patch.object(passkeys, "checked", then):
+                self.assertEqual(self.make_a_key(alex, answer).status_code, status, meanwhile)
+        self.assertEqual(self.sql("SELECT count(*) FROM keys"), [(1,)])  # the one for which nothing happened meanwhile
+
+    def test_passkey_tries_are_limited_and_counted_apart(self):
+        alex = self.join("alex")
+        device = self.add_passkey(alex)
+        wrong = {"name": "x", "may": "usage", "password": OTHER}
+        bad = lambda: self.make_a_key(alex, self.answer(alex, device, checked=False)).status_code
+        self.assertEqual([bad() for _ in range(6)], [403] * 5 + [429])
+        self.key(alex)  # the password still works
+        login.tries = login.Tries()
+        self.assertEqual([alex.post("/api/keys", json=wrong).status_code for _ in range(4)], [403] * 4)
+        self.assertEqual(self.make_a_key(alex, self.answer(alex, device)).status_code, 200)
+        self.assertEqual([alex.post("/api/keys", json=wrong).status_code for _ in range(2)], [403, 429])  # no new tries for it
+        self.assertEqual(self.make_a_key(alex, self.answer(alex, device)).status_code, 200)  # and the passkey goes on working
 
     # --- email ---
 
