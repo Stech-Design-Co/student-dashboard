@@ -6,7 +6,7 @@ const DAYS = 3
 export function pastPlan(now: Date, until: Date): PastPlan {
   const today = planDate(now, 3) // sample data goes by the day's usual start
   const D = (n: number, h: number, m = 0) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n, h, m).toISOString()
-  const since = D(-DAYS, 0), base = { source: 'mock' as const }
+  const since = D(-DAYS, 9), base = { source: 'mock' as const }
   const ago = [1, 2, 3].find(n => until.getTime() >= Date.parse(D(-n, 12)) && until.getTime() < Date.parse(D(1 - n, 12)))
   if (!ago) return { since, plan: null }
   const day = dayKey(today, -ago)

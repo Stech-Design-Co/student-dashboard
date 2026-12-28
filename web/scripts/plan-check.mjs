@@ -1,14 +1,16 @@
 // The daily plan's days. weeks: 60 random weeks of planning, made with the real reducer and sent to the real server, and every past
-// day it tells of is what planView showed that evening (no browser). The others use the app on sample data, in a real browser.
-// Everything is made up and runs in a temporary folder; no data of yours is touched.
-// npm run plan:check [weeks settings day moves]   Pictures land in .shots/plan-*.png.
+// day it tells of is what planView showed that evening (no browser). server: past days and two devices against the real API.
+// The others use the app on sample data. Everyone is made up and everything runs in a temporary folder; no data of yours is touched.
+// npm run plan:check [weeks settings day moves planner flags server]   Pictures land in .shots/plan-*.png.
 // Needs Python with api/requirements.txt (api/.venv, or PYTHON=...).
 import { chromium } from 'playwright-core'
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { execFile, spawn, spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { build, preview } from 'vite'
 
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), api = path.resolve(web, '../api')
@@ -48,7 +50,8 @@ json.dump(out, sys.stdout)
 `
 
 async function weeks() {
-  const zone = process.env.TZ
+  // Put back by name afterwards: with TZ only taken away again, Node stays where it was, and the browser does not.
+  const zone = process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   process.env.TZ = 'America/New_York'
   const { planDay, planEnd, planView } = await import('../src/data/plan.ts')
   const { applyMutation } = await import('../src/data/reduce.ts')
@@ -139,8 +142,7 @@ async function weeks() {
   }))
   if (compared !== 420 || rows < 1000) wrong.push(`too little was compared: ${compared} days, ${rows} rows`)
   console.log(`     ${made.length} weeks, ${made.reduce((a, m) => a + m.send.changes.length, 0)} changes, ${compared} past days with ${rows} planned or done rows`)
-  if (zone === undefined) delete process.env.TZ
-  else process.env.TZ = zone
+  process.env.TZ = zone
   report('weeks', wrong.slice(0, 5))
 }
 
@@ -237,15 +239,257 @@ const CHECKS = {
     await go(p, 'Home'); await set(p, 'Past due items', 'Roll over')
     ok((await agenda(p)).includes(essay), 'or rolls over, if you say so')
   },
+  /** The page's head and arrows, a past day, and that nothing on it changes anything. */
+  async planner(p, ok) {
+    await go(p, 'Planner')
+    const title = () => p.locator('.pg-main .panel-head h2').innerText(), prev = p.getByRole('button', { name: 'Previous day' }), next = p.getByRole('button', { name: 'Next day' })
+    /** Where the boxes and the names start, across the main list. */
+    const starts = () => p.evaluate(() => [...new Set([...document.querySelectorAll('.pg-main li.row')].map(r => `${r.querySelector('.tg').getBoundingClientRect().left.toFixed(1)} ${r.querySelector('.t1').getBoundingClientRect().left.toFixed(1)}`))])
+    ok(await title() === 'Today' && await next.getAttribute('aria-disabled') === 'true' && await prev.getAttribute('aria-disabled') === 'false', 'today: nothing after it')
+    const today = await starts()
+    await p.screenshot({ path: path.join(out, 'plan-today.png') })
+    await prev.click(); await wait(p)
+    ok(await title() === 'Yesterday', `one back: ${await title()}`)
+    ok(await p.locator('.pl-right .t2').innerText() === '3 of 4 done', `how it went: ${await p.locator('.pl-right').innerText()}`)
+    ok(JSON.stringify(await starts()) === JSON.stringify(today) && today.length === 1, `rows stand where today's do: ${today} and ${await starts()}`)
+    ok((await p.getByRole('list', { name: 'Done' }).locator('.pl-when').allInnerTexts()).join() === '10:20 AM,4:10 PM,8:35 PM', 'done, with the times, in their order')
+    ok(/reply to advisor email.*rolled over/is.test(await p.getByRole('list', { name: 'Left over' }).innerText()), 'left over, with what became of it')
+    ok(await p.locator('.pg-main :is(.grip, input, select, .add, .acts)').count() === 0, 'no handles, ticks, actions or field')
+    ok((await p.locator('.pg-main button').evaluateAll(all => all.map(b => b.getAttribute('aria-label')))).join() === 'Back to today,Previous day,Next day', 'only the three ways elsewhere')
+    await p.locator('.pl-past').first().click({ button: 'right' }); await wait(p, 300)
+    ok(await p.getByRole('menu').count() === 0, 'no menu that changes things')
+    await p.screenshot({ path: path.join(out, 'plan-past.png') })
+    await p.locator('.pg-side li', { hasText: 'Essay draft' }).hover(); await p.getByRole('button', { name: 'Plan Essay draft for today' }).click(); await wait(p)
+    ok(await title() === 'Yesterday' && await p.locator('.pg-side li', { hasText: 'Essay draft' }).count() === 0, 'Pick from still adds to today')
+    // By keyboard, the focus is never lost.
+    await p.getByRole('button', { name: 'Back to today' }).focus(); await p.keyboard.press('Enter'); await wait(p)
+    ok(await title() === 'Today' && await focused(p) === 'Previous day', `back to today, focus on ${await focused(p)}`)
+    ok((await p.locator('.pg-main .t1').allInnerTexts()).includes('Essay draft'), 'and it is there')
+    for (const name of ['Yesterday', new Date(Date.now() - 2 * 864e5).toLocaleDateString('en-US', { weekday: 'long' }), new Date(Date.now() - 3 * 864e5).toLocaleDateString('en-US', { weekday: 'long' })]) {
+      await p.keyboard.press('Enter'); await wait(p, 300)
+      ok(await title() === name && await focused(p) === 'Previous day', `${await title()} for ${name}, focus on ${await focused(p)}`)
+    }
+    await p.mouse.move(0, 0); await wait(p, 200) // a tooltip on show holds the title
+    ok(await prev.getAttribute('aria-disabled') === 'true' && /^History starts \w{3} \d+, so there.s nothing earlier$/.test(await prev.getAttribute('title')), `where History begins: ${await prev.getAttribute('title')}`)
+    await p.keyboard.press('Enter'); await wait(p, 300)
+    ok(await focused(p) === 'Previous day' && (await p.locator('.pl-past').count()) === 1, 'and no further')
+    await next.focus()
+    for (let i = 0; i < 3; i++) { await p.keyboard.press('Enter'); await wait(p, 200) }
+    ok(await title() === 'Today' && await focused(p) === 'Next day', `forward to today, focus on ${await focused(p)}`)
+    // Two presses as fast as a double click are two days.
+    await prev.dblclick(); await wait(p)
+    ok(await title() !== 'Yesterday' && await title() !== 'Today', `two quick presses: ${await title()}`)
+    await go(p, 'Home'); await set(p, 'Unfinished items', 'Auto-clear'); await go(p, 'Planner'); await prev.click(); await wait(p)
+    ok(/back in the list/i.test(await p.getByRole('list', { name: 'Left over' }).innerText()), 'auto-cleared: back in the list')
+
+    // Light, a phone, a wide screen, and much more data: nothing sticks out sideways.
+    const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.pg-main, .pg-side, .agenda-panel')].every(e => e.scrollWidth <= e.clientWidth + 1))
+    const base = p.url().split('?')[0]
+    for (const [state, mode] of [['', 'light'], ['busy', 'dark'], ['heavy', 'dark']]) {
+      await p.evaluate(mode => { const v = JSON.parse(localStorage.getItem('sd.ui.v2')); v.themes.blueprint.mode = mode; localStorage.setItem('sd.ui.v2', JSON.stringify(v)) }, mode)
+      for (const [size, width, height] of [['laptop', 1707, 903], ['wide', 2560, 1277], ['narrow', 1101, 800], ['phone', 390, 844]]) {
+        await p.setViewportSize({ width, height }); await p.goto(state ? `${base}?state=${state}` : base, { waitUntil: 'networkidle' }); await wait(p, 600)
+        ok(await fits(), `Home fits: ${state || 'sample'} ${size}`)
+        await go(p, 'Planner')
+        ok(await fits(), `today fits: ${state || 'sample'} ${size}`)
+        await p.screenshot({ path: path.join(out, `plan-today-${state || mode}-${size}.png`) })
+        await p.getByRole('button', { name: 'Previous day' }).click(); await wait(p)
+        ok(await fits(), `a past day fits: ${state || 'sample'} ${size}`)
+        await p.screenshot({ path: path.join(out, `plan-past-${state || mode}-${size}.png`) })
+      }
+    }
+  },
+  /** The words on the first visit of a day, the small arrow afterwards, and what "Pick from" says about the cleared. */
+  async flags(p, ok) {
+    const old = 'Reply to advisor email', flag = p.locator('.agenda-panel .ro-flag'), mark = p.locator('.agenda-panel .ro-mark')
+    const row = p.locator('.agenda-panel .ag', { hasText: old })
+    ok(await flag.count() === 1 && /rolled over from yesterday/i.test(await row.innerText()) && await mark.count() === 0, 'first visit: in words, on that row only')
+    const name = await row.locator('.tx').boundingBox(), words = await flag.boundingBox()
+    ok(words.y >= name.y + name.height - 1 && Math.abs(words.x - name.x) < 1.5, `under the name: ${JSON.stringify([name, words])}`)
+    await p.screenshot({ path: path.join(out, 'plan-home-first.png') })
+    await go(p, 'Planner')
+    ok(await p.locator('.pg-main .ro-flag').count() === 1 && await p.locator('.pg-main .ro-mark').count() === 0, 'the same visit: words on the Planner too')
+    await go(p, 'Home')
+    ok(await flag.count() === 1, 'and still on Home')
+    await p.reload({ waitUntil: 'networkidle' }); await wait(p, 600)
+    ok(await flag.count() === 0 && await mark.count() === 1, 'seen: only the arrow')
+    ok(await mark.getAttribute('aria-label') === 'Rolled over from yesterday', 'the words for screen readers')
+    await mark.hover(); await wait(p, 900)
+    ok(await p.locator('.bp-tip').innerText() === 'Rolled over from yesterday', 'and on hover')
+    await p.screenshot({ path: path.join(out, 'plan-home-later.png') })
+    await go(p, 'Planner')
+    const t1 = await p.locator('.pg-main .row.first .t1').boundingBox(), m = await p.locator('.pg-main .ro-mark').boundingBox()
+    ok(m.y >= t1.y && m.y + m.height <= t1.y + t1.height + 1, 'after the name, on its line')
+    await p.screenshot({ path: path.join(out, 'plan-today-later.png') })
+
+    // Older, long names, and what the plan has cleared.
+    await p.evaluate(() => {
+      const day = n => { const d = new Date(), x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getHours() < 3 ? 1 : 0) - n, 12); return [x.toISOString(), x.toLocaleDateString('sv')] }
+      const list = []
+      for (const [id, n, text] of [['x3', 3, 'Return the calculator that was borrowed from the engineering library before the desk closes for the break'], ['x9', 9, 'Sort notes']]) {
+        const [at, on] = day(n)
+        list.push({ mid: `a${id}`, at, type: 'todo.add', todo: { id, text, status: 'todo', completedAt: null, sortOrder: 9, createdAt: at, source: 'manual' } }, { mid: `p${id}`, at, type: 'plan.put', ref: `todo:${id}`, day: on, before: null })
+      }
+      const [at, on] = day(1)
+      list.push({ mid: 'mail', at, type: 'plan.put', ref: 'email:m3', day: on, before: null })
+      localStorage.setItem('sd.mutations.v1', JSON.stringify(list))
+      const v = JSON.parse(localStorage.getItem('sd.ui.v2')); v.planSeen = null; localStorage.setItem('sd.ui.v2', JSON.stringify(v))
+    })
+    const weekday = new Date(Date.now() - 3 * 864e5).toLocaleDateString('en-US', { weekday: 'long' }), date = new Date(Date.now() - 9 * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    for (const [size, width, height] of [['laptop', 1707, 903], ['narrow', 1101, 800], ['phone', 390, 844]]) {
+      await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('sd.ui.v2')); v.planSeen = null; localStorage.setItem('sd.ui.v2', JSON.stringify(v)) })
+      await p.setViewportSize({ width, height }); await p.reload({ waitUntil: 'networkidle' }); await wait(p, 600); await go(p, 'Home')
+      for (const [seen, how] of [['first', 'in words'], ['later', 'the arrow']]) {
+        if (seen === 'later') { await p.reload({ waitUntil: 'networkidle' }); await wait(p, 600) }
+        const said = seen === 'first' ? await flag.allInnerTexts() : await mark.evaluateAll(all => all.map(e => e.getAttribute('aria-label')))
+        ok(said.join('|').toLowerCase() === ['yesterday', weekday, date, 'yesterday'].map(d => `rolled over from ${d}`).join('|').toLowerCase(), `${size}, ${how}: ${said}`)
+        // Nothing is pushed out, and the name keeps the room it has.
+        const bad = await p.evaluate(() => [...document.querySelectorAll('.agenda-panel .ag')].filter(r => {
+          const box = r.getBoundingClientRect(), due = r.querySelector('.ag-from')?.getBoundingClientRect(), out = r.querySelector('.ag-out').getBoundingClientRect()
+          return r.querySelector('.ri').scrollWidth > r.querySelector('.ri').clientWidth + 1 || out.right > box.right + 1 || (due && due.right > out.left + 0.5) || r.querySelector('.cb').getBoundingClientRect().width < r.querySelector('.ri').clientWidth / 2
+        }).map(r => r.textContent))
+        ok(!bad.length, `${size}, ${how}: squeezed or pushed: ${bad}`)
+        await p.screenshot({ path: path.join(out, `plan-home-long-${seen}-${size}.png`), fullPage: size === 'phone' })
+      }
+    }
+    await p.setViewportSize({ width: 1707, height: 903 }); await set(p, 'Unfinished items', 'Auto-clear'); await set(p, 'Past due items', 'Auto-clear'); await go(p, 'Planner')
+    const pick = text => p.locator('.pg-side li', { hasText: text }).innerText()
+    ok(/Was planned for yesterday/.test(await pick('Reply to advisor email')), `a to-do: ${await pick('Reply to advisor email')}`)
+    ok((await pick('Sort notes')).includes(`Was planned for ${date}`), `an old one: ${await pick('Sort notes')}`)
+    ok(/due .* · was planned for yesterday/i.test(await pick('Reply to Priya Nair')) && await p.locator('.pg-side').getByRole('heading', { name: 'Emails' }).count() === 1, `an email, under Emails: ${await pick('Reply to Priya Nair')}`)
+    await p.screenshot({ path: path.join(out, 'plan-pick-cleared.png') })
+  },
+}
+/** Where the keyboard is, by its name. */
+const focused = p => p.evaluate(() => document.activeElement === document.body ? 'BODY' : document.activeElement.getAttribute('aria-label') || document.activeElement.textContent)
+
+/* --- a real server ------------------------------------------------------------------------------------------------------------ */
+
+async function server_(browser) {
+  const app = path.join(tmp, 'app'), PASS = 'made up for tests only', wrong = [], ok = (is, what) => { if (!is) wrong.push(what) }
+  process.env.VITE_DATA_SOURCE = 'http'
+  await build({ root: web, logLevel: 'error', build: { outDir: path.join(app, 'web', 'dist'), emptyOutDir: true } })
+  delete process.env.VITE_DATA_SOURCE
+  mkdirSync(path.join(app, 'api'))
+  for (const f of readdirSync(api).filter(f => f.endsWith('.py'))) cpSync(path.join(api, f), path.join(app, 'api', f))
+  cpSync(path.resolve(web, '../contracts'), path.join(app, 'contracts'), { recursive: true })
+  const port = await new Promise(done => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)) }) })
+  const origin = `http://localhost:${port}`, cwd = path.join(app, 'api'), env = { ...process.env, DATA_DIR: path.join(tmp, 'served'), DASHBOARD_URL: origin, SMTP_HOST: '', SMTP_FROM: '' }
+  const running = spawn(python, ['-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', String(port), '--log-level', 'warning'], { cwd, env, stdio: 'inherit' })
+  const contexts = [], device = async () => {
+    const c = await browser.newContext({ viewport: { width: 1707, height: 903 }, locale: 'en-US' }); contexts.push(c)
+    c.setDefaultTimeout(10_000); c.on('page', p => p.on('pageerror', e => wrong.push(`page error: ${e.message}`)))
+    return c.newPage()
+  }
+  const ready = async p => { await p.locator('.cal-title').waitFor(); await wait(p, 800) }
+  try {
+    for (let i = 0; !(await fetch(`${origin}/api/health`).then(r => r.ok, () => false)); i++) {
+      if (i > 200) throw new Error(`the API did not start (${python})`)
+      await new Promise(r => setTimeout(r, 150))
+    }
+    const link = /\n(http\S+#\S+)/.exec((await promisify(execFile)(python, ['-m', 'login', 'invite'], { cwd, env })).stdout)[1]
+    const a = await device()
+    await a.goto(link)
+    await a.getByLabel('Username', { exact: true }).fill('alex'); await a.getByLabel('Password', { exact: true }).fill(PASS)
+    await a.getByRole('button', { name: 'Create account' }).click(); await ready(a)
+    const call = (p, method, url, body) => p.evaluate(async ([method, url, body]) => {
+      const res = await fetch(`/api${url}`, { method, headers: { 'X-Dashboard-User': JSON.parse(localStorage.getItem('sd.who')), ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) })
+      return { status: res.status, body: await res.json() }
+    }, [method, url, body])
+    const seen = async () => (await call(a, 'GET', '/prefs')).body.prefs?.planSeen
+    const settle = async (want, what) => { for (let i = 0; i < 60 && await seen() !== want; i++) await wait(a, 100); ok(await seen() === want, `${what}: planSeen is ${await seen()}, not ${want}`) }
+
+    // Days begin at midnight here, so the dates below mean the same at any hour. A week of made-up plans.
+    const at = (n, h = 10) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, h).toISOString() }
+    const on = n => new Date(at(n)).toLocaleDateString('sv')
+    await call(a, 'PATCH', '/prefs', { planDayStart: 0 })
+    let mid = 0
+    const list = [], send = (n, h, m) => list.push({ mid: `check-${++mid}`, at: n ? at(n, h) : new Date().toISOString(), ...m })
+    const plan = (n, id, text, done) => {
+      send(n, 10, { type: 'todo.add', todo: { id, text, status: 'todo', completedAt: null, sortOrder: mid, createdAt: at(n), source: 'manual' } })
+      send(n, 10, { type: 'plan.put', ref: `todo:${id}`, day: on(n), before: null })
+      if (done) send(n, done, { type: 'todo.setStatus', targetId: id, status: 'completed' })
+    }
+    send(-5, 9, { type: 'todo.add', todo: { id: 'first', text: 'Unplanned', status: 'todo', completedAt: null, sortOrder: 0, createdAt: at(-5), source: 'manual' } })
+    plan(-3, 'water', 'Water the plants', 18); plan(-3, 'gone', 'Thing deleted since', 0)
+    send(-3, 20, { type: 'plan.remove', ref: 'todo:water' })
+    send(-3, 20, { type: 'plan.put', ref: 'todo:water', day: on(-3), before: null })
+    send(-2, 9, { type: 'todo.delete', targetId: 'gone' })
+    plan(-1, 'call', 'Call home', 0); plan(-1, 'paper', 'Buy paper', 15)
+    const posted = await call(a, 'POST', '/mutations', list)
+    ok(posted.status === 200, `changes taken: ${JSON.stringify(posted.body)}`)
+    await a.reload(); await ready(a)
+
+    const nav = (p, name) => p.locator('.bp-nav').getByRole('button', { name, exact: true }).click()
+    await nav(a, 'Planner'); await wait(a)
+    const title = () => a.locator('.pg-main .panel-head h2').innerText(), main = () => a.locator('.pg-main .list-scroll').innerText()
+    const prev = a.getByRole('button', { name: 'Previous day' }), next = a.getByRole('button', { name: 'Next day' })
+    const weekday = n => new Date(at(n)).toLocaleDateString('en-US', { weekday: 'long' })
+    const back = async (name, count, has) => {
+      await prev.click(); await wait(a)
+      ok(await title() === name, `${await title()}, not ${name}`)
+      const said = await a.locator('.pl-right').innerText(), body = await main()
+      ok(count ? said.includes(count) : !/done/.test(said), `${name}: "${said}", not ${count}`)
+      ok(has.every(x => body.toLowerCase().includes(x.toLowerCase())), `${name} shows ${has}: ${body}`)
+    }
+    await back('Yesterday', '1 of 2 done', ['Buy paper', 'Call home', 'Rolled over'])
+    await back(weekday(-2), '', ['Nothing was planned this day.'])
+    await back(weekday(-3), '1 of 2 done', ['Water the plants', 'Thing deleted since'])
+    await back(weekday(-4), '', ['Nothing was planned this day.'])
+    await back(weekday(-5), '', ['Nothing was planned this day.'])
+    ok(await prev.getAttribute('aria-disabled') === 'true' && /^History starts/.test(await prev.getAttribute('title')), 'no further than History')
+    await a.mouse.move(0, 0); await prev.hover({ force: true }); await wait(a, 900)
+    ok(await a.locator('.bp-tip').count() === 1, 'and says why on hover')
+    ok(!await a.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).includes('Thing deleted since')), 'a past day is kept nowhere in the browser')
+
+    // Slow, fast, and out of reach.
+    await a.getByRole('button', { name: 'Back to today' }).click()
+    let slow = 1
+    await a.route('**/api/plan?**', async route => { if (slow-- > 0) await new Promise(r => setTimeout(r, 1500)); await route.continue() })
+    await prev.click(); await wait(a, 250)
+    ok((await main()).includes('Loading'), 'says it is loading')
+    await prev.click(); await wait(a, 2000)
+    ok(await title() === weekday(-2) && (await main()).includes('Nothing was planned'), `the slow answer for yesterday is nobody's: ${await title()}, ${await main()}`)
+    await a.unroute('**/api/plan?**'); await a.route('**/api/plan?**', route => route.abort())
+    await prev.click(); await wait(a)
+    ok((await main()).includes('Can’t reach the server, so this day can’t be shown.'), `out of reach: ${await main()}`)
+    await a.screenshot({ path: path.join(out, 'plan-server-offline.png') })
+    await a.unroute('**/api/plan?**')
+    await next.click(); await wait(a)
+    ok(!(await main()).includes('Can’t reach'), 'and shown again once it can be')
+
+    // Two devices: the first to see the day has the words, the next one, a minute later, the arrow.
+    await settle(on(0), 'after the first visit')
+    await call(a, 'PATCH', '/prefs', { planSeen: on(-1) })
+    const signIn = async () => {
+      const p = await device()
+      await p.goto(origin); await p.getByLabel('Username', { exact: true }).fill('alex'); await p.getByLabel('Password', { exact: true }).fill(PASS)
+      await p.getByLabel('Password', { exact: true }).press('Enter'); await ready(p)
+      return p
+    }
+    const b = await signIn()
+    ok(await b.locator('.agenda-panel .ro-flag').count() === 1 && /rolled over from yesterday/i.test(await b.locator('.agenda-panel .ro-flag').innerText()), 'the first device to look: in words')
+    await settle(on(0), 'seen, for every device')
+    const c = await signIn()
+    ok(await c.locator('.agenda-panel .ro-flag').count() === 0 && await c.locator('.agenda-panel .ro-mark').count() === 1, 'the next one: the arrow')
+    await nav(b, 'Planner'); await wait(b)
+    ok(await b.locator('.pg-main .ro-flag').count() === 1, 'the first one keeps its words for the whole visit')
+    await b.reload(); await ready(b)
+    ok(await b.locator('.agenda-panel .ro-flag').count() === 0 && await b.locator('.agenda-panel .ro-mark').count() === 1, 'and on its next visit the arrow')
+  } catch (e) { wrong.push(`${e.message.split('\n').slice(0, 3).join(' ')} at line ${e.stack.match(/plan-check\.mjs:(\d+)/g)?.map(x => x.split(':')[1])}`) }
+  for (const c of contexts) await c.close()
+  const gone = new Promise(r => running.once('exit', r)); running.kill(); await gone
+  report('server', wrong)
 }
 
 const browserParts = Object.keys(CHECKS).filter(name => !asked.length || asked.includes(name))
 if (!asked.length || asked.includes('weeks')) await weeks().catch(e => report('weeks', [e.message]))
-if (browserParts.length) {
+const served = !asked.length || asked.includes('server')
+if (browserParts.length || served) {
   delete process.env.VITE_DATA_SOURCE
   const dist = path.join(tmp, 'dist')
   await build({ root: web, logLevel: 'error', build: { outDir: dist, emptyOutDir: true } })
-  const server = await preview({ root: web, build: { outDir: dist }, preview: { port: 0, host: '127.0.0.1' } })
+  const sample = await preview({ root: web, build: { outDir: dist }, preview: { port: 0, host: '127.0.0.1' } })
   const browser = await chromium.launch({ channel: 'msedge' })
   const WHEN = { day: '2026-11-04T01:30:00' }
   for (const name of browserParts) {
@@ -254,14 +498,15 @@ if (browserParts.length) {
     try {
       // Only for the hours around 3: with a set clock, Playwright leaves some fades running for ever.
       if (WHEN[name]) await p.clock.setFixedTime(new Date(WHEN[name]))
-      await p.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' }); await wait(p, 600)
+      await p.goto(sample.resolvedUrls.local[0], { waitUntil: 'networkidle' }); await wait(p, 600)
       await CHECKS[name](p, (is, what) => { if (!is) wrong.push(what) })
     } catch (e) { wrong.push(`${e.message.split('\n').slice(0, 3).join(' ')} at line ${e.stack.match(/plan-check\.mjs:(\d+)/g)?.map(x => x.split(':')[1])}`) }
     report(name, wrong)
     if (wrong.length) await p.screenshot({ path: path.join(out, `plan-fail-${name}.png`) }).catch(() => {})
     await p.context().close()
   }
-  await browser.close(); await server.close()
+  if (served) await server_(browser)
+  await browser.close(); await sample.close()
 }
 rmSync(tmp, { recursive: true, force: true })
 process.exit(failed ? 1 : 0)
