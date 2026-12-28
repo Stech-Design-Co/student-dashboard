@@ -163,6 +163,71 @@ def entries(con, user: int, where: str, args: tuple) -> list[dict]:
     return found
 
 
+# --- How things stood at some moment: the past days of the daily plan --------------------------------
+
+def _then(rows: list, moment: float, now: dict | None) -> dict | None:
+    """One item as it stood: after the last change made by then, else what the first later one replaced, else as it is now.
+    rows: its entries as (at, before, after), by id. Ids, not times, tell which is last: a change made offline carries the
+    earlier time it was made, so it belongs to that day, and ids put two of one second in order."""
+    if not rows:
+        return now
+    text = next((after for at, _, after in reversed(rows) if at <= moment), False)
+    text = rows[0][1] if text is False else text
+    return text and json.loads(text)
+
+
+def stood(con, user: int, snap: dict, moment: float) -> dict:
+    """The plan as it stood then, in its order, and only the things it points at. Sample data is not in History, so not in this.
+    The order is today's, with every later change to the plan taken back, newest first, to where the thing stood before it."""
+    # next: what stood behind it before this change. SQLite reads it out: far quicker than parsing every entry here.
+    changes = con.execute("SELECT item, at, before, after, json_extract(before, '$.next') FROM history WHERE user_id = ? AND kind = 'plan' ORDER BY id", (user,)).fetchall()
+    rows: dict = {}
+    for ref, at, before, after, _ in changes:
+        rows.setdefault(ref, []).append((at, before, after))
+    order = [p["ref"] for p in snap["plan"]]
+    for ref, at, before, _, behind in reversed(changes):
+        if at > moment:
+            if ref in order:
+                order.remove(ref)
+            if before:
+                order.insert(order.index(behind) if behind in order else len(order), ref)
+    here = {p["ref"]: p for p in snap["plan"]}
+    plan = {ref: x for ref in dict.fromkeys((*order, *rows)) if (x := _then(rows.get(ref), moment, here.get(ref)))}
+    out: dict = {"plan": []}
+    things: dict = {}
+    for kind in ("assignment", "exam", "todo", "email"):
+        ids = [ref.partition(":")[2] for ref in plan if ref.startswith(f"{kind}:")]
+        was: dict = {}
+        for item, at, before, after in con.execute("SELECT item, at, before, after FROM history WHERE user_id = ? AND kind = ? AND item IN (SELECT value FROM json_each(?)) ORDER BY id", (user, f"{kind}s", json.dumps(ids))):
+            was.setdefault(item, []).append((at, before, after))
+        now = {x["id"]: x for x in snap[f"{kind}s"]}
+        out[f"{kind}s"] = [x for i in ids if (x := _then(was.get(i), moment, now.get(i))) and x.get("source") != "mock"]
+        things.update((f"{kind}:{x['id']}", x) for x in out[f"{kind}s"])
+    out["plan"] = [{f: v for f, v in x.items() if f != "next"} for ref, x in plan.items() if ref in things]
+    return out
+
+
+@routes.get("/api/plan")
+def past_plan(until: str, request: Request):
+    """since: when History begins for this person. plan: null before then, never a guess."""
+    try:
+        moment = datetime.fromisoformat(until)
+    except ValueError:
+        moment = None
+    if not moment or not moment.tzinfo:
+        raise stop(422, "until: a moment such as 2027-01-22T02:59:59Z")
+    user = request.state.user
+    with store.lock:
+        snap = store.load(user)["snapshot"]
+        with store.db() as con:
+            first = con.execute("SELECT at FROM history WHERE user_id = ? ORDER BY id LIMIT 1", (user,)).fetchone()
+            (days,) = con.execute("SELECT history_days FROM users WHERE id = ?", (user,)).fetchone()
+            # What is older than you keep History may not have been taken out yet: it counts as gone all the same.
+            since = first and max(first[0], int(time.time()) - days * DAY if days else 0)
+            plan = stood(con, user, snap, moment.timestamp()) if first and moment.timestamp() >= since else None
+    return {"since": when(since) if first else None, "plan": plan}
+
+
 # --- Looking, erasing, and how long it is kept ----------------------------------------------------
 
 @routes.get("/api/history")

@@ -126,6 +126,17 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 
 **Undo** goes from the newest entry to the oldest, detail by detail: what you changed since stays yours, and `left` says what was left alone and why. It is itself a run, so it can be undone too.
 
+### The plan on a past day
+
+| Route | Answer |
+|---|---|
+| `GET /api/plan?until=<moment>` | `{"since", "plan"}`: since when History reaches for you (null: there is none), and the plan as it stood at that moment, `{"plan", "assignments", "exams", "todos", "emails"}`, only what was planned. `plan` is null for a moment before `since`. 422 without a moment that names its offset |
+
+Nothing is saved for this: `history.stood` works it out. Each item is as the last change made by then left it, else as the first later change found it, else as it is now. What you erased, what is older than you keep History, and sample data are not in it.
+
+- **Offline changes** count for when they were made, not when they arrived. If something else changed the same item in between and arrived first, that change shows in the past too.
+- **Order.** History notes where a planned thing stood only when something about it changes: moving it alone writes no entry. So a past day shows the order as it was last recorded, and otherwise today's: if you drag things around after a day, that day shows the new order.
+
 ## Spreadsheets
 
 `sheet.py`, with dates, times and names read by `typed.py`. What a row does is in `docs/imports.md`, "Spreadsheets". Needs a sign-in, never a key. `zone` is the time zone the times are written in, such as `America/New_York`.

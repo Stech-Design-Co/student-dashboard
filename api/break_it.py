@@ -105,6 +105,11 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "how much is remembered": ("webhook.py", "call.unsettled[:ASKED -", "call.unsettled[:10**6 -", "test_webhook"),
     "messages at once": ("webhook.py", "if list(running.values()).count(user) >= PLACES:", "if False:", "test_webhook"),
     "messages can be off": ("webhook.py", "if not hook or not hook[kind]:", "if not hook:", "test_webhook"),
+    "no past before history": ("history.py", "if first and moment.timestamp() >= since else None", "if first else None", "test_history"),
+    "the past as it was": ("history.py", "if at <= moment), False)", "), False)", "test_history"),
+    "a past plan is your own": ("history.py", """'$.next') FROM history WHERE user_id = ? AND kind = 'plan'""", """'$.next') FROM history WHERE ? AND kind = 'plan'""", "test_history"),
+    "past things are your own": ("history.py", "WHERE user_id = ? AND kind = ? AND item IN", "WHERE ? AND kind = ? AND item IN", "test_history"),
+    "the past is kept only so long": ("history.py", "int(time.time()) - days * DAY if days else 0", "0", "test_history"),
 }
 
 
