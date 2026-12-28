@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
-import { arrange, dueDays, fmtReceived, keepOrder } from '../../data/derive.ts'
+import { arrange, dueClass, dueDays, dueTag, fmtReceived, fmtShortDate, keepOrder } from '../../data/derive.ts'
 import { Grip } from '../icons.tsx'
 import { DoneSection, None } from '../Lists/DoneSection.tsx'
 import { DueTag } from '../Lists/DueTag.tsx'
@@ -33,6 +33,8 @@ export function EmailPanel() {
         {mail.map((m, i) => {
           // What the row says under the sender (Settings > Emails). Without a summary it shows what there is: the subject and how the text starts.
           const summary = sort && ui.mailRows === 'summary' ? m.summary : null, preview = sort && !summary ? m.preview : null
+          // As on the other lists, from the day its tag gets a colour there.
+          const days = sort && m.need !== null && m.dueAt ? dueDays(m.dueAt, now) : null, due = days !== null && dueClass(days) !== 'n' ? `Due ${fmtShortDate(m.dueAt!)}` : null
           return (
           <motion.li key={m.id} layout={sort} layoutDependency={dep} {...(sort ? row : { transition: row.transition })} className={sort ? `dr ${rowClass(m.id)}` : undefined} onContextMenu={menu.email(m.id)}>
             <div className="ri" {...(sort && rowProps(m.id, i))}>
@@ -44,6 +46,7 @@ export function EmailPanel() {
                 {preview && <span className="t2 em-pre" dir="auto">{preview}</span>}
                 {/* What it needs from you, if anything; it stands out when that is due within two days, as a due tag does. */}
                 {unsaved.has(m.id) ? <span className="em-chip acc">Draft not saved</span> : m.need && !summary && !preview && <span className={m.dueAt && dueDays(m.dueAt, now) <= 2 ? 'em-chip acc' : 'em-chip'} title={m.need}>{m.need}</span>}
+                {due && <span className={`tg em-due ${dueClass(days!)}`} role="img" aria-label={due} title={due}><span className="d">{dueTag(days!)}</span></span>}
                 <span className="t2 em-when">{fmtReceived(m.receivedAt, now)}</span>
               </button>
             </div>
