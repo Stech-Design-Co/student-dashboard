@@ -105,6 +105,18 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "how much is remembered": ("webhook.py", "call.unsettled[:ASKED -", "call.unsettled[:10**6 -", "test_webhook"),
     "messages at once": ("webhook.py", "if list(running.values()).count(user) >= PLACES:", "if False:", "test_webhook"),
     "messages can be off": ("webhook.py", "if not hook or not hook[kind]:", "if not hook:", "test_webhook"),
+    "an email's text goes in time": ("store.py", "if days is not None:", "if False:", "test_mailbox"),
+    "an email nothing can bring back": ("store.py", "AND i.id = mail.item AND i.shown IS NOT NULL)", "AND i.id = mail.item AND i.shown IS NOT NULL) AND 0", "test_mailbox"),
+    "an erased email's text": ("history.py", 'con.execute("DELETE FROM mail WHERE user_id = ? AND item = ?", (user, e["item"]))', "pass", "test_mailbox"),
+    "an undone email's text": ("mailbox.py", 'st.setdefault("mail", {})[e["item"]] = None', "pass", "test_mailbox"),
+    "another person's email": ("mailbox.py", "WHERE user_id = ? AND kind = 'emails' AND id = ?", "WHERE ? > 0 AND kind = 'emails' AND id = ?", "test_mailbox"),
+    "only the start in a list": ("mailbox.py", "[:PREVIEW]", "", "test_mailbox"),
+    "how long an email is": ("mailbox.py", "if len(v) > most:", "if False:", "test_mailbox"),
+    "room for email texts": ("mailbox.py", 'if st["mail_bytes"] + _bytes(after) > MOST:', "if False:", "test_mailbox"),
+    "signs nobody sees": ("mailbox.py", 'return UNSEEN.sub("", ', 'return (lambda a, b: b)("", ', "test_mailbox"),
+    "your wording of a draft": ("mailbox.py", 'held = "draft" in new and', "held = False and", "test_mailbox"),
+    "a held draft told only to readers": ("agents.py", 'if "draft" in said and not self.who.emails:', "if False:", "test_mailbox"),
+    "automatic drafts off": ("agents.py", 'if "draft" in new and not self.drafts:', "if False:", "test_mailbox"),
 }
 
 
