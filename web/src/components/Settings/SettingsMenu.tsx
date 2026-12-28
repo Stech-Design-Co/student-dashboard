@@ -2,6 +2,7 @@ import { version } from '../../../package.json'
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ALL_THEMES, useSnapshot, useSource, useUi } from '../../data/DataProvider.tsx'
+import { getSession } from '../../data/session.ts'
 import type { Source } from '../../data/types.ts'
 import { hourLabel } from '../Calendar/dates.ts'
 import { SelectField } from '../Fields/SelectField.tsx'
@@ -153,16 +154,18 @@ function PaneRows({ layout, base, sizes, set }: { layout: Layout; base: Layout; 
 
 /** Your name and light or dark: in Settings and in the menu under your name. */
 export function NameInput() {
-  const { ui } = useUi()
-  return <ProfileInput field="name" label="Name" value={ui.name} max={24} />
+  const { ui } = useUi(), accounts = useSource().name === 'http', [username, setUsername] = useState('')
+  // While you have no name, what you sign in as stands in the empty field.
+  useEffect(() => { if (accounts && !ui.name) getSession().then(s => setUsername(s.user?.username ?? ''), () => {}) }, [accounts, ui.name])
+  return <ProfileInput field="name" label="Name" value={ui.name} max={24} placeholder={username} />
 }
 /** Saves when you leave it or press Enter; emptied, it clears. What couldn't be saved stays typed, with the reason under it. */
-function ProfileInput({ field, label, value, max }: { field: 'name' | 'school'; label: string; value: string; max: number }) {
+function ProfileInput({ field, label, value, max, placeholder }: { field: 'name' | 'school'; label: string; value: string; max: number; placeholder?: string }) {
   const { saveProfile } = useUi()
   const [error, setError] = useState<string | null>(null)
   return (
     <>
-      <input className="gi" aria-label={label} key={value} defaultValue={value} maxLength={max} spellCheck={false} autoComplete="off"
+      <input className="gi" aria-label={label} key={value} defaultValue={value} placeholder={placeholder} maxLength={max} spellCheck={false} autoComplete="off"
         onBlur={async e => { const v = e.target.value.trim(); setError(v === value ? null : await saveProfile({ [field]: v || null })) }}
         onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />
       {error && <p className="set-err" role="alert">{error}</p>}

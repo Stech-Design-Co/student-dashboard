@@ -63,6 +63,7 @@ const who = p => p.evaluate(() => JSON.parse(localStorage.getItem('sd.who')))
 const todos = p => p.locator('.pn-c.todo li .tx').allInnerTexts()
 /** What the server holds for the person this page shows. */
 const server = p => p.evaluate(async () => (await fetch('/api/snapshot', { headers: { 'X-Dashboard-User': JSON.parse(localStorage.getItem('sd.who')) } })).json())
+const profile = p => p.evaluate(async () => (await fetch('/api/profile', { headers: { 'X-Dashboard-User': JSON.parse(localStorage.getItem('sd.who')) } })).json())
 const task = async (p, text) => { await p.locator('#add-task').fill(text); await p.locator('#add-task').press('Enter'); await wait(p, 400) }
 
 /** From an invite link to the dashboard. */
@@ -104,6 +105,8 @@ const PARTS = {
     await button(p, 'Create account').click(); await ready(p)
     const id = await who(p)
     ok(!!id && `sd.${id}.ui.v2` in await kept(p) && !('sd.ui.v2' in await kept(p)) && 'sd.look' in await kept(p), `kept under the person: ${Object.keys(await kept(p))}`)
+    const mine = await profile(p), zone = await p.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
+    ok(mine.name === 'alex' && mine.timeZone === zone, `starts with the username and the time zone: ${JSON.stringify(mine)}`)
     await task(p, 'From the first browser')
     const asked = []; p.on('request', r => asked.push({ url: new URL(r.url()).pathname, as: r.headers()['x-dashboard-user'] }))
     await p.reload(); await ready(p)
@@ -115,6 +118,11 @@ const PARTS = {
     const again = await w.page(); await again.goto(link); await heading(again, 'This link doesn’t work')
     await button(again, 'Go to sign in').click(); await heading(again, 'Sign in')
     await q.goto(`${w.origin}/#invite=made-up`); await heading(q, 'This link doesn’t work'); await button(q, 'Go to sign in').click(); await ready(q)
+    // Without a name the field shows what you sign in as.
+    await p.locator('.bp-me').click(); await wait(p, 250)
+    const name = p.locator('.bp-profile').getByRole('textbox', { name: 'Name' })
+    await name.fill(''); await name.press('Enter'); await wait(p, 600)
+    ok((await profile(p)).name === null && await name.getAttribute('placeholder') === 'alex', `an empty name shows the username: ${await name.getAttribute('placeholder')}`)
       },
 
   async 'wrong password and the wait'({ w, ok, shot }) {
@@ -253,7 +261,7 @@ const PARTS = {
         if (sessionStorage.getItem('seeded')) return
         sessionStorage.setItem('seeded', '1')
         const at = new Date().toISOString()
-        localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint', weekStart: 1 }))
+        localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint', weekStart: 1, name: 'Robin' }))
         localStorage.setItem('sd.outbox.v1', JSON.stringify([{ mid: 'old-1', at, type: 'todo.add', todo: { id: 'old', text: 'From before accounts', status: 'todo', completedAt: null, sortOrder: 0, createdAt: at, source: 'manual' } }]))
       })
       return p
@@ -262,6 +270,7 @@ const PARTS = {
     const a = await kept(alex), id = await who(alex)
     ok(!('sd.ui.v2' in a) && !('sd.outbox.v1' in a) && JSON.parse(a[`sd.${id}.ui.v2`]).weekStart === 1, `moved: ${Object.keys(a)}`)
     ok((await server(alex)).todos.some(t => t.text === 'From before accounts'), 'and what waited is sent')
+    ok((await profile(alex)).name === 'Robin', `the name kept from before stays: ${(await profile(alex)).name}`)
     const sam = await old(); await join(sam, w, 'sam'); await wait(sam, 800)
     const s = await kept(sam)
     ok(s['sd.outbox.v1']?.includes('From before accounts') && 'sd.ui.v2' in s, `left alone for anyone else: ${Object.keys(s)}`)
