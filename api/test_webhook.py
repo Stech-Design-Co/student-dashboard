@@ -80,13 +80,13 @@ class MessageTest(test_agents.AgentTest):
         self.call("save_items", exams=[{"title": "Midterm", "class": "Physics", "date": on(11), "start": "10:00", "end": "11:00", "same_as": self.id("exams", "Midterm")}])
 
         self.assertEqual(self.texts(r), [f"Hermes changed your dashboard.\n“Midterm”: {self.local({"x": f"{on(9)}T10:00:00-05:00"}, "x")} → {on(11)} 10:00"])
-        self.call("change_items", items=[{"id": self.id("todos", "Buy\npaper"), "done": True, "title": "Paper"}, {"id": test_agents.agents.short("events", "m1"), "start": "09:00", "meetings": "all"}],
+        self.call("change_items", items=[{"item": self.id("todos", "Buy\npaper"), "done": True, "title": "Paper"}, {"item": test_agents.agents.short("events", "m1"), "start": "09:00", "meetings": "all"}],
                   classes=[{"name": "Physics", "new_name": "Physics I"}], calendars=[{"name": "Club", "color": "#445566"}])
         said = self.texts(r)[-1].split("\n")
         self.assertEqual(said[1:3], ["Class “Physics” is now “Physics I”", "“Paper”: was “Buy paper”, done"])
         self.assertIn("“Club”: new color", said)
         self.assertTrue(said[-1].endswith("(and 2 more meetings)"), said)
-        self.call("delete_items", items=[{"title": "Paper"}])
+        self.call("delete_items", items=[{"item": "Paper"}])
         self.assertEqual(self.texts(r)[-1], "Hermes changed your dashboard.\n“Paper”: deleted")
         self.call("change_items", self.reader, restore=[test_agents.agents.short("todos", "t1")])
         self.assertEqual(self.texts(r)[-1], "Claude Code changed your dashboard.\n“Paper”: restored")
@@ -95,19 +95,19 @@ class MessageTest(test_agents.AgentTest):
     def test_what_is_its_own_isnt(self):
         r = self.listen()
         self.call("save_items", assignments=[self.essay()], todos=[{"title": "Print"}], events=[{"title": "Talk", "date": on(1), "start": "10:00"}], emails=[{"from": "Dr. Lee", "subject": "Lab", "received": f"{on(0)}T08:00", "need": "Answer"}])
-        self.call("change_items", items=[{"id": self.id("todos", "Print"), "title": "Print two"}, {"id": self.id("events", "Talk"), "start": "11:00"}, {"id": self.id("assignments", "Essay 2"), "link": "https://example.com/"}, {"id": self.id("emails", "Lab"), "done": True}])
+        self.call("change_items", items=[{"item": self.id("todos", "Print"), "title": "Print two"}, {"item": self.id("events", "Talk"), "start": "11:00"}, {"item": self.id("assignments", "Essay 2"), "link": "https://example.com/"}, {"item": self.id("emails", "Lab"), "done": True}])
         self.call("set_plan", day=on(1), put=[{"item": "Essay 2"}])
         self.call("undo_mine", what="last")
         self.assertEqual(self.texts(r), [])
-        self.call("change_items", items=[{"id": self.id("assignments", "Essay 2"), "due_date": on(6)}])  # but a due date always counts
+        self.call("change_items", items=[{"item": self.id("assignments", "Essay 2"), "due_date": on(6)}])  # but a due date always counts
         self.assertEqual(self.texts(r), [f"Hermes changed your dashboard.\n“Essay 2”: {on(5)} 23:59 → {on(6)} 23:59"])
-        self.call("change_items", self.reader, items=[{"id": self.id("todos", "Print two"), "done": True}])  # and so does another agent's
+        self.call("change_items", self.reader, items=[{"item": self.id("todos", "Print two"), "done": True}])  # and so does another agent's
         self.assertEqual(self.texts(r)[-1], "Claude Code changed your dashboard.\n“Print two”: done")
 
     def test_long_and_many(self):
         self.do(*({"type": "todo.add", "todo": {"id": f"t{n}", "text": f"{n} " + "x" * 300, "status": "todo", "completedAt": None, "sortOrder": 0, "createdAt": "2026-12-22T10:00:00Z", "source": "manual"}} for n in range(9)))
         r = self.listen()
-        self.call("delete_items", items=[{"id": test_agents.agents.short("todos", f"t{n}")} for n in range(9)])
+        self.call("delete_items", items=[{"item": test_agents.agents.short("todos", f"t{n}")} for n in range(9)])
         (said,) = self.texts(r)
         self.assertTrue(said.endswith("\nand 4 more"))
         self.assertLess(len(said), 600)
@@ -115,7 +115,7 @@ class MessageTest(test_agents.AgentTest):
     def test_an_email_is_never_in_a_message(self):
         self.call("save_items", self.reader, emails=[{"from": "Dr. Lee", "subject": "Lab", "received": f"{on(0)}T08:00", "need": "Answer"}], todos=[{"title": "Print"}])
         r = self.listen()
-        self.call("delete_items", items=[{"id": self.id("emails", "Lab")}, {"title": "Print"}])
+        self.call("delete_items", items=[{"item": self.id("emails", "Lab")}, {"item": "Print"}])
         self.assertEqual(self.texts(r), ["Hermes changed your dashboard.\n“Print”: deleted"])
 
     def test_unclear_and_left_so(self):
@@ -131,19 +131,19 @@ class MessageTest(test_agents.AgentTest):
     def test_the_switches(self):
         self.mine()
         r = self.listen(changed=False, unclear=False)
-        self.call("delete_items", items=[{"title": "Midterm"}])
+        self.call("delete_items", items=[{"item": "Midterm"}])
         self.assertEqual(self.texts(r), [])
         with store.db() as con:
             con.execute("UPDATE users SET webhook = json_set(webhook, '$.changed', json('true'))")
-        self.call("delete_items", items=[{"title": "buy paper"}])
+        self.call("delete_items", items=[{"item": "buy paper"}])
         os.environ["WEBHOOK_HOSTS"] = ""  # taken back by whoever runs the server
-        self.call("delete_items", items=[{"title": "Lecture", "meetings": "all"}])
+        self.call("delete_items", items=[{"item": "Lecture", "meetings": "all"}])
         self.assertEqual(len(self.texts(r)), 1)
 
     def test_signed_as_the_standard_says(self):
         self.mine()
         r = self.listen(500, 204)
-        self.call("delete_items", items=[{"title": "Midterm"}])
+        self.call("delete_items", items=[{"item": "Midterm"}])
         arrive()
         self.assertEqual([p for p, _, _ in r.got], ["/hook?a=1"] * 2)  # the second try is the same message
         ids = set()
@@ -163,15 +163,15 @@ class MessageTest(test_agents.AgentTest):
             r = self.listen(*codes, slow=slow)
             with mock.patch.object(webhook, "TIMEOUT", 0.3):
                 self.call("save_items", self.reader, todos=[{"title": f"T{why}"}])
-                self.assertEqual(self.call("delete_items", items=[{"title": f"T{why}"}]), "1 deleted")  # the agent never waits for it
+                self.assertEqual(self.call("delete_items", items=[{"item": f"T{why}"}]), "1 deleted")  # the agent never waits for it
                 arrive()
             self.assertEqual((webhook.kept(self.user)["last"]["why"], [p for p, _, _ in r.got]), (why, ["/hook?a=1"] * tries))
         r.shutdown(), r.server_close()
-        self.call("delete_items", items=[{"title": "Midterm"}])
+        self.call("delete_items", items=[{"item": "Midterm"}])
         arrive()
         self.assertIn(webhook.kept(self.user)["last"]["why"], ("it can't be reached", "it took too long to answer"))
         with mock.patch.object(webhook, "changed", side_effect=RuntimeError), self.assertLogs("uvicorn.error"):
-            self.assertEqual(self.call("delete_items", items=[{"title": "buy paper"}]), "1 deleted")
+            self.assertEqual(self.call("delete_items", items=[{"item": "buy paper"}]), "1 deleted")
 
     def test_only_listed_hosts(self):
         with mock.patch.dict(os.environ, WEBHOOK_HOSTS="hermes.example, 10.0.0.5:8644"):

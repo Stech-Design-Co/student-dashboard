@@ -199,21 +199,28 @@ class AgentTest(unittest.TestCase):
             self.assertIn(f"{f} is missing", self.call("save_items", events=[{**{k: v for k, v in lecture.items() if k != f}, "title": "Other"}]))
         self.assertIn("3 times", self.call("save_items", events=[{**lecture, "title": "Lab", "repeat_every": 2, "repeat_on": "Mon", "repeat_until": f"{monday + timedelta(days=30)}"}]))
         self.assertEqual(len(self.snap()["events"]), 9)
+        seminar = {**lecture, "title": "Seminar"}
+        self.assertIn("last_day is for one event", self.call("save_items", events=[{**seminar, "last_day": f"{monday + timedelta(days=9)}"}]))
+        self.assertIn("6 times", self.call("save_items", events=[{**seminar, "last_day": seminar["repeat_until"], "notes": "Room 5"}]))  # meant well: each still ends the day it starts
+        self.assertEqual({datetime.fromisoformat(e["endsAt"]) - datetime.fromisoformat(e["startsAt"]) for e in self.snap()["events"] if e["title"] == "Seminar"}, {timedelta(minutes=50)})
+        self.assertEqual(self.call("read_items", self.reader, search="seminar").count("Room 5"), 1)
+        self.call("delete_items", items=[{"item": "Seminar", "meetings": "all"}])
+        self.assertIn("date has to be the first meeting", self.call("save_items", events=[{**seminar, "repeat_on": "Tue"}]))
         # changing one, later and all
         at = lambda: [(datetime.fromisoformat(e["startsAt"]).astimezone(NY).strftime("%a %H:%M"), datetime.fromisoformat(e["endsAt"]).astimezone(NY).strftime("%H:%M")) for e in sorted(self.snap()["events"], key=lambda e: e["startsAt"]) if e["title"] == "Physics lecture"]
         ids = [agents.short("events", e["id"]) for e in sorted(self.snap()["events"], key=lambda e: e["startsAt"]) if e["title"] == "Physics lecture"]
-        said = self.call("change_items", items=[{"id": ids[1], "start": "09:00"}])
+        said = self.call("change_items", items=[{"item": ids[1], "start": "09:00"}])
         self.assertIn(f"Only the meeting on {monday + timedelta(days=2)} of 6", said)
         self.assertEqual(at()[1], ("Wed 09:00", "09:50"))  # as long as before
-        self.assertIn("4 meetings changed", self.call("change_items", items=[{"id": ids[2], "start": "10:00", "meetings": "later"}]))
+        self.assertIn("4 meetings changed", self.call("change_items", items=[{"item": ids[2], "start": "10:00", "meetings": "later"}]))
         self.assertEqual([x for x, _ in at()], ["Mon 11:00", "Wed 09:00", "Mon 10:00", "Wed 10:00", "Mon 10:00", "Wed 10:00"])
-        self.assertIn("4 meetings changed, 2 keep", self.call("change_items", items=[{"id": ids[2], "start": "15:00", "meetings": "all"}]))
-        self.call("change_items", items=[{"id": ids[2], "calendar": "School", "title": "Physics", "meetings": "all"}])
+        self.assertIn("4 meetings changed, 2 keep", self.call("change_items", items=[{"item": ids[2], "start": "15:00", "meetings": "all"}]))
+        self.call("change_items", items=[{"item": ids[2], "calendar": "School", "title": "Physics", "meetings": "all"}])
         self.assertEqual({(e["title"], e["calendarId"]) for e in self.snap()["events"] if e["title"] != "Lab"}, {("Physics", next(c["id"] for c in self.snap()["calendars"] if c["name"] == "School"))})
-        self.assertIn("give a date, or meetings: all", self.call("delete_items", items=[{"title": "Physics"}]))
-        self.assertEqual(self.call("delete_items", items=[{"id": ids[4], "meetings": "later"}]), "2 deleted")
-        self.assertEqual(self.call("delete_items", items=[{"title": "Physics", "date": f"{monday}"}]), "1 deleted")
-        self.assertEqual(self.call("delete_items", items=[{"title": "Physics", "meetings": "all"}]), "3 deleted")
+        self.assertIn("say meetings: all, or give an id: ", self.call("delete_items", items=[{"item": "Physics"}]))
+        self.assertEqual(self.call("delete_items", items=[{"item": ids[4], "meetings": "later"}]), "2 deleted")
+        self.assertEqual(self.call("delete_items", items=[{"item": "Physics", "date": f"{monday}"}]), "1 deleted")
+        self.assertEqual(self.call("delete_items", items=[{"item": "Physics", "meetings": "all"}]), "3 deleted")
         self.assertEqual(set(self.titles("events")), {"Lab"})
 
     # --- changing
@@ -222,7 +229,7 @@ class AgentTest(unittest.TestCase):
                   events=[{"title": "Talk", "date": on(3), "start": "22:00", "end": "23:30", "notes": "Slides"}], todos=[{"title": "Print it"}], emails=[{"from": "Dr. Lee", "subject": "Lab", "received": f"{on(0)}T08:00", "need": "Answer", "due_date": on(1)}])
         def changed(kind, named, **fields):
             before, tid = self.snap(), self.id(kind, named)
-            said, after = self.call("change_items", items=[{"id": tid, **fields}]), self.snap()
+            said, after = self.call("change_items", items=[{"item": tid, **fields}]), self.snap()
             old, new = ({(k, x.get("id") or x.get("ref")): x for k in before for x in s[k] if isinstance(x, dict)} for s in (before, after))
             self.assertEqual(old.keys(), new.keys())
             return said, {f: new[k].get(f) for k in new for f in {*new[k], *old[k]} if new[k].get(f) != old[k].get(f)}
@@ -244,6 +251,8 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(changed("emails", "Lab", due_date="")[1], {"dueAt": None})
         self.assertEqual(changed("emails", "Lab", done=True)[1].keys(), {"status", "completedAt"})
         self.assertEqual(changed("exams", "Final", room="")[0], "1 already so")
+        self.assertEqual(self.call("change_items", items=[{"item": "final", "date": on(12)}]), "1 changed")  # by its title, without making anything up
+        self.assertEqual(self.local(self.one("exams", "Final"), "startsAt"), f"{on(12)} 09:00")
         for kind, title, bad in (("assignments", "Essay 2", {"room": "x"}), ("assignments", "Essay 2", {"title": ""}), ("assignments", "Essay 2", {"due_date": ""}), ("assignments", "Essay 2", {}), ("exams", "Final", {"start": ""}),
                                  ("exams", "Final", {"start": "10:00", "end": "09:00"}), ("todos", "Print two", {"due_date": on(1)}), ("events", "Talk", {"repeat_on": "Mon"}), ("events", "Talk", {"last_day": on(1)})):
             said, what = changed(kind, title, **bad)
@@ -252,10 +261,10 @@ class AgentTest(unittest.TestCase):
 
     def test_ids_that_are_none_or_two(self):
         self.call("save_items", todos=[{"title": "One"}, {"title": "Two"}])
-        self.assertIn("no item has the id", self.call("change_items", items=[{"id": "zzzzzz", "done": True}]))
+        self.assertIn("there is no such item", self.call("change_items", items=[{"item": "zzzzzz", "done": True}]))
         with mock.patch.object(agents, "short", lambda kind, tid: "aaaaaa"):
-            self.assertIn("two items", self.call("change_items", items=[{"id": "aaaaaa", "done": True}]))
-            self.assertIn("two items", self.call("delete_items", items=[{"id": "aaaaaa"}]))
+            self.assertIn("two items", self.call("change_items", items=[{"item": "aaaaaa", "done": True}]))
+            self.assertIn("two items", self.call("delete_items", items=[{"item": "aaaaaa"}]))
         self.assertEqual({x["status"] for x in self.snap()["todos"]}, {"todo"})
 
     def test_classes(self):
@@ -288,10 +297,10 @@ class AgentTest(unittest.TestCase):
     # --- deleting, restoring
     def test_delete_and_restore(self):
         self.call("save_items", assignments=[self.essay(), self.essay(**{"class": "Art"})], emails=[{"from": "Dr. Lee", "subject": "Lab", "received": f"{on(0)}T08:00", "need": "Answer"}])
-        self.assertIn("there are several", self.call("delete_items", items=[{"title": "essay 2"}]))
-        self.assertEqual(self.call("delete_items", items=[{"title": "essay 2", "class": "art"}, {"id": self.id("emails", "Lab")}]), "2 deleted")
-        self.assertIn("no such item", self.call("delete_items", items=[{"title": "essay 2", "class": "art"}]))
-        self.assertIn("say which", self.call("delete_items", items=[{}]))
+        self.assertIn("there are several", self.call("delete_items", items=[{"item": "essay 2"}]))
+        self.assertEqual(self.call("delete_items", items=[{"item": "essay 2", "class": "art"}, {"item": self.id("emails", "Lab")}]), "2 deleted")
+        self.assertIn("no such item", self.call("delete_items", items=[{"item": "essay 2", "class": "art"}]))
+        self.assertIn("item is missing", self.call("delete_items", items=[{}]))
         listed = self.call("read_items", self.reader, kinds=["deleted"])
         self.assertIn("“Essay 2”", listed)
         self.assertNotIn("Lab", listed)  # an email, which this one may not see
@@ -305,7 +314,7 @@ class AgentTest(unittest.TestCase):
         self.assertIn("nothing deleted", self.call("change_items", self.reader, restore=[tid]))
         mail = agents.short("emails", next(e["item"] for e in self.http.get("/api/deleted").json()["items"] if e["kind"] == "emails"))
         self.assertIn("nothing deleted", self.call("change_items", self.reader, restore=[mail]))
-        self.call("delete_items", items=[{"title": "essay 2", "class": "art"}])
+        self.call("delete_items", items=[{"item": "essay 2", "class": "art"}])
         self.http.delete("/api/deleted")
         self.assertIn("nothing deleted", self.call("change_items", self.reader, restore=[tid]))  # erased is gone
 
@@ -339,7 +348,7 @@ class AgentTest(unittest.TestCase):
 
     def test_undo_without_reading_names_nothing(self):
         self.call("save_items", assignments=[self.essay(link="https://example.com/1")])
-        self.call("change_items", items=[{"id": self.id("assignments", "Essay 2"), "link": "https://example.com/2"}])
+        self.call("change_items", items=[{"item": self.id("assignments", "Essay 2"), "link": "https://example.com/2"}])
         self.do({"type": "assignment.update", "targetId": self.one("assignments", "Essay 2")["id"], "patch": {"title": "Secret", "url": "https://example.com/3"}})
         self.assertEqual(self.call("undo_mine", what="last"), "0 undone, 1 left alone:\n1: changed since: url")
 
@@ -354,7 +363,7 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(self.snap(), {**first, "assignments": self.snap()["assignments"]})
         self.assertIsNone(self.snap()["assignments"][0].get("url"))
         self.call("save_items", todos=[{"title": "Print it"}])
-        self.call("change_items", items=[{"id": self.id("assignments", "Essay 2"), "title": "Essay two"}])
+        self.call("change_items", items=[{"item": self.id("assignments", "Essay 2"), "title": "Essay two"}])
         self.call("undo_mine", what="today")
         self.assertEqual(self.snap(), before)
 
@@ -384,7 +393,7 @@ class AgentTest(unittest.TestCase):
         self.assertIn("4 more events", self.many())
         self.assertIn("Classes:\nArt\nHistory", self.call("read_items", self.reader, kinds=["classes"]))
         self.assertIn("Personal #", self.call("read_items", self.reader, kinds=["calendars"]))
-        for bad in ({"days": 0}, {"limit": 500}, {"from": "today"}, {"kinds": ["emails"]}, {"kinds": ["usage"]}):
+        for bad in ({"days": 0}, {"limit": 0}, {"from": "today"}, {"kinds": ["emails"]}, {"kinds": ["usage"]}):
             self.assertIn("Nothing was changed.", self.call("read_items", self.reader, fails=True, **bad), bad)
         mail = key(self.user, "Mail", "agent+read+emails")
         self.assertIn("Dr. Lee: Lab report. Answer", self.call("read_items", mail, kinds=["emails"]))
@@ -403,8 +412,8 @@ class AgentTest(unittest.TestCase):
         self.assertNotIn('"restore"', json.dumps(self.rpc("tools/list", {}, self.hermes).json()))
         ids = [agents.short(k, x["id"]) for k in agents.KINDS for x in self.snap()[k]]
         said = [self.call("read_items", fails=True), self.call("read_items", fails=True, search="zebra"), self.call("change_items", restore=ids, fails=True), self.call("undo_mine", what="today"),
-                self.call("change_items", items=[{"id": i, "done": True} for i in ids], classes=[{"name": "Quag", "new_name": "x"}], calendars=[{"name": "Tap", "new_name": "x"}]),
-                self.call("set_plan", day=on(1), put=[{"item": i} for i in ids]), self.call("save_items", todos=[{"title": "Zebr"}], events=[{"title": "Something", "date": on(2)}]), self.call("delete_items", items=[{"title": "okapi"}, {"id": ids[0]}])]
+                self.call("change_items", items=[{"item": i, "done": True} for i in ids], classes=[{"name": "Quag", "new_name": "x"}], calendars=[{"name": "Tap", "new_name": "x"}]),
+                self.call("set_plan", day=on(1), put=[{"item": i} for i in ids]), self.call("save_items", todos=[{"title": "Zebr"}], events=[{"title": "Something", "date": on(2)}]), self.call("delete_items", items=[{"item": "okapi"}, {"item": ids[0]}])]
         for text in said:
             for word in secret:
                 self.assertNotIn(word, text)
@@ -495,7 +504,7 @@ class AgentTest(unittest.TestCase):
         self.call("save_items", todos=[{"title": "Alex's"}])
         tid, sam = self.id("todos", "Alex's"), key(store.add_user(), "Sam's", "agent+read+emails")
         self.assertIn("Nothing.", self.call("read_items", sam))
-        for said in (self.call("change_items", sam, items=[{"id": tid, "done": True}]), self.call("delete_items", sam, items=[{"id": tid}, {"title": "Alex's"}]), self.call("change_items", sam, restore=[tid]), self.call("set_plan", sam, day=on(1), put=[{"item": "Alex's"}])):
+        for said in (self.call("change_items", sam, items=[{"item": tid, "done": True}]), self.call("delete_items", sam, items=[{"item": tid}, {"item": "Alex's"}]), self.call("change_items", sam, restore=[tid]), self.call("set_plan", sam, day=on(1), put=[{"item": "Alex's"}])):
             self.assertIn("refused", said)
         self.assertEqual(self.call("undo_mine", sam, what="today"), "You have nothing to undo.")
         self.assertEqual(self.one("todos", "Alex's")["status"], "todo")

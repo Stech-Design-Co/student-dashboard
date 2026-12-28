@@ -62,10 +62,10 @@ SAVE = {
     "todos": _object("title", "done same_as", done=B),
     "emails": _object("from subject received need", "due_date", need={"type": "string", "description": "what the user has to do"}),
 }
-CHANGE = _object("id", "title class due_date due_time date start end last_day room link calendar notes need done meetings", done=B, meetings=MEETINGS)
+CHANGE = _object("item", "title class due_date due_time date start end last_day room link calendar notes need done meetings", done=B, meetings=MEETINGS)
 CLASS = _object("name new_name")
 CALENDAR = _object("name", "new_name color", color={"type": "string", "description": "#34d399"})
-DELETE = _object("", "id title class date meetings", meetings=MEETINGS)
+DELETE = _object("item", "class date meetings", meetings=MEETINGS)
 PUT = _object("item", "minutes", minutes=N)
 WHAT = ("plan", "assignments", "exams", "events", "todos", "classes", "calendars", "deleted")
 ABOUT = "The user's own dashboard: classes, work, exams, calendar, to-dos and each day's plan. Dates are 2027-01-22, times 23:59, in the user's time zone."
@@ -77,9 +77,9 @@ def tools(who: login.Agent) -> list[types.Tool]:
     made = [
         ("save_items", "Add items, or update those already there: same title, class and date. Up to 100 a call. Give only what you know; a field left out keeps its value. "
                        "If the answer calls an item unclear, send it again with same_as: the id it names, or \"new\".", _object("", " ".join(SAVE), **{k: _list(x) for k, x in SAVE.items()})),
-        ("change_items", "Change just the named fields of items, by id; an empty string clears one. A repeating event: meetings says which. Also rename classes; rename, recolor or add calendars"
+        ("change_items", "Change just the named fields of items. item: an id or exact title, as it is now; an empty string clears a field. A repeating event: meetings says which. Also rename classes; rename, recolor or add calendars"
                          + ("; restore deleted items by id." if who.read else "."), _object("", " ".join(change), **change)),
-        ("delete_items", "Delete items by id, or by title with class and date. The user can restore them.", _object("items", "", items=_list(DELETE))),
+        ("delete_items", "Delete items. item: an id or exact title; class and date tell two of one name apart. The user can restore them.", _object("items", "", items=_list(DELETE))),
         ("set_plan", "Put work on a day's plan, in this order, after what is there; what is planned already moves. item: an id or exact title. Events can't be planned.",
          _object("", "day put take_off", put=_list(PUT), take_off=_list(S))),
         ("undo_mine", "Take back your own last change, or all of yours from today.", _object("what", "", what={"enum": ["last", "today"]})),
@@ -245,6 +245,10 @@ class Call:
                         raise Bad("repeat_on is missing")
                     if c.get("days") and not c.get("until"):
                         raise Bad("repeat_until is missing: when does it stop?")
+                    if c.get("days") and c.pop("last", c["until"]) not in (c["until"], c["date"]):  # taken at its word, every meeting would last for weeks
+                        raise Bad("last_day is for one event over several days; repeat_until says when it stops")
+                    if c.get("days") and (days := typed.parse_days(c["days"])) and date.fromisoformat(c["date"]).weekday() not in days:  # the first one always counts
+                        raise Bad("date has to be the first meeting, on one of the days in repeat_on")
                 if "course" in c:
                     c["course"] = self.p.class_(c["course"])
                 me = (kind, key(c["title"]), key(c.get("course", "")), c.get("date"), c.get("start") if kind == "events" else None)
@@ -416,8 +420,8 @@ class Call:
         return self.answer("changed", "restored", "already so")
 
     def change_one(self, x: dict) -> None:
-        kind, item = self.find(x["id"])
-        given = {f: v for f, v in x.items() if f not in ("id", "meetings")}
+        kind, item = self.meant({f: x[f] for f in ("item", "meetings") if f in x})
+        given = {f: v for f, v in x.items() if f not in ("item", "meetings")}
         fields = {"need", "due_date", "done"} if kind == "emails" else CELLS[kind]
         if no := [f for f in given if f not in fields]:
             raise Bad(f"{'an' if ONE[kind][0] in 'aeiou' else 'a'} {ONE[kind]} has no {', '.join(no)}")
@@ -439,6 +443,12 @@ class Call:
             if item.get("series") and "meetings" not in x and (n := sum(e.get("series") == item["series"] for e in self.snap["events"])) > 1:
                 self.says.append(f"Only the meeting on {now['date']} of {n}; for more, say meetings: later or all.")
         self.count["changed" if len(self.st["steps"]) > steps else "already so"] += 1
+
+    def meant(self, x: dict) -> tuple[str, dict]:
+        """An id, or the title of just one thing. So an agent that can't read needs no made-up details to change something."""
+        if any(short(k, y["id"]) == x["item"] for k in KINDS for y in self.snap[k]):
+            return self.find(x["item"])
+        return self.by_name(x)
 
     def change_email(self, item: dict, given: dict) -> None:
         if "need" in given:
@@ -517,12 +527,7 @@ class Call:
         return self.answer("deleted")
 
     def delete_one(self, x: dict) -> None:
-        if x.get("id"):
-            kind, item = self.find(x["id"])
-        elif x.get("title"):
-            kind, item = self.by_name(x)
-        else:
-            raise Bad("say which: an id, or a title")
+        kind, item = self.meant(x)
         gone = [item["id"]]
         if kind == "emails":
             self.snap["emails"] = [y for y in self.snap["emails"] if y is not item]
@@ -536,13 +541,19 @@ class Call:
 
     def by_name(self, x: dict) -> tuple[str, dict]:
         day = check("date", x.get("date") or "")
-        found = [(k, y) for k in sheet.KINDS for y in self.snap[k] if key(y.get("title") or y.get("text") or "") == key(x["title"])
+        found = [(k, y) for k in sheet.KINDS for y in self.snap[k] if key(y.get("title") or y.get("text") or "") == key(x["item"])
                  and (not x.get("class") or key(y.get("course") or "") == key(x["class"])) and (not day or self.cells(k, y).get("date") == day)]
         if not found:
             raise Bad("there is no such item")
-        one = len({y.get("series") or y["id"] for _, y in found}) == 1
-        if len(found) > 1 and not (one and x.get("meetings") == "all"):
-            raise Bad(f"it repeats, {len(found)} times: give a date, or meetings: all" if one else "there are several: " + "; ".join(f"{ONE[k]} {self.name(k, y)}, id {short(k, y['id'])}" for k, y in found[:5]))
+        series = {y.get("series") for _, y in found}
+        if len(found) > 1 and len(series) == 1 and None not in series:
+            if x.get("meetings") == "all":
+                return found[0]
+            coming = sorted((self.cells(k, y)["date"], short(k, y["id"])) for k, y in found)
+            coming = [m for m in coming if m[0] >= f"{self.today}"] or coming
+            raise Bad(f"it repeats, {len(found)} times: say meetings: all, or give an id: " + ", ".join(f"{day} {tid}" for day, tid in coming[:5]))
+        if len(found) > 1:
+            raise Bad("there are several: " + "; ".join(f"{ONE[k]} {self.name(k, y)}, id {short(k, y['id'])}" for k, y in found[:5]))
         return found[0]
 
     # --- set_plan
@@ -620,13 +631,14 @@ class Call:
     def read_items(self, search: str = "", days: int = 14, kinds=(), limit: int = LINES, **rest) -> str:
         first = date.fromisoformat(check("date", rest.get("from") or "") or f"{self.today}")
         sheet._day(f"{first}", "from")
-        if not 1 <= days <= 366 or not 1 <= limit <= MOST_LINES:
-            raise Bad(f"days: 1 to 366; limit: 1 to {MOST_LINES}")
+        if days < 1 or limit < 1:
+            raise Bad("days and limit start at 1")
+        days, limit = min(days, 366), min(limit, MOST_LINES)
         last, words = first + timedelta(days=days - 1), search.casefold().split()
         kinds = kinds or [k for k in WHAT if k not in ("classes", "calendars", "deleted") and not (words and k == "plan")] + (["emails"] if words and self.who.emails else [])
         has = lambda *texts: all(w in " ".join(t or "" for t in texts).casefold() for w in words)
         planned = {p["ref"]: p for p in self.snap["plan"]}
-        parts = {}
+        parts, told = {}, set()  # told: repeating events whose notes were shown
         for kind in kinds:
             rows = []
             if kind in ("classes", "calendars"):
@@ -664,13 +676,14 @@ class Call:
                 more = [f"({line(c['course'], 80)})" if c.get("course") else "", f"[{line(c['calendar'], 80)}]" if c.get("calendar") else ""]
                 p = planned.get(f"{kind[:-1]}:{y['id']}")
                 tail = [line(c.get("room"), 80), "repeats" if y.get("series") else "", "done" if done else "overdue" if kind == "assignments" and datetime.fromisoformat(y["dueAt"]) < datetime.now(timezone.utc) else "",
-                        f"planned {p['day']}" if p and not done else "", *((line(c.get("notes")), line(c.get("url"))) if words else ())]
+                        f"planned {p['day']}" if p and not done else "", *(("" if y.get("series") in told else line(c.get("notes")), line(c.get("url"))) if words else ())]
+                told |= {y["series"]} if y.get("series") else set()
                 rows.append((when, " ".join(filter(None, [short(kind, y["id"]), when, line(c["title"]), *more])) + "".join(f", {t}" for t in tail if t)))
             parts[kind] = [r for _, r in sorted(rows, key=lambda r: r[0])]
         out, left = [f"Today is {self.today}, {self.today:%A}." + ("" if words else f" From {first} to {last}:")], limit
         for kind, rows in parts.items():
             if rows:
-                out += [f"{kind.capitalize()}:", *rows[:left]] if left else []
+                out += ["Deleted, back with change_items restore:" if kind == "deleted" else f"{kind.capitalize()}:", *rows[:left]] if left else []
                 if len(rows) > left:
                     out.append(f"{len(rows) - left} more {kind}" if left else f"{kind.capitalize()}: {len(rows)}, not shown; raise limit")
                 left -= min(left, len(rows))
