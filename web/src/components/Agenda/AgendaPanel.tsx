@@ -61,7 +61,7 @@ export function AgendaPanel() {
   const from = (t: Planned) => t.kind !== 'todo' && <span className="ag-from">{t.kind === 'exam' ? 'Exam' : t.kind === 'email' ? 'Email' : 'Due'}{t.date && ` ${dueTag(dueDays(t.date, now))}`}</span>
 
   return (
-    <Panel title="Agenda" grow className="agenda-panel">
+    <Panel title="Today’s plan" grow className="agenda-panel">
       <div className={over && !drag ? 'ag-zone over' : 'ag-zone'} {...zone}>
         <div className="list-scroll">
           <ul>
@@ -72,7 +72,7 @@ export function AgendaPanel() {
                     <button type="button" className="grip" title="Drag to change the order" aria-label={`Reorder ${taskName(t)}, use arrow keys`} onKeyDown={e => keys(e, t.ref, i)}><Grip /></button>
                     {task(t, String(i + 1))}
                     {from(t)}
-                    <button type="button" className="ag-out" aria-label={`Take ${taskName(t)} out of the agenda`} title="Take it out" onClick={() => dispatch({ type: 'plan.remove', ref: t.ref })}><Close size={12} /></button>
+                    <button type="button" className="ag-out" aria-label={`Take ${taskName(t)} out of the plan`} title="Take it out" onClick={() => dispatch({ type: 'plan.remove', ref: t.ref })}><Close size={12} /></button>
                   </div>
                 </motion.li>
               ))}

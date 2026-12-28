@@ -5,7 +5,7 @@ import { CELL_IDS, places, sized, spot, step, type CellId, type Column, type Dir
 import { useLift } from './useLift.ts'
 import './panes.css'
 
-const NAME: Record<CellId, string> = { assignments: 'assignments', exams: 'exams', todo: 'to-do', calendar: 'calendar', emails: 'email highlights', usage: 'Claude usage', agenda: 'agenda' }
+const NAME: Record<CellId, string> = { assignments: 'assignments', exams: 'exams', todo: 'to-do', calendar: 'calendar', emails: 'email highlights', usage: 'Claude usage', agenda: 'today’s plan' }
 const ARROWS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
 
 /** Home's cells, in columns. With onLayout, every line between them can be dragged, and every pane picked up by its top edge.
@@ -71,7 +71,7 @@ export function Panes({ layout, sizes, className = '', cell, onLayout }: { layou
         save={(el, pct) => onLayout(put(layout, show(el, pct)))} reset={() => onLayout(put(layout, defaults(sized(layout, sizes))))} />
     )
   }
-  const column = (i: number) => (layout[i].cells.length === 1 ? `the ${NAME[layout[i].cells[0].id]}` : `the ${i === 0 ? 'left' : i === layout.length - 1 ? 'right' : 'middle'} column`)
+  const column = (i: number) => (layout[i].cells.length === 1 ? `${layout[i].cells[0].id === 'agenda' ? '' : 'the '}${NAME[layout[i].cells[0].id]}` : `the ${i === 0 ? 'left' : i === layout.length - 1 ? 'right' : 'middle'} column`)
   const cells = ({ cells: list }: Column, c: number) => list.map(({ id, h }, r) => (
     <Fragment key={id}>
       {r > 0 && handle(r - 1, list.map(x => x.h), (l, s) => l.map((x, n) => (n === c ? { ...x, cells: x.cells.map((y, m) => ({ ...y, h: s[m] })) } : x)), l => l[c].cells.map(x => x.h), `Resize ${NAME[list[r - 1].id]} and ${NAME[id]}`, false)}

@@ -203,7 +203,7 @@ async function panes(only) {
     await p.goto(base, { waitUntil: 'networkidle' })
     const first = await sizes(), names = await p.getByRole('separator').evaluateAll(l => l.map(e => e.ariaLabel))
     ok(names.length === 7, `seven lines to drag: ${names}`)
-    const pairs = { 'Resize agenda and assignments': ['agenda', 'assignments', 0, 60], 'Resize assignments and exams': ['assignments', 'exams', 0, -40], 'Resize to-do and email highlights': ['todo', 'emails', 0, 50], 'Resize email highlights and Claude usage': ['emails', 'usage', 0, -90] }
+    const pairs = { 'Resize today’s plan and assignments': ['agenda', 'assignments', 0, 60], 'Resize assignments and exams': ['assignments', 'exams', 0, -40], 'Resize to-do and email highlights': ['todo', 'emails', 0, 50], 'Resize email highlights and Claude usage': ['emails', 'usage', 0, -90] }
     for (const [name, [a, b, dx, dy]] of Object.entries(pairs)) {
       const was = await sizes(); await drag(name, dx, dy); const now = await sizes(), want = structuredClone(was)
       want[a][1] += dy; want[b][1] -= dy
@@ -286,7 +286,7 @@ async function lift() {
   p.on('pageerror', e => bad.push(e.message)); p.setDefaultTimeout(6000)
   await p.addInitScript(() => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })) })
   const where = () => p.evaluate(() => [...document.querySelectorAll('.pn-panes > .pn-col')].map(c => [...c.querySelectorAll('.pn-c')].map(x => x.className.slice(5)).join()).join('|'))
-  const grip = n => p.getByRole('button', { name: `Move ${n}`, exact: true })
+  const grip = n => p.getByRole('button', { name: `Move ${n === 'agenda' ? 'today’s plan' : n}`, exact: true })
   const mid = async s => { const b = await p.locator(s).boundingBox(); return [b.x + b.width / 2, b.y, b.width, b.height] }
   const grab = async n => { const b = await grip(n).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(150); await p.mouse.down() }
   const FIRST = 'agenda,assignments,exams|calendar|todo,emails,usage'
