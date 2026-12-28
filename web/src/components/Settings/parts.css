@@ -1,0 +1,14 @@
+/* The password again, with a passkey beside it (parts.tsx): the button first and level with the box, what is wrong under the field.
+   `html[data-theme]`: the field (SignIn/signin.css) is laid out with that weight. */
+html[data-theme] .sig-prove { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem 1.2rem;
+  .si-f { display: contents; }
+  .si-f label { grid-area: 1 / 2; text-align: left; }
+  .si-box { grid-area: 2 / 2; }
+  > .sbtn { grid-area: 2 / 1; }
+  .si-err { grid-column: 2; }
+  @media (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr);
+    > .sbtn, .si-f label, .si-box, .si-err { grid-area: auto; }
+    > .sbtn { min-height: 4.4rem; }
+  }
+}

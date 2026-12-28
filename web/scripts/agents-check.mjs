@@ -294,6 +294,122 @@ const PARTS = {
     ok((await api(p, 'GET', '/webhook')).url === null && (await panel(p).innerText()).includes('nothing is sent'), 'removed')
   },
 
+  async 'a passkey instead of the password'({ w, ok, shot, hook }) {
+    const p = await w.page({ deviceScaleFactor: 1.5 })
+    const cdp = await p.context().newCDPSession(p)
+    await cdp.send('WebAuthn.enable')
+    const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })
+    /** false: what closing the system's dialog comes to. */
+    const verified = on => cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: on })
+    const sent = []; p.on('request', r => { if (r.method() !== 'GET' && r.url().includes('/api/')) sent.push({ what: `${r.method()} ${new URL(r.url()).pathname}`, body: r.postDataJSON() }) })
+    const asked = () => sent.filter(s => s.what === 'POST /api/passkeys/confirm').length
+    const last = what => Object.keys(sent.filter(s => s.what.startsWith(what)).at(-1)?.body ?? {}).sort().join()
+    const use = f => f.getByRole('button', { name: 'Use passkey', exact: true })
+    const idle = async f => { await wait(p, 700); await f.locator('button[type="submit"][aria-disabled="false"]').waitFor() }
+    await join(p, w)
+    // A page over localhost may hear of new mail; the email row only shows with mail, which this server has none of.
+    await p.route('**/api/session', async r => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...await res.json(), email: true } }) })
+    await security(p, 'Agents')
+    const key = p.getByRole('form', { name: 'New key' })
+    await button(p, 'new key').click(); ok(await use(key).count() === 0, 'no passkey, no button'); await p.keyboard.press('Escape')
+    await tab(p, 'Sign-in')
+    await button(p, 'Add a passkey').click()
+    const add = p.getByRole('form', { name: 'Add a passkey' })
+    ok(await use(add).count() === 0, 'adding the first one: password')
+    await field(add, 'Current password').fill(PASS); await add.getByRole('button', { name: 'Add passkey' }).click(); await add.waitFor({ state: 'detached' })
+    for (const [open, name] of [['Add a passkey', 'Add a passkey'], ['Change password', 'Change password'], ['Add email', 'Email']]) {
+      await button(p, open).click()
+      const f = p.getByRole('form', { name, exact: true })
+      await f.waitFor(); ok(await use(f).count() === 0, `${name}: the password only`); await button(p, open).click()
+    }
+
+    // A new key: the passkey's button is the next stop after the name.
+    await tab(p, 'Agents'); await button(p, 'new key').click()
+    await field(key, 'Name').fill('Hermes'); await p.keyboard.press('Tab')
+    ok(await at(p) === 'Use passkey', `Tab from the name: ${await at(p)}`)
+    const level = () => key.evaluate(f => { const [b, i] = ['.sig-prove > .sbtn', '.sig-prove input'].map(s => f.querySelector(s).getBoundingClientRect()); return [b.top - i.top, b.height - i.height, i.left - b.right].map(n => Math.round(n * 10) / 10) })
+    const [top, height, gap] = await level()
+    ok(top === 0 && height === 0 && gap > 4, `level with the field and clear of it: ${top}, ${height}, ${gap}`)
+    await shot('passkey-new-key', p)
+    // Closing the system's dialog is no error: the form stays as it was.
+    await verified(false); await p.keyboard.press('Enter'); await idle(key)
+    ok(asked() === 1 && !sent.some(s => s.what === 'POST /api/keys'), `asked, and nothing made: ${sent.map(s => s.what)}`)
+    ok(await key.getByRole('alert').count() === 0 && await field(key, 'Name').inputValue() === 'Hermes' && await at(p) === 'Use passkey', `as before: ${await key.innerText()}, at ${await at(p)}`)
+    await verified(true); await p.keyboard.press('Enter'); await p.locator('.sig-key').waitFor(); await wait(p)
+    ok(asked() === 2 && last('POST /api/keys') === 'may,name,passkey,zone', `made with the passkey, no password: ${last('POST /api/keys')}`)
+    ok(await at(p) === 'Your new key', `focus: ${await at(p)}`)
+    await button(p, 'Done').click()
+    // Nothing typed: Enter on the name goes straight to the passkey.
+    await button(p, 'new key').click(); await field(key, 'Name').fill('Claude Code'); await field(key, 'Name').press('Enter'); await p.locator('.sig-key').waitFor()
+    ok(asked() === 3 && last('POST /api/keys') === 'may,name,passkey,zone', `Enter with no password: ${last('POST /api/keys')}`)
+    await button(p, 'Done').click()
+    // A password typed is what Enter sends.
+    await button(p, 'new key').click(); await field(key, 'Name').fill('Typed'); await field(key, 'Current password').fill(PASS); await field(key, 'Current password').press('Enter'); await p.locator('.sig-key').waitFor()
+    ok(asked() === 3 && last('POST /api/keys') === 'may,name,password,zone', `the password as before: ${last('POST /api/keys')}`)
+    await button(p, 'Done').click()
+    // The button takes the passkey also then, and a second press adds nothing.
+    await button(p, 'new key').click(); await field(key, 'Name').fill('Twice'); await field(key, 'Current password').fill(PASS)
+    const before = sent.filter(s => s.what === 'POST /api/keys').length
+    await use(key).evaluate(b => { b.click(); b.click() }); await p.locator('.sig-key').waitFor(); await wait(p)
+    ok(asked() === 4 && sent.filter(s => s.what === 'POST /api/keys').length === before + 1 && last('POST /api/keys') === 'may,name,passkey,zone', `once: ${asked()}, ${last('POST /api/keys')}`)
+    await button(p, 'Done').click()
+    // A passkey the server refuses is said at the form, not blamed on the password.
+    await p.route('**/api/keys', r => { const body = r.request().postDataJSON(); body.passkey.id = 'made-up'; return r.continue({ postData: JSON.stringify(body) }) })
+    await button(p, 'new key').click(); await field(key, 'Name').fill('Refused'); await use(key).click()
+    await key.getByRole('alert').filter({ hasText: "That passkey didn't work." }).waitFor({ timeout: 4000 }).catch(async () => ok(false, `refused: ${await key.innerText()}`))
+    ok(await field(key, 'Current password').getAttribute('aria-invalid') === null && await at(p) === 'Use passkey', `and the focus stays: ${await at(p)}`)
+    await p.unroute('**/api/keys'); await key.getByRole('button', { name: 'Cancel' }).click()
+
+    // Letting an agent see more: the passkey has the focus, so Enter is enough.
+    const sw = title => p.getByRole('group', { name: `${title}: Hermes` }).getByRole('button', { name: 'On', exact: true })
+    await sw('Can read').click()
+    const read = p.getByRole('form', { name: 'Let Hermes read', exact: true })
+    await read.waitFor(); await wait(p, 300)
+    ok(await at(p) === 'Use passkey', `focus on opening: ${await at(p)}`)
+    await verified(false); await p.keyboard.press('Enter'); await idle(read)
+    ok(await read.count() === 1 && await read.getByRole('alert').count() === 0 && await at(p) === 'Use passkey', 'cancelled: the form stays')
+    await verified(true); await p.keyboard.press('Enter'); await read.waitFor({ state: 'detached' }); await wait(p, 300)
+    ok((await agentsOf(p))[0].read && await sw('Can read').evaluate(e => e === document.activeElement), `reads, and the focus is on the switch: ${await at(p)}`)
+    await sw('Can read emails').click()
+    const mail = p.getByRole('form', { name: 'Let Hermes read emails' })
+    await shot('passkey-allow', p)
+    await use(mail).click(); await mail.waitFor({ state: 'detached' })
+    ok((await agentsOf(p))[0].emails && last('PATCH /api/keys/') === 'emails,passkey,read', `reads emails: ${last('PATCH /api/keys/')}`)
+
+    // The address for messages, saved and removed.
+    await tab(p, 'Messages'); await button(p, 'Add address').click()
+    const form = p.getByRole('form', { name: 'Address' })
+    await field(form, 'Address').fill(`http://${hook.host}/webhooks/dashboard`)
+    await verified(false); await field(form, 'Address').press('Enter'); await idle(form)
+    ok(await field(form, 'Address').inputValue() === `http://${hook.host}/webhooks/dashboard` && await form.getByRole('alert').count() === 0, 'cancelled: the address is still typed')
+    await verified(true); await use(form).click(); await form.waitFor({ state: 'detached' })
+    ok((await field(p, 'Your new secret').inputValue()).startsWith('whsec_') && last('PUT /api/webhook') === 'passkey,url', `saved: ${last('PUT /api/webhook')}`)
+    ok(await at(p) !== 'BODY', 'focus after saving the address')
+    await button(p, 'Done').click()
+    await button(p, 'Change address').click()
+    const remove = form.getByRole('button', { name: 'Remove address' })
+    const n = asked()
+    await verified(false); await remove.click(); await wait(p, 900)
+    ok(asked() === n + 1 && await form.count() === 1 && await form.getByRole('alert').count() === 0, `removing, cancelled: ${await form.innerText()}`)
+    await verified(true); await remove.click(); await form.waitFor({ state: 'detached' })
+    ok((await api(p, 'GET', '/webhook')).url === null && last('PUT /api/webhook') === 'passkey,url', 'removed with the passkey')
+
+    // The owner's screens, a phone, dark and light.
+    await tab(p, 'Agents'); await button(p, 'new key').click()
+    for (const mode of ['dark', 'light']) {
+      if (mode === 'light') { await close(p); await menu(p, 'Light'); await p.keyboard.press('Escape'); await wait(p, 900); await security(p, 'Agents'); await button(p, 'new key').click() }
+      for (const [size, width, heightOf] of [['laptop', 1707, 903], ['monitor', 2560, 1277], ['phone', 375, 812]]) {
+        await p.setViewportSize({ width, height: heightOf }); await wait(p, 600)
+        await key.scrollIntoViewIfNeeded(); await key.getByRole('button', { name: 'Make key' }).scrollIntoViewIfNeeded()
+        const [top, height, gap] = await level()
+        if (width > 720) ok(top === 0 && height === 0 && gap > 4, `${size} ${mode}: level ${top}, ${height}, ${gap}`)
+        else ok(top < -40 && (await use(key).boundingBox()).height >= 43.5 && await p.locator('.pop-body').evaluate(e => e.scrollWidth <= e.clientWidth), `${size} ${mode}: above the field, 44px, nothing sideways: ${top} ${JSON.stringify(await use(key).boundingBox())}`)
+        await shot(`passkey-${size}-${mode}`, p)
+      }
+      await p.setViewportSize({ width: 1707, height: 903 })
+    }
+  },
+
   async 'no hosts, no tab'({ w, ok }) {
     const p = await w.page(); await join(p, w); await security(p)
     ok(await tabs(p) === 'sign-in,agents', `tabs: ${await tabs(p)}`)

@@ -39,6 +39,8 @@ export function SignInSection() {
   )
   if (!account || !session || !hook) return <p className="set-note sig" role="status">Loading</p>
   const messages = hook.hosts.length > 0
+  // A passkey stands in for the password where the server takes one (Keys, Messages): you have one, and it works at this address.
+  const passkey = account.passkeys.length > 0 && passkeysWork(session.url)
   return (
     <div className="sig">
       <div className="sig-tabs">
@@ -50,11 +52,11 @@ export function SignInSection() {
         <Devices account={account} keep={setAccount} />
       </div>
       <div role="tabpanel" id="sec-agents-panel" aria-labelledby="sec-agents" hidden={tab !== 'agents'}>
-        <Keys account={account} url={session.url} keep={setAccount} />
+        <Keys account={account} url={session.url} passkey={passkey} keep={setAccount} />
       </div>
       {messages && (
         <div role="tabpanel" id="sec-messages-panel" aria-labelledby="sec-messages" hidden={tab !== 'messages'}>
-          <Messages hook={hook} username={account.username} shown={tab === 'messages'} keep={setHook} />
+          <Messages hook={hook} username={account.username} passkey={passkey} shown={tab === 'messages'} keep={setHook} />
         </div>
       )}
     </div>

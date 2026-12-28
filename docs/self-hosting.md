@@ -114,6 +114,8 @@ With a mail password in it, keep the file to yourself: `chmod 600 .env`.
 
 **Settle `DASHBOARD_URL` before anyone adds a passkey** (Windows Hello, Face ID, Touch ID): a passkey belongs to one address and has to be added again after a change.
 
+With a passkey you sign in, and in Settings > Security you can use it instead of typing the password to make a key, to let an agent read, or to set the address for messages. A new password, email address or passkey always asks for the password: someone who only knows the device's PIN can't lock you out that way.
+
 Without the mail settings you hand out reset links yourself, with the command above. Mail is only ever sent encrypted.
 
 ## Open it on your own devices

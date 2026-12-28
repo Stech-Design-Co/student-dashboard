@@ -5,7 +5,7 @@ import { request } from '../../data/session.ts'
 import { Act } from '../Actions.tsx'
 import { Segmented } from '../Segmented.tsx'
 import { Field } from '../SignIn/Field.tsx'
-import { Code, Current, Form, need, RemoveHere, Row, took, useAct, useCopy, when } from './parts.tsx'
+import { Code, Current, Form, need, prove, RemoveHere, Row, took, useAct, useCopy, when } from './parts.tsx'
 
 export interface Webhook { hosts: string[]; url: string | null; changed: boolean; unclear: boolean; last: { at: string; why: string } | null; secret?: string }
 
@@ -24,7 +24,7 @@ const hermes = (secret: string) => `platforms:
           prompt: "{data.text}"`
 
 /** shown: its tab is the chosen one; how the last message went is asked again each time. */
-export function Messages({ hook, username, shown, keep }: { hook: Webhook; username: string; shown: boolean; keep: (h: Webhook) => void }) {
+export function Messages({ hook, username, passkey, shown, keep }: { hook: Webhook; username: string; passkey: boolean; shown: boolean; keep: (h: Webhook) => void }) {
   const { act, error } = useAct<Webhook>(keep), { said, copy } = useCopy()
   const [open, setOpen] = useState(false)
   const [secret, setSecret] = useState<string | null>(null)
@@ -36,10 +36,11 @@ export function Messages({ hook, username, shown, keep }: { hook: Webhook; usern
   const done = () => then(() => setOpen(false), '.sig-key, .sig-act[aria-expanded]')
   const save = async (v: Record<string, string>, url: string | null) => {
     if (url === '') return need('url', 'Enter an address.')
-    if (!v.password) return need('password', 'Enter your current password.')
-    const got = await request<Webhook>('PUT', '/webhook', { password: v.password, url })
+    const by = await prove(v, passkey)
+    if (by === 'stay' || !by.ok) return by
+    const got = await request<Webhook>('PUT', '/webhook', { ...by.data, url })
     if (got.ok) setSecret(got.data.secret ?? null)
-    return took(got, keep)
+    return took(got, keep, by.data)
   }
   const test = async () => {
     if (sending) return
@@ -67,7 +68,7 @@ export function Messages({ hook, username, shown, keep }: { hook: Webhook; usern
           <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
           <Field label="Address" name="url" inputMode="url" maxLength={500} autoFocus defaultValue={hook.url ?? ''} placeholder="https://host/path" error={error('url')}
             hint={error('url') ? undefined : `Messages can go to ${hook.hosts.join(', ')}.${hook.url ? ' Saving makes a new secret.' : ''}`} />
-          <Current error={error} />
+          <Current error={error} passkey={passkey} />
         </>}</Form>
       )}
       {secret && (
