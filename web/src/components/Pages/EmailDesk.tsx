@@ -117,9 +117,13 @@ function Reply({ email, open, resolve }: { email: Email; open: ReturnType<typeof
   const { mail, draft, writing, asked, older } = open, [wish, setWish] = useState('')
   const ask = async (what?: string) => {
     if (await open.ask(what)) setWish('')
-    // What had the focus made way for the animation.
-    setTimeout(() => { if (document.activeElement === document.body) document.querySelector<HTMLElement>('.ds-reply :is(textarea, [type="submit"])')?.focus({ preventScroll: true }) })
   }
+  // What had the focus made way for the animation: once that is over, what stands there instead gets it.
+  const was = useRef(false)
+  useEffect(() => {
+    if (was.current && !writing && document.activeElement === document.body) document.querySelector<HTMLElement>('.ds-reply :is(textarea, [type="submit"])')?.focus({ preventScroll: true })
+    was.current = writing
+  }, [writing])
   const own = (e: FormEvent) => { e.preventDefault(); if (wish.trim() || draft === null) void ask(wish.trim() || undefined) }
   const chips = (all: string[]) => <div className="ds-chips">{all.map(c => <button key={c} type="button" className="act" onClick={() => void ask(c)}>{c}</button>)}</div>
   const words = (label: string) => <input className="gi" aria-label={label} placeholder={label} maxLength={500} value={wish} onChange={e => setWish(e.target.value)} />

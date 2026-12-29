@@ -158,7 +158,7 @@ const CHECKS = {
     await press('back to the one before'); ok(await field.inputValue() === 'My own words. And more of them.', 'your words are back')
     await press('More formal'); await pick('RSVP'); await p.waitForTimeout(5200); await pick('Send Priya'); await p.waitForTimeout(400)
     ok(/back to the one before/i.test(await said()), 'came while you were elsewhere: the way back is still offered'); await press('back to the one before'); ok(await field.inputValue() === 'My own words. And more of them.', 'and works')
-    await pick('RSVP'); await p.getByLabel('What should it say?').fill('Yes, please'); await p.keyboard.press('Enter'); await comes(); await p.waitForTimeout(200); ok(/internship fair/.test(await field.inputValue()) && await p.evaluate(() => document.activeElement.matches('textarea')), 'a first draft, with the focus in it')
+    await pick('RSVP'); await p.getByLabel('What should it say?').fill('Yes, please'); await p.keyboard.press('Enter'); await comes(); await p.waitForTimeout(200); ok(/internship fair/.test(await field.inputValue()), 'a first draft'); ok(await p.evaluate(() => document.activeElement.matches('textarea')), 'with the focus in it')
     ok(!errors.length, errors.join()); await ctx.close()
   },
   async emails(theme, ok) {
