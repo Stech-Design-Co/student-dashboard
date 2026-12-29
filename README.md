@@ -2,7 +2,7 @@
 
 Your semester on one screen: the week, what is due, your exams, your to-dos, and the emails that need something from you. You host it yourself, and your own AI agents can fill it.
 
-![Home, with made-up data](docs/images/home.png)
+![Home, with made-up data](docs/public/home.png)
 
 > **Alpha (0.4.0-alpha).** It works, but expect rough edges. The login is new and nobody outside the project has tested it, so keep it on a private network. It is made for a desktop screen; the phone comes later.
 

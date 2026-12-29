@@ -8,11 +8,15 @@ What it may and may not do: [What agents can do](agents.md).
 
 In the dashboard: Settings > Security > Agents > New key. Give each agent a key of its own, named after it, so that History can tell you who did what.
 
-Leave "Can read" off if the agent only needs to put things in. You can change it later.
+Leave "Can read" off if the agent only needs to put things in. You can change it later. The key is shown once: copy it before you close it.
+
+![Settings, Security, Agents: the form for a new key](images/new-key.png)
 
 ## 2. Tell your agent
 
-Use your own address in place of `https://my-server.example.ts.net`, and your key in place of `<key>`. The docs page in the dashboard fills in both for you.
+Everything below needs your dashboard's address in place of `https://my-server.example.ts.net`, and your key in place of `<key>`. On the docs website this box fills them in for you:
+
+<ConnectBox />
 
 ### Claude Code
 

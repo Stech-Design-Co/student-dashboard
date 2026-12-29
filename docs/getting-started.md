@@ -41,6 +41,8 @@ Pick whichever is least work:
 
 Drag something into Today's plan, or right-click it and choose "Add to today's plan". The Planner page shows today, tomorrow and what you could pick from, and its arrows lead back to earlier days.
 
+![The Planner: today and tomorrow at the left, what you could pick from at the right](images/planner.png)
+
 What you don't get to rolls over to the next day. Once its due date has passed it leaves the plan, and stays in its own list. A day ends at 3 AM, so a late night still counts as the same day. All of this can be changed in Settings > Daily plan.
 
 Ticking an assignment in the plan means that today's work on it is done. The assignment itself stays open until you tick it in its own list.
@@ -48,6 +50,8 @@ Ticking an assignment in the plan means that today's work on it is done. The ass
 ## Emails
 
 The dashboard isn't connected to your mailbox. An agent of yours reads it, and puts the emails that matter here with a short summary. The Emails page has two lists, the open email, and a draft of your reply:
+
+![The Emails page: two lists, the open email, and the agent's draft beside it](images/emails.png)
 
 - **Needs something from you:** each says what, and by when.
 - **Just so you know:** news. Read it and resolve it.
@@ -57,6 +61,8 @@ Change the draft as you like, then press Copy and paste it into your own mail pr
 ## When something goes wrong
 
 Everything can be undone. Your name > History lists every change with who made it: you, an agent or an import. One press undoes a single change, or everything an agent did in one go. Deleted things can be restored from there too.
+
+![History: what an agent added, changed and planned, each with its own Undo](images/history.png)
 
 If the server can't be reached, you see the last data and can go on working. Your changes are sent once it is back.
 

@@ -16,7 +16,7 @@ If `docker` says permission denied, put `sudo` in front of the `docker` commands
 
 ## Start it
 
-1. Get the code, so Docker has something to build. If the repository is not public, you need access to it first.
+1. Get the code, so Docker has something to build.
    ```bash
    git clone https://github.com/Stech-Design-Co/student-dashboard.git
    cd student-dashboard

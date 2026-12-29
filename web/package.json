@@ -30,6 +30,8 @@
     "series:check": "node scripts/series-check.mjs",
     "plan:check": "node scripts/plan-check.mjs",
     "import:check": "node scripts/import-check.mjs",
+    "docs:check": "node scripts/docs-check.mjs",
+    "docs:pictures": "node scripts/docs-pictures.mjs",
     "speed:check": "node scripts/speed-check.mjs",
     "api:seed": "node scripts/api-seed.mjs"
   },

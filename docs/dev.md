@@ -119,6 +119,8 @@ All from `web/`:
 | `npm run series:check` | repeating events, calendars of your own and their rows on History, against the real API. Needs Python with `api/requirements.txt` |
 | `npm run import:check` | the Import and export page against the real API: there and back, pasted tables, choices, a lost connection, 2,000 rows. Needs Python with `api/requirements.txt` |
 | `npm run login:check` | accounts in a real browser against the real API: invite, sign-in, two people in one browser, passkeys. Needs Python with `api/requirements.txt` |
+| `npm run docs:check` | the docs website: every page, its links, search, and the box that fills in address and key. Needs `npm install` in `docs/` |
+| `npm run docs:pictures` | takes the pictures of the docs again, of made-up data. Needs Python with `api/requirements.txt` |
 | `npm run speed:check` | how long the heavy semester takes to open, switch pages, filter and drag |
 | `npm run api:seed` | fills the local API's database (`api/data/dashboard.db`) with the full mock snapshot dated from today; `-- --force` to replace real changes |
 
@@ -136,7 +138,7 @@ web/            Vite + React + TypeScript app
 tools/          claude_usage.py: your Claude limits to the dashboard (docs/claude-usage.md)
 api/            local FastAPI app: /api/snapshot, mutations, profile, ingest (SQLite), accounts and keys, spreadsheets, agents at /mcp
 design/         wireframe sources, screenshots, reviews/ (interface and motion reviews)
-docs/           the guides; the first six are also a page in the app (web/src/components/Docs/)
+docs/           the guides, and the website made from them (.vitepress/); the first six are also a page in the app (web/src/components/Docs/)
 ```
 
 ## Swapping the data source
@@ -146,8 +148,24 @@ dated relative to today and keeps every user action as a mutation in `localStora
 `VITE_DATA_SOURCE=http` switches to `HttpSource`, which loads from the local API, queues mutations in
 `localStorage["sd.<id>.outbox.v1"]` (one per account) and posts them, showing the last real data if the API is down (with none saved yet, it says it can’t load). Any source
 implements the `DataSource` interface; the UI and the reducer (`web/src/data/reduce.ts`)
-stay as they are. Field definitions and rules: [contracts/README.md](../contracts/README.md).
+stay as they are. Field definitions and rules: [contracts/README.md](https://github.com/Stech-Design-Co/student-dashboard/blob/main/contracts/README.md).
 
 ## The docs
 
-`docs/` is the only place the guides are written. The app's Docs page is built from the same files (`web/src/components/Docs/open.ts` lists them), so a change there shows up in both. `markdown.ts` reads headings, paragraphs, lists, tables, code and quotes, nothing more; `npm test` reads every file with it and follows the links. In `connect.md` the page puts the reader's address and key in place of `https://my-server.example.ts.net` and `<key>`, and shows the programs under "2." as tabs.
+`docs/` is the only place the guides are written, and the docs website is made from it with [VitePress](https://vitepress.dev). From `docs`:
+
+```powershell
+npm install
+npm run dev
+```
+
+| What | Where |
+|---|---|
+| The project's name, the menu, the address | `docs/.vitepress/config.ts`, the name at the top |
+| The colors | the first block of `docs/.vitepress/theme/blueprint.css`: the accent is one line for light and one for dark |
+| The start page | `docs/index.md` |
+| The box that fills in address and key on "Connect an agent" | `docs/.vitepress/theme/ConnectBox.vue`. It looks for `https://my-server.example.ts.net` and `<key>` in the page's code |
+| The pictures | from `web`: `npm run docs:pictures`, or with another accent `npm run docs:pictures -- blue` |
+| The check | from `web`: `npm run docs:check` builds the site and goes through every page and the box |
+
+The app's Docs page reads the same files (`web/src/components/Docs/open.ts` lists them). `markdown.ts` reads headings, paragraphs, lists, tables, code and quotes, and leaves out pictures and the box.

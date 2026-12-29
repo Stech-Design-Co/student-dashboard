@@ -8,6 +8,8 @@ Your name at the foot of the sidebar > Import and export.
 
 **Export** gives an Excel file with a tab each for assignments, exams, events and to-dos. **Import** takes that file back, any other `.xlsx` or CSV file, or rows you paste. You always see what would change first, and nothing is saved until you say so. The page says what works, with a sample to copy and an empty Excel file to fill in.
 
+![The preview: two new rows, one that looks like something already there, and one whose date can't be read](images/import.png)
+
 | Row | What happens |
 |---|---|
 | From an export, and you changed something | Those details change, and nothing else |

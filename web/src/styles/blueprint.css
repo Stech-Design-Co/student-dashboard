@@ -1,5 +1,5 @@
 /* Blueprint: one ruled frame, flat cells, one accent. What can be ticked stands in monospace brackets, like [ Alex ]. Frosted glass on pop-ups only.
-   Layout lives in components/Blueprint/, the reasons in docs/firecrawl-look.md, the tokens in DESIGN.md.
+   Layout lives in components/Blueprint/, the reasons in design/firecrawl-look.md, the tokens in DESIGN.md.
    Every rule is scoped to html[data-theme="blueprint"], except the picker thumbnail at the end. */
 
 :where(html[data-theme="blueprint"] *), :where(html[data-theme="blueprint"] *)::before, :where(html[data-theme="blueprint"] *)::after { corner-shape: squircle; } /* ::before does nothing inside :where() */

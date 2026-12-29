@@ -18,7 +18,7 @@ export function parse(md: string): Block[] {
   const lines = md.replaceAll('\r\n', '\n').split('\n'), out: Block[] = []
   for (let i = 0; i < lines.length;) {
     const l = lines[i], h = HEAD.exec(l), m = MARK.exec(l)
-    if (!l.trim()) { i++; continue }
+    if (!l.trim() || /^(<\w+ \/>|!\[.*\]\(.*\))$/.test(l.trim())) { i++; continue } // a picture or the fill-in box: only the docs website shows them
     if (FENCE.test(l)) {
       const code: string[] = []
       for (i++; i < lines.length && !FENCE.test(lines[i]); i++) code.push(lines[i])
