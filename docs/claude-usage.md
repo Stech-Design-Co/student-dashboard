@@ -1,8 +1,8 @@
 # Claude usage on the dashboard
 
-`tools/claude_usage.py` puts your Claude plan's 5-hour and weekly limits in the Claude usage panel. It asks Claude Code for its own `/usage` report and sends two percentages and their reset times. It never sees your login, and asking costs no usage.
+If you use Claude a lot, it helps to see how close you are to your limits without having to go and check. `tools/claude_usage.py` puts your Claude plan's 5-hour and weekly limits in the Claude usage panel. It asks Claude Code for its own `/usage` report and sends two percentages and their reset times. It never sees your login, and asking costs no usage.
 
-> Claude Code's docs call this report experimental, so an update can change it. The script then sends nothing, and the panel says how old its numbers are.
+> Claude Code's docs call this report experimental, so an update might break it. If that happens the script sends nothing, and the panel tells you how old its numbers are.
 
 ## What you need
 

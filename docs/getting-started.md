@@ -1,12 +1,12 @@
 # Getting started
 
-Your semester on one screen: the week, what is due, your exams, your to-dos and the emails that need something from you. It starts empty, so the first step is putting your things in.
+Your semester on one screen: your week, what's due, your exams, your to-dos and the emails you actually need to do something about. It starts out empty, so the first thing to do is put your things in. That can be a little tedious by hand, but there are faster ways.
 
-No dashboard yet? [Host it yourself](self-hosting.md), or [look at it first](dev.md), with made-up data on your own computer.
+If you don't have a dashboard yet, you can [host it yourself](self-hosting.md), or [look at it first](dev.md) with made-up data on your own computer.
 
 ## Put your things in
 
-Pick whichever is least work:
+Pick whichever is the least work for you:
 
 | You have | Do this |
 |---|---|
@@ -51,18 +51,18 @@ Ticking an assignment in the plan means that today's work on it is done. The ass
 
 ## Emails
 
-The dashboard isn't connected to your mailbox. An agent of yours reads it, and puts the emails that matter here with a short summary. The Emails page has two lists, the open email, and a draft of your reply:
+The dashboard isn't connected to your mailbox. Your agent reads it instead, and puts the emails that matter here with a short summary. The Emails page has two lists, the open email, and a draft of your reply:
 
 ![The Emails page: two lists, the open email, and the agent's draft beside it](images/emails.png)
 
 - **Needs something from you:** each says what, and by when.
 - **Just so you know:** news. Read it and resolve it.
 
-The buttons under the draft, such as "Shorter", don't reach your agent yet. Change the draft as you like, then press Copy and paste it into your own mail program. Nothing is ever sent from here.
+The buttons under the draft, like "Shorter", don't reach your agent yet. For now you can change the draft yourself, then press Copy and paste it into your own mail program. Nothing is ever sent from here.
 
 ## When something goes wrong
 
-Everything can be undone. Your name > History lists every change with who made it: you, an agent or an import. One press undoes a single change, or everything an agent did in one go. Deleted things can be restored from there too.
+Pretty much everything can be undone. Your name > History lists every change with who made it: you, an agent or an import. One press undoes a single change, or everything an agent did in one go. Deleted things can be restored from there too.
 
 ![History: what an agent added, changed and planned, each with its own Undo](images/history.png)
 

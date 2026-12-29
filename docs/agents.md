@@ -1,8 +1,8 @@
 # What agents can do
 
-"Put my physics syllabus in", "the quiz moved to Friday", "plan my Monday": an agent of yours can do that here, over MCP, the way AI programs talk to other programs. To set one up: [Connect an agent](connect.md).
+You can tell your agent "put my physics syllabus in", "the quiz moved to Friday" or "plan my Monday", and it does that here. It works over MCP, which is how AI programs talk to other programs. If you haven't set one up yet, start with [Connect an agent](connect.md).
 
-Everything it adds or changes stands in History under its name, and one press undoes it. The one exception is what it writes beside an email: a new summary or draft isn't in History, because History never holds what an email says.
+Agents get things wrong sometimes, so everything one adds or changes is in History under its name, and one press undoes it. The one exception is what it writes beside an email: a new summary or draft isn't in History, because History never holds what an email says.
 
 ## What an agent may do
 

@@ -1,8 +1,8 @@
 # Connect an agent
 
-An agent is an AI program that can do things for you, in your terminal, your editor or on a server. Any that speaks MCP can be connected. Then it can fill your dashboard: "put my physics syllabus in", "the quiz moved to Friday", "plan my Monday". It takes about two minutes.
+An agent is an AI program that can do things for you, whether that's in your terminal, your editor or on a server. If it speaks MCP, you can connect it, and then you can just tell it "put my physics syllabus in", "the quiz moved to Friday" or "plan my Monday". It should take about two minutes.
 
-What it may and may not do: [What agents can do](agents.md).
+If you'd rather know what it can and can't do first, that's in [What agents can do](agents.md).
 
 ## 1. Make a key
 

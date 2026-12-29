@@ -1,10 +1,16 @@
 # Student Dashboard
 
-Your semester on one screen: the week, what is due, your exams, your to-dos, and the emails that need something from you. You host it yourself, and your own AI agents can fill it.
+Your semester on one screen: your week, what's due, your exams, your to-dos, and the emails you actually need to do something about. You host it yourself, and if you use an AI agent, it can fill most of it in for you.
 
 ![Home, with made-up data](docs/public/home.png)
 
-> **Alpha (0.4.0-alpha).** It works, but expect rough edges. The login is new and nobody outside the project has tested it, so keep it on a private network. It is made for a desktop screen; the phone comes later.
+> **This is still an alpha (0.4.0-alpha).** It works, but some things are a little rough and a few aren't there yet. The login is new and nobody outside the project has tested it, so I'd keep it on a private network for now. It's also made for a desktop screen, a proper phone version is planned.
+
+## Why
+
+What you have to do is usually spread over a few different places: a course site, your email, a calendar, and a list somewhere. Putting all of it on one screen helps, but somebody still has to type it in and keep it up to date, and that's usually where it falls apart.
+
+So the idea here is that you don't have to do all of that yourself. You can, but you can also hand a syllabus to an AI agent and let it do the typing. But an agent that can change your deadlines isn't worth much if you can't trust it, so it only sees what you allow, and what it changes can be undone with one press.
 
 ## What it does
 
@@ -43,6 +49,14 @@ npm run dev          # http://localhost:5173
 | [Developing](docs/dev.md) | The code, the checks, a local API |
 
 The first six are also in the app: your name at the foot of the sidebar > Docs.
+
+## AI Use Disclosure
+
+I'm not a software developer, and I don't have the technical know-how to build something like this on my own. I worked with Claude Code to build this app, working closely to make sure that it's something that could be of value to people, rather than adding to the growing pile of AI-slop on the internet. Claude also helps write the documentation, including this README.
+
+AI can be a great tool to bring ideas to life, I know I've had many. But using AI doesn't excuse me from putting in care and diligence in whatever I make. Because if something is worth doing at all, then it's worth doing well.
+
+There may still be glitches I haven't caught, so if you find one, please open an issue. I'd greatly appreciate the help.
 
 ## License
 

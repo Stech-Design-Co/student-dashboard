@@ -1,10 +1,10 @@
 # Hosting it yourself
 
-Student Dashboard shows your week, assignments, exams and to-dos on one screen. This guide runs it on your own machine, such as a home server or a VPS (a rented server).
+This guide gets Student Dashboard running on your own machine, like a home server or a VPS (a rented server). If you've set up a container before, most of this should look familiar.
 
-> **Alpha.** Expect rough edges. Everyone has an account of their own, but keep it on a private network (see below) rather than open to the internet.
+> **This is still an alpha,** so some things are a little rough. Everyone gets an account of their own, but I'd still keep it on a private network (see below) rather than open to the internet.
 
-It starts empty: [Getting started](getting-started.md) shows how to put your things in. A connection to Canvas is not built yet.
+It starts out empty, and [Getting started](getting-started.md) shows you how to put your things in. It can't connect to Canvas yet, so for now that's by hand, with a spreadsheet, or with an agent.
 
 ## What you need
 
@@ -13,7 +13,7 @@ It starts empty: [Getting started](getting-started.md) shows how to put your thi
 
 If `docker` says permission denied, put `sudo` in front of the `docker` commands.
 
-There are two ways. **The ready-made image** is the quick one: one file, nothing to build. **Building it yourself** is for changing the code, or for running exactly what you have read. The app is the same.
+There are two ways to do it, and you end up with the same app. **The ready-made image** is what I'd recommend for most people, since it's one file and there's nothing to build. **Building it yourself** makes more sense if you want to change the code, or only want to run what you've read.
 
 ## Start it
 

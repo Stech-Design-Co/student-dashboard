@@ -1,6 +1,6 @@
 # Import and export
 
-Two different things put lists into the dashboard: **you**, with a spreadsheet, and **feeds**, scripts that send the newest list by themselves. Most people only need the first.
+There are two ways to get a whole list into the dashboard. You can bring in a **spreadsheet** yourself, or you can have a script send the newest list on its own, which is called a **feed** here. Most people will only need the first one.
 
 ## Spreadsheets
 
