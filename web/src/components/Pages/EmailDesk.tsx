@@ -130,7 +130,7 @@ function Reply({ email, open, resolve }: { email: Email; open: ReturnType<typeof
   if (!mail) return <><div className="ds-head"><h2 className="h">Reply</h2></div>{open.got !== null && open.got !== 'failed' && <p className="pg-none">No text is kept for this email, so there is nothing to draft from.</p>}<Drift /></>
   return (
     <>
-      <div className="ds-head"><DraftIcon size={20} busy={writing} /><h2 className="h" role="status">{writing ? `${open.Agent} is writing…` : draft !== null ? `Draft from ${open.agent}` : 'Reply'}</h2></div>
+      <div className="ds-head"><DraftIcon size={20} busy={writing} /><h2 className="h" role="status">{writing ? 'Your agent is writing…' : draft !== null ? 'Draft from your agent' : 'Reply'}</h2></div>
       {writing ? <Writing cols={130} rows={12} /> : draft !== null ? <>
         <textarea ref={open.field} className={asked === 'come' ? 'mc-field come' : 'mc-field'} dir="auto" maxLength={10_000} aria-label={`Draft of your reply to ${email.from}`} value={draft} onChange={e => open.type(e.target.value)} onBlur={() => open.save()} />
         {chips(CHANGES)}
@@ -140,7 +140,7 @@ function Reply({ email, open, resolve }: { email: Email; open: ReturnType<typeof
           {resolve && <button type="button" className="gb sbtn" onClick={() => void open.copy().then(ok => { if (ok) resolve() })}>Copy and resolve</button>}
         </div>
       </> : <form className="ds-new" onSubmit={own}>
-        {email.need !== null && <><p className="ds-hint">No draft yet. Say in a few words what you want, or leave it to {open.agent}.</p>{words('What should it say?')}{chips(ANSWERS)}</>}
+        {email.need !== null && <><p className="ds-hint">No draft yet. Say in a few words what you want, or leave it to your agent.</p>{words('What should it say?')}{chips(ANSWERS)}</>}
         <button type="submit" className={email.need !== null ? 'gb accent sbtn' : 'gb sbtn'}>Draft a reply</button>
       </form>}
       <p className="ds-said" role="status">{open.problem || (open.failed ? 'No draft came, try again.' : older && <>{older.asked ? 'This is a new draft.' : 'The draft was changed since you typed here, and yours wasn’t saved.'} <button type="button" className="sig-act" onClick={open.restore}>{older.asked ? 'back to the one before' : 'use yours'}</button></>)}</p>

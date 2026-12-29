@@ -95,9 +95,14 @@ def same_class(a: str, b: str) -> bool:
     return y[:len(x)] == x or typed.alike(a[:200], b[:200])
 
 
-def drafting(prefs: dict) -> bool:
-    """Settings > Emails, "Automatic drafts": on unless switched off."""
-    return prefs.get("draftsAuto") is not False
+def no_drafts(who: login.Agent, prefs: dict) -> str:
+    """Why this agent may write no drafts; "" if it may. Settings > Emails: they can be off, and of several agents one writes them,
+    or each would put its own over the others'. By name, so a new key for the same agent goes on; without a choice it is the oldest key."""
+    if prefs.get("draftsAuto") is False:
+        return "the user has switched automatic drafts off"
+    with store.db() as con:
+        names = [n for n, in con.execute("SELECT name FROM keys WHERE user_id = ? AND may LIKE 'agent%' ORDER BY id", (who.user,))]
+    return "" if who.name == (prefs.get("draftsBy") if prefs.get("draftsBy") in names else names[0] if names else "") else "another of the user's agents writes the drafts"
 
 
 def tools(who: login.Agent, drafts: bool = True) -> list[types.Tool]:
@@ -204,7 +209,7 @@ class Call:
         self.rolls, self.late_too = prefs.get("planUnfinished") != "clear", prefs.get("planPastDue") == "roll"
         looks = prefs.get("calendarLooks")
         self.looks = looks if isinstance(looks, dict) else {}
-        self.drafts = drafting(prefs)
+        self.no_drafts = no_drafts(who, prefs)
         self.p = sheet.Preview(self.snap, self.looks, zone, self.today, 1 if prefs.get("weekStart") == 1 else 0, "")
         self.p.table = self.p.line = self.p.kind = ""
         self.p.until, self.p.room = time.monotonic() + MAX_SECONDS, 600_000  # characters: well over a day's changes
@@ -482,8 +487,8 @@ class Call:
         new = mailbox.checked(x)
         if not clear:
             new = {f: v for f, v in new.items() if v}
-        if "draft" in new and not self.drafts:
-            raise Bad("draft: the user has switched automatic drafts off; send it without one")
+        if "draft" in new and self.no_drafts:
+            raise Bad(f"draft: {self.no_drafts}; send it without one")
         return new
 
     def stays(self, said: dict, held: set, subject: str) -> None:
@@ -865,7 +870,7 @@ class Door:
 
     async def list(self, ctx, _params) -> types.ListToolsResult:
         who = ctx.request.scope["agent"]
-        return types.ListToolsResult(tools=await anyio.to_thread.run_sync(lambda: tools(who, drafting(store.prefs(who.user))), limiter=self.seats))
+        return types.ListToolsResult(tools=await anyio.to_thread.run_sync(lambda: tools(who, not no_drafts(who, store.prefs(who.user))), limiter=self.seats))
 
     async def call(self, ctx, params) -> types.CallToolResult:
         text, fine = await anyio.to_thread.run_sync(self.work, ctx.request.scope["agent"], params.name, params.arguments or {}, limiter=self.seats)

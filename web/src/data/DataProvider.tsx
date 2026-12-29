@@ -47,8 +47,8 @@ export interface BlueprintSettings {
 }
 /** Lists that sort themselves until you move something. */
 export type OwnOrder = 'exams' | 'emails'
-/** Emails: what a row shows, and whether agents may send a draft along (the server reads draftsAuto too). */
-export interface MailPrefs { mailRows: 'summary' | 'plain'; draftsAuto: boolean }
+/** Emails: what a row shows, whether an agent may send a draft along, and which one by name; '' is the first (the server reads both too). */
+export interface MailPrefs { mailRows: 'summary' | 'plain'; draftsAuto: boolean; draftsBy: string }
 /** The daily plan: the hour a day begins (the server reads it too), what moves on to the next day, and the last day whose plan you have seen, YYYY-MM-DD. */
 export interface PlanPrefs { planDayStart: 0 | 2 | 3; planUnfinished: 'roll' | 'clear'; planPastDue: 'roll' | 'clear'; planSeen: string | null }
 export interface CalendarLook { name?: string; color?: string }
@@ -71,7 +71,7 @@ export const validBlueprint = (v: Partial<BlueprintSettings> | undefined): Bluep
   art: v?.art && ARTS.includes(v.art) ? v.art : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
   layout: validLayout(v?.layout), emailsLayout: validLayout(v?.emailsLayout, EMAILS_LAYOUT),
 })
-const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false, highlights: false }, theme: 'blueprint', name: '', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, mailRows: 'summary', draftsAuto: true, planDayStart: 3, planUnfinished: 'roll', planPastDue: 'clear', planSeen: null, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
+const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false, highlights: false }, theme: 'blueprint', name: '', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, mailRows: 'summary', draftsAuto: true, draftsBy: '', planDayStart: 3, planUnfinished: 'roll', planPastDue: 'clear', planSeen: null, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
 /** Atrium and Liquid are put away (the owner, 2026-12-24); their code stays. `= true` here brings them and the theme picker back. For one browser, as the checks do: localStorage.setItem('sd.themes', '1'). */
 export const ALL_THEMES: boolean = readJson<unknown>('sd.themes', null) === 1
 const validTheme = (t: unknown): ThemeId => (ALL_THEMES && (t === 'liquid' || t === 'atrium') ? t : 'blueprint')
@@ -97,7 +97,7 @@ function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStart
     weekStart: v.weekStart === 1 ? 1 : 0, nowLine: typeof v.nowLine === 'boolean' ? v.nowLine : d.nowLine,
     dayStartHour: hoursOk ? v.dayStartHour! : d.dayStartHour, dayEndHour: hoursOk ? v.dayEndHour! : d.dayEndHour,
     usageWarn: thrOk ? v.usageWarn! : d.usageWarn, usageCrit: thrOk ? v.usageCrit! : d.usageCrit,
-    mailRows: v.mailRows === 'plain' ? 'plain' : 'summary', draftsAuto: v.draftsAuto !== false,
+    mailRows: v.mailRows === 'plain' ? 'plain' : 'summary', draftsAuto: v.draftsAuto !== false, draftsBy: typeof v.draftsBy === 'string' ? v.draftsBy : '',
     planDayStart: v.planDayStart === 0 || v.planDayStart === 2 ? v.planDayStart : 3, planUnfinished: v.planUnfinished === 'clear' ? 'clear' : 'roll', planPastDue: v.planPastDue === 'roll' ? 'roll' : 'clear',
     planSeen: typeof v.planSeen === 'string' && /^\d{4}-\d\d-\d\d$/.test(v.planSeen) ? v.planSeen : null,
     leftSplit: isShare(v.leftSplit) ? v.leftSplit : null,

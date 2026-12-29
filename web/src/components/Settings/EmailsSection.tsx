@@ -12,13 +12,13 @@ const KEEP = [{ value: '30', label: '30 days' }, { value: '90', label: '90 days'
 
 export function EmailsSection() {
   const { ui, setMailPrefs } = useUi(), server = useSource().name === 'http'
-  const [agent, setAgent] = useState(!server) // only an agent writes summaries, so without its key there are none to show
+  const [agents, setAgents] = useState<string[]>([]), agent = !server || agents.length > 0 // only an agent writes summaries, so without its key there are none to show
   const [keep, setKeep] = useState<Keep | null>(null)
   const [ask, setAsk] = useState<{ days: number; n: number } | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
     if (!server) return
-    void request<Account>('GET', '/account').then(a => { if (a.ok) setAgent(a.data.keys.some(k => k.may === 'agent')) })
+    void request<Account>('GET', '/account').then(a => { if (a.ok) setAgents(a.data.keys.filter(k => k.may === 'agent').map(k => k.name)) })
     void request<Keep>('GET', '/emails/settings').then(k => (k.ok ? setKeep(k.data) : setError(k.text)))
   }, [server])
 
@@ -50,6 +50,9 @@ export function EmailsSection() {
         <Segmented small ariaLabel="Automatic drafts" value={ui.draftsAuto ? 'on' : 'off'} onChange={v => setMailPrefs({ draftsAuto: v === 'on' })}
           options={[{ id: 'on', label: 'On', ariaLabel: 'On' }, { id: 'off', label: 'Off', ariaLabel: 'Off' }]} />
       </div></div>
+      {ui.draftsAuto && agents.length > 1 && <div className="srow"><span className="srow-l">Drafts written by</span><div className="srow-c">
+        <SelectField label="Drafts written by" value={agents.includes(ui.draftsBy) ? ui.draftsBy : agents[0]} onChange={draftsBy => setMailPrefs({ draftsBy })} options={agents.map(a => ({ value: a, label: a }))} />
+      </div></div>}
       {keep && <div className="srow"><span className="srow-l">Keep email texts for</span><div className="srow-c">
         <SelectField label="Keep email texts for" value={String(ask?.days ?? keep.days)} onChange={v => void choose(v)} options={KEEP} />
       </div></div>}

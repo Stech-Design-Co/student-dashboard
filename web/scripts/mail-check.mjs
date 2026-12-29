@@ -131,7 +131,7 @@ const PARTS = {
     let c = await beside(p, 'Priya')
     ok(Math.abs(c.off) <= 1 && Math.abs(c.gap - 1.6) < 0.2, `middle on the row's middle, clear of the line: ${JSON.stringify(c)}`)
     const said = (await card(p).innerText()).replace(/\s+/g, ' ')
-    ok(/email · yesterday|email · today/i.test(said) && said.includes('From: Priya Nair') && said.includes('Did you write down') && said.includes('2 attachments, not kept here: lab3.pdf, rubric.docx') && said.includes('Draft from Hermes') && /due (mon|tue|wed|thu|fri|sat|sun),/i.test(said), `the card says: ${said}`)
+    ok(/email · yesterday|email · today/i.test(said) && said.includes('From: Priya Nair') && said.includes('Did you write down') && said.includes('2 attachments, not kept here: lab3.pdf, rubric.docx') && said.includes('Draft from your agent') && /due (mon|tue|wed|thu|fri|sat|sun),/i.test(said), `the card says: ${said}`)
     ok((await draft(p).inputValue()) === REPLY, 'the draft is there to edit')
     ok((await card(p).locator('.mc-actions button').allInnerTexts()).join('|') === 'Resolve|Add to today’s plan|Snooze', 'what to do with it')
     ok(await card(p).evaluate(e => e === document.activeElement) && (await inside(p)).length === 0, `the card has the focus, nothing sticks out: ${await inside(p)}`)
@@ -384,13 +384,21 @@ const PARTS = {
     await open(p, 'Priya'); ok(await card(p).getByRole('button', { name: 'Draft a reply' }).count() === 0, 'none beside a draft'); await shut(p)
     await call('save_items', { emails: [{ from: 'Dean', subject: 'No draft', received: hoursAgo(1) }] })
     // The two later states, which only sample data names so far.
-    for (const [asked, words] of [['writing', 'Hermes is writing…'], ['failed', 'No draft came, try again']]) {
+    for (const [asked, words] of [['writing', 'Your agent is writing…'], ['failed', 'No draft came, try again']]) {
       await p.route('**/api/emails/*', r => r.fulfill({ json: { text: 'Hi.', summary: null, draft: null, draftBy: 'Hermes', attachments: [], asked } }))
       await open(p, 'Career')
       ok((await card(p).innerText()).includes(words) && await card(p).getByRole('button', { name: 'Draft a reply' }).count() === (asked === 'failed' ? 1 : 0), words)
       await shot(`draft-${asked}`, p)
       await shut(p); await p.unroute('**/api/emails/*')
     }
+    // Which agent writes the drafts: asked only when there are several.
+    await settings(); const by = p.getByRole('combobox', { name: 'Drafts written by' }); await choice('Automatic drafts').getByRole('button', { name: 'On' }).click(); await wait(p, 1500); ok(await by.count() === 0, 'one agent: nothing to choose')
+    await api(p, 'POST', '/keys', { password: PASS, name: 'Mail helper', may: 'agent', zone: ZONE }); await p.reload(); await ready(p); await settings()
+    await by.waitFor()
+    ok((await by.innerText()).includes('Hermes'), `the first writes them: ${await by.innerText()}`)
+    await by.click(); await p.getByRole('option', { name: 'Mail helper' }).click(); await wait(p, 1500); await shot('settings-writer', p)
+    ok((await api(p, 'GET', '/prefs')).prefs.draftsBy === 'Mail helper', 'the server knows who')
+    await p.reload(); await ready(p)
     // How long texts are kept: a shorter time asks first.
     await call('change_items', { items: [{ item: 'Priya', done: true }] }).catch(() => {})
     const id = await idOf(p, 'Priya Nair')

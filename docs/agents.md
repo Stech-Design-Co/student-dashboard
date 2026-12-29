@@ -45,6 +45,8 @@ The draft shows beside the email, on the Emails page and on its card on Home, wh
 
 Once you edit a draft on the dashboard, the agent's later ones leave yours alone. With Settings > Emails > "Automatic drafts" off, agents are not offered the field.
 
+**With several agents, one writes the drafts,** or they would replace each other's. It is the first you connected, until you choose another in Settings > Emails > "Drafts written by". The others can still save emails and summaries.
+
 ## Every evening: what's due tomorrow?
 
 The dashboard has no schedule of its own; your agent has. Tick "Can read" for it, and give it an automation such as:

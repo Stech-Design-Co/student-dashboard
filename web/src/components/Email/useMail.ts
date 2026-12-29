@@ -97,7 +97,7 @@ export function useMail(id: string, here = true) {
   return {
     field, got, mail, slow, draft, problem, asked, older, writing, load, save,
     failed: !draft && !writing && (asked === 'failed' || (mail?.asked === 'failed' && !asked)),
-    agent: mail?.draftBy || 'your agent', Agent: mail?.draftBy || 'Your agent', copied: copied !== null && copied === draft,
+    copied: copied !== null && copied === draft,
     type(text: string) { setDraft(text); setProblem(''); typed.current = text; clearTimeout(timer.current); timer.current = setTimeout(save, PAUSE_MS) },
     /** Back to your words from before. */
     restore() { const text = older!.text; setDraft(text); typed.current = text; setOlder(null); save(); field.current?.focus() },

@@ -85,7 +85,7 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
   if (found) kept.current = found
   const email = kept.current
   const box = useRef<HTMLDivElement>(null), here = useIsPresent(), still = useReducedMotion(), open = useMail(id, here)
-  const { field, got, mail, draft, asked, writing, failed, older, agent, Agent, copied } = open
+  const { field, got, mail, draft, asked, writing, failed, older, copied } = open
 
   const [snoozing, setSnoozing] = useState(false)
 
@@ -164,7 +164,7 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
       {(draft !== null || writing) && (
         <motion.div className="mc-unfold" initial={asked && !still ? { height: 0, opacity: 0 } : false} animate={{ height: 'auto', opacity: 1 }} transition={expand}><div className="mc-draft">
           <div className="mc-drafthead">
-            <DraftIcon busy={writing} /><span role="status">{writing ? `${Agent} is writing…` : `Draft from ${agent}`}</span>
+            <DraftIcon busy={writing} /><span role="status">{writing ? 'Your agent is writing…' : 'Draft from your agent'}</span>
             {!writing && <button type="button" className="gb mc-copy" aria-label={copied ? 'Copied' : 'Copy the draft'} title={copied ? 'Copied' : 'Copy the draft'} onClick={() => void open.copy()}>{copied ? <Check /> : <Copy />}</button>}
           </div>
           {writing ? <Writing /> : <textarea ref={field} className={asked === 'come' ? 'mc-field come' : 'mc-field'} dir="auto" maxLength={10_000} aria-label={`Draft of your reply to ${email.from}`} value={draft!}
@@ -176,7 +176,7 @@ function EmailCard({ id, from, onClose }: { id: string; from: HTMLElement; onClo
         <div className="mc-due">
           {email.dueAt && email.need !== null && <span className="mc-date">Due {longDate(new Date(email.dueAt), now)}</span>}
           {failed && <span className="mc-state" role="status">No draft came, try again</span>}
-          {button && <button type="button" className="gb accent mc-ask" aria-disabled={writing} aria-label="Draft a reply" title={writing ? undefined : `Let ${agent} draft a reply`} onClick={() => void askFor()}><DraftIcon size={28} busy={writing} /></button>}
+          {button && <button type="button" className="gb accent mc-ask" aria-disabled={writing} aria-label="Draft a reply" title={writing ? undefined : 'Let your agent draft a reply'} onClick={() => void askFor()}><DraftIcon size={28} busy={writing} /></button>}
         </div>
       )}
       {snoozing ? (
