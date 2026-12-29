@@ -251,7 +251,7 @@ export function EventPopover({ item, snapshot, anchor, fresh, onDuplicate, onDel
         <h3 className={item.done ? 'cp-title ro done' : 'cp-title ro'}>{item.title}</h3>
         <p className="cp-when">{when[0]}<br />{when[1]}</p>
         {ex?.location && <p className="cp-when">{ex.location}</p>}
-        <p className={`cp-status ${item.cls}`}>{item.done ? 'Completed' : ex ? (Date.parse(ex.endsAt) > Date.now() ? 'Upcoming' : 'Over') : 'Open'}</p>
+        <p className={`cp-status ${item.cls}`}>{item.done ? 'Resolved' : ex ? (Date.parse(ex.endsAt) > Date.now() ? 'Upcoming' : 'Over') : 'Open'}</p>
         <div className="cp-actions one"><button type="button" className="gb cp-btn" aria-haspopup="dialog" onClick={onEdit}>Edit</button></div>
       </Floating>
     )

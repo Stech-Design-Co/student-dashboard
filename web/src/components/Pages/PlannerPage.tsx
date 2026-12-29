@@ -159,7 +159,7 @@ export function PlannerPage() {
           <span className="pl-date">{longDate(day ?? todayKey)}</span>
           <div className="pl-right">
             {day ? <>
-              {added > 0 ? <span className="t2">Added to today</span> : past.done.length + past.left.length > 0 && <span className="t2">{past.done.length} of {past.done.length + past.left.length} done</span>}
+              {added > 0 ? <span className="t2">Added to today</span> : past.done.length + past.left.length > 0 && <span className="t2">{past.done.length} of {past.done.length + past.left.length} resolved</span>}
               <button type="button" className="pl-back" aria-label="Back to today" onClick={() => { show(null); back.current?.focus() }}>[ Back to today ]</button>
             </> : view.today.length > 0 && <span className="t2">{total}</span>}
             <span className="pl-nav">

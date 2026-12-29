@@ -83,7 +83,7 @@ class MessageTest(test_agents.AgentTest):
         self.call("change_items", items=[{"item": self.id("todos", "Buy\npaper"), "done": True, "title": "Paper"}, {"item": test_agents.agents.short("events", "m1"), "start": "09:00", "meetings": "all"}],
                   classes=[{"name": "Physics", "new_name": "Physics I"}], calendars=[{"name": "Club", "color": "#445566"}])
         said = self.texts(r)[-1].split("\n")
-        self.assertEqual(said[1:3], ["Class “Physics” is now “Physics I”", "“Paper”: was “Buy paper”, done"])
+        self.assertEqual(said[1:3], ["Class “Physics” is now “Physics I”", "“Paper”: was “Buy paper”, resolved"])
         self.assertIn("“Club”: new color", said)
         self.assertTrue(said[-1].endswith("(and 2 more meetings)"), said)
         self.call("delete_items", items=[{"item": "Paper"}])
@@ -102,7 +102,7 @@ class MessageTest(test_agents.AgentTest):
         self.call("change_items", items=[{"item": self.id("assignments", "Essay 2"), "due_date": on(6)}])  # but a due date always counts
         self.assertEqual(self.texts(r), [f"Hermes changed your dashboard.\n“Essay 2”: {on(5)} 23:59 → {on(6)} 23:59"])
         self.call("change_items", self.reader, items=[{"item": self.id("todos", "Print two"), "done": True}])  # and so does another agent's
-        self.assertEqual(self.texts(r)[-1], "Claude Code changed your dashboard.\n“Print two”: done")
+        self.assertEqual(self.texts(r)[-1], "Claude Code changed your dashboard.\n“Print two”: resolved")
 
     def test_a_class_changed_or_renamed(self):
         self.do(*({"type": "assignment.add", "assignment": {"id": f"a{n}", "title": f"Lab {n}", "course": "Chemistry", "dueAt": f"{on(3)}T23:59:00-05:00", "status": "todo", "completedAt": None, "sortOrder": 0, "source": "manual"}} for n in (1, 2)))

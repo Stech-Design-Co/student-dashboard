@@ -55,11 +55,11 @@ export function EmailPanel() {
         })}
       </AnimatePresence></ul>
       <None when={!all.length}>No emails yet.</None>
-      <DoneSection word="Resolved" count={done.length} open={ui.doneOpen.highlights} onToggle={() => setDoneOpen('highlights', !ui.doneOpen.highlights)}>
+      <DoneSection count={done.length} open={ui.doneOpen.highlights} onToggle={() => setDoneOpen('highlights', !ui.doneOpen.highlights)}>
         <AnimatePresence initial={false}>
           {done.map(m => (
             <motion.li key={m.id} className="row" {...row} onContextMenu={menu.email(m.id)}><span className="gs" aria-hidden="true" />
-              <DueTag resolves days={null} done={hold.shown(m.id, 'completed') === 'completed'} onToggle={() => hold.toggle(m.id)} name={`${m.from}, ${m.subject}`}><button type="button" className="tx em-open" data-mail={m.id} aria-haspopup="dialog" aria-expanded={openId === m.id} onClick={e => show(m.id, e.currentTarget)}><span className="t1">{m.from}</span><span className="t2">{m.subject}</span></button></DueTag>
+              <DueTag days={null} done={hold.shown(m.id, 'completed') === 'completed'} onToggle={() => hold.toggle(m.id)} name={`${m.from}, ${m.subject}`}><button type="button" className="tx em-open" data-mail={m.id} aria-haspopup="dialog" aria-expanded={openId === m.id} onClick={e => show(m.id, e.currentTarget)}><span className="t1">{m.from}</span><span className="t2">{m.subject}</span></button></DueTag>
             </motion.li>
           ))}
         </AnimatePresence>

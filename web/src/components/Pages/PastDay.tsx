@@ -57,7 +57,7 @@ export function PastLists({ day, done, left }: { day: string; done: Planned[]; l
   }
   return (
     <>
-      {done.length > 0 && <><h2 className="h pl-h">Done</h2><ul aria-label="Done">{done.map(t => row(t, fmtClock(new Date(t.completedAt!))))}</ul></>}
+      {done.length > 0 && <><h2 className="h pl-h">Resolved</h2><ul aria-label="Resolved">{done.map(t => row(t, fmtClock(new Date(t.completedAt!))))}</ul></>}
       {left.length > 0 && <><h2 className="h pl-h">Left over</h2><ul aria-label="Left over">{left.map(t => row(t, clears(t.date, next, ui) ? 'Back in the list' : 'Rolled over'))}</ul></>}
     </>
   )

@@ -62,7 +62,7 @@ export function AssignmentsPage() {
     <Panel title="Assignments" grow className="pg-main" right={<div className="wf-head"><Segmented small ariaLabel="Group by" value={by} onChange={setAssignmentsBy} options={[{ id: 'week', label: 'By week', ariaLabel: 'By week' }, { id: 'class', label: 'By class', ariaLabel: 'By class' }]} /><AddWork kind="assignment" /></div>}>
       <div className="pg-tools">
         <Search value={q} onChange={setQ} label="Search assignments" />
-        <Segmented small ariaLabel="Status" value={show} onChange={setShow} options={[{ id: 'open', label: 'Open', ariaLabel: 'Open' }, { id: 'done', label: 'Done', ariaLabel: 'Done' }, { id: 'all', label: 'All', ariaLabel: 'All' }]} />
+        <Segmented small ariaLabel="Status" value={show} onChange={setShow} options={[{ id: 'open', label: 'Open', ariaLabel: 'Open' }, { id: 'done', label: 'Resolved', ariaLabel: 'Resolved' }, { id: 'all', label: 'All', ariaLabel: 'All' }]} />
         {courses.length > 1 && (
           <div className="pg-chips" role="group" aria-label="Class">
             {courses.map(c => (
@@ -82,7 +82,7 @@ export function AssignmentsPage() {
         ))}
         {!list.length && (
           <p className="pg-none">
-            {!assignments.length ? 'No assignments yet.' : q || only !== null ? 'Nothing matches.' : show === 'open' ? 'Nothing open. All done.' : 'Nothing done yet.'}
+            {!assignments.length ? 'No assignments yet.' : q || only !== null ? 'Nothing matches.' : show === 'open' ? 'Nothing open. All resolved.' : 'Nothing resolved yet.'}
             {(q || only !== null) && <> <button type="button" className="data-note-link" onClick={reset}>Show all</button></>}
           </p>
         )}

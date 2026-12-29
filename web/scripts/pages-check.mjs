@@ -76,7 +76,7 @@ const CHECKS = {
     ok((await lists(p)).later.at(-1) === 'todo:td-1' && /to tomorrow$/.test(await active()), `tomorrow, focus moves on: ${await active()}`)
     await p.getByLabel('Plan Essay draft for today').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(500)
     ok((await lists(p)).today.slice(-2).join() === 'assignment:as-3,assignment:as-4', `two picked in a row: ${(await lists(p)).today}`)
-    await p.getByLabel('Mark Lab report done').focus(); await p.keyboard.press('Space'); await p.waitForTimeout(700); ok(!(await lists(p)).today.includes('assignment:as-1'), 'ticked'); ok(/^Mark .* done$/.test(await active()), `focus on the next box: ${await active()}`)
+    await p.getByLabel('Resolve Lab report').focus(); await p.keyboard.press('Space'); await p.waitForTimeout(700); ok(!(await lists(p)).today.includes('assignment:as-1'), 'ticked'); ok(/^Resolve /.test(await active()), `focus on the next box: ${await active()}`)
     ok(!errors.length, errors.join()); await ctx.close()
   },
   async clicks(theme, ok) {
@@ -158,7 +158,7 @@ const CHECKS = {
     ok((await needs()).length === 3 && /Back tomorrow, 8 AM/.test((await text('.pg-side'))[0]), `snoozed until tomorrow at 8: ${await needs()} / ${await text('.pg-side')}`)
     await p.getByLabel('Make RSVP for the internship fair a to-do').click(); await p.waitForTimeout(500); ok((await needs()).length === 2, 'became a to-do')
     await p.locator('.pg-main .tk input').first().click(); await p.waitForTimeout(700); ok((await needs()).length === 1, 'done') /* the box ticks; the words open the email */
-    await p.locator('.pg-main .done-head').click(); await p.waitForTimeout(500); ok(/in your to-dos/.test((await text('.pg-main .done-body'))[0]), 'Done says where it went'); await shot(`emails-used-${theme}`)
+    await p.locator('.pg-main .done-head').click(); await p.waitForTimeout(500); ok(/in your to-dos/.test((await text('.pg-main .done-body'))[0]), 'Resolved says where it went'); await shot(`emails-used-${theme}`)
     await p.locator('nav[aria-label="Pages"] button, [aria-label="Page"] button').first().click(); await p.locator('.email-panel').waitFor(); await p.waitForTimeout(500)
     ok(await p.locator('.em-list li').count() === 3, `Home drops them too: ${await p.locator('.em-list li').count()}`)
     ok(await p.locator('.cb', { hasText: 'RSVP for the internship fair (by Nov 7)' }).count() === 1, 'and has the to-do')

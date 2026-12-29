@@ -174,7 +174,7 @@ def changed(user: int, agent: str, steps: list, zone: ZoneInfo, renamed: list) -
                     old = a.get("title") or a.get("text") or a.get("name")
                     parts += [f"was “{line(old)}”"] if old != (b.get("title") or b.get("text") or b.get("name")) else []
                     parts += [f"class {line(a['course'])} → {line(b['course'])}"] if a.get("course") != b.get("course") and (a["course"], b["course"]) not in renamed else []
-                    parts += ["done" if b["status"] == "completed" else "not done any more"] if a.get("status") != b.get("status") else []
+                    parts += ["resolved" if b["status"] == "completed" else "reopened"] if a.get("status") != b.get("status") else []
                     rest = [w for f, w in (("location", "room"), ("url", "link"), ("notes", "notes"), ("calendarId", "calendar"), ("color", "color")) if (a.get(f) or None) != (b.get(f) or None)]
                     parts += [f"new {', '.join(rest)}"] if rest else []
                     parts += ["new end"] if kind in ("exams", "events") and not moved and a["endsAt"] != b["endsAt"] else []

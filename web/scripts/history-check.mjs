@@ -135,7 +135,7 @@ const PARTS = {
     ok(await p.locator('.hy h3').first().textContent() === 'Today', 'under Today')
     await nav(p, 'Home'); await p.locator('.pn-c.todo li', { hasText: 'Buy graph paper' }).locator('.cb-box').click(); await wait(p, 900)
     await history(p)
-    ok(await rowText(runs(p).first()).then(t => t.includes('1 added, 1 done')), `the same device's changes are one run: ${await rowText(runs(p).first())}`)
+    ok(await rowText(runs(p).first()).then(t => t.includes('1 added, 1 resolved')), `the same device's changes are one run: ${await rowText(runs(p).first())}`)
 
     const hermes = await agent(p, w)
     await hermes('assignments', [work('lab', 'Lab report', 6), work('ps', 'Problem set 4', 9, 'Calculus')])

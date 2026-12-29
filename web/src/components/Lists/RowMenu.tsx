@@ -60,8 +60,8 @@ export function MenuProvider({ children }: { children: ReactNode }) {
     const agenda = (ref: Ref, can: boolean, add = 'Add to today’s plan'): MenuItem[] =>
       today(ref) ? [takeOut(ref)] : can ? [{ label: add, run: () => put(ref, 0) }] : []
     /** Ticked as its own box would, where the row has one. */
-    const tick = (row: HTMLElement | null, done: boolean, set: () => void, [yes, no] = ['Mark done', 'Mark not done']): MenuItem =>
-      ({ label: done ? no : yes, leaves: true, run: () => { const b = row && box(row); if (b) b.click(); else set() } })
+    const tick = (row: HTMLElement | null, done: boolean, set: () => void): MenuItem =>
+      ({ label: done ? 'Reopen' : 'Resolve', leaves: true, run: () => { const b = row && box(row); if (b) b.click(); else set() } })
 
     const work = (kind: Kind, id: string, row: HTMLElement | null, from?: HTMLElement): [string, MenuItem[]] | null => {
       const item: Assignment | Exam | undefined = (kind === 'exam' ? snapshot.exams : snapshot.assignments).find(x => x.id === id)
@@ -120,7 +120,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
         if (!item) return null
         const done = item.status === 'completed', asleep = !!item.snoozedUntil && Date.parse(item.snoozedUntil) > now.getTime()
         return [item.from, [
-          tick(row, done, () => dispatch({ type: 'email.setStatus', targetId: id, status: done ? 'todo' : 'completed' }), ['Resolve', 'Reopen']),
+          tick(row, done, () => dispatch({ type: 'email.setStatus', targetId: id, status: done ? 'todo' : 'completed' })),
           // Only Blueprint's emails can be dragged into the plan.
           ...(ui.theme === 'blueprint' ? agenda(`email:${id}`, !done && !asleep, 'Add to today’s plan') : []),
         ]]

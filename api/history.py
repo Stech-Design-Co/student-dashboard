@@ -44,7 +44,7 @@ def _same(a: dict, b: dict) -> bool:
 
 # --- Undo ---------------------------------------------------------------------------------------
 
-WORDS = {("startsAt", "endsAt", "allDay"): "time", ("status", "completedAt"): "done or not", ("dueAt",): "due date", ("calendarId",): "calendar", ("course",): "class"}
+WORDS = {("startsAt", "endsAt", "allDay"): "time", ("status", "completedAt"): "resolved or not", ("dueAt",): "due date", ("calendarId",): "calendar", ("course",): "class"}
 
 
 def title(kind: str, item: str, x: dict, snap: dict) -> str:

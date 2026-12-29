@@ -157,8 +157,8 @@ function shape(v, moved) {
 
 const wait = (p, ms = 500) => p.waitForTimeout(ms)
 const agenda = p => p.locator('.agenda-panel .ag .tx').allTextContents()
-/** Whether Today's plan shows a Done section: folded away it stays in the page, but says nothing. */
-const done = async p => /done · \d/i.test(await p.locator('.agenda-panel').innerText())
+/** Whether Today's plan shows a Resolved section: folded away it stays in the page, but says nothing. */
+const done = async p => /resolved · \d/i.test(await p.locator('.agenda-panel').innerText())
 const go = async (p, name) => { await p.getByRole('button', { name, exact: true }).click(); await wait(p) }
 const section = async p => { await p.click('.bp-me'); await wait(p, 300); await p.click('.bp-profile >> text=All settings'); await p.click('.pop-nav >> text=Daily plan'); await p.locator('.bp-dialog >> text=A day begins').waitFor(); await wait(p, 400) }
 const choice = (p, group, name) => p.locator('.bp-dialog').getByRole('group', { name: group }).getByRole('button', { name, exact: true })
@@ -250,9 +250,9 @@ const CHECKS = {
     await p.screenshot({ path: path.join(out, 'plan-today.png') })
     await prev.click(); await wait(p)
     ok(await title() === 'Yesterday', `one back: ${await title()}`)
-    ok(await p.locator('.pl-right .t2').innerText() === '3 of 4 done', `how it went: ${await p.locator('.pl-right').innerText()}`)
+    ok(await p.locator('.pl-right .t2').innerText() === '3 of 4 resolved', `how it went: ${await p.locator('.pl-right').innerText()}`)
     ok(JSON.stringify(await starts()) === JSON.stringify(today) && today.length === 1, `rows stand where today's do: ${today} and ${await starts()}`)
-    ok((await p.getByRole('list', { name: 'Done' }).locator('.pl-when').allInnerTexts()).join() === '10:20 AM,4:10 PM,8:35 PM', 'done, with the times, in their order')
+    ok((await p.getByRole('list', { name: 'Resolved' }).locator('.pl-when').allInnerTexts()).join() === '10:20 AM,4:10 PM,8:35 PM', 'done, with the times, in their order')
     ok(/reply to advisor email.*rolled over/is.test(await p.getByRole('list', { name: 'Left over' }).innerText()), 'left over, with what became of it')
     ok(await p.locator('.pg-main :is(.grip, input, select, .add, .acts)').count() === 0, 'no handles, ticks, actions or field')
     ok((await p.locator('.pg-main button').evaluateAll(all => all.map(b => b.getAttribute('aria-label')))).join() === 'Back to today,Previous day,Next day', 'only the three ways elsewhere')
@@ -430,12 +430,12 @@ async function server_(browser) {
       await prev.click(); await wait(a)
       ok(await title() === name, `${await title()}, not ${name}`)
       const said = await a.locator('.pl-right').innerText(), body = await main()
-      ok(count ? said.includes(count) : !/done/.test(said), `${name}: "${said}", not ${count}`)
+      ok(count ? said.includes(count) : !/resolved/.test(said), `${name}: "${said}", not ${count}`)
       ok(has.every(x => body.toLowerCase().includes(x.toLowerCase())), `${name} shows ${has}: ${body}`)
     }
-    await back('Yesterday', '1 of 2 done', ['Buy paper', 'Call home', 'Rolled over'])
+    await back('Yesterday', '1 of 2 resolved', ['Buy paper', 'Call home', 'Rolled over'])
     await back(weekday(-2), '', ['Nothing was planned this day.'])
-    await back(weekday(-3), '1 of 2 done', ['Water the plants', 'Thing deleted since'])
+    await back(weekday(-3), '1 of 2 resolved', ['Water the plants', 'Thing deleted since'])
     await back(weekday(-4), '', ['Nothing was planned this day.'])
     await back(weekday(-5), '', ['Nothing was planned this day.'])
     ok(await prev.getAttribute('aria-disabled') === 'true' && /^History starts/.test(await prev.getAttribute('title')), 'no further than History')

@@ -15,15 +15,15 @@ export interface Undone { undone: number; left: { title: string; why: string }[]
 
 export const who = ({ via, name }: Hand): string => (via === 'device' ? `You, ${name}` : via === 'undo' ? `Undo, ${name}` : via === 'server' ? 'The dashboard' : name)
 
-const COUNTED = { added: 'added', changed: 'changed', done: 'done', deleted: 'deleted', planned: 'planned', unplanned: 'taken off the plan' }
+const COUNTED = { added: 'added', changed: 'changed', done: 'resolved', deleted: 'deleted', planned: 'planned', unplanned: 'taken off the plan' }
 /** An undo is told by what it did: "added" would read as what was undone. */
-const UNDID: typeof COUNTED = { ...COUNTED, added: 'put back', changed: 'changed back', done: 'ticked again', deleted: 'removed' }
+const UNDID: typeof COUNTED = { ...COUNTED, added: 'put back', changed: 'changed back', done: 'resolved again', deleted: 'removed' }
 /** "20 added, 1 changed"; of an undo "20 put back". */
 export const counts = (r: Run): string => (Object.keys(COUNTED) as (keyof typeof COUNTED)[]).filter(k => r[k]).map(k => `${r[k]} ${(r.via === 'undo' ? UNDID : COUNTED)[k]}`).join(', ')
 
 const ticked = ({ kind, before: a, after: b }: Entry) => !!a && !!b && (kind === 'plan' ? !a.doneAt && !!b.doneAt : a.status === 'todo' && b.status === 'completed')
 /** The mark before an entry, and the word a screen reader hears for it. */
-export const sign = (e: Entry, undo = false): [string, string] => (!e.before ? ['+', undo ? 'put back' : 'added'] : !e.after ? ['−', undo || e.kind === 'plan' || e.kind === 'classes' ? 'removed' : 'deleted'] : ticked(e) ? ['✓', 'done'] : ['~', undo ? 'changed back' : 'changed'])
+export const sign = (e: Entry, undo = false): [string, string] => (!e.before ? ['+', undo ? 'put back' : 'added'] : !e.after ? ['−', undo || e.kind === 'plan' || e.kind === 'classes' ? 'removed' : 'deleted'] : ticked(e) ? ['✓', 'resolved'] : ['~', undo ? 'changed back' : 'changed'])
 
 const own = (x: Item): string | undefined => x.title || x.text || x.subject || x.name
 const GONE = 'something since deleted'
@@ -84,9 +84,9 @@ export function words(e: Entry, s: Snapshot, day: Day = fmtShortDate): string {
   const calendar = (id: string) => s.calendars.find(c => c.id === id)?.name ?? 'a deleted one'
   const said = fields.map(f => {
     switch (f) {
-      case 'status': return kind === 'emails' ? (b.status === 'completed' ? 'resolved' : 'reopened') : b.status === 'completed' ? 'ticked' : 'unticked'
+      case 'status': return b.status === 'completed' ? 'resolved' : 'reopened'
       case 'completedAt': return fields.includes('status') ? '' : 'changed'
-      case 'doneAt': return b.doneAt ? (a.doneAt ? 'changed' : 'ticked') : 'unticked'
+      case 'doneAt': return b.doneAt ? (a.doneAt ? 'changed' : 'resolved') : 'reopened'
       case 'dueAt': {
         if (a.dueAt && b.dueAt && day(a.dueAt) === day(b.dueAt)) return `due ${from('dueAt', (v: string) => fmtClock(new Date(v)), '')}`
         return `due ${from('dueAt', day, 'no date')}`
