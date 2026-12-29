@@ -2,6 +2,8 @@
 
 Your semester on one screen: the week, what is due, your exams, your to-dos and the emails that need something from you. It starts empty, so the first step is putting your things in.
 
+No dashboard yet? [Host it yourself](self-hosting.md), or [look at it first](dev.md), with made-up data on your own computer.
+
 ## Put your things in
 
 Pick whichever is least work:
@@ -56,7 +58,7 @@ The dashboard isn't connected to your mailbox. An agent of yours reads it, and p
 - **Needs something from you:** each says what, and by when.
 - **Just so you know:** news. Read it and resolve it.
 
-Change the draft as you like, then press Copy and paste it into your own mail program. Nothing is ever sent from here.
+The buttons under the draft, such as "Shorter", don't reach your agent yet. Change the draft as you like, then press Copy and paste it into your own mail program. Nothing is ever sent from here.
 
 ## When something goes wrong
 

@@ -14,7 +14,7 @@ Leave "Can read" off if the agent only needs to put things in. You can change it
 
 ## 2. Tell your agent
 
-Everything below needs your dashboard's address in place of `https://my-server.example.ts.net`, and your key in place of `<key>`. On the docs website this box fills them in for you:
+Everything below needs your dashboard's address (for an agent on the server itself: `http://localhost:8787`) in place of `https://my-server.example.ts.net`, and your key in place of `<key>`. On the docs website this box fills them in for you:
 
 <ConnectBox />
 

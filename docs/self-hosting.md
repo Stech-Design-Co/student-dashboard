@@ -46,7 +46,11 @@ Nobody can sign up from the page. You make a link for each person, on the server
    ```bash
    docker compose exec dashboard python -m login invite
    ```
-2. Open it in your browser and choose a username and a password of at least 12 characters. The link starts with `http://localhost:8787` until you set your own address, [below](#open-it-on-your-own-devices).
+2. The link starts with `http://localhost:8787`, which works only on the server itself, until you set your own address, [below](#open-it-on-your-own-devices). If the server has no screen, run this on your own computer first and leave it open; the link then works there:
+   ```bash
+   ssh -L 8787:localhost:8787 user@my-server
+   ```
+3. Open the link in your browser and choose a username and a password of at least 12 characters.
 
 Run the same command again for each person you want to let in. Each sees only their own things.
 
@@ -77,12 +81,6 @@ Whoever can run commands on the server can also open the database, so a login do
    ```bash
    curl http://localhost:8787/api/health
    ```
-
-The address `http://localhost:8787` works only on the server itself. If the server has no screen, run this on your own computer and then open the same address there:
-
-```bash
-ssh -L 8787:localhost:8787 user@my-server
-```
 
 ## Settings
 

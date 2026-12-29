@@ -69,7 +69,16 @@ For whoever writes a script that sends lists, such as a calendar or a course pag
 
 ### Sending a list
 
-A script signs its requests with a key made in Settings > Security > Agents, as `Authorization: Bearer sd_...`. It belongs to one person, can only send, and can be removed at any time.
+A script signs its requests with a key of the kind "Import", made in Settings > Security > Agents, as `Authorization: Bearer sd_...`. It belongs to one person, can only send, and can be removed at any time.
+
+```bash
+curl -X POST "https://my-server.example.ts.net/api/ingest/assignments?source=my-script" \
+  -H "Authorization: Bearer sd_..." -H "Content-Type: application/json" -d '[{
+    "id": "ps-1", "title": "Problem set 1", "course": "Physics", "dueAt": "2027-01-22T23:59:00-05:00",
+    "status": "todo", "completedAt": null, "sortOrder": 0, "source": "manual" }]'
+```
+
+The kinds are `assignments`, `exams`, `events`, `calendars` and `usage`. Each takes the whole list every time (`usage` a single object); what is left out counts as dropped. The fields: [contracts](https://github.com/Stech-Design-Co/student-dashboard/blob/main/contracts/README.md), with examples beside it.
 
 `POST /api/ingest/{kind}?source=name` says who is sending. Each source has a memory of its own, so the table above is about that source's items only: one can't remove or change another's, and the "empty list" and "cut off" checks count only its own.
 

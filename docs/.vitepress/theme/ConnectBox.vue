@@ -1,3 +1,8 @@
+<script lang="ts">
+/** VitePress puts the same page in anew on the first Back after a link to a heading. What was typed goes over to it, and is gone from here at once. */
+let over: { address: string; key: string } | null = null
+</script>
+
 <script setup lang="ts">
 /* Puts the reader's address and key into the commands of connect.md. Both live in this page alone: never in a link, storage or a request. */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -10,16 +15,23 @@ const address = ref(''), key = ref('')
 const sent = ref('')
 const box = ref<HTMLElement>(), field = ref<HTMLInputElement>(), keyField = ref<HTMLInputElement>()
 
-/** Only scheme, host and port, and no sign a shell could read as its own: it ends up in commands, and browsers take a host like $(x). */
+/** Only scheme, host and port, or nothing. It ends up in commands, and browsers take hosts like $(x), so only plain signs may pass. */
 function origin(s: string): string {
   s = s.trim()
-  try { const u = new URL(s.includes('://') ? s : `https://${s}`); return /^https?:\/\/([a-z\d.-]+|\[[\da-f:]+\])(:\d+)?$/.test(u.origin) ? u.origin : '' } catch { return '' }
+  const typed = /^https?:\/\//i.test(s), here = /^(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(s) // on the server itself it answers without HTTPS
+  if (s.includes('@')) return ''
+  try {
+    const u = new URL(typed ? s : `${here ? 'http' : 'https'}://${s}`), host = u.hostname
+    if (!/^([a-z\d.-]+|\[[\da-f:]+\])$/.test(host) || /^https?$/.test(host)) return '' // the second: a slip in "https://"
+    if (/^[\d.]+$/.test(host) && !s.includes(host)) return '' // a lone number, which browsers read as an address
+    return typed || here || /[.:]/.test(host) ? u.origin : '' // one word can be a name on your network, but only said in full
+  } catch { return '' }
 }
 const place = computed(() => origin(address.value))
-const whole = computed(() => (/^sd_[\w-]+$/.test(key.value.trim()) ? key.value.trim() : ''))
+const whole = computed(() => (/^sd_[\w-]{43}$/.test(key.value.trim()) ? key.value.trim() : ''))
 const said = computed(() => {
   if (address.value.trim() && !place.value) return 'That isn’t an address. It looks like https://my-server.example.ts.net.'
-  if (key.value.trim() && !whole.value) return 'That isn’t a whole key. It starts with sd_ and has no spaces.'
+  if (key.value.trim() && !whole.value) return 'That isn’t a whole key. It starts with sd_, has 46 characters and no spaces.'
   if (place.value && whole.value) return 'Filled in everywhere below. Copy the lines for your agent.'
   return 'Both stay in this page and are gone when you leave it.'
 })
@@ -44,16 +56,18 @@ function read() {
   void Promise.all([...document.images].map(i => { i.loading = 'eager'; return i.decode().catch(() => {}) })).then(() => box.value?.scrollIntoView({ block: 'center' }))
 }
 
+const page = import.meta.env.SSR ? '' : location.pathname
 onMounted(() => {
   for (const pre of document.querySelectorAll('.vp-doc pre')) {
     const walk = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT)
     while (walk.nextNode()) { const node = walk.currentNode as Text; if (node.data.includes(ADDRESS) || node.data.includes(KEY)) pieces.push({ node, was: node.data }) }
   }
+  if (over) { address.value = over.address; key.value = over.key; over = null; fill() }
   read()
   addEventListener('hashchange', read)
   addEventListener('pagehide', forget) // or the back button would bring the key back
 })
-onBeforeUnmount(() => { removeEventListener('hashchange', read); removeEventListener('pagehide', forget); forget(); pieces = [] })
+onBeforeUnmount(() => { removeEventListener('hashchange', read); removeEventListener('pagehide', forget); if (location.pathname === page) over = { address: address.value, key: key.value }; forget(); pieces = [] })
 </script>
 
 <template>

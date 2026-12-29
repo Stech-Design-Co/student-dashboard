@@ -60,7 +60,7 @@ Then refresh the browser. Run `npm install` again only if `package.json` changed
 
 The default `npm run dev` uses mock data in the browser and needs nothing else. To try the stub backend (`api/`), use two terminals.
 
-Terminal 1, from `api` (PowerShell):
+Terminal 1, from `api` (PowerShell), with Python 3.12 or newer:
 
 ```powershell
 python -m venv .venv
@@ -100,7 +100,7 @@ Passkeys only work when the API itself was started with that `DASHBOARD_URL` too
 
 ## Scripts
 
-All from `web/`:
+All from `web/`. The checks in a browser use Microsoft Edge, on every system:
 
 | Script | What |
 |---|---|

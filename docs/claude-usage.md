@@ -9,6 +9,8 @@
 - A Claude subscription. An API key has no such limits.
 - Claude Code, signed in, on a machine that can reach the dashboard and is usually on. The limits belong to your account, so one machine sees the use of all your devices. Written against Claude Code 2.1.
 - Python 3.11 or newer.
+- This project's code on that machine, or only the file `tools/claude_usage.py`. Run the commands below from the folder that `tools` is in.
+- For sending by itself: the steps below are for Linux. On Windows or macOS use the system's own scheduler with the same command.
 
 ## Try it
 

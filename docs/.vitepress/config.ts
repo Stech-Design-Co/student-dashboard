@@ -10,7 +10,7 @@ const base = `/${repo.split('/').pop()}/`
 /* A heading's address as GitHub makes it, so a link into a guide works in both places. */
 const slugify = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-')
 
-/* "Connect an agent" is where people type a key. So the browser may load from this site and send to it, and nowhere else. */
+/* "Connect an agent" is where people type a key. So the page may load from this site and send data to it, and nowhere else. */
 const rules = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'self'; object-src 'none'"
 
 export default defineConfig({

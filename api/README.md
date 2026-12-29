@@ -28,7 +28,7 @@ uvicorn app:app --port 8787
 
 If PowerShell refuses to run the activate script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or skip activation and call `.\.venv\Scripts\uvicorn.exe app:app --port 8787`.
 
-Needs Python 3.11+. Pinned versions are in `requirements.txt`.
+Needs Python 3.12+. Pinned versions are in `requirements.txt`.
 
 A fresh start is empty: one calendar, `cal-personal`, and no usage. For sample data dated from today, run `npm run api:seed` from `web/`. Point the web app at the API with `VITE_DATA_SOURCE=http` (see `docs/dev.md`).
 

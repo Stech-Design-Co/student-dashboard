@@ -23,7 +23,7 @@ if (!site) {
   site = `http://127.0.0.1:${server.address().port}${base}`
 }
 const PAGES = ['', ...readdirSync(docs).filter(f => f.endsWith('.md') && f !== 'index.md').map(f => f.slice(0, -3))]
-const ADDRESS = 'https://my-server.example.ts.net', KEY = 'sd_made-up_for_this_check_0123456789', MINE = 'https://alex.example.ts.net:8443'
+const ADDRESS = 'https://my-server.example.ts.net', KEY = 'sd_made-up_for_this_check_0123456789_abcdefghijkl'.slice(0, 46), MINE = 'https://alex.example.ts.net:8443'
 const browser = await chromium.launch({ channel: 'msedge' })
 let failed = 0
 /** A browser of its own for each part. asked: every request it made. */
@@ -71,10 +71,12 @@ const parts = [
     ok((await b.said()).startsWith('Filled in'), await b.said()); await p.locator('.cb').scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(out, 'docs-box-filled.png') })
     const first = p.locator('.vp-doc div[class*="language-"]', { hasText: 'claude mcp add' }).first(); await first.hover(); await first.locator('button.copy').click(); await p.waitForTimeout(200)
     ok((await p.evaluate(() => navigator.clipboard.readText())).trim() === `claude mcp add --transport http dashboard ${MINE}/mcp --header "Authorization: Bearer ${KEY}"`, 'copied as it is filled in')
+    await p.locator('.VPDocAsideOutline a', { hasText: 'Cursor' }).click(); await p.goBack(); await p.waitForTimeout(500); ok(await b.key.inputValue() !== '' && !(await b.code()).join().includes('<key>'), 'still filled in after a link to a heading and Back')
+    await b.key.fill(KEY.slice(0, -1)); ok((await b.said()).includes('whole key') && (await b.code()).join().includes('<key>'), 'a key cut off while copying')
     await b.key.fill('sd_ two parts'); ok((await b.said()).includes('whole key') && (await b.code()).join().includes('<key>'), 'half a key fills in nothing')
     await b.address.fill(''); await b.key.fill(''); ok(JSON.stringify(await b.code()) === JSON.stringify(before), 'emptied, it is as before')
-    for (const odd of ['javascript:alert(1)', 'https://', 'file:///etc/passwd', 'not an address', 'https://$(id).example', 'https://a.example;id', 'https://`id`.example', "https://a'b.example", 'https://a&b.example']) { await b.address.fill(odd); ok((await b.said()).includes('isn’t an address') && (await b.code()).join().includes(ADDRESS), `refused: ${odd}, ${await b.said()}`) }
-    for (const [odd, is] of [['https://a.example/"; rm -rf ~ #', 'https://a.example'], ['https://good.example@bad.example/$(x)', 'https://bad.example']]) { await b.address.fill(odd); const c = (await b.code()).join('\n'); ok(c.includes(`${is}/mcp`) && !/rm -rf|\$\(x\)|good\.example/.test(c), `cut to ${is}`) }
+    for (const odd of ['javascript:alert(1)', 'https://', 'file:///etc/passwd', 'not an address', 'https://$(id).example', 'https://a.example;id', 'https://`id`.example', "https://a'b.example", 'https://a&b.example', 'https://good.example@bad.example', 'alex@example.edu', 'https:/a.example', 'https://https://a.example', 'http//a.example', '42', 'dashboard']) { await b.address.fill(odd); ok((await b.said()).includes('isn’t an address') && (await b.code()).join().includes(ADDRESS), `refused: ${odd}, ${await b.said()}`) }
+    for (const [odd, is] of [['https://a.example/"; rm -rf ~ #', 'https://a.example'], ['localhost:8787', 'http://localhost:8787'], ['http://nas:8787/', 'http://nas:8787'], ['http://192.168.1.5:8787', 'http://192.168.1.5:8787'], ['[::1]:8787', 'http://[::1]:8787']]) { await b.address.fill(odd); const c = (await b.code()).join('\n'); ok(c.includes(`${is}/mcp`) && !c.includes('rm -rf'), `${odd} becomes ${is}`) }
     // Where the key must not be: the address bar, storage, a request, and the page after leaving it.
     await b.address.fill(MINE); await b.key.fill(KEY)
     ok(!p.url().includes('sd_') && !(await p.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state, document.cookie]))).includes('sd_'), 'the key is kept nowhere')
