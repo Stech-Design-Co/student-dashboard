@@ -88,6 +88,12 @@ def task(need: str) -> str | None:
     return None if re.match(r"none\s*($|[-–—:;,.(])", need, re.I) else need or None
 
 
+def same_class(a: str, b: str) -> bool:
+    """Whether two names may be one class: a slip of the pen, or one is the start of the other ("Physics", "Physics 101")."""
+    x, y = sorted((a.casefold().split(), b.casefold().split()), key=len)
+    return y[:len(x)] == x or typed.alike(a[:200], b[:200])
+
+
 def drafting(prefs: dict) -> bool:
     """Settings > Emails, "Automatic drafts": on unless switched off."""
     return prefs.get("draftsAuto") is not False
@@ -318,6 +324,10 @@ class Call:
             self.says.insert(0, f"{self.no_time} due at 23:59, no time given.")
         if fresh := [n for k, n in self.p.courses.items() if k not in self.classes and any(a and a.get("course") == n for _, _, _, _, a in self.st["steps"])]:
             self.says.append(f"New class: {_listed(fresh)}.")
+            had = {k: n for k, n in self.p.courses.items() if k in self.classes}
+            for n in fresh:
+                if like := next((h for h in had.values() if same_class(n, h)), None):
+                    self.says.append(f"“{line(n, 80)}” looks like the class “{line(like, 80)}”. If it is that one, give these items that class with change_items.")
         return self.answer("added", "updated", "already there", "sent twice", "saved")
 
     def exact(self, kind: str, c: dict, same_as: str | None) -> dict | None:
@@ -627,7 +637,11 @@ class Call:
 
     def by_name(self, x: dict) -> tuple[str, dict]:
         day = check("date", x.get("date") or "")
-        found = [(k, y) for k in sheet.KINDS for y in self.snap[k] if key(y.get("title") or y.get("text") or "") == key(x["item"])
+        if self.who.emails and not x.get("class"):  # one that may not see emails isn't told that there is one
+            found = [("emails", y) for y in self.snap["emails"] if key(y["subject"]) == key(x["item"]) and (not day or f"{datetime.fromisoformat(y['receivedAt']).astimezone(self.zone):%Y-%m-%d}" == day)]
+        else:
+            found = []
+        found += [(k, y) for k in sheet.KINDS for y in self.snap[k] if key(y.get("title") or y.get("text") or "") == key(x["item"])
                  and (not x.get("class") or key(y.get("course") or "") == key(x["class"])) and (not day or self.cells(k, y).get("date") == day)]
         if not found:
             raise Bad(self.unknown())
@@ -664,7 +678,9 @@ class Call:
         found = [(k, y) for k in KINDS for y in self.snap[k] if short(k, y["id"]) == item]
         if not found:
             found = [(k, y) for k in ("assignments", "exams", "todos") for y in self.snap[k] if key(y.get("title") or y["text"]) == key(item)]
-            found = [f for f in found if f[1]["status"] == "todo"] or found[:1]
+            if self.who.emails:
+                found += [("emails", y) for y in self.snap["emails"] if key(y["subject"]) == key(item)]
+            found = [f for f in found if f[1]["status"] == "todo"] or found[:1] or [("events", y) for y in self.snap["events"] if key(y["title"]) == key(item)][:1]
         if not found:
             raise Bad(self.unknown())
         if len(found) > 1:

@@ -335,6 +335,31 @@ class AgentTest(unittest.TestCase):
         self.assertIn("1 refused", self.call("set_plan", take_off=["Trip"]))
         self.assertIn("day: write it", self.call("set_plan", put=[{"item": "Final"}], fails=True))
 
+    def test_an_event_named_for_the_plan(self):
+        self.call("save_items", events=[{"title": "Trip", "date": on(2)}])
+        self.assertIn("can't be planned", self.call("set_plan", day=on(1), put=[{"item": "Trip"}]))
+
+    def test_an_email_by_its_subject(self):
+        mail = key(self.user, "Mail", "agent+read+emails")
+        self.call("save_items", emails=[{"from": "Dr. Lee", "subject": "Lab report", "received": f"{on(0)}T08:00", "need": "Answer"}])
+        for who in (self.hermes, self.reader):  # may not see emails: not told that there is one
+            for said in (self.call("change_items", who, items=[{"item": "Lab report", "need": "Nothing"}]), self.call("set_plan", who, day=on(1), put=[{"item": "Lab report"}])):
+                self.assertIn("there is no such item", said)
+        self.assertEqual(self.call("change_items", mail, items=[{"item": "lab report", "need": "Call"}]), "1 changed")
+        self.assertEqual(self.one("emails", "Lab report")["need"], "Call")
+        self.assertEqual(self.call("set_plan", mail, day=on(1), put=[{"item": "Lab report"}]), "1 planned")
+        self.assertIn("no such item", self.call("delete_items", mail, items=[{"item": "Lab report", "date": on(1)}]))
+        self.call("save_items", emails=[{"from": "Sam", "subject": "Lab report", "received": f"{on(0)}T09:00"}])
+        self.assertIn("there are several", self.call("delete_items", mail, items=[{"item": "Lab report"}]))
+
+    def test_a_new_class_like_one_you_have(self):
+        self.call("save_items", assignments=[self.essay(**{"class": "Physics 101"})])
+        for name, like in (("Physics", True), ("Physcis 101", True), ("Physics 102", False), ("Art", False)):
+            said = self.call("save_items", assignments=[self.essay(title=f"For {name}", **{"class": name})])
+            self.assertIn(f"New class: {name}.", said)
+            self.assertEqual("looks like the class “Physics 101”" in said, like, said)
+            self.call("undo_mine", what="last")
+
     # --- undoing
     def test_undo_takes_only_its_own(self):
         self.call("save_items", todos=[{"title": "Mine"}, {"title": "Changed since"}])
