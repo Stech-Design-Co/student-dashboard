@@ -5,7 +5,7 @@ import { request } from '../../data/session.ts'
 import { Act } from '../Actions.tsx'
 import { Segmented } from '../Segmented.tsx'
 import { Field } from '../SignIn/Field.tsx'
-import { Code, Current, Form, need, prove, RemoveHere, Row, took, useAct, useCopy, when } from './parts.tsx'
+import { Code, Form, need, prove, RemoveHere, Row, took, useAct, useCopy, when } from './parts.tsx'
 
 export interface Webhook { hosts: string[]; url: string | null; changed: boolean; unclear: boolean; last: { at: string; why: string } | null; secret?: string }
 
@@ -63,12 +63,10 @@ export function Messages({ hook, username, passkey, shown, keep }: { hook: Webho
         <Act label={hook.url ? 'change' : 'add'} name={hook.url ? 'Change address' : 'Add address'} expanded={open} onClick={() => setOpen(o => !o)} />
       </Row>
       {open && (
-        <Form name="Address" submit="Save" onSend={v => save(v, v.url.trim())} onDone={done}
+        <Form name="Address" submit="Save" proof={{ passkey, username }} onSend={v => save(v, v.url.trim())} onDone={done}
           extra={hook.url && <RemoveHere label="Remove address" send={v => save(v, null)} done={done} />}>{error => <>
-          <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
           <Field label="Address" name="url" inputMode="url" maxLength={500} autoFocus defaultValue={hook.url ?? ''} placeholder="https://host/path" error={error('url')}
             hint={error('url') ? undefined : `Messages can go to ${hook.hosts.join(', ')}.${hook.url ? ' Saving makes a new secret.' : ''}`} />
-          <Current error={error} passkey={passkey} />
         </>}</Form>
       )}
       {secret && (

@@ -18,7 +18,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Segmented } from './components/Segmented.tsx'
 import { ChecklistIcon, HomeIcon, MailIcon, PlannerIcon } from './components/icons.tsx'
 
-export type Page = 'home' | 'assignments' | 'emails' | 'planner' | 'history' | 'import'
+export type Page = 'home' | 'assignments' | 'emails' | 'planner' | 'history' | 'import' | 'docs'
 
 const PAGES = [
   { id: 'home' as const, icon: <HomeIcon />, ariaLabel: 'Home' },

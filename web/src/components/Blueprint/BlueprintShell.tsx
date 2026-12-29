@@ -18,6 +18,7 @@ import { BlueprintProfile } from './BlueprintProfile.tsx'
 import { BlueprintHover } from './BlueprintHover.tsx'
 import { Drift } from './Drift.tsx'
 import { BlueprintTip } from './BlueprintTip.tsx'
+import { next } from '../Docs/open.ts'
 
 const PAGES: { id: Page; name: string; icon: ReactNode }[] = [
   { id: 'home', name: 'Home', icon: <HomeIcon size={18} /> },
@@ -32,7 +33,7 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
   const { ui, setBlueprint } = useUi()
   const source = useSource()
   const open = ui.themes.blueprint.navOpen, slim = !open || ui.themes.blueprint.navWidth < 16 /* names may not fit */, fold = `${open ? 'Collapse' : 'Expand'} sidebar`
-  const [settings, setSettings] = useState(false)
+  const [settings, setSettings] = useState(false), [visit, setVisit] = useState(0)
   const [section, setSection] = useState<SectionId>('profile')
   const tile = usePillMotion('glide', 'y')
   return (
@@ -61,18 +62,19 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         )}
         <div className="bp-foot">
           <DataNote />
-          <BlueprintProfile open={open} onSettings={at => { if (at) setSection(at); setSettings(true) }} onHistory={() => go('history')} onImport={() => go('import')} />
+          <BlueprintProfile open={open} onSettings={at => { if (at) setSection(at); setSettings(true) }} onHistory={() => go('history')} onImport={() => go('import')} onDocs={() => go('docs')} />
         </div>
       </aside>
       <BlueprintNavEdge />
       {page === 'home' ? (
         <Panes className="bp-grid" layout={ui.themes.blueprint.layout ?? DEFAULT_LAYOUT} cell={c => CELLS[c]} onLayout={layout => setBlueprint({ layout })} />
-      ) : <PageBody page={page} className="bp-grid" go={go} />}
+      ) : <PageBody key={visit} page={page} className="bp-grid" go={go} />}
       <BlueprintSettings open={settings} section={section} setSection={setSection} onClose={() => setSettings(false)}
         onImport={() => {
           setSettings(false); go('import')
           requestAnimationFrame(() => document.querySelector<HTMLElement>('.im h3')?.focus()) // what opened Settings is gone by now
-        }} />
+        }}
+        onConnect={() => { setSettings(false); next.doc = 'connect'; setVisit(n => n + 1) /* opens it anew, also when it is open: a new key comes along */; go('docs'); requestAnimationFrame(() => document.querySelector<HTMLElement>('.dc-item.on')?.focus()) }} />
       <BlueprintTip />
       <BlueprintHover />
     </main>

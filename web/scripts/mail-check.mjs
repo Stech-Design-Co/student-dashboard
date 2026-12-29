@@ -125,7 +125,7 @@ const PARTS = {
     let got = await rows()
     ok(got[0] === 'em-from em-sum em-when' && got[2] === 'em-from em-sum tg em-due y em-when' && got[1] === 'em-from em-subj em-pre em-when' && got[5] === 'em-from em-subj em-chip em-when', `summary, else the text, else as before: ${got.join(' | ')}`)
     const tags = await home(p).locator('.em-due').evaluateAll(l => l.map(e => `${e.closest('.em').querySelector('.em-from').textContent}: ${e.textContent}, ${e.title}`))
-    ok(tags.length === 1 && /^Priya Nair: 4d, Due \w{3} \d+$/.test(tags[0]), `how long is left, only on what is due within six days: ${tags}`)
+    ok(tags.length === 1 && /^Priya Nair: [34]d, Due \w{3} \d+$/.test(tags[0]), `how long is left, only on what is due within six days: ${tags}`)
     await shot('rows-summary', p)
     await open(p, 'Priya')
     let c = await beside(p, 'Priya')

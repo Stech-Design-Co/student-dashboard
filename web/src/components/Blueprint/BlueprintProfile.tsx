@@ -1,11 +1,11 @@
 import { useSource, useUi } from '../../data/DataProvider.tsx'
-import { ChevronDown, Gear, HistoryIcon, SECTION_ICONS, SheetIcon, SignOutIcon } from '../icons.tsx'
+import { ChevronDown, DocsIcon, Gear, HistoryIcon, SECTION_ICONS, SheetIcon, SignOutIcon } from '../icons.tsx'
 import { BlueprintMode, NameInput, type SectionId } from '../Settings/SettingsMenu.tsx'
 import { useSignOut } from '../SignIn/SignOut.tsx'
 
 /** Your name at the foot of the sidebar, and what opens from it. The browser closes the menu on Esc or a click elsewhere.
  *  onSettings: at this section, or where Settings was left. */
-export function BlueprintProfile({ open, onSettings, onHistory, onImport }: { open: boolean; onSettings: (at?: SectionId) => void; onHistory: () => void; onImport: () => void }) {
+export function BlueprintProfile({ open, onSettings, onHistory, onImport, onDocs }: { open: boolean; onSettings: (at?: SectionId) => void; onHistory: () => void; onImport: () => void; onDocs: () => void }) {
   const { ui } = useUi(), accounts = useSource().name === 'http'
   const item = (name: string, Icon: typeof Gear, go: () => void) => (
     <button type="button" className="cm-item" onClick={e => { e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover(); go() }}><Icon size={16} />{name}</button>
@@ -32,6 +32,7 @@ export function BlueprintProfile({ open, onSettings, onHistory, onImport }: { op
         {accounts && item('Security', SECTION_ICONS.signin, () => onSettings('signin'))}
         {item('Appearance', SECTION_ICONS.appearance, () => onSettings('appearance'))}
         {item('All settings', Gear, () => onSettings())}
+        {item('Docs', DocsIcon, onDocs)}
         {accounts && <SignOutRow />}
       </div>
     </>

@@ -579,6 +579,8 @@ class NewKey(Proof):
     name: str = Field(min_length=1, max_length=200)
     may: Literal["usage", "import", "agent"]
     zone: str | None = Field(None, max_length=100)  # the browser's, for a profile without one: an agent's times need it
+    read: bool = False  # an agent's, set right away: one proof is enough for both
+    emails: bool = False
 
 
 class Reading(Proof):
@@ -670,6 +672,8 @@ def remove_other_devices(request: Request):
 @routes.post("/api/keys")
 def make_key(body: NewKey, request: Request):
     user, name = request.state.user, named(body.name)
+    if body.emails and not body.read or body.read and body.may != "agent":
+        raise stop(422, "emails: needs read too" if body.emails and not body.read else "read: only an agent can")
     known = confirm(user, body)
     token = "sd_" + secret()
     with store.db() as con:
@@ -681,7 +685,7 @@ def make_key(body: NewKey, request: Request):
                 raise stop(409, "name: another agent has it; the history tells them apart by name")
             if store.real_zone(body.zone or ""):
                 con.execute("UPDATE users SET time_zone = ? WHERE id = ? AND time_zone IS NULL", (body.zone, user))
-        con.execute("INSERT INTO keys (user_id, hash, name, may, made) VALUES (?, ?, ?, ?, ?)", (user, hashed(token), name, body.may, int(time.time())))
+        con.execute("INSERT INTO keys (user_id, hash, name, may, made) VALUES (?, ?, ?, ?, ?)", (user, hashed(token), name, AGENT[body.read + body.emails] if body.may == "agent" else body.may, int(time.time())))
     return {**account(request), "key": token}  # shown this once; only its hash is kept
 
 

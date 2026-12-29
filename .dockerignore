@@ -8,6 +8,7 @@ api/*
 api/test_*.py
 api/break_*.py
 !contracts
+!docs
 !web
 web/node_modules
 web/dist

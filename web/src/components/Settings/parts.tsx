@@ -1,5 +1,5 @@
 /* What Security's tabs are built from: its rows and forms, and what the server says about your account. */
-import { useRef, useState, type ReactNode } from 'react'
+import { createContext, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { confirmWithPasskey, request, type Answer, type Failed } from '../../data/session.ts'
 import { Act } from '../Actions.tsx'
@@ -27,6 +27,10 @@ export function when(iso: string): string {
 export const used = (iso: string | null) => (iso ? `used ${when(iso)}` : 'not used yet')
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/** Opens the guide for connecting an agent, where Settings can open a page. */
+export const CONNECT = 'https://github.com/Stech-Design-Co/student-dashboard/blob/main/docs/connect.md'
+export const GoConnect = createContext<(() => void) | null>(null)
+
 /** A row: what it is, and what you can do with it. */
 export function Row({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
@@ -49,24 +53,23 @@ export function useAct<T = Account>(keep: (a: T) => void) {
   return { act, error: error && <p className="si-err" role="alert">{error}</p> }
 }
 
-/** A form that opens under its row. */
-export function Form({ name, submit, onSend, onDone, extra, children }: {
-  name: string; submit: string; onSend: (v: Record<string, string>) => Promise<Failed | void | 'stay'>; onDone: () => void; extra?: ReactNode; children: (error: (field: string) => string | undefined) => ReactNode
+/** A form that opens under its row. proof: it is a change that takes your password, or a passkey you have; then it asks for that itself, last. */
+export function Form({ name, submit, onSend, onDone, extra, proof, children }: {
+  name: string; submit: string; onSend: (v: Record<string, string>) => Promise<Failed | void | 'stay'>; onDone: () => void; extra?: ReactNode; proof?: { passkey: boolean; username: string }; children: (error: (field: string) => string | undefined) => ReactNode
 }) {
-  const f = useForm(async v => {
-    if (f.form.current!.dataset.passkey) v.passkey = '1' // read before anything waits: it is set only while Current's button sends
-    const bad = await onSend(v); if (bad === 'stay') return; if (bad) return bad; onDone()
-  })
+  const f = useForm(async v => { const bad = await onSend(v); if (bad === 'stay') return; if (bad) return bad; onDone() })
+  const [typed, setTyped] = useState(false), byPasskey = !!proof?.passkey && !typed
   return (
     <form ref={f.form} className="sig-form" aria-label={name} onSubmit={f.onSubmit} noValidate
       // Esc closes this form, not Settings.
       onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); onDone() } }}>
       {children(f.error)}
+      {proof && !byPasskey && <><input type="text" name="username" autoComplete="username" value={proof.username} readOnly hidden /><Current error={f.error} autoFocus={typed} /></>}
       {f.failed && !f.failed.field && <p className="si-err" role="alert">{f.failed.text}</p>}
       <div className="sig-foot">
-        {extra}
+        {(extra || proof?.passkey) && <div className="sig-extra">{proof?.passkey && <Act label={typed ? 'use passkey' : 'use password'} onClick={() => { f.setFailed(null); setTyped(t => !t) }} />}{extra}</div>}
         <button type="button" className="gb sbtn" onClick={onDone}>Cancel</button>
-        <button type="submit" className="gb sbtn accent" aria-disabled={f.busy}>{submit}</button>
+        <button type="submit" className="gb sbtn accent" aria-disabled={f.busy}>{byPasskey ? `${submit} with passkey` : submit}</button>
       </div>
     </form>
   )
@@ -75,10 +78,10 @@ export function Form({ name, submit, onSend, onDone, extra, children }: {
 export const need = (field: string, text: string): Failed => ({ ok: false, status: 422, field, text })
 /** What a change the server takes either for is sent with. */
 export type Proof = { password: string } | { passkey: object }
-/** The password typed, or your passkey's answer. With a passkey, its button uses it, and so does sending with nothing typed.
+/** The password typed, or your passkey's answer: a form that has one shows no password field until you ask for it.
  *  'stay': you closed the system's dialog, and nothing is wrong. */
 export async function prove(v: Record<string, string>, passkey: boolean): Promise<Answer<Proof> | 'stay'> {
-  if (!passkey || (v.password && !v.passkey)) return v.password ? { ok: true, data: { password: v.password } } : need('password', 'Enter your current password.')
+  if (!passkey || v.password !== undefined) return v.password ? { ok: true, data: { password: v.password } } : need('password', 'Enter your current password.')
   const got = await confirmWithPasskey()
   return !got ? 'stay' : got.ok ? { ok: true, data: { passkey: got.data } } : got
 }
@@ -87,19 +90,9 @@ export function took<T = Account>(got: Answer<T>, keep: (a: T) => void, by?: Pro
   if (got.ok) return keep(got.data)
   return got.status === 403 && !(by && 'passkey' in by) ? { ...got, field: 'password', text: 'That is not your current password.' } : got
 }
-/** The password again. passkey: you have one that will do for this change, so its button comes first, also for the focus. */
-export function Current({ error, autoFocus, passkey }: { error: (f: string) => string | undefined; autoFocus?: boolean; passkey?: boolean }) {
-  const field = <Field label="Current password" name="password" password autoComplete="current-password" autoFocus={autoFocus && !passkey} error={error('password')} />
-  if (!passkey) return field
-  return (
-    <div className="sig-prove">
-      {/* Not a submit button, or Enter in a field would press it, whatever was typed. */}
-      <button type="button" className="gb sbtn" autoFocus={autoFocus}
-        onClick={e => { const form = e.currentTarget.form!; form.dataset.passkey = '1'; form.requestSubmit(); delete form.dataset.passkey }}>Use passkey</button>
-      {field}
-    </div>
-  )
-}
+/** The password again. */
+export const Current = ({ error, autoFocus }: { error: (f: string) => string | undefined; autoFocus?: boolean }) =>
+  <Field label="Current password" name="password" password autoComplete="current-password" autoFocus={autoFocus} error={error('password')} />
 
 /** Takes something away with the password typed in the form it stands in. */
 export function RemoveHere({ label, send, done }: { label: string; send: (v: Record<string, string>) => Promise<Failed | void | 'stay'>; done: () => void }) {

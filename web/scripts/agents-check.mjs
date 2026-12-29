@@ -93,7 +93,7 @@ const snapshot = p => api(p, 'GET', '/snapshot')
 const agentsOf = async p => (await api(p, 'GET', '/account')).keys.filter(k => k.may === 'agent')
 
 const menu = async (p, item) => { await p.locator('.bp-me').scrollIntoViewIfNeeded(); await p.locator('.bp-me').click(); await wait(p, 250); await p.locator('.bp-profile').getByRole('button', { name: item, exact: true }).click() }
-const security = async (p, name) => { await menu(p, 'Security'); await p.getByRole('heading', { name: 'Devices' }).waitFor(); if (name) await tab(p, name) }
+const security = async (p, name) => { await menu(p, 'Security'); await p.getByRole('heading', { name: 'Devices', exact: true }).waitFor(); if (name) await tab(p, name) }
 const close = async p => { await button(p, 'Close').click(); await wait(p, 300) }
 
 /** Makes a key in the open Agents tab. */
@@ -105,9 +105,9 @@ async function newKey(p, name, kind = 'Agent') {
   await form.getByRole('button', { name: 'Make key' }).click()
 }
 const lines = (p, i) => panel(p).locator('.sig-pre').nth(i).innerText() // of the tab on screen: the others keep theirs
-/** An agent, set up as the ready command says. */
+/** An agent, set up with the key just made. */
 async function connect(p) {
-  const [, url, key] = /--transport http dashboard (\S+) --header "Authorization: Bearer (sd_[\w-]+)"/.exec(await lines(p, 0))
+  const url = `${new URL(p.url()).origin}/mcp`, key = await p.locator('.sig-key').inputValue()
   return async (tool, given) => {
     const res = await fetch(url, { method: 'POST', headers: { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: given } }) })
     if (!res.ok) throw new Error(`${tool}: ${res.status} ${await res.text()}`)
@@ -123,6 +123,9 @@ const local = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate(
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return local(d) }
 const hoursAgo = n => { const d = new Date(Date.now() - n * 3_600_000); return new Intl.DateTimeFormat('sv-SE', { timeZone: ZONE, dateStyle: 'short', timeStyle: 'short' }).format(d).replace(' ', 'T') }
 const LONG = 'The Office of Undergraduate Academic Integrity and Student Conduct, Appeals and Records'
+
+/** Nothing to scroll in Settings. */
+const still = p => p.locator('.pop-body').evaluate(e => e.scrollHeight <= e.clientHeight + 1)
 
 const PARTS = {
   async 'keys and switches'({ w, ok, shot }) {
@@ -145,15 +148,11 @@ const PARTS = {
     ok(sent[0]?.may === 'agent' && sent[0]?.zone === ZONE, `the browser’s time zone goes along: ${JSON.stringify(sent[0])}`)
     const key = await p.locator('.sig-key').inputValue()
     ok(key.startsWith('sd_') && (await p.locator('.sig-made').innerText()).includes('won’t be shown again'), 'shown once')
-    ok(await lines(p, 0) === `claude mcp add --transport http dashboard ${w.origin}/mcp --header "Authorization: Bearer ${key}"`, `the command: ${await lines(p, 0)}`)
-    ok(await lines(p, 1) === `mcp_servers:\n  dashboard:\n    url: "${w.origin}/mcp"\n    headers:\n      Authorization: "Bearer ${key}"`, `for Hermes: ${await lines(p, 1)}`)
-    for (const [name, want] of [['Copy the Claude Code command', await lines(p, 0)], ['Copy the lines for Hermes', await lines(p, 1)], ['Copy key', key]]) {
-      await button(p, name).click(); await wait(p, 200)
-      ok((await clip(p)).replaceAll('\r', '') === want, `${name}: ${await clip(p)}`)
-    }
+    ok(await p.locator('.sig-pre').count() === 0 && await still(p), 'only the key, and nothing to scroll')
+    await button(p, 'Copy key').click(); await wait(p, 200); ok(await clip(p) === key, `Copy key: ${await clip(p)}`)
     await shot('key-made', p)
     await tab(p, 'Sign-in'); await tab(p, 'Agents'); ok(await p.locator('.sig-key').inputValue() === key, 'still there after a look at another tab')
-    await p.locator('.pop-nav button', { hasText: 'Classes' }).click(); await wait(p); await p.locator('.pop-nav button', { hasText: 'Security' }).click(); await p.getByRole('heading', { name: 'Devices' }).waitFor(); await tab(p, 'Agents')
+    await p.locator('.pop-nav button', { hasText: 'Classes' }).click(); await wait(p); await p.locator('.pop-nav button', { hasText: 'Security' }).click(); await p.getByRole('heading', { name: 'Devices', exact: true }).waitFor(); await tab(p, 'Agents')
     ok(await p.locator('.sig-key').count() === 0 && !(await p.locator('body').innerText()).includes(key), 'gone once you leave')
     ok(!JSON.stringify(await p.evaluate(() => ({ ...localStorage }))).includes(key), 'and never stored')
 
@@ -164,35 +163,67 @@ const PARTS = {
     await shot('name-taken', p)
     await p.getByRole('form', { name: 'New key' }).getByRole('button', { name: 'Cancel' }).click()
     await newKey(p, 'Usage script', 'Claude usage'); await p.locator('.sig-key').waitFor()
-    ok(await p.locator('.sig-pre').count() === 0, 'a script’s key has no lines for agents')
+    ok(await button(p, 'How to connect').count() === 0, 'a script’s key has no guide for agents')
     await button(p, 'Done').click()
     const text = await panel(p).innerText()
     ok(text.indexOf('Hermes') < text.toLowerCase().indexOf('keys for scripts') && text.indexOf('Usage script') > text.toLowerCase().indexOf('keys for scripts'), 'agents stand first, apart from scripts')
 
-    // Seeing more asks for the password, seeing less doesn’t.
-    const sw = (title, value) => p.getByRole('group', { name: `${title}: Hermes` }).getByRole('button', { name: value, exact: true })
-    const may = async () => { const [a] = await agentsOf(p); return `${a.read},${a.emails}` }
-    ok(await sw('Can read', 'Off').getAttribute('aria-pressed') === 'true' && await p.getByRole('group', { name: 'Can read emails: Hermes' }).count() === 0, 'both off, and the second not offered')
+    // Both boxes, then one Apply. Seeing more asks for the password, seeing less doesn’t.
+    const can = title => p.getByRole('group', { name: 'What Hermes may see' }).getByRole('checkbox', { name: title }), tick = title => can(title).click({ force: true })
+    const may = async () => { const [a] = await agentsOf(p); return `${a.read},${a.emails}` }, ask = p.getByRole('form', { name: 'Change what Hermes sees' }), pass = ask.getByLabel('Current password', { exact: true })
+    ok(!await can('Can read').isChecked() && await can('Read emails').isVisible() && await can('Read emails').isDisabled(), 'both shown, the second waits for the first')
     ok((await panel(p).innerText()).includes('Without “Can read”'), 'says what no reading means')
-    await sw('Can read', 'On').click()
-    const ask = p.getByRole('form', { name: 'Let Hermes read' })
-    await ask.waitFor(); ok(await may() === 'false,false' && await at(p) !== 'BODY', 'asks first')
-    await shot('password-asked', p)
-    await ask.getByLabel('Current password', { exact: true }).fill('not the password at all'); await ask.getByRole('button', { name: 'Allow' }).click()
+    await tick('Can read'); await ask.waitFor(); ok(await may() === 'false,false' && await at(p) !== 'BODY' && await can('Read emails').isEnabled(), 'nothing changes before Apply')
+    await tick('Read emails'); ok((await ask.innerText()).includes('Hermes will see your things and your emails.'), `says what will change: ${await ask.innerText()}`)
+    await shot('password-asked', p); ok(await still(p), 'still nothing to scroll')
+    const patches = []; p.on('request', r => { if (r.method() === 'PATCH' && /\/api\/keys\//.test(r.url())) patches.push(r.postDataJSON()) })
+    await pass.fill('not the password at all'); await ask.getByRole('button', { name: 'Apply' }).click()
     await p.getByText('That is not your current password.').waitFor(); ok(await may() === 'false,false', 'wrong password changes nothing')
     await shot('wrong-password', p)
-    await ask.getByLabel('Current password', { exact: true }).fill(PASS); await ask.getByRole('button', { name: 'Allow' }).click()
-    await ask.waitFor({ state: 'detached' }); await wait(p, 300)
-    ok(await may() === 'true,false' && await sw('Can read', 'On').evaluate(e => e === document.activeElement), `reads now, and the focus is on its switch: ${await at(p)}`)
-    await sw('Can read emails', 'On').click()
-    const mail = p.getByRole('form', { name: 'Let Hermes read emails' })
-    await mail.getByLabel('Current password', { exact: true }).fill(PASS); await mail.getByRole('button', { name: 'Allow' }).click(); await mail.waitFor({ state: 'detached' })
-    ok(await may() === 'true,true', 'reads emails')
+    await pass.fill(PASS); await ask.getByRole('button', { name: 'Apply' }).click(); await ask.waitFor({ state: 'detached' }); await wait(p, 300)
+    ok(await may() === 'true,true' && patches.length === 2 && await can('Can read').evaluate(e => e === document.activeElement), `both with one password, the focus back on the boxes: ${await may()} ${patches.length} ${await at(p)}`)
     await shot('reads', p)
-    await sw('Can read', 'Off').click(); await wait(p)
-    ok(await may() === 'false,false' && await p.locator('.sig-form').count() === 0 && await p.getByRole('group', { name: 'Can read emails: Hermes' }).count() === 0, 'off takes emails with it, and asks nothing')
-    await sw('Can read', 'On').click(); await ask.waitFor(); await p.keyboard.press('Escape'); await wait(p, 300)
-    ok(await p.locator('.sig-form').count() === 0 && await p.locator('.bp-dialog').isVisible() && await sw('Can read', 'Off').evaluate(e => e === document.activeElement), 'Esc goes back to the switch')
+    await tick('Read emails'); ok(await pass.count() === 0, 'less asks for nothing'); await tick('Read emails'); ok(await ask.count() === 0, 'ticked again: nothing to apply')
+    await tick('Can read'); ok(!await can('Read emails').isChecked(), 'the first takes the second along'); await ask.getByRole('button', { name: 'Apply' }).click(); await ask.waitFor({ state: 'detached' })
+    ok(await may() === 'false,false', 'off again')
+    await tick('Can read'); await ask.waitFor(); await pass.focus(); await p.keyboard.press('Escape'); await wait(p, 300)
+    ok(await ask.count() === 0 && await p.locator('.bp-dialog').isVisible() && !await can('Can read').isChecked() && await at(p) !== 'BODY', 'Esc takes it back, not Settings')
+
+    // The guide: the key goes along, every program has its lines, and it is forgotten on leaving.
+    await button(p, 'new key').click()
+    const form = p.getByRole('form', { name: 'New key' }); await form.getByLabel('Name', { exact: true }).fill('Codex')
+    await form.getByRole('checkbox', { name: 'Can read' }).click({ force: true }); await form.getByLabel('Current password', { exact: true }).fill(PASS); await shot('new-key', p); ok(await still(p), 'the form fits'); await form.getByRole('button', { name: 'Make key' }).click(); await p.locator('.sig-key').waitFor()
+    ok((await agentsOf(p)).find(a => a.name === 'Codex').read === true, 'may read from the start, with one password')
+    const second = await p.locator('.sig-key').inputValue(); await button(p, 'How to connect').click(); await p.locator('.dc-tabs').waitFor(); await wait(p, 500)
+    ok(!await p.locator('.bp-dialog').isVisible() && await p.getByLabel('Your key').inputValue() === second && await at(p) === 'Connect an agent', `the guide, with the key: ${await at(p)}`)
+    await shot('guide', p)
+    const want = { 'Claude Code': `claude mcp add --transport http dashboard ${w.origin}/mcp --header "Authorization: Bearer ${second}"`, Hermes: `    url: "${w.origin}/mcp"\n    headers:\n      Authorization: "Bearer ${second}"`, 'Gemini CLI': `--header "Authorization: Bearer ${second}" dashboard ${w.origin}/mcp`, Codex: `http_headers = { Authorization = "Bearer ${second}" }` }
+    const program = p.locator('#dc-program'), names = await p.locator('.dc-tabs button').allInnerTexts()
+    for (const name of names) {
+      await p.getByRole('tab', { name, exact: true }).click(); const pre = await program.locator('.sig-pre').innerText()
+      ok(pre.includes(second) && pre.includes(`${w.origin}/mcp`) && !pre.includes('example.ts.net') && (!want[name] || pre.includes(want[name])), `${name}: ${pre}`)
+    }
+    ok(names.length === 9 && names.includes('Raycast'), `programs: ${names}`)
+    await p.getByRole('tab', { name: 'Codex' }).click(); await program.getByRole('button', { name: 'Copy these lines' }).click(); await wait(p, 200); ok((await clip(p)).includes(second), 'copied')
+    await p.getByRole('tab', { name: 'Codex' }).focus(); await p.keyboard.press('ArrowRight'); ok(await at(p) === 'Cursor', `arrows: ${await at(p)}`)
+    await p.getByLabel('Your key').fill('not a key'); ok((await program.innerText()).includes('<key>') && (await p.locator('.dc').innerText()).includes('isn’t a whole key'), 'a wrong key isn’t filled in')
+    // The other pages, and links between them.
+    for (const [name, head] of [['Getting started', 'Put your things in'], ['What agents can do', 'What an agent may do'], ['Import and export', 'Spreadsheets'], ['Claude usage', 'What you need'], ['Hosting it yourself', 'Start it']]) {
+      await p.locator('.dc-item', { hasText: name }).click(); await p.locator('.dc').getByRole('heading', { name: head, exact: true }).waitFor()
+      ok(await p.locator('.dc-text').evaluate(e => e.scrollWidth <= e.clientWidth + 1), `${name} fits`); await shot(`docs-${name.split(' ')[0].toLowerCase()}`, p)
+    }
+    // A key made while the docs are open comes along too; a link keeps the focus on the page.
+    await security(p, 'Agents'); await newKey(p, 'Cursor'); await p.locator('.sig-key').waitFor(); const third = await p.locator('.sig-key').inputValue(); await button(p, 'How to connect').click(); await p.locator('.dc-tabs').waitFor(); await wait(p, 300)
+    ok(await p.getByLabel('Your key').inputValue() === third, 'a key made with the docs open'); await p.locator('.dc-item', { hasText: 'Claude usage' }).click(); await p.locator('.dc-item', { hasText: 'Connect' }).click(); await p.locator('.dc-tabs').waitFor(); ok(await p.getByLabel('Your key').inputValue() === third, 'still there after another guide')
+    await p.locator('.dc-item', { hasText: 'Getting started' }).click(); await p.locator('.dc-link', { hasText: 'Connect an agent' }).first().click(); await p.locator('.dc-tabs').waitFor(); ok(await p.locator('.dc-item.on').innerText() === 'Connect an agent', 'a link opens the other page'); ok(await at(p) !== 'BODY', 'and the focus is on it')
+    await p.locator('.dc-link', { hasText: 'Hosting it yourself' }).click(); await wait(p, 500); ok(await p.locator('#dc-settings').evaluate(e => { const y = e.getBoundingClientRect().top; return y > 0 && y < 300 }), 'and goes to its heading')
+    await p.locator('.bp-nav').getByRole('button', { name: 'Home', exact: true }).click(); await ready(p); await security(p, 'Agents'); ok(!(await p.locator('body').innerText()).includes(third), 'gone from Settings')
+    await button(p, 'how to connect').click(); await p.locator('.dc-tabs').waitFor(); ok(await p.getByLabel('Your key').inputValue() === '' && !JSON.stringify(await p.evaluate(() => ({ ...localStorage, ...sessionStorage }))).includes(third), 'and forgotten by the guide')
+    await security(p, 'Agents'); for (const n of ['Codex', 'Cursor']) { await button(p, `Remove agent ${n}`).click(); await p.locator('.sig-act.danger').click(); await wait(p) }
+    // Taken away on another device meanwhile: a refusal is said, though nothing was asked for.
+    await tick('Can read'); await tick('Read emails'); await pass.fill(PASS); await ask.getByRole('button', { name: 'Apply' }).click(); await ask.waitFor({ state: 'detached' })
+    await api(p, 'PATCH', `/keys/${(await agentsOf(p))[0].id}`, { read: false, emails: false }); await tick('Read emails'); await ask.getByRole('button', { name: 'Apply' }).click(); await p.getByText('This was changed somewhere else.').waitFor(); ok(await may() === 'false,false', 'and nothing given')
+    await ask.getByRole('button', { name: 'Cancel' }).click()
     await button(p, 'Remove agent Hermes').click(); await p.locator('.sig-act.danger').click(); await p.getByText('No agents yet.').waitFor()
     await wait(p, 300); ok(await at(p) !== 'BODY' && (await agentsOf(p)).length === 0, 'removed')
   },
@@ -323,58 +354,51 @@ const PARTS = {
       await f.waitFor(); ok(await use(f).count() === 0, `${name}: the password only`); await button(p, open).click()
     }
 
-    // A new key: the passkey's button is the next stop after the name.
-    await tab(p, 'Agents'); await button(p, 'new key').click()
-    await field(key, 'Name').fill('Hermes'); await p.keyboard.press('Tab')
-    ok(await at(p) === 'Use passkey', `Tab from the name: ${await at(p)}`)
-    const level = () => key.evaluate(f => { const [b, i] = ['.sig-prove > .sbtn', '.sig-prove input'].map(s => f.querySelector(s).getBoundingClientRect()); return [b.top - i.top, b.height - i.height, i.left - b.right].map(n => Math.round(n * 10) / 10) })
-    const [top, height, gap] = await level()
-    ok(top === 0 && height === 0 && gap > 4, `level with the field and clear of it: ${top}, ${height}, ${gap}`)
+    // A new key: one button, which asks for the passkey; the password is a press away.
+    const make = key.getByRole('button', { name: 'Make key with passkey' })
+    await tab(p, 'Agents'); await button(p, 'new key').click(); await field(key, 'Name').fill('Hermes')
+    ok(await field(key, 'Current password').count() === 0 && await make.count() === 1, 'no password field')
     await shot('passkey-new-key', p)
     // Closing the system's dialog is no error: the form stays as it was.
-    await verified(false); await p.keyboard.press('Enter'); await idle(key)
+    await verified(false); await make.click(); await idle(key)
     ok(asked() === 1 && !sent.some(s => s.what === 'POST /api/keys'), `asked, and nothing made: ${sent.map(s => s.what)}`)
-    ok(await key.getByRole('alert').count() === 0 && await field(key, 'Name').inputValue() === 'Hermes' && await at(p) === 'Use passkey', `as before: ${await key.innerText()}, at ${await at(p)}`)
-    await verified(true); await p.keyboard.press('Enter'); await p.locator('.sig-key').waitFor(); await wait(p)
-    ok(asked() === 2 && last('POST /api/keys') === 'may,name,passkey,zone', `made with the passkey, no password: ${last('POST /api/keys')}`)
+    ok(await key.getByRole('alert').count() === 0 && await field(key, 'Name').inputValue() === 'Hermes' && await at(p) !== 'BODY', `as before: ${await key.innerText()}, at ${await at(p)}`)
+    await verified(true); await make.click(); await p.locator('.sig-key').waitFor(); await wait(p)
+    ok(asked() === 2 && last('POST /api/keys') === 'emails,may,name,passkey,read,zone', `made with the passkey, no password: ${last('POST /api/keys')}`)
     ok(await at(p) === 'Your new key', `focus: ${await at(p)}`)
     await button(p, 'Done').click()
-    // Nothing typed: Enter on the name goes straight to the passkey.
+    // Enter on the name goes straight to the passkey.
     await button(p, 'new key').click(); await field(key, 'Name').fill('Claude Code'); await field(key, 'Name').press('Enter'); await p.locator('.sig-key').waitFor()
-    ok(asked() === 3 && last('POST /api/keys') === 'may,name,passkey,zone', `Enter with no password: ${last('POST /api/keys')}`)
+    ok(asked() === 3, `Enter: ${asked()}`)
     await button(p, 'Done').click()
-    // A password typed is what Enter sends.
-    await button(p, 'new key').click(); await field(key, 'Name').fill('Typed'); await field(key, 'Current password').fill(PASS); await field(key, 'Current password').press('Enter'); await p.locator('.sig-key').waitFor()
-    ok(asked() === 3 && last('POST /api/keys') === 'may,name,password,zone', `the password as before: ${last('POST /api/keys')}`)
+    // The password instead.
+    await button(p, 'new key').click(); await field(key, 'Name').fill('Typed'); await key.getByRole('button', { name: 'use password' }).click(); await wait(p, 100)
+    ok(await at(p) === 'password' || (await field(key, 'Current password').evaluate(e => e === document.activeElement)), `the field has the focus: ${await at(p)}`)
+    await key.getByRole('button', { name: 'Make key', exact: true }).click(); await p.getByText('Enter your current password.').waitFor(); ok(asked() === 3, 'an empty one doesn’t ask for the passkey')
+    await field(key, 'Current password').fill(PASS); await field(key, 'Current password').press('Enter'); await p.locator('.sig-key').waitFor()
+    ok(asked() === 3 && last('POST /api/keys') === 'emails,may,name,password,read,zone', `with the password: ${last('POST /api/keys')}`)
     await button(p, 'Done').click()
-    // The button takes the passkey also then, and a second press adds nothing.
-    await button(p, 'new key').click(); await field(key, 'Name').fill('Twice'); await field(key, 'Current password').fill(PASS)
+    // A second press adds nothing.
+    await button(p, 'new key').click(); await field(key, 'Name').fill('Twice')
     const before = sent.filter(s => s.what === 'POST /api/keys').length
-    await use(key).evaluate(b => { b.click(); b.click() }); await p.locator('.sig-key').waitFor(); await wait(p)
-    ok(asked() === 4 && sent.filter(s => s.what === 'POST /api/keys').length === before + 1 && last('POST /api/keys') === 'may,name,passkey,zone', `once: ${asked()}, ${last('POST /api/keys')}`)
+    await make.evaluate(b => { b.click(); b.click() }); await p.locator('.sig-key').waitFor(); await wait(p)
+    ok(asked() === 4 && sent.filter(s => s.what === 'POST /api/keys').length === before + 1, `once: ${asked()}`)
     await button(p, 'Done').click()
-    // A passkey the server refuses is said at the form, not blamed on the password.
+    // A passkey the server refuses is said at the form.
     await p.route('**/api/keys', r => { const body = r.request().postDataJSON(); body.passkey.id = 'made-up'; return r.continue({ postData: JSON.stringify(body) }) })
-    await button(p, 'new key').click(); await field(key, 'Name').fill('Refused'); await use(key).click()
+    await button(p, 'new key').click(); await field(key, 'Name').fill('Refused'); await make.click()
     await key.getByRole('alert').filter({ hasText: "That passkey didn't work." }).waitFor({ timeout: 4000 }).catch(async () => ok(false, `refused: ${await key.innerText()}`))
-    ok(await field(key, 'Current password').getAttribute('aria-invalid') === null && await at(p) === 'Use passkey', `and the focus stays: ${await at(p)}`)
     await p.unroute('**/api/keys'); await key.getByRole('button', { name: 'Cancel' }).click()
 
-    // Letting an agent see more: the passkey has the focus, so Enter is enough.
-    const sw = title => p.getByRole('group', { name: `${title}: Hermes` }).getByRole('button', { name: 'On', exact: true })
-    await sw('Can read').click()
-    const read = p.getByRole('form', { name: 'Let Hermes read', exact: true })
-    await read.waitFor(); await wait(p, 300)
-    ok(await at(p) === 'Use passkey', `focus on opening: ${await at(p)}`)
-    await verified(false); await p.keyboard.press('Enter'); await idle(read)
-    ok(await read.count() === 1 && await read.getByRole('alert').count() === 0 && await at(p) === 'Use passkey', 'cancelled: the form stays')
-    await verified(true); await p.keyboard.press('Enter'); await read.waitFor({ state: 'detached' }); await wait(p, 300)
-    ok((await agentsOf(p))[0].read && await sw('Can read').evaluate(e => e === document.activeElement), `reads, and the focus is on the switch: ${await at(p)}`)
-    await sw('Can read emails').click()
-    const mail = p.getByRole('form', { name: 'Let Hermes read emails' })
+    // Letting an agent see more: both boxes, one Apply, one passkey.
+    const tick = title => p.getByRole('group', { name: 'What Hermes may see' }).getByRole('checkbox', { name: title }).click({ force: true }), read = p.getByRole('form', { name: 'Change what Hermes sees' }), before2 = asked()
+    await tick('Can read'); await tick('Read emails'); ok(await field(read, 'Current password').count() === 0, 'with a passkey no password field')
+    const go = read.getByRole('button', { name: 'Apply with passkey' })
     await shot('passkey-allow', p)
-    await use(mail).click(); await mail.waitFor({ state: 'detached' })
-    ok((await agentsOf(p))[0].emails && last('PATCH /api/keys/') === 'emails,passkey,read', `reads emails: ${last('PATCH /api/keys/')}`)
+    await verified(false); await go.click(); await idle(read); ok(await read.count() === 1 && await read.getByRole('alert').count() === 0 && !(await agentsOf(p))[0].read, 'cancelled: the form stays')
+    await read.getByRole('button', { name: 'use password' }).click(); ok(await field(read, 'Current password').count() === 1 && await read.getByRole('button', { name: 'Apply', exact: true }).count() === 1, 'or the password'); await read.getByRole('button', { name: 'use passkey' }).click()
+    await verified(true); await go.click(); await read.waitFor({ state: 'detached' }); await wait(p, 300)
+    ok((await agentsOf(p))[0].read && (await agentsOf(p))[0].emails && asked() === before2 + 2 && last('PATCH /api/keys/') === 'emails,passkey,read' && await at(p) !== 'BODY', `reads both, asked once: ${asked() - before2}, ${last('PATCH /api/keys/')}, ${await at(p)}`)
 
     // The address for messages, saved and removed.
     await tab(p, 'Messages'); await button(p, 'Add address').click()
@@ -382,7 +406,7 @@ const PARTS = {
     await field(form, 'Address').fill(`http://${hook.host}/webhooks/dashboard`)
     await verified(false); await field(form, 'Address').press('Enter'); await idle(form)
     ok(await field(form, 'Address').inputValue() === `http://${hook.host}/webhooks/dashboard` && await form.getByRole('alert').count() === 0, 'cancelled: the address is still typed')
-    await verified(true); await use(form).click(); await form.waitFor({ state: 'detached' })
+    await verified(true); await form.getByRole('button', { name: 'Save with passkey' }).click(); await form.waitFor({ state: 'detached' })
     ok((await field(p, 'Your new secret').inputValue()).startsWith('whsec_') && last('PUT /api/webhook') === 'passkey,url', `saved: ${last('PUT /api/webhook')}`)
     ok(await at(p) !== 'BODY', 'focus after saving the address')
     await button(p, 'Done').click()
@@ -394,18 +418,11 @@ const PARTS = {
     await verified(true); await remove.click(); await form.waitFor({ state: 'detached' })
     ok((await api(p, 'GET', '/webhook')).url === null && last('PUT /api/webhook') === 'passkey,url', 'removed with the passkey')
 
-    // The owner's screens, a phone, dark and light.
+    // The owner's screens, dark and light.
     await tab(p, 'Agents'); await button(p, 'new key').click()
     for (const mode of ['dark', 'light']) {
       if (mode === 'light') { await close(p); await menu(p, 'Light'); await p.keyboard.press('Escape'); await wait(p, 900); await security(p, 'Agents'); await button(p, 'new key').click() }
-      for (const [size, width, heightOf] of [['laptop', 1707, 903], ['monitor', 2560, 1277], ['phone', 375, 812]]) {
-        await p.setViewportSize({ width, height: heightOf }); await wait(p, 600)
-        await key.scrollIntoViewIfNeeded(); await key.getByRole('button', { name: 'Make key' }).scrollIntoViewIfNeeded()
-        const [top, height, gap] = await level()
-        if (width > 720) ok(top === 0 && height === 0 && gap > 4, `${size} ${mode}: level ${top}, ${height}, ${gap}`)
-        else ok(top < -40 && (await use(key).boundingBox()).height >= 43.5 && await p.locator('.pop-body').evaluate(e => e.scrollWidth <= e.clientWidth), `${size} ${mode}: above the field, 44px, nothing sideways: ${top} ${JSON.stringify(await use(key).boundingBox())}`)
-        await shot(`passkey-${size}-${mode}`, p)
-      }
+      for (const [size, width, height] of [['laptop', 1707, 903], ['monitor', 2560, 1277]]) { await p.setViewportSize({ width, height }); await wait(p, 600); ok(await still(p), `${size} ${mode}: nothing to scroll`); await shot(`passkey-${size}-${mode}`, p) }
       await p.setViewportSize({ width: 1707, height: 903 })
     }
   },

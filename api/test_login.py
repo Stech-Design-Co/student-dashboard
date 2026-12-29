@@ -625,6 +625,17 @@ class LoginTest(unittest.TestCase):
         script = self.key(alex, may="import")["keys"][1]["id"]
         self.assertEqual(alex.patch(f"/api/keys/{script}", json={"read": True, "emails": False, "password": GOOD}).status_code, 404)
 
+    def test_a_new_agent_may_read_from_the_start(self):
+        alex = self.join("alex")
+        make = lambda **body: alex.post("/api/keys", json={"password": GOOD, "may": "agent", **body})
+        for i, (read, emails) in enumerate(((False, False), (True, False), (True, True))):
+            r = make(name=f"Agent {i}", read=read, emails=emails)
+            self.assertEqual(login.agent(f"Bearer {r.json()['key']}")[3:], (read, emails))
+        self.assertEqual(make(name="x", read=False, emails=True).status_code, 422)
+        self.assertEqual(make(name="x", may="import", read=True).status_code, 422)
+        self.assertEqual(make(name="x", read=True, password=OTHER).status_code, 403)
+        self.assertEqual(len(self.account(alex)["keys"]), 3)
+
     def test_agents_have_names_of_their_own_and_a_time_zone(self):
         alex, sam = self.join("alex"), self.join("sam")
         self.key(alex, may="agent", name="Hermes")

@@ -1,5 +1,6 @@
 import { useRef, type MouseEvent } from 'react'
 import { AssignmentsPage } from './AssignmentsPage.tsx'
+import { DocsPage } from './DocsPage.tsx'
 import { EmailsPage } from './EmailsPage.tsx'
 import { HistoryPage } from './HistoryPage.tsx'
 import { ImportPage } from './ImportPage.tsx'
@@ -8,7 +9,7 @@ import { PlannerPage } from './PlannerPage.tsx'
 import '../Lists/lists.css'
 import './pages.css'
 
-const BODY: Record<string, (p: { go: (p: Page) => void }) => React.JSX.Element> = { assignments: AssignmentsPage, emails: EmailsPage, planner: PlannerPage, history: HistoryPage, import: ImportPage }
+const BODY: Record<string, (p: { go: (p: Page) => void }) => React.JSX.Element> = { assignments: AssignmentsPage, emails: EmailsPage, planner: PlannerPage, history: HistoryPage, import: ImportPage, docs: DocsPage }
 
 /** A click this soon after another on the same spot is the tail of a double-click (ms). */
 const AGAIN_MS = 400

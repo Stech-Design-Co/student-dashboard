@@ -124,7 +124,7 @@ const PARTS = {
     ok(await p.locator('.bp-nav [aria-current]').count() === 0, 'no sidebar item is marked')
     await p.locator('.bp-me').click(); await wait(p, 250)
     const items = (await p.locator('.bp-profile .cm-item').allInnerTexts()).map(t => t.trim())
-    ok(items.join() === 'History,Import and export,Profile,Security,Appearance,All settings,Sign out', `the menu: ${items}`)
+    ok(items.join() === 'History,Import and export,Profile,Security,Appearance,All settings,Docs,Sign out', `the menu: ${items}`)
     await p.keyboard.press('Escape'); await nav(p, 'Assignments'); await wait(p)
     ok(await p.locator('.hy').count() === 0 && await p.locator('.assignments-pg').count() === 1, 'the sidebar leads away')
     await nav(p, 'Home'); await ready(p)

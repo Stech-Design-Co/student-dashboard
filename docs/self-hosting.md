@@ -4,7 +4,7 @@ Student Dashboard shows your week, assignments, exams and to-dos on one screen. 
 
 > **Alpha.** Expect rough edges. Everyone has an account of their own, but keep it on a private network (see below) rather than open to the internet.
 
-It starts empty. You add your own things. Importing from Canvas is not built yet. Your Claude limits can come in by themselves: [claude-usage.md](claude-usage.md).
+It starts empty: [Getting started](getting-started.md) shows how to put your things in. A connection to Canvas is not built yet.
 
 ## What you need
 

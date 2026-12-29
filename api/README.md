@@ -75,7 +75,7 @@ Errors are `{"detail": ["reason", ...]}`. After five wrong passwords: 429 with `
 | `PUT /api/account/email` | password again, `email` or null | the account; a new address waits until its link is opened |
 | `PATCH /api/devices/{id}` | `name`, `days` | the account |
 | `DELETE /api/devices/{id}`, `DELETE /api/devices` | | the account; the second signs out all but this one |
-| `POST /api/keys` | password or passkey, `name`, `may`: `usage`, `import` or `agent`, and optionally `zone`, the browser's time zone, which a profile without one takes over from an agent's key | the account plus `"key"`, shown this once; 409 if another agent has the name |
+| `POST /api/keys` | password or passkey, `name`, `may`: `usage`, `import` or `agent`, and optionally `zone`, the browser's time zone, which a profile without one takes over from an agent's key. An agent may also get `read` and `emails` (needs `read`) right away | the account plus `"key"`, shown this once; 409 if another agent has the name |
 | `PATCH /api/keys/{id}` | `read`, `emails` (needs `read`): what an agent may see. Password or passkey, but only to see more | the account; 404 if it isn't an agent |
 | `DELETE /api/keys/{id}` | | the account |
 | `POST /api/passkeys/new` | password again | `{"id", "options"}`; options as for `navigator.credentials.create` |

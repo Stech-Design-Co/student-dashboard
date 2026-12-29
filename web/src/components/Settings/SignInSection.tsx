@@ -52,7 +52,7 @@ export function SignInSection() {
         <Devices account={account} keep={setAccount} />
       </div>
       <div role="tabpanel" id="sec-agents-panel" aria-labelledby="sec-agents" hidden={tab !== 'agents'}>
-        <Keys account={account} url={session.url} passkey={passkey} keep={setAccount} />
+        <Keys account={account} passkey={passkey} keep={setAccount} />
       </div>
       {messages && (
         <div role="tabpanel" id="sec-messages-panel" aria-labelledby="sec-messages" hidden={tab !== 'messages'}>
