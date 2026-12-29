@@ -13,7 +13,7 @@ html[data-theme="blueprint"] {
   --glass: rgba(255, 255, 255, 0.04); --glass-2: rgba(255, 255, 255, 0.06); --glass-3: rgba(255, 255, 255, 0.1); --glass-4: rgba(255, 255, 255, 0.12);
   /* Colours are display-P3: the same numbers as sRGB, but a wide-colour screen shows them more vivid. Firecrawl does it too.
      The accent marks structure and selection, never a deadline. --accent-text is the same colour where it has to be read. */
-  --accent: color(display-p3 0.98 0.365 0.098); --accent-ink: #0a0a0a; --accent-text: color(display-p3 0.98 0.365 0.098);
+  --accent: #4763ff; --accent-ink: #ffffff; --accent-text: #7388ff; /* #0026ff, lifted as far as accent.ts would to be seen and read on black */
   /* Due colours lean away from the accent: red toward crimson, yellow toward lemon. */
   --red: color(display-p3 1 0.27 0.38); --yellow: color(display-p3 1 0.87 0.1); --green: color(display-p3 0.2 0.9 0.42);
   --red-tint: color-mix(in srgb, var(--red) 19%, #0a0a0a); --yellow-tint: color-mix(in srgb, var(--yellow) 17%, #0a0a0a); --green-tint: color-mix(in srgb, var(--green) 17%, #0a0a0a);
@@ -35,7 +35,7 @@ html[data-theme="blueprint"] {
     --text: #262626; --text-2: #5c5c5c; --text-dim: #6e6e6e;
     --line: #dedede; --line-2: #dedede; --line-3: #c4c4c4; --tick: #a8a8a8;
     --glass: rgba(0, 0, 0, 0.03); --glass-2: rgba(0, 0, 0, 0.05); --glass-3: rgba(0, 0, 0, 0.08); --glass-4: rgba(0, 0, 0, 0.1);
-    --accent: color(display-p3 0.94 0.314 0.059); --accent-text: color(display-p3 0.7 0.2 0);
+    --accent: #0026ff; --accent-text: #0026ff;
     --red: color(display-p3 0.75 0 0.2); --yellow: color(display-p3 0.4 0.31 0); --green: color(display-p3 0 0.41 0.18);
     --red-tint: #fbe3e8; --yellow-tint: #fbf0b4; --green-tint: #dcf3e4;
     --usage-track: rgba(0, 0, 0, 0.12);
@@ -44,13 +44,13 @@ html[data-theme="blueprint"] {
   }
 
   /* The other accents. Measured: text and ink 4.5:1 or more, fills 3:1 or more, in both modes (blueprint:check accents). */
-  &[data-accent="blue"] { --accent: color(display-p3 0.2 0.5 0.98); --accent-text: color(display-p3 0.42 0.64 1); }
+  &[data-accent="orange"] { --accent: color(display-p3 0.98 0.365 0.098); --accent-ink: #0a0a0a; --accent-text: color(display-p3 0.98 0.365 0.098); }
   &[data-accent="crimson"] { --accent: color(display-p3 0.78 0.07 0.24); --accent-ink: #ffffff; --accent-text: color(display-p3 0.98 0.37 0.49); --red: color(display-p3 1 0.46 0.22); } /* late is orange-red here, so it isn't taken for the accent */
   /* One you picked yourself gets its values from accent.ts; if it is a red, late moves here too. */
   &[data-reddish] { --red: color(display-p3 1 0.46 0.22); }
   &[data-mode="light"][data-reddish] { --red: color(display-p3 0.65 0.21 0); --red-tint: #fbe6d8; }
-  &[data-accent="gray"] { --accent: #c8c8c8; --accent-text: #f5f5f5; }
-  &[data-mode="light"][data-accent="blue"] { --accent: color(display-p3 0.12 0.37 0.94); --accent-ink: #ffffff; --accent-text: color(display-p3 0.1 0.29 0.83); }
+  &[data-accent="gray"] { --accent: #c8c8c8; --accent-ink: #0a0a0a; --accent-text: #f5f5f5; }
+  &[data-mode="light"][data-accent="orange"] { --accent: color(display-p3 0.94 0.314 0.059); --accent-text: color(display-p3 0.7 0.2 0); }
   &[data-mode="light"][data-accent="crimson"] { --accent: color(display-p3 0.67 0.03 0.17); --accent-ink: #ffffff; --accent-text: color(display-p3 0.64 0.03 0.16); --red: color(display-p3 0.65 0.21 0); --red-tint: #fbe6d8; }
   &[data-mode="light"][data-accent="gray"] { --accent: #262626; --accent-ink: #ffffff; --accent-text: #171717; }
 
@@ -482,8 +482,8 @@ html[data-theme="blueprint"] {
   .bp-dialog .gb { border-radius: var(--radius-control); }
   /* Settings reads a step larger than the other pop-ups: what is read and pressed, then what is said about it, then the headings. */
   .bp-dialog {
-    :is(.nav, .srow, .gi, .fd-btn, .sbtn, .sig-title, .sig-code-head, .cls-name, .si-f label, .si-err, .sig-made p, .cals-ask p, .cls-ask p, .so-ask p) { font-size: 1.5rem; }
-    :is(.set-note, .set-err, .sig-sub, .cls-said, .sig-act, .sig-this, .sg, .sw, .pct, .si-hint, .sig-do .fd-btn, .fd-opt, .sig-key, .sig-pre) { font-size: 1.35rem; }
+    :is(.nav, .srow, .gi, .fd-btn, .sbtn, .sig-title, .cls-name, .si-f label, .si-err, .sig-made p, .cals-ask p, .cls-ask p, .so-ask p) { font-size: 1.5rem; }
+    :is(.set-note, .set-err, .sig-sub, .cls-said, .sig-act, .sig-this, .sg, .sw, .pct, .si-hint, .sig-do .fd-btn, .fd-opt, .sig-key) { font-size: 1.35rem; }
     .h { font-size: max(1.3rem, 10px); }
     .bp-dialog-head .h { font-size: 1.9rem; }
     .nav { display: flex; align-items: center; gap: 1rem; padding-block: 0.9rem; }
@@ -586,4 +586,4 @@ html[data-theme="blueprint"] {
 /* ---- Picker thumbnail (unscoped on purpose: shown under every theme) ---------------------- */
 .sw .theme-chip.blueprint-chip { background: linear-gradient(#3a3a3a, #3a3a3a) 0 70% / 100% 1px no-repeat, #0a0a0a; }
 .theme-chip.blueprint-chip::before { left: 26%; top: 0; width: 1px; height: 100%; border: 0; border-radius: 0; background: #3a3a3a; backdrop-filter: none; -webkit-backdrop-filter: none; }
-.theme-chip.blueprint-chip::after { left: 38%; top: 22%; width: 0.5rem; height: 0.5rem; border: 0; border-radius: 0; background: #ff5a1f; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.theme-chip.blueprint-chip::after { left: 38%; top: 22%; width: 0.5rem; height: 0.5rem; border: 0; border-radius: 0; background: #4763ff; backdrop-filter: none; -webkit-backdrop-filter: none; }

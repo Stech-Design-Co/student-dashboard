@@ -48,7 +48,7 @@ npm run dev          # http://localhost:5173
 | [Hosting it yourself](docs/self-hosting.md) | Set up, back up, update |
 | [Developing](docs/dev.md) | The code, the checks, a local API |
 
-The first six are also in the app: your name at the foot of the sidebar > Docs.
+They are linked from the app too: Settings > About.
 
 ## AI Use Disclosure
 

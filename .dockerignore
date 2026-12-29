@@ -8,12 +8,9 @@ api/*
 api/test_*.py
 api/break_*.py
 !contracts
-!docs
 !web
 web/node_modules
 web/dist
 web/.shots
 web/.env*
 web/*.tsbuildinfo
-docs/node_modules
-docs/.vitepress

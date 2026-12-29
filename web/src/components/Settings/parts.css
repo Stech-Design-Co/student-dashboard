@@ -6,3 +6,6 @@
 .sig-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-right: auto; }
 .sig-next { display: flex; align-items: center; gap: 2rem; > p { flex: 1; color: var(--text-2); } > .sbtn { flex: none; } }
 .pop-section .h-row > .sig-do { gap: 0.4rem; }
+a.sbtn, a.sig-act { display: inline-flex; align-items: center; text-decoration: none; }
+.sig-out { color: inherit; }
+.set-by { margin: 2.4rem 0 0; font: 450 1.2rem/1.45 var(--mono); color: var(--text-dim); }

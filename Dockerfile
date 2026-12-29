@@ -5,8 +5,6 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-# The docs page in the app is made from these.
-COPY docs/ /src/docs/
 RUN VITE_DATA_SOURCE=http npm run build
 
 FROM python:3.13-slim-trixie

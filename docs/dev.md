@@ -138,7 +138,7 @@ web/            Vite + React + TypeScript app
 tools/          claude_usage.py: your Claude limits to the dashboard (docs/claude-usage.md)
 api/            local FastAPI app: /api/snapshot, mutations, profile, ingest (SQLite), accounts and keys, spreadsheets, agents at /mcp
 design/         wireframe sources, screenshots, reviews/ (interface and motion reviews)
-docs/           the guides, and the website made from them (.vitepress/); the first six are also a page in the app (web/src/components/Docs/)
+docs/           the guides, and the website made from them (.vitepress/)
 ```
 
 ## Swapping the data source
@@ -165,7 +165,7 @@ npm run dev
 | The colors | the first block of `docs/.vitepress/theme/blueprint.css`: the accent is one line for light and one for dark |
 | The start page | `docs/index.md` |
 | The box that fills in address and key on "Connect an agent" | `docs/.vitepress/theme/ConnectBox.vue`. It looks for `https://my-server.example.ts.net` and `<key>` in the page's code |
-| The pictures | from `web`: `npm run docs:pictures`, or with another accent `npm run docs:pictures -- blue` |
+| The pictures | from `web`: `npm run docs:pictures`, or with another accent `npm run docs:pictures -- orange` |
 | The check | from `web`: `npm run docs:check` builds the site and goes through every page and the box |
 
-The app's Docs page reads the same files (`web/src/components/Docs/open.ts` lists them). `markdown.ts` reads headings, paragraphs, lists, tables, code and quotes, and leaves out pictures and the box.
+The app links to the website from Settings > About and from its agent settings; the address is in `web/src/components/Settings/parts.tsx`.

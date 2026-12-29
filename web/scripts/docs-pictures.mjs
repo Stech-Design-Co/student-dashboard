@@ -1,4 +1,4 @@
-// Takes the pictures for the docs website, all of made-up data: npm run docs:pictures [-- accent]   (accent: blue, crimson, gray or a color such as #34d399; default orange)
+// Takes the pictures for the docs website, all of made-up data: npm run docs:pictures [-- accent]   (accent: orange, crimson, gray or a color such as #34d399; default blue)
 // Home, Emails and Planner show the sample data; History, a new key and an import need the real API, in a temporary folder. Needs Python with api/requirements.txt.
 import { chromium } from 'playwright-core'
 import { execFileSync, spawn } from 'node:child_process'
@@ -8,7 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, preview } from 'vite'
 
-const accent = process.argv[2] ?? 'orange', web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), root = path.resolve(web, '..')
+const accent = process.argv[2] ?? 'blue', web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), root = path.resolve(web, '..')
 const python = process.env.PYTHON ?? ['.venv/Scripts/python.exe', '.venv/bin/python'].map(p => path.join(root, 'api', p)).find(existsSync) ?? 'python'
 const tmp = mkdtempSync(path.join(tmpdir(), 'pictures-')), app = path.join(tmp, 'app'), ZONE = 'America/New_York', PASS = 'made up for pictures only', PORT = 8799
 const guides = path.join(root, 'docs', 'images'), start = path.join(root, 'docs', 'public')

@@ -1,13 +1,12 @@
 /* Security's Agents tab: your agents and what each may see, and the keys your scripts send data with. How to connect one is in the docs (docs/connect.md). */
-import { useContext, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { request } from '../../data/session.ts'
 import { Act, Twice } from '../Actions.tsx'
 import { Check } from '../icons.tsx'
-import { next } from '../Docs/open.ts'
 import { Segmented } from '../Segmented.tsx'
 import { Field } from '../SignIn/Field.tsx'
-import { cap, CONNECT, Form, GoConnect, need, prove, Row, took, useAct, useCopy, used, type Account, type Keep, type Key } from './parts.tsx'
+import { cap, connectGuide, Form, need, Out, prove, Row, took, useAct, useCopy, used, type Account, type Keep, type Key } from './parts.tsx'
 
 const KINDS: { id: Key['may']; label: string; ariaLabel: string }[] = [{ id: 'agent', label: 'Agent', ariaLabel: 'Agent' }, { id: 'usage', label: 'Claude usage', ariaLabel: 'Claude usage' }, { id: 'import', label: 'Import', ariaLabel: 'Import' }]
 const CAN = {
@@ -26,7 +25,7 @@ const Cans = ({ sees, onChange, of }: { sees: Sees; onChange: (s: Sees) => void;
 
 /** The lists, or in their place the form for a new key, or the key just made. passkey: you have one that works here. */
 export function Keys({ account, passkey, keep }: { account: Account; passkey: boolean; keep: Keep }) {
-  const { act, error } = useAct(keep), { said, copy } = useCopy(), connect = useContext(GoConnect)
+  const { act, error } = useAct(keep), { said, copy } = useCopy()
   const [open, setOpen] = useState(false)
   const [may, setMay] = useState<Key['may']>('agent'), [sees, setSees] = useState<Sees>({ read: false, emails: false })
   /** The key just made: the only time it can be seen. */
@@ -45,7 +44,6 @@ export function Keys({ account, passkey, keep }: { account: Account; passkey: bo
     return took(got, keep, by.data)
   }
   const agents = account.keys.filter(k => k.may === 'agent'), scripts = account.keys.filter(k => k.may !== 'agent')
-  const guide = connect && <Act label="how to connect" onClick={connect} />
   if (made) return (
     <div ref={section} className="pop-section">
       <h3 className="h" tabIndex={-1}>Key for {made.name}</h3>
@@ -57,8 +55,8 @@ export function Keys({ account, passkey, keep }: { account: Account; passkey: bo
         </div>
         {made.may === 'agent' && (
           <div className="sig-next">
-            <p>Next, connect your agent: the guide has the lines for the common ones and for any other{connect && ', with this key filled in'}.</p>
-            {connect ? <button type="button" className="gb sbtn" onClick={() => { next.key = made.key; connect() }}>How to connect</button> : <a className="gb sbtn" href={CONNECT} target="_blank" rel="noreferrer">How to connect</a>}
+            <p>Next, connect your agent: the guide has the lines for the common ones and for any other. Paste the key there and it fills them in.</p>
+            <Out href={connectGuide()}>How to connect</Out>
           </div>
         )}
         <div className="sig-foot">
@@ -84,7 +82,7 @@ export function Keys({ account, passkey, keep }: { account: Account; passkey: bo
   return (
     <div ref={section}>
       <div className="pop-section">
-        <div className="h-row"><h3 className="h" tabIndex={-1}>Agents</h3><div className="sig-do"><Act label="new key" onClick={() => { setMay('agent'); setSees({ read: false, emails: false }); setOpen(true) }} />{guide}</div></div>
+        <div className="h-row"><h3 className="h" tabIndex={-1}>Agents</h3><div className="sig-do"><Act label="new key" onClick={() => { setMay('agent'); setSees({ read: false, emails: false }); setOpen(true) }} /><Out className="sig-act" href={connectGuide()}>how to connect</Out></div></div>
         {!agents.length && <p className="set-note">No agents yet. Any agent that speaks MCP can put things in for you.</p>}
         {agents.map(a => <Agent key={a.id} agent={a} username={account.username} passkey={passkey} keep={keep} remove={() => act('DELETE', `/keys/${a.id}`)} />)}
         {agents.some(a => !a.read) && <p className="set-note">Without “Can read”, an agent sees only the title and date of things that match what it sends.</p>}

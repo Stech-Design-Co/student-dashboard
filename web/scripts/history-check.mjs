@@ -124,7 +124,12 @@ const PARTS = {
     ok(await p.locator('.bp-nav [aria-current]').count() === 0, 'no sidebar item is marked')
     await p.locator('.bp-me').click(); await wait(p, 250)
     const items = (await p.locator('.bp-profile .cm-item').allInnerTexts()).map(t => t.trim())
-    ok(items.join() === 'History,Import and export,Profile,Security,Appearance,All settings,Docs,Sign out', `the menu: ${items}`)
+    ok(items.join() === 'History,Import and export,Profile,Security,Appearance,All settings,Sign out', `the menu: ${items}`)
+    // The docs and the code are linked from Settings > About, each in a tab of its own.
+    await p.locator('.bp-profile').getByRole('button', { name: 'All settings' }).click(); await p.locator('.pop-nav').getByRole('button', { name: 'About' }).click(); await p.getByText('Designed by Stech in Portland, OR').waitFor()
+    const out = await p.locator('.pop-body a').evaluateAll(l => l.map(e => `${e.innerText} ${e.href} ${e.target}`))
+    ok(out.join() === 'Open the docs https://stech-design-co.github.io/student-dashboard/ _blank,View on GitHub https://github.com/Stech-Design-Co/student-dashboard _blank', `About: ${out}`)
+    await p.locator('.bp-close').click(); await wait(p, 300); await p.locator('.bp-me').click(); await wait(p, 250)
     await p.keyboard.press('Escape'); await nav(p, 'Assignments'); await wait(p)
     ok(await p.locator('.hy').count() === 0 && await p.locator('.assignments-pg').count() === 1, 'the sidebar leads away')
     await nav(p, 'Home'); await ready(p)

@@ -5,7 +5,7 @@ import { request } from '../../data/session.ts'
 import { Act } from '../Actions.tsx'
 import { Segmented } from '../Segmented.tsx'
 import { Field } from '../SignIn/Field.tsx'
-import { Form, need, prove, RemoveHere, Row, took, useAct, useCopy, when } from './parts.tsx'
+import { DOCS, Form, need, Out, prove, RemoveHere, Row, took, useAct, useCopy, when } from './parts.tsx'
 
 export interface Webhook { hosts: string[]; url: string | null; changed: boolean; unclear: boolean; last: { at: string; why: string } | null; secret?: string }
 
@@ -64,7 +64,7 @@ export function Messages({ hook, username, passkey, shown, keep }: { hook: Webho
             <input className="gi sig-key" aria-label="Your new secret" readOnly value={secret} onFocus={e => e.currentTarget.select()} />
             <button type="button" className="gb sbtn accent" onClick={() => void copy(secret)}>Copy secret</button>
           </div>
-          <p className="set-note">Give it to the program at that address, so it can check that a message is from your dashboard. How: Docs, “What agents can do”.</p>
+          <p className="set-note">Give it to the program at that address, so it can check that a message is from your dashboard. How: <Out className="sig-out" href={`${DOCS}agents.html#messages-to-you`}>What agents can do</Out>.</p>
           <div className="sig-foot">
             {said && <span className="sig-sub" role="status">{said}</span>}
             <button type="button" className="gb sbtn" onClick={() => then(() => setSecret(null), '.sig-act[aria-expanded]')}>Done</button>

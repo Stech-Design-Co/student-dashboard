@@ -251,7 +251,7 @@ async function accents() {
   try {
     await p.addInitScript(() => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'blueprint' })) })
     await p.goto(base, { waitUntil: 'networkidle' })
-    for (const mode of ['Dark', 'Light']) for (const name of ['Orange', 'Blue', 'Deep crimson', 'Black or gray']) {
+    for (const mode of ['Dark', 'Light']) for (const name of ['Blue', 'Orange', 'Deep crimson', 'Black or gray']) {
       await openSettings(p); await p.click(`.bp-dialog .seg >> text=${mode}`); await p.getByRole('button', { name, exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
       const r = await p.evaluate(() => {
         const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim(), g = new OffscreenCanvas(1, 1).getContext('2d', { colorSpace: 'display-p3' }), rgb = c => { g.fillStyle = '#000'; g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3) } // colours are display-P3

@@ -162,7 +162,7 @@ const PARTS = {
     await shot('name-taken', p)
     await p.getByRole('form', { name: 'New key' }).getByRole('button', { name: 'Cancel' }).click()
     await newKey(p, 'Usage script', 'Claude usage'); await p.locator('.sig-key').waitFor()
-    ok(await button(p, 'How to connect').count() === 0, 'a script’s key has no guide for agents')
+    ok(await p.getByRole('link', { name: 'How to connect' }).count() === 0, 'a script’s key has no guide for agents')
     await button(p, 'Done').click()
     const text = await panel(p).innerText()
     ok(text.indexOf('Hermes') < text.toLowerCase().indexOf('keys for scripts') && text.indexOf('Usage script') > text.toLowerCase().indexOf('keys for scripts'), 'agents stand first, apart from scripts')
@@ -188,37 +188,16 @@ const PARTS = {
     await tick('Can read'); await ask.waitFor(); await pass.focus(); await p.keyboard.press('Escape'); await wait(p, 300)
     ok(await ask.count() === 0 && await p.locator('.bp-dialog').isVisible() && !await can('Can read').isChecked() && await at(p) !== 'BODY', 'Esc takes it back, not Settings')
 
-    // The guide: the key goes along, every program has its lines, and it is forgotten on leaving.
+    // The guide is on the docs website: this dashboard's address goes along, the key doesn't.
     await button(p, 'new key').click()
     const form = p.getByRole('form', { name: 'New key' }); await form.getByLabel('Name', { exact: true }).fill('Codex')
     await form.getByRole('checkbox', { name: 'Can read' }).click({ force: true }); await form.getByLabel('Current password', { exact: true }).fill(PASS); await shot('new-key', p); ok(await still(p), 'the form fits'); await form.getByRole('button', { name: 'Make key' }).click(); await p.locator('.sig-key').waitFor()
     ok((await agentsOf(p)).find(a => a.name === 'Codex').read === true, 'may read from the start, with one password')
-    const second = await p.locator('.sig-key').inputValue(); await button(p, 'How to connect').click(); await p.locator('.dc-tabs').waitFor(); await wait(p, 500)
-    ok(!await p.locator('.bp-dialog').isVisible() && await p.getByLabel('Your key').inputValue() === second && await at(p) === 'Connect an agent', `the guide, with the key: ${await at(p)}`)
-    await shot('guide', p)
-    const want = { 'Claude Code': `claude mcp add --transport http dashboard ${w.origin}/mcp --header "Authorization: Bearer ${second}"`, Hermes: `    url: "${w.origin}/mcp"\n    headers:\n      Authorization: "Bearer ${second}"`, 'Gemini CLI': `--header "Authorization: Bearer ${second}" dashboard ${w.origin}/mcp`, Codex: `http_headers = { Authorization = "Bearer ${second}" }` }
-    const program = p.locator('#dc-program'), names = await p.locator('.dc-tabs button').allInnerTexts()
-    for (const name of names) {
-      await p.getByRole('tab', { name, exact: true }).click(); const pre = await program.locator('.sig-pre').innerText()
-      ok(pre.includes(second) && pre.includes(`${w.origin}/mcp`) && !pre.includes('example.ts.net') && (!want[name] || pre.includes(want[name])), `${name}: ${pre}`)
-    }
-    ok(names.length === 9 && names.includes('Raycast'), `programs: ${names}`)
-    await p.getByRole('tab', { name: 'Codex' }).click(); await program.getByRole('button', { name: 'Copy these lines' }).click(); await wait(p, 200); ok((await clip(p)).includes(second), 'copied')
-    await p.getByRole('tab', { name: 'Codex' }).focus(); await p.keyboard.press('ArrowRight'); ok(await at(p) === 'Cursor', `arrows: ${await at(p)}`)
-    await p.getByLabel('Your key').fill('not a key'); ok((await program.innerText()).includes('<key>') && (await p.locator('.dc').innerText()).includes('isn’t a whole key'), 'a wrong key isn’t filled in')
-    // The other pages, and links between them.
-    for (const [name, head] of [['Getting started', 'Put your things in'], ['What agents can do', 'What an agent may do'], ['Import and export', 'Spreadsheets'], ['Claude usage', 'What you need'], ['Hosting it yourself', 'Start it']]) {
-      await p.locator('.dc-item', { hasText: name }).click(); await p.locator('.dc').getByRole('heading', { name: head, exact: true }).waitFor()
-      ok(await p.locator('.dc-text').evaluate(e => e.scrollWidth <= e.clientWidth + 1), `${name} fits`); await shot(`docs-${name.split(' ')[0].toLowerCase()}`, p)
-    }
-    // A key made while the docs are open comes along too; a link keeps the focus on the page.
-    await security(p, 'Agents'); await newKey(p, 'Cursor'); await p.locator('.sig-key').waitFor(); const third = await p.locator('.sig-key').inputValue(); await button(p, 'How to connect').click(); await p.locator('.dc-tabs').waitFor(); await wait(p, 300)
-    ok(await p.getByLabel('Your key').inputValue() === third, 'a key made with the docs open'); await p.locator('.dc-item', { hasText: 'Claude usage' }).click(); await p.locator('.dc-item', { hasText: 'Connect' }).click(); await p.locator('.dc-tabs').waitFor(); ok(await p.getByLabel('Your key').inputValue() === third, 'still there after another guide')
-    await p.locator('.dc-item', { hasText: 'Getting started' }).click(); await p.locator('.dc-link', { hasText: 'Connect an agent' }).first().click(); await p.locator('.dc-tabs').waitFor(); ok(await p.locator('.dc-item.on').innerText() === 'Connect an agent', 'a link opens the other page'); ok(await at(p) !== 'BODY', 'and the focus is on it')
-    await p.locator('.dc-link', { hasText: 'Hosting it yourself' }).click(); await wait(p, 500); ok(await p.locator('#dc-settings').evaluate(e => { const y = e.getBoundingClientRect().top; return y > 0 && y < 300 }), 'and goes to its heading')
-    await p.locator('.bp-nav').getByRole('button', { name: 'Home', exact: true }).click(); await ready(p); await security(p, 'Agents'); ok(!(await p.locator('body').innerText()).includes(third), 'gone from Settings')
-    await button(p, 'how to connect').click(); await p.locator('.dc-tabs').waitFor(); ok(await p.getByLabel('Your key').inputValue() === '' && !JSON.stringify(await p.evaluate(() => ({ ...localStorage, ...sessionStorage }))).includes(third), 'and forgotten by the guide')
-    await security(p, 'Agents'); for (const n of ['Codex', 'Cursor']) { await button(p, `Remove agent ${n}`).click(); await p.locator('.sig-act.danger').click(); await wait(p) }
+    const second = await p.locator('.sig-key').inputValue(), guide = p.getByRole('link', { name: 'How to connect' }), to = await guide.getAttribute('href')
+    ok(to.endsWith(`connect.html#address=${encodeURIComponent(w.origin)}`) && !to.includes(second.slice(3)) && await guide.getAttribute('target') === '_blank', `the guide gets the address and no key: ${to.replace(second, 'THE KEY')}`)
+    await shot('guide', p); await button(p, 'Done').click(); ok(await p.getByRole('link', { name: 'how to connect' }).getAttribute('href') === to, 'the same guide from the list')
+    ok(!(await p.locator('body').innerText()).includes(second), 'the key is gone from Settings')
+    for (const n of ['Codex']) { await button(p, `Remove agent ${n}`).click(); await p.locator('.sig-act.danger').click(); await wait(p) }
     // Taken away on another device meanwhile: a refusal is said, though nothing was asked for.
     await tick('Can read'); await tick('Read emails'); await pass.fill(PASS); await ask.getByRole('button', { name: 'Apply' }).click(); await ask.waitFor({ state: 'detached' })
     await api(p, 'PATCH', `/keys/${(await agentsOf(p))[0].id}`, { read: false, emails: false }); await tick('Read emails'); await ask.getByRole('button', { name: 'Apply' }).click(); await p.getByText('This was changed somewhere else.').waitFor(); ok(await may() === 'false,false', 'and nothing given')

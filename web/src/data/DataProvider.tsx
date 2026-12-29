@@ -29,7 +29,7 @@ export type LiquidAccentId = 'blue' | 'green' | 'indigo' | 'teal' | 'orange' | '
 export type RailUsage = 'both' | 'rings' | 'bars' | 'nums'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneLevel: Partial<Record<PaneId, number>>; /** Where the panes stand and how big they are; null = the default. */ layout: Layout | null }
 export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage; layout: Layout | null }
-export type BlueprintAccentId = 'orange' | 'blue' | 'crimson' | 'gray'
+export type BlueprintAccentId = 'blue' | 'orange' | 'crimson' | 'gray'
 export interface BlueprintSettings {
   mode: 'dark' | 'light'
   accent: BlueprintAccentId | Hex
@@ -63,10 +63,10 @@ const UI_KEY_V1 = 'sd.ui.v1'
 export const LOOK_KEY = 'sd.look'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {}, layout: null }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', layout: null }
-const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', recentAccents: [], navOpen: true, navWidth: NAV_DEFAULT, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null, emailsLayout: null }
+const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'blue', recentAccents: [], navOpen: true, navWidth: NAV_DEFAULT, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null, emailsLayout: null }
 export const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',
-  accent: v?.accent && (isHex(v.accent) || ['blue', 'crimson', 'gray'].includes(v.accent)) ? v.accent : 'orange', recentAccents: validRecent(v?.recentAccents),
+  accent: v?.accent && (isHex(v.accent) || ['orange', 'crimson', 'gray'].includes(v.accent)) ? v.accent : 'blue', recentAccents: validRecent(v?.recentAccents),
   navOpen: v?.navOpen !== false, navWidth: validNavWidth(v?.navWidth),
   art: v?.art && ARTS.includes(v.art) ? v.art : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
   layout: validLayout(v?.layout), emailsLayout: validLayout(v?.emailsLayout, EMAILS_LAYOUT),

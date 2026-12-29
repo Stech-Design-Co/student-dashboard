@@ -2,8 +2,8 @@
 
 /* --- The colors. Everything else on the site is made from these: change the accent here, one line for light and one for dark.
    --ink is what stands on the accent. */
-:root { --accent: #ff4d0a; --ink: #0a0a0a; }
-.dark { --accent: #ff4d0a; --ink: #0a0a0a; }
+:root { --accent: #0026ff; --ink: #fff; }
+.dark { --accent: #4763ff; --ink: #fff; }
 
 :root {
   --accent-text: color-mix(in srgb, var(--accent) 72%, #000);

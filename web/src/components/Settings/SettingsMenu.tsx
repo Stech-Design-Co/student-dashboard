@@ -17,6 +17,7 @@ import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, EMAILS, EMAILS_LAYOUT, LIQUID, L
 import { CalendarsSection } from './CalendarsSection.tsx'
 import { ClassesSection } from './ClassesSection.tsx'
 import { EmailsSection } from './EmailsSection.tsx'
+import { DOCS, Out, REPO } from './parts.tsx'
 import { PlanSection } from './PlanSection.tsx'
 import { SignInSection } from './SignInSection.tsx'
 import './settings.css'
@@ -496,6 +497,9 @@ function About() {
     <div className="pop-section">
       <h3 className="h">About</h3>
       <Row label="Version"><span className="t2">{version}</span></Row>
+      <Row label="Docs"><Out href={DOCS}>Open the docs</Out></Row>
+      <Row label="Source code"><Out href={REPO}>View on GitHub</Out></Row>
+      <p className="set-by">Designed by Stech in Portland, OR</p>
     </div>
   )
 }

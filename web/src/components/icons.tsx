@@ -1,12 +1,12 @@
 // The app's own icon names, drawn by the theme: Phosphor (MIT) bold in Atrium, in Liquid its own (Liquid/icons.tsx) with Phosphor regular for the small ones, Lucide (ISC) as thin square-ended lines in Blueprint.
 import type { ComponentProps } from 'react'
 import {
-  ArrowsDownUp, BookOpenText, Books, CalendarBlank, CalendarDots, Clock, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Copy as PhCopy, ClockCounterClockwise, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
+  ArrowsDownUp, Books, CalendarBlank, CalendarDots, Clock, CaretDown, CaretLeft, CaretRight, ChartBarHorizontal, ChartDonut, Check as PhCheck, Copy as PhCopy, ClockCounterClockwise, Database, DotsSixVertical, EnvelopeSimple, Eyedropper, Gauge, Gear as PhGear,
   GraduationCap, House, Info, Key, List, ListChecks, ListNumbers, Minus, PaintBrush, PencilSimple, Plus as PhPlus, SignOut, SidebarSimple, Stack as PhStack, Target, User, X as PhX,
   type Icon, type IconWeight,
 } from '@phosphor-icons/react'
 import {
-  ArrowDownUp, ArrowLeft, ArrowRight, BookOpen, BookText as LuBookText, Calendar as LuDate, Check as LuCheck, ChevronDown as LuDown, CircleDashed, Clock as LuClock, Copy as LuCopy, Gauge as LuGauge, GraduationCap as LuCap, GripVertical, History, House as LuHouse, Info as LuInfo, Layers, ListOrdered, LoaderCircle, LogOut,
+  ArrowDownUp, ArrowLeft, ArrowRight, BookOpen, Calendar as LuDate, Check as LuCheck, ChevronDown as LuDown, CircleDashed, Clock as LuClock, Copy as LuCopy, Gauge as LuGauge, GraduationCap as LuCap, GripVertical, History, House as LuHouse, Info as LuInfo, Layers, ListOrdered, LoaderCircle, LogOut,
   Mail, Minus as LuMinus, Palette, PanelLeft, Pencil as LuPencil, Pipette as LuPipette, Plug, Plus as LuPlus, ShieldCheck, SlidersHorizontal, SquareCheckBig, TextAlignStart, User as LuUser, X as LuX, type LucideIcon,
 } from 'lucide-react'
 import { useUi } from '../data/DataProvider.tsx'
@@ -63,7 +63,6 @@ export const CalendarIcon = ({ size = 16, day, ...p }: P & { day: number }) => (
 // Page selector icons (top bar and Liquid sidebar). Pass weight="fill" for the selected variant.
 export const HomeIcon = mk(House, LuHouse, 16, LqHome)
 export const ChecklistIcon = mk(ListChecks, SquareCheckBig, 16, LqTasks)
-export const DocsIcon = mk(BookOpenText, LuBookText, 16)
 export const MailIcon = mk(EnvelopeSimple, Mail, 16, LqMail)
 export const PlannerIcon = mk(ListNumbers, ListOrdered, 16, LqDay)
 

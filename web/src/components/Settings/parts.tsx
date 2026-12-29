@@ -1,5 +1,5 @@
 /* What Security's tabs are built from: its rows and forms, and what the server says about your account. */
-import { createContext, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { confirmWithPasskey, request, type Answer, type Failed } from '../../data/session.ts'
 import { Act } from '../Actions.tsx'
@@ -27,9 +27,13 @@ export function when(iso: string): string {
 export const used = (iso: string | null) => (iso ? `used ${when(iso)}` : 'not used yet')
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** Opens the guide for connecting an agent, where Settings can open a page. */
-export const CONNECT = 'https://github.com/Stech-Design-Co/student-dashboard/blob/main/docs/connect.md'
-export const GoConnect = createContext<(() => void) | null>(null)
+export const REPO = 'https://github.com/Stech-Design-Co/student-dashboard'
+/** The docs website, made from docs/. */
+export const DOCS = 'https://stech-design-co.github.io/student-dashboard/'
+/** The guide for connecting an agent. This dashboard's address goes along, after the #, which browsers send to no server; a key never does. */
+export const connectGuide = () => `${DOCS}connect.html#address=${encodeURIComponent(location.origin)}`
+/** Opens in a new tab. */
+export const Out = ({ href, className = 'gb sbtn', children }: { href: string; className?: string; children: ReactNode }) => <a className={className} href={href} target="_blank" rel="noreferrer">{children}</a>
 
 /** A row: what it is, and what you can do with it. */
 export function Row({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
@@ -121,16 +125,4 @@ export function useCopy() {
     try { await navigator.clipboard.writeText(text); setSaid('Copied.') } catch { setSaid('Couldn’t copy. Select it and copy it yourself.') }
   }
   return { said, copy }
-}
-
-/** Lines to take elsewhere: a heading, the lines, and a button that copies them. */
-export function Code({ title, name, text }: { title: string; name: string; text: string }) {
-  const { said, copy } = useCopy()
-  return (
-    <div className="sig-code">
-      <div className="sig-code-head"><span>{title}</span><Act label={said === 'Copied.' ? 'copied' : 'copy'} name={name} onClick={() => void copy(text)} /></div>
-      <pre className="sig-pre">{text}</pre>
-      {said && <span className={said === 'Copied.' ? 'sig-said' : 'sig-sub'} role="status">{said}</span>}
-    </div>
-  )
 }
