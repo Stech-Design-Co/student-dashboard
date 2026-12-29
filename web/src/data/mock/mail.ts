@@ -32,7 +32,7 @@ Thanks!
 Priya`),
     summary: 'Priya needs the raw data of the third lab run before Friday, and asks whether you still split the write-up.',
     draft: 'Hi Priya,\n\nHere is the raw data from Tuesday, all three runs. The photos of the setup are in the same folder.\n\nThe split still works for me: you take the introduction and the method, I take results and discussion.\n\nAlex',
-    draftBy: 'Hermes', attachments: ['lab-runs-1-2.csv', 'plot-template.xlsx'],
+    draftBy: null, attachments: ['lab-runs-1-2.csv', 'plot-template.xlsx'],
   },
   m4: {
     text: text(`
@@ -47,7 +47,7 @@ Before you register:
 
 University Registrar
 Example University`),
-    summary: 'Spring registration closes November 15, 11:59 PM. Check for holds first.', draft: null, draftBy: 'Hermes', attachments: ['spring-course-list.pdf'],
+    summary: 'Spring registration closes November 15, 11:59 PM. Check for holds first.', draft: null, draftBy: null, attachments: ['spring-course-list.pdf'],
   },
   m5: {
     text: 'Hello all,\n\nThe project groups are on the course page. Find yours, write to the others this week, and agree on a topic by the end of the month.\n\nProf. Lindqvist',
@@ -55,7 +55,7 @@ Example University`),
   },
   m6: {
     text: 'Hi Alex,\n\nThe internship fair is next week and we still need your RSVP. Please reply to this email with yes or no, and with the two companies you most want to meet.\n\nCareer Services',
-    summary: 'Career Services wants a yes or no for the internship fair, and your two favorite companies.', draft: null, draftBy: 'Hermes', attachments: [], asked: 'failed',
+    summary: 'Career Services wants a yes or no for the internship fair, and your two favorite companies.', draft: null, draftBy: null, attachments: [], asked: 'failed',
   },
 }
 

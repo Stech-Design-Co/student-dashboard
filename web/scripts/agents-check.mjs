@@ -104,7 +104,6 @@ async function newKey(p, name, kind = 'Agent') {
   await form.getByLabel('Name', { exact: true }).fill(name); await form.getByLabel('Current password', { exact: true }).fill(PASS)
   await form.getByRole('button', { name: 'Make key' }).click()
 }
-const lines = (p, i) => panel(p).locator('.sig-pre').nth(i).innerText() // of the tab on screen: the others keep theirs
 /** An agent, set up with the key just made. */
 async function connect(p) {
   const url = `${new URL(p.url()).origin}/mcp`, key = await p.locator('.sig-key').inputValue()
@@ -296,7 +295,7 @@ const PARTS = {
     await p.getByText('That is not your current password.').waitFor()
     await pass.fill(PASS); await save.click(); await form.waitFor({ state: 'detached' })
     const secret = await field(p, 'Your new secret').inputValue()
-    ok(secret.startsWith('whsec_') && (await lines(p, 0)).includes(`secret: "${secret}"`) && (await lines(p, 0)).includes('prompt: "{data.text}"'), 'the secret, and the lines for Hermes')
+    ok(secret.startsWith('whsec_') && (await panel(p).innerText()).includes('What agents can do'), 'the secret, and where the steps are')
     await button(p, 'Copy secret').click(); await wait(p, 200); ok(await clip(p) === secret, 'copied')
     await shot('secret', p)
     await button(p, 'Done').click(); ok(await field(p, 'Your new secret').count() === 0 && await at(p) !== 'BODY', 'gone after Done')

@@ -495,7 +495,7 @@ class AgentTest(unittest.TestCase):
         who = login.agent(f"Bearer {self.reader}")
         with store.db() as con:
             con.execute("UPDATE keys SET may = 'agent' WHERE name = 'Claude Code'")
-        self.assertIn("no such tool", api.mcp.work(who, "read_items", {})[0])
+        self.assertIn("you may not see", api.mcp.work(who, "read_items", {})[0])
         self.assertNotIn(", done", api.mcp.work(who, "save_items", {"todos": [{"title": "x"}]})[0])
         with store.db() as con:
             con.execute("DELETE FROM keys WHERE name = 'Claude Code'")

@@ -24,7 +24,7 @@ services:
       SMTP_USER: "${SMTP_USER:-}"
       SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
       SMTP_FROM: "${SMTP_FROM:-}"
-      # The hosts that messages about agents may go to, such as hermes.example.ts.net:8644. Empty: no messages.
+      # The hosts that messages about agents may go to, such as agent.example.ts.net:8644. Empty: no messages.
       WEBHOOK_HOSTS: "${WEBHOOK_HOSTS:-}"
     volumes:
       # The whole folder (database and backups/), never the database file alone.

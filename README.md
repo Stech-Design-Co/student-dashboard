@@ -9,7 +9,7 @@ Your semester on one screen: the week, what is due, your exams, your to-dos, and
 ## What it does
 
 - **Home:** calendar, assignments, exams, to-dos and today's plan, in panes you arrange yourself.
-- **Agents:** Claude Code, Codex, Cursor, Hermes and others put things in over MCP. "Put this syllabus in" is enough. Each has a key of its own, and sees your things only if you allow it.
+- **Agents:** any agent that speaks MCP puts things in for you. "Put this syllabus in" is enough. Each has a key of its own, and sees your things only if you allow it.
 - **Emails:** your agent picks the ones that matter and drafts the replies. You read, change and copy them. The dashboard never sends anything.
 - **Undo for everything:** every change is kept with who made it, and one press takes it back.
 - **Spreadsheets in and out:** you see what would change before it does.
@@ -35,7 +35,7 @@ npm run dev          # http://localhost:5173
 | | |
 |---|---|
 | [Getting started](docs/getting-started.md) | Your first things in, and what is where |
-| [Connect an agent](docs/connect.md) | Claude Code, Codex, Cursor, VS Code, Gemini CLI, OpenCode, Raycast, Hermes |
+| [Connect an agent](docs/connect.md) | Setup for the common ones, and three lines that fit any other |
 | [What agents can do](docs/agents.md) | What they may see and change, emails, messages to you |
 | [Import and export](docs/imports.md) | Spreadsheets, and scripts that send lists |
 | [Claude usage](docs/claude-usage.md) | Your Claude limits on the dashboard |

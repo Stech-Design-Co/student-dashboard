@@ -1,4 +1,4 @@
-"""Agents: what Claude Code, Hermes and others may do here, over MCP at /mcp. The guide is docs/agents.md.
+"""Agents: what they may do here, over MCP at /mcp. The guide is docs/agents.md.
 
 A call is one change in the history, under the agent's name. Whether something is there already is decided here, not by the agent, with
 the matching of sheet.py; what is unclear isn't saved but named, and the agent says which it is. Answers are short plain text: every
@@ -39,6 +39,7 @@ MAX_ITEMS, MAX_CHANGES, MAX_CALLS, MAX_BODY = 100, 1_000, 60, 1_000_000  # items
 MAX_SECONDS, MAX_WORK = 8, 20  # of one call, and of one agent's calls in a minute: everyone else waits meanwhile
 LONGEST = {"notes": 5_000, "link": 2_000}  # characters; each meeting of a repeating event has its own copy
 LINES, MOST_LINES = 50, 200
+BLIND = "you may not see the user's things; only they can allow it, with “Can read” in Settings > Security > Agents"  # a chat from before it was switched off still has the tool
 KINDS = (*sheet.KINDS, "emails")
 key = lru_cache(20_000)(typed.key)
 ONE = {"assignments": "assignment", "exams": "exam", "events": "event", "todos": "to-do", "emails": "email"}
@@ -887,7 +888,7 @@ class Door:
     def run(self, who: login.Agent, name: str, given: dict) -> str:
         tool = next((t for t in tools(who) if t.name == name), None)
         if not tool:
-            raise Bad("there is no such tool")
+            raise Bad(BLIND if name == "read_items" else "there is no such tool")
         try:
             text = json.dumps(given, ensure_ascii=False, allow_nan=False)
             text.encode()  # half an emoji would be saved, and then never load again
@@ -905,7 +906,7 @@ class Door:
             if not who:
                 raise Bad("this key was removed")
             if name == "read_items" and not who.read:
-                raise Bad("there is no such tool")
+                raise Bad(BLIND)
             zone = store.profile(who.user)["timeZone"]
             prefs, st = store.prefs(who.user), store.load(who.user)
             self.app.drop_sample(st)  # an agent never sees it, and it leaves with the first thing one saves

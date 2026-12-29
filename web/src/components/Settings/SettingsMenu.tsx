@@ -440,7 +440,7 @@ function ProfileSection() {
 }
 
 /** Where the data on screen came from. */
-const FROM: Record<Source, string> = { mock: 'Sample data', manual: 'Added here', canvas: 'Canvas', icloud: 'iCloud', hermes: 'Hermes', ribbon: 'Ribbon', claude: 'Claude' }
+const FROM: Record<Source, string> = { mock: 'Sample data', manual: 'Added here', canvas: 'Canvas', icloud: 'iCloud', hermes: 'Your agent', ribbon: 'Ribbon', claude: 'Claude' }
 const cameFrom = (list: { source: Source }[]): string => [...new Set(list.map(x => FROM[x.source]))].join(', ') || 'Nothing yet'
 
 /** To the Import and export page. Given where there is one to go to. */

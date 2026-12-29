@@ -1,6 +1,6 @@
 """Messages to you: a short signed note to an address of yours when an agent changed your things, or left something unclear.
 
-In the open format of standardwebhooks.com, which Hermes takes as it is. Off until WEBHOOK_HOSTS names the hosts that may be sent to, and
+In the open format of standardwebhooks.com. Off until WEBHOOK_HOSTS names the hosts that may be sent to, and
 until you set an address in Settings. A message says what changed, on one line each, and never what is in an email. The routes are listed in README.md.
 """
 import base64

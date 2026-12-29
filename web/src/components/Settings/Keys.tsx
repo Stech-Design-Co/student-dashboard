@@ -11,7 +11,7 @@ import { cap, CONNECT, Form, GoConnect, need, prove, Row, took, useAct, useCopy,
 
 const KINDS: { id: Key['may']; label: string; ariaLabel: string }[] = [{ id: 'agent', label: 'Agent', ariaLabel: 'Agent' }, { id: 'usage', label: 'Claude usage', ariaLabel: 'Claude usage' }, { id: 'import', label: 'Import', ariaLabel: 'Import' }]
 const CAN = {
-  agent: 'For Claude Code, Codex, Hermes and the like. It adds and changes your things, and reads them only if you let it.',
+  agent: 'For any agent that speaks MCP. It adds and changes your things, and reads them only if you let it.',
   usage: 'Can only send Claude usage.',
   import: 'Can send your data in. It can’t read anything.',
 }
@@ -57,7 +57,7 @@ export function Keys({ account, passkey, keep }: { account: Account; passkey: bo
         </div>
         {made.may === 'agent' && (
           <div className="sig-next">
-            <p>Claude Code, Codex, Cursor, VS Code, Raycast, Hermes and others: the guide has the lines for each{connect && ', with this key filled in'}.</p>
+            <p>Next, connect your agent: the guide has the lines for the common ones and for any other{connect && ', with this key filled in'}.</p>
             {connect ? <button type="button" className="gb sbtn" onClick={() => { next.key = made.key; connect() }}>How to connect</button> : <a className="gb sbtn" href={CONNECT} target="_blank" rel="noreferrer">How to connect</a>}
           </div>
         )}
@@ -85,7 +85,7 @@ export function Keys({ account, passkey, keep }: { account: Account; passkey: bo
     <div ref={section}>
       <div className="pop-section">
         <div className="h-row"><h3 className="h" tabIndex={-1}>Agents</h3><div className="sig-do"><Act label="new key" onClick={() => { setMay('agent'); setSees({ read: false, emails: false }); setOpen(true) }} />{guide}</div></div>
-        {!agents.length && <p className="set-note">No agents yet. An agent, such as Claude Code, Codex or Hermes, can put things in for you.</p>}
+        {!agents.length && <p className="set-note">No agents yet. Any agent that speaks MCP can put things in for you.</p>}
         {agents.map(a => <Agent key={a.id} agent={a} username={account.username} passkey={passkey} keep={keep} remove={() => act('DELETE', `/keys/${a.id}`)} />)}
         {agents.some(a => !a.read) && <p className="set-note">Without “Can read”, an agent sees only the title and date of things that match what it sends.</p>}
         {!scripts.length && error}

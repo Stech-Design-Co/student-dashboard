@@ -64,15 +64,15 @@ The dashboard can tell you when something changed that you didn't do yourself:
 
 An agent undoing its own changes sends no message.
 
-They go to a webhook: an address that takes short signed notes, such as Hermes's. They never say what is in an email.
+They go to a webhook: an address that takes short signed notes, such as one of your agent's. They never say what is in an email.
 
 1. The person running the server names the hosts that may be sent to, in `.env`, then runs `docker compose up -d` again. A host without a port means the usual ones, 443 and 80:
    ```
-   WEBHOOK_HOSTS=hermes.example.ts.net:8644
+   WEBHOOK_HOSTS=agent.example.ts.net:8644
    ```
-   Everyone with an account here can send notes to these hosts, so list only ones that check the signature, as Hermes does.
-2. In Settings > Security > Messages, enter the address, such as `http://hermes.example.ts.net:8644/webhooks/dashboard`. Copy the secret it shows.
-3. In Hermes's `~/.hermes/config.yaml`:
+   Everyone with an account here can send notes to these hosts, so list only ones that check the signature.
+2. In Settings > Security > Messages, enter the address, such as `http://agent.example.ts.net:8644/webhooks/dashboard`. Copy the secret it shows.
+3. Give the program at that address the secret, so it can check that a message is from your dashboard. The format is [Standard Webhooks](https://www.standardwebhooks.com), which many programs know; the words to show are in `data.text`. For example in Hermes, in `~/.hermes/config.yaml`:
    ```yaml
    platforms:
      webhook:
@@ -89,7 +89,7 @@ They go to a webhook: an address that takes short signed notes, such as Hermes's
    With `deliver_only` the text is passed on as it is, which costs nothing. Without it the agent reads each message first and can act on it, which costs tokens; titles from feeds can stand in it, so prefer passing it on.
 4. Press "Send a test" in the dashboard.
 
-A message is tried three times within about a minute, then dropped; Settings shows how the last one went. The format is [Standard Webhooks](https://www.standardwebhooks.com), so other programs can check it too.
+A message is tried three times within about a minute, then dropped; Settings shows how the last one went.
 
 ## If it fails
 

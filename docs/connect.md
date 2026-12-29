@@ -1,6 +1,6 @@
 # Connect an agent
 
-An agent is an AI program such as Claude Code, Codex or Hermes. Connected, it can fill your dashboard: "put my physics syllabus in", "the quiz moved to Friday", "plan my Monday". It takes about two minutes.
+An agent is an AI program that can do things for you, in your terminal, your editor or on a server. Any that speaks MCP can be connected. Then it can fill your dashboard: "put my physics syllabus in", "the quiz moved to Friday", "plan my Monday". It takes about two minutes.
 
 What it may and may not do: [What agents can do](agents.md).
 

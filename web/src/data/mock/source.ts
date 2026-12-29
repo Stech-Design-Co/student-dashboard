@@ -33,7 +33,7 @@ export class MockSource implements DataSource {
   private drafts = new Map<string, string>()
   async mail(id: string): Promise<MailText | null> {
     const mine = this.drafts.get(id)
-    return MAIL[id] ? { ...MAIL[id], ...(mine !== undefined && { draft: mine, draftBy: MAIL[id].draftBy ?? 'Hermes', asked: undefined }) } : null
+    return MAIL[id] ? { ...MAIL[id], ...(mine !== undefined && { draft: mine, draftBy: MAIL[id].draftBy ?? null, asked: undefined }) } : null
   }
   /** Takes as long as an agent might, in short. */
   async askDraft(id: string, wish?: string): Promise<string | null> {
