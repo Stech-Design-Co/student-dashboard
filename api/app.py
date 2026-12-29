@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import re
+import sqlite3
 import sys
 import threading
 import zoneinfo
@@ -327,6 +328,13 @@ mcp = agents.Door(sys.modules[__name__], webhook.told)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    try:
+        link = login.first_link()
+    except (store.Damaged, sqlite3.Error) as e:  # start all the same: the page says what is wrong, and a copy can be put back
+        logging.getLogger("uvicorn.error").error("the database can't be used: %s", e)
+        link = None
+    if link:
+        print(f"\nNobody has an account yet. Open this link to make the first one. It works once, for 7 days or until the next start:\n\n{link}\n", flush=True)
     async with mcp.open():
         yield
 
@@ -369,8 +377,8 @@ async def own_page_only(request: Request, call_next):
 
 
 # The names it answers to, without ports: a website can't point a name of its own at this machine and be let in.
-HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*HOSTS, urlsplit(login.URL).hostname])
+HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()]
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", *HOSTS, urlsplit(login.URL).hostname])
 
 
 @app.exception_handler(store.Damaged)

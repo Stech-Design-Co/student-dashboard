@@ -35,3 +35,10 @@ test('connect.md has what the page looks for', () => {
   assert.ok(programs.length >= 9 && code.length === programs.length, `${programs.length} programs, ${code.length} codes`)
   for (const c of code) { assert.ok(c.text.includes('https://my-server.example.ts.net/mcp') && c.text.includes('<key>'), c.text); if (c.text.startsWith('{')) JSON.parse(c.text) }
 })
+test('the compose file in self-hosting.md is as strict as the repo\'s own', () => {
+  const lines = s => s.split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean)
+  const own = lines(readFileSync(new URL('../../compose.yaml', import.meta.url), 'utf8')), given = parse(read('self-hosting.md')).flatMap(b => all([b])).find(b => b.t === 'code' && b.text.includes('\nservices:')).text
+  const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+  assert.ok(given.includes(`image: ghcr.io/stech-design-co/student-dashboard:${version}\n`))
+  for (const l of own.filter(l => /^(restart|mem_limit|pids_limit|cap_drop|security_opt|- "127)/.test(l))) assert.ok(lines(given).includes(l), l)
+})

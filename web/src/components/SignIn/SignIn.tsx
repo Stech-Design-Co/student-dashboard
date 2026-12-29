@@ -242,7 +242,7 @@ function Confirm({ token }: { token: string }) {
 /** Never a button to make one: then the first visitor could take the dashboard. */
 const NoAccount = () => (
   <Card title="No account yet">
-    <p>Run this on the server, then open the link it prints.</p>
+    <p>The link for the first account is in the app’s log. You can also run this on the server, then open the link it prints.</p>
     <code className="si-cmd">docker compose exec dashboard python -m login invite</code>
   </Card>
 )

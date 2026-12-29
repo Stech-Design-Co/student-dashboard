@@ -68,7 +68,7 @@ An agent undoing its own changes sends no message.
 
 They go to a webhook: an address that takes short signed notes, such as one of your agent's. They never say what is in an email.
 
-1. The person running the server names the hosts that may be sent to, in `.env`, then runs `docker compose up -d` again. A host without a port means the usual ones, 443 and 80:
+1. The person running the server names the hosts that may be sent to, in the [settings](self-hosting.md#settings), then runs `docker compose up -d` again. A host without a port means the usual ones, 443 and 80:
    ```
    WEBHOOK_HOSTS=agent.example.ts.net:8644
    ```

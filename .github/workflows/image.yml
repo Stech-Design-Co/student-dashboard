@@ -1,0 +1,42 @@
+# Builds the ready-made image that docs/self-hosting.md uses and puts it on ghcr.io, for a version tag such as v0.4.0-alpha.
+# Needs once, after the first run: the package's settings > Change visibility > Public.
+name: Image
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/stech-design-co/student-dashboard
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The tag, the app and the guide must name the same version.
+      - run: |
+          version="${GITHUB_REF_NAME#v}"
+          test "$version" = "$(jq -r .version web/package.json)"
+          grep -qF "image: $IMAGE:$version" docs/self-hosting.md
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.licenses=AGPL-3.0

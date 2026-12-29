@@ -1,5 +1,6 @@
 # The web app is built with Node and served by the Python API. See docs/self-hosting.md.
-FROM node:24.24-trixie-slim AS web
+# What it makes is the same for every kind of processor, so it runs on the building machine's own.
+FROM --platform=$BUILDPLATFORM node:24.24-trixie-slim AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -22,7 +23,6 @@ RUN chmod -R a+rX /app && mkdir /data && chown 1000:1000 /data
 USER 1000:1000
 WORKDIR /app/api
 EXPOSE 8787
-# "localhost" must stay in ALLOWED_HOSTS, or this check is refused.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8787/api/health', timeout=4)"]
 # No list of requests: their addresses can hold class names. One worker: the API takes turns on the database with a lock inside its own process.

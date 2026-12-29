@@ -452,6 +452,21 @@ class LoginTest(unittest.TestCase):
         self.assertFalse(login.invite()[1])
         self.assertEqual(self.join("sam").get("/api/snapshot").json()["todos"], [])
 
+    def test_the_log_has_a_link_until_there_is_an_account(self):
+        def start():
+            with mock.patch("builtins.print") as said, TestClient(api.app, base_url="https://localhost"):
+                return re.findall(r"#invite=(\S+)", " ".join(str(c.args[0]) for c in said.call_args_list))
+        (old,), (new,) = start(), start()
+        other = self.token()  # made by hand, before anyone has an account
+        self.assertEqual(self.browser().post("/api/links/look", json={"token": old}).status_code, 410)
+        self.assertEqual(self.browser().post("/api/links/use", json={"token": other, "username": "alex", "password": GOOD}).status_code, 200)
+        self.assertEqual(self.browser().post("/api/links/look", json={"token": new}).status_code, 410)  # the log lets nobody else in
+        waiting = self.token()
+        self.assertEqual(start(), [])
+        self.assertEqual(self.browser().post("/api/links/look", json={"token": waiting}).status_code, 200)  # a start leaves other people's links
+        for name, code in (("sam", 200), ("kim", 410)):  # and those work once as well
+            self.assertEqual(self.browser().post("/api/links/use", json={"token": waiting, "username": name, "password": GOOD}).status_code, code)
+
     def test_nobody_can_make_the_first_account_without_a_link(self):
         c = self.browser()
         self.assertEqual(c.get("/api/session").json()["accounts"], False)

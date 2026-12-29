@@ -303,6 +303,15 @@ def invite() -> tuple[str, bool]:
         return make_link(con, "invite", unowned, INVITE), unowned is not None
 
 
+def first_link() -> str | None:
+    """At the start, while nobody has an account: the link for the first one, for the log. Older ones end, so only the newest log helps."""
+    with store.db() as con:
+        if con.execute("SELECT 1 FROM users WHERE username IS NOT NULL").fetchone():
+            return None
+        con.execute("DELETE FROM links WHERE kind = 'invite'")
+    return invite()[0]
+
+
 def reset(username: str) -> str:
     with store.db() as con:
         row = con.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
@@ -366,6 +375,8 @@ def use_link(body: LinkUse, request: Request):
             if kind == "invite":
                 if user is None or not con.execute("SELECT 1 FROM users WHERE id = ? AND username IS NULL", (user,)).fetchone():
                     user = store.new_user(con)
+                if not con.execute("SELECT 1 FROM users WHERE username IS NOT NULL").fetchone():
+                    con.execute("DELETE FROM links WHERE kind = 'invite'")  # the one in the log too
                 con.execute("UPDATE users SET username = ? WHERE id = ?", (body.username, user))
             con.execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, user))
             con.execute("DELETE FROM sessions WHERE user_id = ?", (user,))

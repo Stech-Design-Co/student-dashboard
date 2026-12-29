@@ -103,6 +103,15 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.http.post("/api/mutations", json=[bad]).json()["detail"], ["0/todo/createdAt: 'soon' is not a 'date-time'"])
         self.assertIn("nope", self.http.post("/api/mutations", json=[{"mid": "x", "at": AT, "type": "nope"}]).json()["detail"][0])
 
+    def test_it_starts_with_a_damaged_database_to_say_so(self):
+        store.path().parent.mkdir(parents=True, exist_ok=True)
+        for f in store.path().parent.glob("dashboard.db*"):
+            f.unlink()
+        store.path().write_bytes(b"not a database" * 100)
+        with self.assertLogs("uvicorn.error", "ERROR"), TestClient(api.app, base_url="http://localhost") as c:
+            self.assertEqual(c.get("/api/health").status_code, 503)
+            self.assertEqual(c.get("/api/session").status_code, 503)
+
     def test_a_damaged_database_is_an_error_and_is_left_alone(self):
         self.http.post("/api/mutations", json=[todo(1)])
         copy = store.backups()[0].name
