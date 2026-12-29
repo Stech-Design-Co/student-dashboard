@@ -60,12 +60,27 @@ Example University`),
 }
 
 /** What the made-up agent answers when the draft button asks it. */
-export const REPLIES: Record<string, string> = {
+const REPLIES: Record<string, string> = {
+  m3: MAIL.m3.draft!,
   m1: 'Hi Dr. Okafor,\n\nThanks for letting us know. I will be there on Thursday, and I will bring problems 5.12 and 6.3.\n\nAlex',
   m2: 'Hello,\n\nThank you for grading Homework 7. Could you tell me where I lost the two points on problem 4?\n\nAlex',
   m4: 'Dear Registrar,\n\nI have a hold on my account from last semester. Could you tell me what is missing, so I can register before November 15?\n\nThank you,\nAlex',
   m5: 'Hello Prof. Lindqvist,\n\nI found my group and wrote to the others. We will send you our topic by the end of the month.\n\nAlex',
   m6: 'Hello,\n\nYes, I will be at the internship fair. The two companies I most want to meet are Example Robotics and Example Energy.\n\nAlex',
+}
+
+/** It understands the buttons, in its simple way; words of your own get it to start over. */
+export function reply(id: string, now: string | null, wish = ''): string | null {
+  if (!REPLIES[id]) return null
+  const own = (now || REPLIES[id]).split('\n\n'), parts = own.length > 2 ? own : ['Hello,', ...own, 'Alex'], name = parts[0].replace(/^(Hi|Hello|Hey|Dear) ?/, '').replace(/[,!]$/, ''), body = parts.slice(1, -1), join = (hello: string, text: string[], end: string) => [hello, ...text, end].join('\n\n')
+  switch (wish) {
+    case 'Shorter': return join(parts[0], [body[0].split(/(?<=[.?!]) /)[0]], 'Alex')
+    case 'More formal': return join(`Dear ${name || 'all'},`, body, 'Kind regards,\nAlex')
+    case 'Friendlier': return join(`Hi${name && ` ${name}`}!`, body, 'Thanks a lot, and see you soon!\nAlex')
+    case 'Say no': return join(REPLIES[id].split('\n\n')[0], ['Thank you for your message. I am sorry, but I can’t this time.'], 'Alex')
+    case 'Ask a question': return join(REPLIES[id].split('\n\n')[0], ['Thank you for your message. Before I answer: until when do you need to know?'], 'Alex')
+    default: return REPLIES[id]
+  }
 }
 
 /** What a list shows of it: enough for a row. */

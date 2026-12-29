@@ -76,7 +76,7 @@ const CHECKS = {
   async backdrop(p, ok) {
     await p.click('.bp-nav >> text=Emails'); await p.waitForTimeout(700)
     const pic = () => p.locator('.drift').evaluateAll(l => l.map(c => c.toDataURL()).join()), set = async (label, v) => { await settings(p); await p.getByLabel(`${label} of the moving characters percent`).fill(v); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await p.waitForTimeout(500) }
-    ok(await p.locator('.drift').count() === 3 && await p.locator('.drift').evaluateAll(l => l.every(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean))), 'three windows with something in them')
+    ok(await p.locator('.drift').count() === 4 && await p.locator('.drift').evaluateAll(l => l.every(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean))), 'four windows with something in them')
     const a = await pic(); await p.waitForTimeout(400); ok(await pic() !== a, 'moves')
     await set('Speed', '0'); const b = await pic(); await p.waitForTimeout(400); ok(await pic() === b, 'speed 0 stands still')
     await settings(p); await p.click('.bp-dialog >> text=Clouds'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(await pic() !== b, 'clouds are drawn, also while it stands still')

@@ -1,7 +1,7 @@
 // Moving Blueprint's panes about: npm test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ATRIUM_LAYOUT as A, CELL_IDS, DEFAULT_LAYOUT as D, LIQUID_LAYOUT as L, canSplit, move, places, step, validLayout, withSplits } from '../src/components/Panes/layout.ts'
+import { ATRIUM_LAYOUT as A, CELL_IDS, DEFAULT_LAYOUT as D, EMAILS_LAYOUT as E, MAIL_IDS, LIQUID_LAYOUT as L, canSplit, move, places, step, validLayout, withSplits } from '../src/components/Panes/layout.ts'
 
 test('a pane dropped on half of another takes that half', () => {
   const l = move(D, 'usage', 'calendar', 'bottom')
@@ -23,6 +23,17 @@ test('whatever is pressed or dropped, every pane stays exactly once and the resu
     l = i % 2 ? step(l, pick(CELL_IDS), pick(['up', 'down', 'left', 'right'])) : move(l, pick(CELL_IDS), pick(CELL_IDS), pick(['top', 'bottom', 'left', 'right']))
     assert.equal(validLayout(JSON.parse(JSON.stringify(l))) !== null, true, `step ${i}: ${JSON.stringify(l)}`)
   }
+})
+test('the Emails page has room for four columns, and keeps its own four panes', () => {
+  assert.equal(places(E), 'news|needs|mail|reply'); assert.equal(places(move(E, 'reply', 'mail', 'bottom')), 'news|needs|mail,reply')
+  assert.equal(places(move(move(E, 'news', 'needs', 'bottom'), 'reply', 'needs', 'left')), 'reply|needs,news|mail')
+  let l = E, seed = 11
+  const pick = a => a[(seed = seed * 16807 % 2147483647) % a.length]
+  for (let i = 0; i < 2000; i++) {
+    l = i % 2 ? step(l, pick(MAIL_IDS), pick(['up', 'down', 'left', 'right'])) : move(l, pick(MAIL_IDS), pick(MAIL_IDS), pick(['top', 'bottom', 'left', 'right']))
+    assert.ok(l.length <= 4 && validLayout(JSON.parse(JSON.stringify(l)), E), `step ${i}: ${JSON.stringify(l)}`)
+  }
+  assert.equal(validLayout(E), null); assert.equal(validLayout(D, E), null)
 })
 test('the keyboard can take the calendar to the far left and back', () => {
   let l = step(step(D, 'calendar', 'left'), 'calendar', 'left')

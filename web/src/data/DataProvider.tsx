@@ -8,7 +8,7 @@ import { me, mine, readJson, uid, writeJson } from './storage.ts'
 import { same, UI_KEY, type Prefs } from './prefs.ts'
 import { isHex, validRecent, type Hex } from '../components/Blueprint/accent.ts'
 import { NAV_DEFAULT, validNavWidth } from '../components/Blueprint/nav.ts'
-import { ATRIUM_LAYOUT, LIQUID_LAYOUT, validLayout, withSplits, type Layout } from '../components/Panes/layout.ts'
+import { ATRIUM_LAYOUT, EMAILS_LAYOUT, LIQUID_LAYOUT, validLayout, withSplits, type Layout } from '../components/Panes/layout.ts'
 import { BlueprintBoot } from '../components/Blueprint/BlueprintBoot.tsx'
 import { LoadError } from '../components/LoadError.tsx'
 
@@ -42,8 +42,8 @@ export interface BlueprintSettings {
   art: Art; texture: number; speed: number
   /** How frosted the pop-ups are, 0 to 100. */
   glass: number
-  /** Where the panes stand and how big they are; null = the default. */
-  layout: Layout | null
+  /** Where the panes stand and how big they are, on Home and on the Emails page; null = the default. */
+  layout: Layout | null; emailsLayout: Layout | null
 }
 /** Lists that sort themselves until you move something. */
 export type OwnOrder = 'exams' | 'emails'
@@ -63,13 +63,13 @@ const UI_KEY_V1 = 'sd.ui.v1'
 export const LOOK_KEY = 'sd.look'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {}, layout: null }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', layout: null }
-const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', recentAccents: [], navOpen: true, navWidth: NAV_DEFAULT, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null }
+const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', recentAccents: [], navOpen: true, navWidth: NAV_DEFAULT, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null, emailsLayout: null }
 export const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',
   accent: v?.accent && (isHex(v.accent) || ['blue', 'crimson', 'gray'].includes(v.accent)) ? v.accent : 'orange', recentAccents: validRecent(v?.recentAccents),
   navOpen: v?.navOpen !== false, navWidth: validNavWidth(v?.navWidth),
   art: v?.art && ARTS.includes(v.art) ? v.art : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
-  layout: validLayout(v?.layout),
+  layout: validLayout(v?.layout), emailsLayout: validLayout(v?.emailsLayout, EMAILS_LAYOUT),
 })
 const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false, highlights: false }, theme: 'blueprint', name: '', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, mailRows: 'summary', draftsAuto: true, planDayStart: 3, planUnfinished: 'roll', planPastDue: 'clear', planSeen: null, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
 /** Atrium and Liquid are put away (the owner, 2026-12-24); their code stays. `= true` here brings them and the theme picker back. For one browser, as the checks do: localStorage.setItem('sd.themes', '1'). */

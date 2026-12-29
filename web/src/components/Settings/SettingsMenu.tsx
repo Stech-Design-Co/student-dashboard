@@ -13,7 +13,7 @@ import { PickerPop } from '../Blueprint/AccentPicker.tsx'
 import { isHex, remember } from '../Blueprint/accent.ts'
 import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
-import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
+import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, EMAILS, EMAILS_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
 import { CalendarsSection } from './CalendarsSection.tsx'
 import { ClassesSection } from './ClassesSection.tsx'
 import { EmailsSection } from './EmailsSection.tsx'
@@ -142,15 +142,15 @@ function LiquidAppearance() {
   )
 }
 
-/** Puts Home's panes back: their sizes only, or where they stand too. aria-disabled: really disabled, a button would drop the focus it has. */
-function PaneRows({ layout, base, sizes, set }: { layout: Layout; base: Layout; sizes?: Sizes; set: (l: Layout) => void }) {
+/** Puts a page's panes back: their sizes only, or where they stand too. aria-disabled: really disabled, a button would drop the focus it has. */
+function PaneRows({ layout, base, sizes, set, of = 'Pane' }: { /** Whose, where it isn't Home. */ of?: string; layout: Layout; base: Layout; sizes?: Sizes; set: (l: Layout) => void }) {
   return (
     <div className="pop-section">
-      <Row label="Pane sizes">
-        <button type="button" className="gb cp-btn" aria-disabled={JSON.stringify(layout) === JSON.stringify(sized(layout, sizes))} onClick={() => set(sized(layout, sizes))}>Reset</button>
+      <Row label={`${of} sizes`}>
+        <button type="button" className="gb cp-btn" aria-label={`Reset ${of === 'Pane' ? 'pane' : of} sizes`} aria-disabled={JSON.stringify(layout) === JSON.stringify(sized(layout, sizes))} onClick={() => set(sized(layout, sizes))}>Reset</button>
       </Row>
-      <Row label="Pane places">
-        <button type="button" className="gb cp-btn" aria-label="Reset pane places" aria-disabled={places(layout) === places(base)} onClick={() => { if (places(layout) !== places(base)) set(base) }}>Reset</button>
+      <Row label={`${of} places`}>
+        <button type="button" className="gb cp-btn" aria-label={`Reset ${of === 'Pane' ? 'pane' : of} places`} aria-disabled={places(layout) === places(base)} onClick={() => { if (places(layout) !== places(base)) set(base) }}>Reset</button>
       </Row>
     </div>
   )
@@ -251,6 +251,7 @@ function BlueprintAppearance() {
         <Row label="Frosted pop-ups"><PctSlider value={bp.glass} max={100} label="How frosted pop-ups are" onChange={glass => setBlueprint({ glass })} /></Row>
       </div>
       <PaneRows layout={bp.layout ?? DEFAULT_LAYOUT} base={DEFAULT_LAYOUT} set={layout => setBlueprint({ layout })} />
+      <PaneRows of="Emails page" layout={bp.emailsLayout ?? EMAILS_LAYOUT} base={EMAILS_LAYOUT} sizes={EMAILS} set={emailsLayout => setBlueprint({ emailsLayout })} />
     </>
   )
 }

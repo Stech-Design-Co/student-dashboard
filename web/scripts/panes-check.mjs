@@ -47,7 +47,7 @@ await Promise.all(THEMES.flatMap(theme => [[2560, 1277, 1], [1707, 903, 1.5], [1
   const up = await read(); ok(/assignments,emails/.test(up.cols), `arrow key: ${up.cols}`); ok(!up.bad, up.bad)
   await open(); const again = await read(); ok(again.cols === up.cols, `after a reload: ${again.cols}`)
   if (theme === 'blueprint') { await p.click('.bp-me'); await p.waitForTimeout(250); await p.click('.bp-profile >> text=All settings') } else await p.getByRole('button', { name: 'Settings', exact: true }).first().click(); await p.click('.pop-nav >> text=Appearance'); await p.locator('.pop-body >> text=Pane places').waitFor(); await p.waitForTimeout(250); await shot('settings')
-  await p.getByRole('button', { name: 'Reset pane places' }).click({ timeout: 3000 }).catch(() => wrong.push('no reset')); await p.waitForTimeout(200)
+  await p.getByRole('button', { name: 'Reset pane places', exact: true }).click({ timeout: 3000 }).catch(() => wrong.push('no reset')); await p.waitForTimeout(200)
   const back = await read(); ok(back.cols === first.cols, `reset: ${back.cols}`)
   if (wrong.length) failed++
   console.log(`${wrong.length ? 'FAIL' : 'ok  '} ${theme} ${width} ${wrong.join(' / ')}`)

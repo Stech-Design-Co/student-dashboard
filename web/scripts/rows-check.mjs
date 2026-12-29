@@ -139,7 +139,7 @@ async function run({ width, height, scale }, mode, ok) {
   await shot('planner', p.locator('.pg-main'))
   await right(p.locator('.pg-side li .t1').first()); ok(await menu.count() === 1 && await onScreen(), 'pick rows have one too'); await p.keyboard.press('Escape')
   await p.getByRole('button', { name: 'Emails', exact: true }).click(); await wait(700)
-  await right(p.locator('.emails-pg .row .t1').first()); ok((await items()).startsWith('Resolve'), `emails page: ${await items()}`); await shot('menu-emails-page', p.locator('.emails-pg .pg-main'))
+  await right(p.locator('.emails-pg .row .t1').first()); ok((await items()).startsWith('Resolve'), `emails page: ${await items()}`); await shot('menu-emails-page', p.locator('.pn-c.needs'))
   await ctx.close()
 }
 

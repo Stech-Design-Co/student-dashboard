@@ -10,7 +10,8 @@ import { useHold } from '../Lists/useHold.ts'
 import { Panel } from '../Panel.tsx'
 import '../Lists/lists.css'
 import { useRowMenu } from '../Lists/RowMenu.tsx'
-import { useEmailCard, useUnsaved } from './EmailCard.tsx'
+import { useEmailCard } from './EmailCard.tsx'
+import { useUnsaved } from './useMail.ts'
 import './email.css'
 
 /** "Dr. Okafor" is O, "Priya Nair" is PN: titles don't count. */

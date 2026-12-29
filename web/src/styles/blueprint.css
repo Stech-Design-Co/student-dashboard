@@ -504,6 +504,8 @@ html[data-theme="blueprint"] {
 
   .bp-tip { position: fixed; right: auto; bottom: auto; margin: 0; z-index: 70; max-width: 24rem; padding: 0.6rem 1rem; border-radius: calc(0.9rem * var(--rk)); font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; pointer-events: none; transform: translate(-50%, -100%); animation: bp-fade 0.12s ease-out; }
   .bp-tip.below { transform: translate(-50%, 0); }
+  .bp-tip.long { max-width: 42rem; }
+  .bp-tip > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; white-space: pre-line; } /* a subject can be a whole page */
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     &, &[data-mode] { --frost: var(--solid); :is(.bp-dialog, .cal-float.gl, .bp-menu, .gl.cal-toast, .bp-tip) { --surface: var(--solid); } }

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
-import { dueDays, fmtClock, fmtShortDate } from '../../data/derive.ts'
+import { dueDays, fmtClock } from '../../data/derive.ts'
 import { mailView, wakeTimes } from '../../data/plan.ts'
 import type { Email } from '../../data/types.ts'
 import { Drift } from '../Blueprint/Drift.tsx'
@@ -10,16 +10,22 @@ import { DoneSection } from '../Lists/DoneSection.tsx'
 import { DueTag } from '../Lists/DueTag.tsx'
 import { useListMotion } from '../Lists/listMotion.ts'
 import { useHold } from '../Lists/useHold.ts'
-import { Act, fmtDay, passTick } from './parts.tsx'
+import { Act, fmtDay, passTick, useMakeTodo } from './parts.tsx'
 import { useRowMenu } from '../Lists/RowMenu.tsx'
-import { useEmailCard, useUnsaved } from '../Email/EmailCard.tsx'
+import { useEmailCard } from '../Email/EmailCard.tsx'
+import { useUnsaved } from '../Email/useMail.ts'
+import { EmailDesk } from './EmailDesk.tsx'
 
-/** One to-do per mail, however often you press it. */
-const todoId = (e: Email) => `mail-${e.id}`
-
+const WIDE = matchMedia('(min-width: 1101px)'), onWide = (f: () => void) => { WIDE.addEventListener('change', f); return () => WIDE.removeEventListener('change', f) }
+/** Room for an email beside its list, in Blueprint; elsewhere the lists alone, and an email opens as a card. */
 export function EmailsPage() {
+  const wide = useSyncExternalStore(onWide, () => WIDE.matches)
+  return useUi().ui.theme === 'blueprint' && wide ? <EmailDesk /> : <EmailLists />
+}
+
+function EmailLists() {
   const { row: rowMotion } = useListMotion()
-  const { emails, todos } = useSnapshot(), dispatch = useDispatch(), now = useNow()
+  const { emails } = useSnapshot(), todo = useMakeTodo(), dispatch = useDispatch(), now = useNow()
   const { ui, setDoneOpen } = useUi()
   const { needs, news, snoozed, done } = mailView(emails, now)
   const [asking, setAsking] = useState<string | null>(null)
@@ -37,14 +43,12 @@ export function EmailsPage() {
     setSaid(until ? `${name(e)}: back ${fmtDay(until.toISOString(), now)} at ${fmtClock(until)}` : `${name(e)}: back in the list`)
   }
   const toTodo = (e: Email) => {
-    const text = `${name(e)}${e.dueAt ? ` (by ${fmtShortDate(e.dueAt)})` : ''}`
-    dispatch({ type: 'todo.add', todo: { id: todoId(e), text, status: 'todo', completedAt: null, sortOrder: 0, createdAt: new Date().toISOString(), source: 'manual' } })
-    dispatch({ type: 'email.setStatus', targetId: e.id, status: 'completed' })
+    todo.make(e)
     setSaid(`${name(e)}: added to your to-dos`)
   }
 
   const row = (e: Email) => {
-    const isTodo = todos.some(t => t.id === todoId(e)), open = e.status === 'todo', asleep = open && snoozed.includes(e)
+    const isTodo = todo.has(e), open = e.status === 'todo', asleep = open && snoozed.includes(e)
     return (
       <motion.li key={e.id} data-row={e.id} className="row" {...rowMotion} onContextMenu={menu.email(e.id)} onKeyDown={k => { if (k.key === 'Escape' && asking === e.id) cancel(e) }}>
         <DueTag days={e.need && e.dueAt ? dueDays(e.dueAt, now) : null} done={hold.shown(e.id, e.status) === 'completed'} onToggle={() => hold.toggle(e.id)} name={name(e)}>

@@ -1,7 +1,7 @@
 import type { DataSource, Refused } from '../source.ts'
 import type { MailText, Mutation, PastPlan, Snapshot } from '../types.ts'
 import { makeSnapshot } from './fixtures.ts'
-import { MAIL, REPLIES } from './mail.ts'
+import { MAIL, reply } from './mail.ts'
 import { pastPlan } from './past.ts'
 import { isState, withState } from './states.ts'
 import { appendLog, readLog, watchLog } from '../log.ts'
@@ -36,10 +36,11 @@ export class MockSource implements DataSource {
     return MAIL[id] ? { ...MAIL[id], ...(mine !== undefined && { draft: mine, draftBy: MAIL[id].draftBy ?? 'Hermes', asked: undefined }) } : null
   }
   /** Takes as long as an agent might, in short. */
-  async askDraft(id: string): Promise<string | null> {
+  async askDraft(id: string, wish?: string): Promise<string | null> {
     await new Promise(r => setTimeout(r, 4200))
-    if (REPLIES[id]) this.drafts.set(id, REPLIES[id])
-    return REPLIES[id] ?? null
+    const came = reply(id, this.drafts.get(id) ?? MAIL[id]?.draft ?? null, wish)
+    if (came) this.drafts.set(id, came)
+    return came
   }
   async saveDraft(id: string, draft: string): Promise<string | null> { this.drafts.set(id, draft); return null }
   async pastPlan(until: Date): Promise<PastPlan> { return pastPlan(new Date(), until) }

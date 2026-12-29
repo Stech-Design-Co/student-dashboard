@@ -254,13 +254,6 @@ const PARTS = {
 
   async actions({ w, ok, shot }) {
     const p = await w.page(); const call = await join(p, w)
-    // Its row moves to the other pane while the card is open: Done still does it.
-    await p.locator('.bp-nav').getByRole('button', { name: 'Emails', exact: true }).click(); await wait(p, 900)
-    await p.locator('.em-open', { hasText: 'Canvas' }).click(); await card(p).waitFor(); await wait(p, 500)
-    await call('save_items', { emails: [{ ...sent(EMAILS[1]), need: 'Look at the comments' }] })
-    await p.evaluate(() => { const real = Date.now; Date.now = () => real() + 120_000; dispatchEvent(new Event('focus')); Date.now = real }); await wait(p, 1500)
-    await button(p, 'Resolve').click(); await card(p).waitFor({ state: 'detached' }); await wait(p, 900)
-    ok((await api(p, 'GET', '/snapshot')).emails.find(e => e.from === 'Canvas').status === 'completed', 'Done on a card whose row has moved')
     await p.locator('.bp-nav').getByRole('button', { name: 'Home', exact: true }).click(); await wait(p, 900)
     await open(p, 'Priya'); await card(p).getByRole('button', { name: 'Add to today’s plan' }).focus(); await p.keyboard.press('Enter'); await wait(p)
     ok(await at(p) === 'Take out of plan', `the focus stays on the button: ${await at(p)}`)
@@ -278,20 +271,89 @@ const PARTS = {
     await button(p, 'Reopen').click(); await wait(p, 900)
     await open(p, 'Priya'); await button(p, 'Snooze').click(); await card(p).getByRole('button', { name: 'Tomorrow', exact: true }).click(); await card(p).waitFor({ state: 'detached' }); await wait(p, 900)
     ok(await row(p, 'Priya').count() === 0 && await at(p) !== 'BODY', `snoozed: ${await at(p)}`)
+  },
 
-    // The Emails page opens the same card; ticking still ticks.
-    await p.locator('.bp-nav').getByRole('button', { name: 'Emails', exact: true }).click(); await wait(p, 900)
-    await p.locator('.em-open', { hasText: 'Registrar' }).click(); await card(p).waitFor(); await wait(p, 500)
-    ok((await card(p).innerText()).includes('Registration for the spring term') && await p.locator('.pg-main li', { hasText: 'Registrar' }).locator('input:checked').count() === 0, 'opens, and ticks nothing')
-    let c = await beside(p, 'Registrar')
-    ok(c.left >= 11 && c.right >= 11 && c.top >= 11 && c.bottom >= 11, `on screen: ${JSON.stringify(c)}`)
-    await shot('emails-page', p)
-    await shut(p)
-    await p.locator('.em-open', { hasText: 'Priya' }).click(); await card(p).waitFor(); await wait(p, 500)
-    c = await beside(p, 'Priya')
-    ok((await card(p).locator('.mc-actions button').allInnerTexts()).includes('Bring back') && c.left >= 11 && c.right >= 11, 'a snoozed one, from the other pane')
-    await shot('emails-page-side', p)
-    await button(p, 'Bring back').click(); await card(p).waitFor({ state: 'detached' })
+  async 'emails page'({ w, ok, shot }) {
+    const p = await w.page(); const call = await join(p, w)
+    const go = async name => { await p.locator('.bp-nav').getByRole('button', { name, exact: true }).click(); await wait(p, 900) }
+    const pane = id => p.locator(`.pn-c.${id}`), pick = async who => { await p.locator('.em-open', { hasText: who }).click(); await wait(p, 500) }
+    const names = id => pane(id).locator('.list-scroll > ul > li .t1').allInnerTexts(), subject = () => pane('mail').locator('.ds-subj').innerText()
+    const reply = () => pane('reply').locator('textarea'), db = async who => (await api(p, 'GET', '/snapshot')).emails.find(e => e.from === who)
+    let ahead = 0; const later = async () => { ahead += 120_000; await p.evaluate(by => { const real = Date.now; Date.now = () => real() + by; dispatchEvent(new Event('focus')); Date.now = real }, ahead); await wait(p, 1500) }
+    await go('Emails')
+    ok((await names('needs')).join('|').startsWith('Send Priya the lab data|Register for spring courses') && (await names('news')).length === 2, `the lists: ${await names('news')} / ${await names('needs')}`)
+    ok(await subject() === EMAILS[2].subject && await reply().inputValue() === REPLY && await card(p).count() === 0, 'the first one is open, with its draft, and no card')
+    const x = await p.locator('.pn-c').evaluateAll(l => l.map(e => e.getBoundingClientRect().left)); ok(x.every((n, i) => !i || n > x[i - 1]), `side by side: ${x}`)
+    ok((await pane('mail').innerText()).includes('Did you write down') && (await pane('mail').innerText()).includes('lab3.pdf, rubric.docx'), 'text and attachments')
+    await shot('page', p)
+
+    // What you type is saved, also when you go straight on to another one.
+    await reply().fill('Mine now.'); await pick('Canvas')
+    ok((await subject()).startsWith('Grade posted') && await reply().count() === 0 && (await pane('mail').locator('.ds-bar button').allInnerTexts()).join('|') === 'Resolve|Snooze', 'news: no draft, no plan')
+    ok((await stored(p, 'Priya Nair')).draft === 'Mine now.', 'the draft you left is saved')
+    await pick('Priya'); ok(await reply().inputValue() === 'Mine now.', 'and there when you come back')
+
+    // Copy, and copy and resolve: on to the next one, with the focus on its row.
+    await button(p, 'Copy').click(); await wait(p, 200); ok(await p.evaluate(() => navigator.clipboard.readText()) === 'Mine now.' && await button(p, 'Copied').count() === 1, 'copied')
+    await button(p, 'Copy and resolve').click(); await wait(p, 1200)
+    ok((await db('Priya Nair')).status === 'completed' && (await subject()).startsWith('Spring course') && (await at(p)).startsWith('Register for spring courses'), `resolved, and on to the next: ${await subject()}, ${await at(p)}`)
+    await pane('needs').locator('.done-head').click(); await wait(p, 500); await pick('Priya'); await button(p, 'Reopen').click(); await wait(p, 900)
+    ok((await db('Priya Nair')).status === 'todo' && await subject() === EMAILS[2].subject, 'reopened, and still open')
+    // The box ticks without opening; what is open stays open.
+    await pick('Registrar'); await pane('news').locator('li', { hasText: 'Canvas' }).locator('.tg').click(); await wait(p, 1500)
+    ok((await db('Canvas')).status === 'completed' && (await subject()).startsWith('Spring course'), 'ticked in the list')
+
+    // The plan, snoozing, a to-do.
+    await pick('Priya'); await button(p, 'Add to today’s plan').focus(); await p.keyboard.press('Enter'); await wait(p); ok(await at(p) === 'Take out of plan', `in the plan, the focus stays: ${await at(p)}`); await button(p, 'Take out of plan').click(); await wait(p)
+    await button(p, 'Snooze').click(); await wait(p, 200); await p.keyboard.press('Escape'); await wait(p, 200); ok(await at(p) === 'Snooze', `Esc takes back the choices: ${await at(p)}`)
+    await button(p, 'Snooze').click(); await button(p, 'Tomorrow').click(); await wait(p, 1200)
+    ok(/snoozed/i.test(await pane('needs').innerText()) && (await subject()).startsWith('Spring course'), 'snoozed, and on to the next')
+    await pick('Priya'); await button(p, 'Bring back').click(); await wait(p, 900); ok(!/snoozed/i.test(await pane('needs').innerText()), 'and back')
+    await pick('Career'); ok((await pane('mail').innerText()).includes('No text is kept'), 'no text')
+    await button(p, 'Make a to-do').click(); await wait(p, 1200); ok((await api(p, 'GET', '/snapshot')).todos.some(t => t.text.startsWith('RSVP for the internship fair')) && (await db('Career Services')).status === 'completed', 'a to-do')
+
+    // Nobody answers the draft buttons yet; the draft survives being asked about.
+    await pick('Priya'); await button(p, 'Shorter').focus(); await p.keyboard.press('Enter'); await wait(p, 800); ok(await pane('reply').locator('.mc-writing').count() === 1, 'it looks for an agent'); await shot('page-writing', p)
+    await wait(p, 2600); ok((await pane('reply').innerText()).includes('No agent is connected') && await reply().inputValue() === 'Mine now.' && (await at(p)).startsWith('Draft of your reply'), `and says that none is connected; the focus is in the draft: ${await at(p)}`)
+    // An agent adds a draft to the one you have open: it shows up by itself.
+    await pick('Registrar'); ok(await reply().count() === 0 && await button(p, 'Draft a reply').count() === 1, 'no draft yet')
+    await call('save_items', { emails: [{ ...sent(EMAILS[3]), draft: 'Dear Registrar, hello.' }] }); await later(); await wait(p, 500)
+    ok(await reply().inputValue().catch(() => '') === 'Dear Registrar, hello.', 'a draft that comes later')
+
+    // The email you are writing in is removed elsewhere: it stays on screen, and so do your words.
+    await call('save_items', { emails: [{ from: 'Short Lived', subject: 'Gone soon', received: hoursAgo(1), need: 'Answer quickly', text: 'Hi.', draft: 'Hello,' }] }); await later(); await pick('Short Lived')
+    await call('undo_mine', { what: 'last' }); await reply().fill('Hello, still typing'); await later()
+    ok(await p.locator('.em-open', { hasText: 'Short Lived' }).count() === 0 && await subject() === 'Gone soon' && await reply().inputValue() === 'Hello, still typing', `removed elsewhere: ${await subject()}, ${await reply().inputValue()}`)
+
+    // Absurd subjects: two lines in the list, three above the text, all of it on hover, and nothing gets wider.
+    await pick('Odd One'); await shot('page-odd', p)
+    const lines = await p.evaluate(() => { const n = s => { const e = document.querySelector(s); return Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight)) }; return [n('.pn-c.needs .row.on .t1'), n('.ds-subj')] })
+    ok(lines[0] <= 2 && lines[1] <= 3, `lines: ${lines}`)
+    const wider = await p.locator('.pn-pane, .pn-pane :is(.list-scroll, .ds-text, .ds-reply)').evaluateAll(l => l.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => `${e.className} ${e.scrollWidth}/${e.clientWidth}`)); ok(!wider.length, `nothing sticks out: ${wider}`)
+    const tip = async l => { await p.mouse.move(5, 5); await wait(p, 200); await l.hover(); await wait(p, 700); return p.locator('.bp-tip').innerText().catch(() => '') }
+    const full = await tip(p.locator('.pn-c.needs .row.on .em-open')); ok(full.includes('x'.repeat(200)) && full.includes('Odd One · Donau'), `the whole of it on hover: ${full.slice(0, 40)}`); await shot('page-tip', p)
+    const b = await p.locator('.bp-tip').boundingBox(); ok(b.x >= 0 && b.x + b.width <= 1707 && b.height < 250, `the tooltip stays small and on screen: ${JSON.stringify(b)}`)
+    await p.locator('.pn-c.news').hover(); ok(await p.locator('.em-open', { hasText: 'Priya' }).evaluate(e => e.scrollWidth) > 0 && await tip(pane('mail').locator('.ds-who')) === '', 'nothing cut, no tooltip')
+
+    // Its panes move and resize like Home's, are remembered, and leave Home alone.
+    const cols = () => p.locator('.pn-col').evaluateAll(l => l.map(c => [...c.children].filter(x => x.matches('.pn-c')).map(x => x.className.replace('pn-c ', '')).join()).join('|'))
+    const wide = async id => (await pane(id).boundingBox()).width, was = await wide('news'), line = await p.locator('.pn-panes .splitter.sideways').first().boundingBox()
+    await p.mouse.move(line.x + 4, 400); await p.mouse.down(); await p.mouse.move(line.x + 64, 400, { steps: 5 }); await p.mouse.up(); await wait(p)
+    ok(Math.abs(await wide('news') - was - 60) < 3, `a line follows the mouse: ${was} to ${await wide('news')}`)
+    await reply().click().catch(() => {}); await p.getByRole('button', { name: 'Move reply' }).focus(); await p.keyboard.press('ArrowLeft'); await wait(p)
+    ok(await cols() === 'news|needs|reply,mail', `the reply above the email: ${await cols()}`)
+    const [a, m] = [await pane('news').locator('.pn-pane').boundingBox(), await pane('needs').boundingBox()]
+    await p.mouse.move(a.x + a.width / 2, a.y + 9); await p.mouse.down(); await p.mouse.move(m.x + m.width / 2, m.y + m.height * 0.8, { steps: 8 }); await p.mouse.up(); await wait(p, 600)
+    ok(await cols() === 'needs,news|reply,mail', `picked up and put down: ${await cols()}`); await shot('page-moved', p)
+    await wait(p, 1200); await p.reload(); await ready(p); await go('Emails'); ok(await cols() === 'needs,news|reply,mail', `after a reload: ${await cols()}`)
+    await go('Home'); ok(await cols() === 'agenda,assignments,exams|calendar|todo,emails,usage', `Home as it was: ${await cols()}`)
+    await p.locator('.bp-me').click(); await wait(p, 250); await p.locator('.bp-profile').getByRole('button', { name: 'All settings' }).click(); await wait(p, 500); await p.locator('.pop-nav').getByText('Appearance').click(); await wait(p, 500)
+    await button(p, 'Reset Emails page places').click(); await p.keyboard.press('Escape'); await wait(p, 400); await go('Emails')
+    ok(await cols() === 'news|needs|mail|reply', `the reset: ${await cols()}`)
+
+    // Too narrow for that: the lists alone, and the card.
+    await p.setViewportSize({ width: 1000, height: 800 }); await wait(p, 600); await p.locator('.em-open', { hasText: 'Registrar' }).click(); await card(p).waitFor(); await wait(p, 500)
+    ok(await pane('mail').count() === 0 && (await card(p).innerText()).includes('Registration for the spring term'), 'a narrow window opens the card'); await shut(p)
   },
 
   async settings({ w, ok, shot }) {

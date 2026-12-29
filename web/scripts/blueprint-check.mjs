@@ -212,7 +212,7 @@ async function panes(only) {
     const mails = p.getByRole('separator', { name: 'Resize email highlights and Claude usage' }), mb = await mails.boundingBox()
     await p.mouse.dblclick(mb.x + 20, mb.y + 4); await p.waitForTimeout(150); now = await sizes()
     ok(['todo', 'emails', 'usage'].every(c => Math.abs(now[c][1] - first[c][1]) <= 2) && Math.abs(now.exams[1] - first.exams[1]) > 10, 'double-click resets that column only')
-    await openSettings(p); await p.getByRole('button', { name: 'Reset', exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+    await openSettings(p); await p.getByRole('button', { name: 'Reset pane sizes', exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300)
     ok(near(await sizes(), first), 'Reset in Settings puts everything back')
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300)
     ok(!await p.locator('.splitter:visible').count() && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no lines to drag on a phone, nothing sideways')
@@ -303,7 +303,7 @@ async function lift() {
     await p.waitForFunction(() => !document.querySelector('.landing'), null, { timeout: 2500 }).catch(() => {}) // under load the landing takes longer
     await p.screenshot({ path: path.join(out, 'lift-moved.png') })
     await p.reload({ waitUntil: 'networkidle' }); ok((await where()).startsWith('agenda,calendar,assignments'), 'remembered')
-    await openSettings(p); await p.getByRole('button', { name: 'Reset pane places' }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await where() === FIRST, 'reset in Settings')
+    await openSettings(p); await p.getByRole('button', { name: 'Reset pane places', exact: true }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await where() === FIRST, 'reset in Settings')
     // Keyboard: the focus stays on the grip, Escape puts it back.
     await grip('exams').focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowDown'); ok(await where() === 'agenda,assignments|calendar,exams|todo,emails,usage', `arrows: ${await where()}`)
     ok(await p.evaluate(() => document.activeElement.ariaLabel) === 'Move exams' && /column 2 of 3, 2 of 2/.test(await p.locator('.pn-said').textContent()), 'focus stays, and it is said'); await p.screenshot({ path: path.join(out, 'lift-keyboard.png') })

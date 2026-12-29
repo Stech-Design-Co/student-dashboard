@@ -17,7 +17,7 @@ const server = await preview({ root: web, build: { outDir: dist }, preview: { po
 const base = server.resolvedUrls.local[0], browser = await chromium.launch({ channel: 'msedge' })
 const NOW = new Date('2026-11-04T10:30:00')
 const NAMES = { assignments: /assignments$/i, emails: /email/i, planner: /planner/i }
-const SIZES = { laptop: [1440, 810], full: [1920, 1080], big: [2560, 1440], phone: [390, 844] }
+const SIZES = { laptop: [1440, 810], full: [1920, 1080], big: [2560, 1440], phone: [390, 844], narrow: [1000, 810] /* the Emails page's lists alone; the wide one is in mail-check */ }
 
 async function open(theme, page, state = '', size = 'laptop') {
   const [width, height] = SIZES[size], light = theme === 'light'
@@ -88,7 +88,7 @@ const CHECKS = {
     await p.locator('.pl-zone .tk').first().click(); await wait(); const k = (await saved()).length
     await p.keyboard.press('Space'); await wait(); ok((await saved()).length === k, 'Space after a mouse tick ticks nothing')
     const n = (await saved()).length; for (let i = 0; i < 2; i++) { await p.locator('.pl-zone [data-act="tomorrow"]').first().click(); await p.waitForTimeout(550) } ok((await saved()).length === n + 2, 'two clicks in a row all count')
-    await go('emails'); await p.waitForTimeout(500); ok(await twice(p.getByLabel('Snooze Send Priya the lab data'), 150) === 0 && await p.getByText('Cancel').count() === 1, 'a double-click on Snooze only opens the choices')
+    await p.setViewportSize({ width: 1000, height: 810 }); await go('emails'); await p.waitForTimeout(500); ok(await twice(p.getByLabel('Snooze Send Priya the lab data'), 150) === 0 && await p.getByText('Cancel').count() === 1, 'a double-click on Snooze only opens the choices')
     void text; ok(!errors.length, errors.join()); await ctx.close()
   },
   async agenda(theme, ok) {
@@ -148,8 +148,21 @@ const CHECKS = {
     await p.reload(); await go('assignments'); ok(await p.getByRole('button', { name: 'By class' }).getAttribute('aria-pressed') === 'true', 'remembers by class')
     ok(!errors.length, errors.join()); await ctx.close()
   },
+  /** Asking for drafts, which only sample data answers. Your own words are never lost to one, wherever you are when it comes. */
+  async drafts(theme, ok) {
+    const { ctx, p, errors, shot } = await open(theme, 'emails'), field = p.locator('.ds-reply textarea'), pick = async t => { await p.locator('.em-open', { hasText: t }).click(); await p.waitForTimeout(400) }, press = n => p.getByRole('button', { name: n, exact: true }).click(), said = () => p.locator('.ds-reply').innerText()
+    const comes = () => p.locator('.ds-reply .mc-writing').waitFor({ state: 'detached', timeout: 9000 })
+    await field.fill('My own words. And more of them.'); await press('Shorter'); await p.locator('.ds-reply .mc-writing').waitFor(); await pick('RSVP'); await pick('Send Priya'); await p.waitForTimeout(300)
+    ok(await field.count() === 0 && /is writing/.test(await said()), 'back while it is written: it says so, and there is nothing to type over'); await shot(`emails-writing-${theme}`)
+    await comes(); ok(await field.inputValue() !== 'My own words. And more of them.' && /back to the one before/i.test(await said()), 'the new one, and the way back')
+    await press('back to the one before'); ok(await field.inputValue() === 'My own words. And more of them.', 'your words are back')
+    await press('More formal'); await pick('RSVP'); await p.waitForTimeout(5200); await pick('Send Priya'); await p.waitForTimeout(400)
+    ok(/back to the one before/i.test(await said()), 'came while you were elsewhere: the way back is still offered'); await press('back to the one before'); ok(await field.inputValue() === 'My own words. And more of them.', 'and works')
+    await pick('RSVP'); await p.getByLabel('What should it say?').fill('Yes, please'); await p.keyboard.press('Enter'); await comes(); await p.waitForTimeout(200); ok(/internship fair/.test(await field.inputValue()) && await p.evaluate(() => document.activeElement.matches('textarea')), 'a first draft, with the focus in it')
+    ok(!errors.length, errors.join()); await ctx.close()
+  },
   async emails(theme, ok) {
-    const { ctx, p, errors, go, text, shot } = await open(theme, 'emails'), needs = () => p.locator('.pg-main .list-scroll > ul > li').evaluateAll(l => l.filter(e => e.offsetHeight > 2).map(e => e.querySelector('.t1').innerText)) /* not a row that has closed but isn't cleared away yet */
+    const { ctx, p, errors, go, text, shot } = await open(theme, 'emails', '', 'narrow'), needs = () => p.locator('.pg-main .list-scroll > ul > li').evaluateAll(l => l.filter(e => e.offsetHeight > 2).map(e => e.querySelector('.t1').innerText)) /* not a row that has closed but isn't cleared away yet */
     ok((await needs())[0] === 'Send Priya the lab data' && (await needs()).length === 4, `needs: ${await needs()}`)
     await p.getByLabel('Snooze Send Priya the lab data').click(); await p.waitForTimeout(200); await shot(`emails-snooze-${theme}`)
     ok(!(await p.getByText('Next week', { exact: true }).count()), 'no snooze past the deadline')

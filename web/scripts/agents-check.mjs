@@ -226,8 +226,8 @@ const PARTS = {
     ok((await p.locator('.agenda-panel').innerText()).includes('Send Priya the lab data'), 'in today’s plan')
     await home.locator('.ri', { hasText: 'Career' }).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Resolve' }).click(); await wait(p, 900)
     await p.locator('.bp-nav').getByRole('button', { name: 'Emails', exact: true }).click(); await wait(p, 700)
-    const needs = await p.locator('.pg-main .list-scroll > ul > li .t1').allInnerTexts()
-    ok(needs.length === 2 && needs.includes('Send Priya the lab data') && await p.locator('.pg-main .done-head').innerText().then(t => t.includes('1')), `the Emails page agrees: ${needs}`)
+    const needs = await p.locator('.pn-c.needs .list-scroll > ul > li .t1').allInnerTexts()
+    ok(needs.length === 2 && needs.includes('Send Priya the lab data') && await p.locator('.pn-c.needs .done-head').innerText().then(t => t.includes('1')), `the Emails page agrees: ${needs}`)
     await p.locator('.bp-nav').getByRole('button', { name: 'Home', exact: true }).click(); await ready(p)
 
     await menu(p, 'History'); await p.locator('.hy-run').first().waitFor()
