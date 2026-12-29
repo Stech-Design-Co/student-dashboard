@@ -410,6 +410,20 @@ class SheetTest(unittest.TestCase):
         got = self.ask("1\tIntro\t0\t3/5/2027\n2\tLimits\t1\t3/12/2027")
         self.assertEqual(got["tables"][0]["columns"], [None, "title", None, "date"])
 
+    def test_a_due_date_never_goes_unsaid(self):
+        for heads in ("Name,Due", "Item,Due Date", "Task,Deadline"):
+            got = self.ask(f"{heads}\nLab 1,3/5/2027", course="Art")
+            self.assertEqual((got["tables"][0]["kind"], got["rows"][0]["options"][0]["after"]["dueAt"][:10]), ("assignments", "2027-03-05"), heads)
+        self.assertEqual(self.ask("Name,Due\nMilk,3/5/2027", chosen={"0": {"kind": "todos"}})["tables"][0]["kind"], "todos")  # unless you say so
+        got = self.ask("Week,Dates,Topic,Assignment Due\n1,Mar 1-5,Vectors,HW 1", course="Art")  # a week is no due date: it says so
+        self.assertEqual([(r["title"], r["state"]) for r in got["rows"]], [("HW 1", "problem")])
+
+    def test_due_at_midnight_is_the_end_of_that_day(self):
+        for row in ("3/5/2027,midnight", "3/5/2027 at midnight,"):
+            got = self.ask(f"Name,Due date,Due time\nLab,{row}", course="Art")
+            self.assertEqual(got["rows"][0]["options"][0]["after"]["dueAt"][:16], "2027-03-05T23:59", row)
+        self.assertEqual(self.ask("Name,Date,Starts,Ends\nParty,3/5/2027,midnight,2 AM")["rows"][0]["options"][0]["after"]["startsAt"][11:16], "00:00")
+
     def test_the_surest_heading_wins(self):
         got = self.ask("Week\tDate\tAssignment\tDue\n1\tJan 18, 2027\tProblem set 1\tJan 22, 2027", course="Art")
         self.assertEqual(got["tables"][0]["columns"], [None, None, "title", "date"])

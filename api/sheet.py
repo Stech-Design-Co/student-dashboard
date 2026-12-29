@@ -32,7 +32,7 @@ KINDS = ("assignments", "exams", "events", "todos")
 TABS = {"assignments": "Assignments", "exams": "Exams", "events": "Events", "todos": "To-dos"}
 # kind -> field -> its heading, then other headings that mean it, the surest first: with "Date" and "Due" side by side, the due date is Due
 FIELDS = {
-    "assignments": {"title": ("Name", "title assignment assignments homework task item work"), "course": ("Class", "course subject module"), "date": ("Due date", "due deadline dueby duedatetime date when day"),
+    "assignments": {"title": ("Name", "title assignment assignments homework task item work assignmentdue assignmentsdue"), "course": ("Class", "course subject module"), "date": ("Due date", "due deadline dueby duedatetime date dates when day"),
                     "start": ("Due time", "time"), "done": ("Done", "completed complete status finished"), "url": ("Link", "url website")},
     "exams": {"title": ("Name", "title exam exams test quiz"), "course": ("Class", "course subject module"), "date": ("Date", "day examdate when startdate"), "start": ("Starts", "start time starttime begins from"),
               "end": ("Ends", "end endtime to until"), "room": ("Room", "location place where"), "done": ("Done", "completed complete status finished")},
@@ -476,6 +476,8 @@ def tables(data: bytes, chosen: dict, today: date, courses: set) -> tuple[list, 
         kind = mine.get("kind") or named or max(KINDS, key=lambda k: heads[k][0])
         if not mine.get("kind") and not named and heads[kind][1] is None:  # no headings: with a date it is work, without one a plain list
             kind = "assignments" if "date" in _guess("assignments", [r for _, r in full], today, courses) else "todos"
+        if kind == "todos" and not mine.get("kind") and not named and "date" in _columns("assignments", full[heads[kind][1]][1] if heads[kind][1] is not None else []):
+            kind = "assignments"  # "Name, Due": a to-do has no date, and it must not go unsaid
         at = heads[kind][1]
         head, body = (full[at][1], full[at + 1:]) if at is not None else ([], full)
         if kind == "todos" and commas and not head and not mine.get("columns"):
@@ -569,7 +571,10 @@ class Preview:
                 tid = str(v)
             elif f:
                 try:
-                    c.update(read(f, v, self.today))
+                    got = read(f, v, self.today)
+                    if t["kind"] == "assignments" and re.search(r"\bmidnight\b", as_text(v), re.I):  # due at midnight: at the end of that day
+                        got = {k: "23:59" if x == "00:00" else x for k, x in got.items()}
+                    c.update(got)
                 except Bad as e:
                     wrong = wrong or e
         if not any(c.values()) and not wrong:
