@@ -5,6 +5,7 @@ import { UI_KEY } from '../../data/prefs.ts'
 import { adopt, readJson } from '../../data/storage.ts'
 import { applyBlueprint, BlueprintFrame } from '../Blueprint/BlueprintBoot.tsx'
 import { BlueprintHover } from '../Blueprint/BlueprintHover.tsx'
+import { BlueprintTip } from '../Blueprint/BlueprintTip.tsx'
 import { DriftLook } from '../Blueprint/Drift.tsx'
 import { Field, useForm } from './Field.tsx'
 import '../../styles/blueprint.css'
@@ -20,6 +21,7 @@ export function Frame({ children }: { children?: ReactNode }) {
       <DriftLook {...look} />
       <BlueprintFrame />
       {children}
+      <BlueprintTip />
       <BlueprintHover />
     </main>
   )

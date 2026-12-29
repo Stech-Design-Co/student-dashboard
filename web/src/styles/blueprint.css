@@ -483,7 +483,7 @@ html[data-theme="blueprint"] {
   /* Settings reads a step larger than the other pop-ups: what is read and pressed, then what is said about it, then the headings. */
   .bp-dialog {
     :is(.nav, .srow, .gi, .fd-btn, .sbtn, .sig-title, .sig-code-head, .cls-name, .si-f label, .si-err, .sig-made p, .cals-ask p, .cls-ask p, .so-ask p) { font-size: 1.5rem; }
-    :is(.set-note, .set-err, .sig-sub, .cls-said, .sig-act, .sig-this, .sg, .sw, .pct, .si-hint, .si-show, .sig-do .fd-btn, .fd-opt, .sig-key, .sig-pre) { font-size: 1.35rem; }
+    :is(.set-note, .set-err, .sig-sub, .cls-said, .sig-act, .sig-this, .sg, .sw, .pct, .si-hint, .sig-do .fd-btn, .fd-opt, .sig-key, .sig-pre) { font-size: 1.35rem; }
     .h { font-size: max(1.3rem, 10px); }
     .bp-dialog-head .h { font-size: 1.9rem; }
     .nav { display: flex; align-items: center; gap: 1rem; padding-block: 0.9rem; }

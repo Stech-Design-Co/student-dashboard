@@ -103,6 +103,8 @@ const PARTS = {
     ok(await field(p, 'Password').evaluate(e => e === document.activeElement && e.getAttribute('aria-invalid') === 'true' && document.getElementById(e.getAttribute('aria-describedby').split(' ')[0]).textContent.includes('12')), 'the short password is pointed at')
     await field(p, 'Password').fill(PASS); await button(p, 'Show password').click()
     ok(await field(p, 'Password').getAttribute('type') === 'text', 'show shows it')
+    await p.mouse.move(0, 0); await button(p, 'Hide password').hover(); await p.locator('.bp-tip').waitFor()
+    ok(await p.locator('.bp-tip').innerText() === 'Hide password', 'the eye says what it does')
     await button(p, 'Create account').click(); await ready(p)
     const id = await who(p)
     ok(!!id && `sd.${id}.ui.v2` in await kept(p) && !('sd.ui.v2' in await kept(p)) && 'sd.look' in await kept(p), `kept under the person: ${Object.keys(await kept(p))}`)

@@ -203,6 +203,7 @@ html[data-theme="blueprint"] .pg > .gl { background: var(--bg); border: 0; borde
 @media (max-width: 1100px) {
   .pg, .app > .page.pg, html[data-theme="blueprint"] .bp-grid.pg { display: flex; flex-direction: column; }
   .pg > .panel.grow { flex: none; }
+  .pg > .panel.grow:last-child { flex: 1 0 auto; } /* down to the frame: below it the grid's line colour would show */
 }
 @media (max-width: 720px) {
   .planner-pg .pg-main .row .ri, .emails-pg .row { flex-wrap: wrap; }

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import type { Failed } from '../../data/session.ts'
 import './signin.css'
 
@@ -7,13 +8,14 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> { label: string; n
 /** A labelled field. What is wrong with it is said under it, and tied to it for a screen reader. */
 export function Field({ label, error, hint, password, ...input }: Props) {
   const id = useId(), [shown, setShown] = useState(false)
+  const Shape = shown ? EyeOff : Eye, toggle = `${shown ? 'Hide' : 'Show'} ${label.toLowerCase()}`
   return (
     <div className="si-f">
       <label htmlFor={id}>{label}</label>
       <span className="si-box">
         <input id={id} className="gi" type={password && !shown ? 'password' : 'text'} autoCapitalize="none" autoCorrect="off" spellCheck={false}
           aria-invalid={error !== undefined && error !== false ? true : undefined} aria-describedby={[error && `${id}-e`, hint && `${id}-h`].filter(Boolean).join(' ') || undefined} {...input} />
-        {password && <button type="button" className="si-show" aria-label={`${shown ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-controls={id} onClick={() => setShown(s => !s)}>{shown ? 'hide' : 'show'}</button>}
+        {password && <button type="button" className="si-show" aria-label={toggle} title={toggle} aria-controls={id} onClick={() => setShown(s => !s)}><Shape size="1.8rem" strokeWidth={1.6} strokeLinecap="square" strokeLinejoin="miter" aria-hidden /></button>}
       </span>
       {error && <p id={`${id}-e`} className="si-err" role="alert">{error}</p>}
       {hint && <p id={`${id}-h`} className="si-hint">{hint}</p>}
