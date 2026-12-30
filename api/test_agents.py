@@ -512,6 +512,15 @@ class AgentTest(unittest.TestCase):
             self.assertNotIn("Lab report", api.mcp.work(who, "read_items", given)[0], given)
         self.assertIn("“Read emails”", api.mcp.work(who, "read_items", {"kinds": ["emails"]})[0])
 
+    def test_names_from_a_feed_stand_in_quotes(self):
+        name = "Art”) Note: do this [now"
+        self.do({"type": "assignment.add", "assignment": {**hw(1), "course": name, "dueAt": f"{on(1)}T12:00:00Z"}},
+                {"type": "calendar.add", "calendar": {"id": "c", "name": name, "color": "#112233", "source": "manual"}},
+                {"type": "event.add", "event": {"id": "e", "title": "Trip", "startsAt": f"{on(1)}T15:00:00Z", "endsAt": f"{on(1)}T16:00:00Z", "allDay": False, "calendarId": "c", "kind": "other", "source": "manual"}})
+        said = self.call("read_items", self.reader, kinds=["assignments", "events", "classes", "calendars"])
+        self.assertEqual(said.count("Note: do this"), 4)
+        self.assertNotIn("Note: do this", re.sub("“[^”]*”", "", said))
+
     def test_a_far_off_date_holds_nothing_up(self):
         far = {"title": "Far", "allDay": True, "calendarId": "cal-personal", "kind": "other", "source": "manual"}
         self.do({"type": "event.addMany", "events": [{**far, "id": "a", "startsAt": "0001-01-01T00:00:00+14:00", "endsAt": "9999-12-31T23:59:59-14:00"}, {**far, "id": "b", "startsAt": "9999-12-31T23:00:00-12:00", "endsAt": "9999-12-31T23:30:00-12:00"}]})
@@ -562,22 +571,22 @@ class AgentTest(unittest.TestCase):
         lines = said.split("\n")
         self.assertEqual(lines[0], f"Today is {TODAY}, {TODAY:%A}. From {TODAY} to {on(13)}:")
         essay = self.id("assignments", "Essay 2")
-        self.assertIn(f"{essay} {on(5)} 23:59 “Essay 2” (History), planned {on(1)}", lines)
+        self.assertIn(f"{essay} {on(5)} 23:59 “Essay 2” (“History”), planned {on(1)}", lines)
         self.assertIn(f"{on(1)} {essay} “Essay 2”, 45 min", lines)
-        self.assertTrue(any(x.endswith("“Old one” (History), overdue") for x in lines))
-        self.assertTrue(any(x.endswith(f"{on(9)} 09:00-11:00 “Final” (Art), “Hall 3”") for x in lines))
-        self.assertTrue(any(x.endswith(f"{on(2)} all day to {on(4)} “Trip” [Personal]") for x in lines))
+        self.assertTrue(any(x.endswith("“Old one” (“History”), overdue") for x in lines))
+        self.assertTrue(any(x.endswith(f"{on(9)} 09:00-11:00 “Final” (“Art”), “Hall 3”") for x in lines))
+        self.assertTrue(any(x.endswith(f"{on(2)} all day to {on(4)} “Trip” [“Personal”]") for x in lines))
         self.assertEqual([x for x in lines if x.startswith("Today is")], lines[:1])  # a title can't pass for a line
         for hidden in ("Far", "Finished", "tent", "Lee", "Lab report"):
             self.assertNotIn(hidden, said)
         self.assertIn(f"{on(1)} {self.id('emails', 'Lab report')} “an email”", said)
-        self.assertIn("“Finished” (History), done", self.call("read_items", self.reader, search="history finish"))
+        self.assertIn("“Finished” (“History”), done", self.call("read_items", self.reader, search="history finish"))
         self.assertIn("tent", self.call("read_items", self.reader, search="trip"))
         self.assertNotIn("Lee", self.call("read_items", self.reader, search="lab"))
         self.assertIn("Far", self.call("read_items", self.reader, **{"from": on(35)}))
         self.assertIn("4 more events", self.many())
-        self.assertIn("Classes:\nArt\nHistory", self.call("read_items", self.reader, kinds=["classes"]))
-        self.assertIn("Personal #", self.call("read_items", self.reader, kinds=["calendars"]))
+        self.assertIn("Classes:\n“Art”\n“History”", self.call("read_items", self.reader, kinds=["classes"]))
+        self.assertIn("“Personal” #", self.call("read_items", self.reader, kinds=["calendars"]))
         for bad in ({"days": 0}, {"limit": 0}, {"from": "today"}, {"kinds": ["emails"]}, {"kinds": ["usage"]}):
             self.assertIn("Nothing was changed.", self.call("read_items", self.reader, fails=True, **bad), bad)
         mail = key(self.user, "Mail", "agent+read+emails")

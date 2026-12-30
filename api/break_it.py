@@ -121,6 +121,8 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "a key removed meanwhile": ("agents.py", "who = login.as_now(who)  #", "who = login.as_now(who) or who  #", "test_agents"),
     "emails switched off meanwhile": ("agents.py", 'if name == "read_items" and not who.emails and "emails"', 'if False and "emails"', "test_agents"),
     "an email in an undo": ("agents.py", "if not self.who.emails and (e", "if False and (e", "test_agents"),
+    "a class in quotes": ("agents.py", """f"(“{line(c['course'], 80)}”)\"""", """f"({line(c['course'], 80)})\"""", "test_agents"),
+    "a calendar in quotes": ("agents.py", """f"[“{line(c['calendar'], 80)}”]\"""", """f"[{line(c['calendar'], 80)}]\"""", "test_agents"),
     "quotes in a title": ("agents.py", """.translate({0x201c: "'", 0x201d: "'"})""", "", "test_agents"),
     "how much is remembered": ("webhook.py", "call.unsettled[:ASKED -", "call.unsettled[:10**6 -", "test_webhook"),
     "messages at once": ("webhook.py", "if list(running.values()).count(user) >= PLACES:", "if False:", "test_webhook"),

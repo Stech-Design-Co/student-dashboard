@@ -776,7 +776,7 @@ class Call:
         for kind in kinds:
             rows = []
             if kind in ("classes", "calendars"):
-                parts[kind] = [line(c, 80) for c in sorted(self.p.names) if has(c)] if kind == "classes" else [f"{line(self.p.calendars[c['id']], 80)} {c['color']}" for c in self.snap[kind] if has(self.p.calendars[c["id"]])]
+                parts[kind] = [f"“{line(c, 80)}”" for c in sorted(self.p.names) if has(c)] if kind == "classes" else [f"“{line(self.p.calendars[c['id']], 80)}” {c['color']}" for c in self.snap[kind] if has(self.p.calendars[c["id"]])]
                 continue
             if kind == "plan":
                 for p in self.snap["plan"]:
@@ -812,7 +812,7 @@ class Call:
                     if done or (until and not (f"{first}" <= until and c["date"] <= f"{last}") and not (kind == "assignments" and c["date"] < f"{self.today}" and first <= self.today)):
                         continue
                 when = "" if kind == "todos" else c["date"] + (" all day" if c.get("allDay") else f" {c['start']}" + (f"-{c['end']}" if c.get("end") else "")) + (f" to {c['last']}" if c.get("last") else "")
-                more = [f"({line(c['course'], 80)})" if c.get("course") else "", f"[{line(c['calendar'], 80)}]" if c.get("calendar") else ""]
+                more = [f"(“{line(c['course'], 80)}”)" if c.get("course") else "", f"[“{line(c['calendar'], 80)}”]" if c.get("calendar") else ""]
                 p = planned.get(f"{kind[:-1]}:{y['id']}")
                 quoted = lambda v, most=200: f"“{line(v, most)}”" if v else ""
                 tail = [quoted(c.get("room"), 80), "repeats" if y.get("series") else "", "done" if done else "overdue" if kind == "assignments" and datetime.fromisoformat(y["dueAt"]) < datetime.now(timezone.utc) else "",
