@@ -194,7 +194,9 @@ def _room(data: bytes) -> None:
     try:
         book = zipfile.ZipFile(io.BytesIO(data))
         parts = book.infolist()
-        if "xl/workbook.xml" not in book.namelist():
+        names = {n.lower() for n in book.namelist()}
+        # The reader knows other formats too, which are not counted below: only Excel's own gets to it.
+        if "xl/workbook.xml" not in book.namelist() or names & {"mimetype", "content.xml", "xl/workbook.bin"}:
             raise Bad("That isn’t an Excel file. Save it as Excel (.xlsx) or CSV.")
         if sum(p.file_size for p in parts) > MAX_UNPACKED:
             raise Bad("The file is too large.")

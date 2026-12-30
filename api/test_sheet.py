@@ -590,6 +590,14 @@ class SheetTest(unittest.TestCase):
         self.assertEqual(self.http.post("/api/sheet/preview", params={"zone": NY}, content=b"x" * 1_000_001).status_code, 413)
         self.assertEqual(self.http.get("/api/snapshot").status_code, 200)
 
+    def test_only_excels_own_format_reaches_the_reader(self):
+        with mock.patch.object(python_calamine, "load_workbook", side_effect=AssertionError("read all the same")):
+            for part in ("mimetype", "content.xml", "Content.XML", "xl/workbook.bin"):
+                out = io.BytesIO(write({"Assignments": [["Name"]]}))
+                with zipfile.ZipFile(out, "a") as z:
+                    z.writestr(part, "x")
+                self.assertIn("isn’t an Excel file", self.ask(out.getvalue(), 422)["detail"][0], part)
+
     def test_room_is_counted_over_the_whole_file(self):
         """Files that are small to send and each a little under a limit, but not all of it together."""
         import re
