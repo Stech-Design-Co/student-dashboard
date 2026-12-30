@@ -185,7 +185,7 @@ Whichever you pick, put the address in the [settings](#settings) as `DASHBOARD_U
    sudo tailscale serve --bg 8787
    ```
 
-If another app already uses that address, give this one a port of its own: `sudo tailscale serve --bg --https=8787 8787`. The port then belongs in `DASHBOARD_URL` too.
+**If another app already uses that address,** it's best to give the dashboard a name of its own, with [Tailscale Services](https://tailscale.com/docs/features/tailscale-services). A port of its own works too: `sudo tailscale serve --bg --https=8787 8787`, and the port then belongs in `DASHBOARD_URL` as well. But browsers don't keep sign-ins apart by port, so the other app is sent the dashboard's too. I'd only do that with apps you trust as much as the dashboard.
 
 Do not use `tailscale funnel`: it publishes to the whole internet. Everything else is in [Tailscale's guide to Serve](https://tailscale.com/docs/features/tailscale-serve).
 
@@ -203,7 +203,7 @@ That is for Caddy installed on the server itself. How to install it, and how to 
 
 ### With another proxy
 
-Point it at `http://localhost:8787`. Two things the app needs from it:
+Point it at `http://localhost:8787`, under a host name that no other app uses, [as above](#with-tailscale). Two things the app needs from it:
 
 - **The host name as the browser sent it.** For nginx: `proxy_set_header Host $host;`
 - **Room for imports and changes,** up to 20 MB. For nginx: `client_max_body_size 20m;`
