@@ -340,6 +340,11 @@ class ApiTest(unittest.TestCase):
         store.seed(sample, force=True)
         self.assertNotIn("Task 1", self.texts())
 
+    def test_the_snapshot_keeps_its_headers(self):
+        r = self.http.get("/api/snapshot")
+        self.assertEqual([r.headers.get(h) for h in ("content-type", "cache-control", "x-content-type-options", "referrer-policy", "content-security-policy")],
+                         ["application/json", "no-store", "nosniff", "same-origin", "frame-ancestors 'none'"])
+
     def test_nobody_waits_for_anothers_request(self):
         """A route that is a coroutine would hold up every other one while it works."""
         def endpoints(routes):

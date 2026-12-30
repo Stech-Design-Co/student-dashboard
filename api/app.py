@@ -471,7 +471,7 @@ def get_snapshot(user: int = Depends(current_user)):
         store.sweep()
         snap = store.load(user)["snapshot"]
         mailbox.show(user, snap)
-        return snap
+    return JSONResponse(snap)  # plain data already: FastAPI's own encoder would walk through all of it first
 
 
 @app.get("/api/profile")
