@@ -95,15 +95,15 @@ class ApiTest(unittest.TestCase):
 
     def test_a_long_list_is_taken_in_parts(self):
         """As the page does: what isn't acknowledged goes again, until nothing is left."""
-        waiting, rounds = [todo(n) for n in range(40)], 0
-        with mock.patch.object(api, "AT_ONCE", 0.002):
+        waiting, rounds = [todo(n) for n in range(12)], 0
+        with mock.patch.object(api, "AT_ONCE", -1):  # no time at all: one goes in each round
             while waiting:
                 got = self.http.post("/api/mutations", json=waiting).json()["acknowledged"]
                 self.assertEqual(got, [m["mid"] for m in waiting[:len(got)]])
                 self.assertTrue(got)
                 waiting, rounds = waiting[len(got):], rounds + 1
-        self.assertGreater(rounds, 1)
-        self.assertEqual(self.texts(), [f"Task {n}" for n in range(40)])
+        self.assertEqual(rounds, 12)
+        self.assertEqual(self.texts(), [f"Task {n}" for n in range(12)])
 
     def test_only_so_much_time_for_one_person(self):
         self.http.post("/api/mutations", json=[todo(1)])
