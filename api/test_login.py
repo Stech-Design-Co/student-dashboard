@@ -320,10 +320,13 @@ class LoginTest(unittest.TestCase):
             c, r = self.sign_in(name)
             self.assertEqual((r.status_code, r.json()["user"]["username"]), (200, "Alex"))
         self.assertEqual(c.get("/api/snapshot").status_code, 200)
-        cookie = r.headers["set-cookie"].lower()
-        for part in ("__host-dashboard=", "secure", "httponly", "samesite=strict", "path=/", f"max-age={30 * 86400}"):
-            self.assertIn(part, cookie)
-        self.assertNotIn("domain", cookie)
+        cookies = [x.lower() for x in r.headers.get_list("set-cookie")]
+        self.assertEqual(len(cookies), 2)  # the session and the mark, each with all of it
+        for cookie, name, days in zip(cookies, ("__host-dashboard=", "__host-known-"), (30, 400)):
+            self.assertTrue(cookie.startswith(name), cookie)
+            for part in ("; secure", "; httponly", "; samesite=strict", "; path=/", f"; max-age={days * 86400}"):
+                self.assertIn(part, cookie)
+            self.assertNotIn("domain", cookie)
         self.assertEqual(r.headers["cache-control"], "no-store")
         c.delete("/api/session")
         self.assertEqual(c.get("/api/snapshot").status_code, 401)
