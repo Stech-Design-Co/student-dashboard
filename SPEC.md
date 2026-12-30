@@ -4,7 +4,7 @@ What the dashboard is and must do, built yet or not. A change that breaks a line
 
 **Problem:** the information needed to stay on top of daily work and to be productive is often scattered in several places. Keeping up with it can be a challenge in and of itself, taking away from the time that could be spent actually working.
 
-**Solution:** one place that aggregates all the streams of information while also offering ways to organize and plan work-days.
+**Solution:** one place that aggregates all the streams of information while also offering ways to organize and plan work-days. It runs on your own machine, and your own AI agents can keep it up to date.
 
 **Audience:** primarily oriented towards students, but just as helpful for anyone that needs a better way to keep track of everything.
 
