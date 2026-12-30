@@ -402,6 +402,20 @@ class ApiTest(unittest.TestCase):
             api.apply_mutation(snap, m)
         self.assertEqual(json.loads(out.stdout), snap)
 
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_settings_are_merged_as_in_the_web_app(self):
+        olds = [{}, {"themes": {"blueprint": {"mode": "dark", "layout": [1, 2]}, "liquid": {"glass": 5}}, "order": {"exams": ["a", "b"], "emails": []}, "calendarLooks": {"c1": {"name": "Mine"}}, "weekStart": 0},
+                {"themes": None, "order": [], "calendarLooks": None}, {"themes": {"blueprint": 3}, "order": {"exams": None}}]
+        news = [{}, {"weekStart": 1}, {"weekStart": None, "new": {"deep": {"er": 1}}}, {"themes": {"blueprint": {"mode": "light"}}}, {"themes": {"blueprint": {"layout": [3]}, "atrium": {"pane": "frost"}}}, {"themes": {"blueprint": None}}, {"themes": 7},
+                {"themes": []}, {"themes": {}}, {"order": {"emails": ["x"]}}, {"order": {"exams": {"no": "list"}}}, {"calendarLooks": {"c2": {"color": "#000000"}}}, {"hiddenCalendars": ["c1"], "calendarLooks": {}}]
+        pairs = [(old, new) for old in olds for new in news]
+        page = subprocess.run(["node", "--input-type=module", "-e", "import { overlay } from './prefs.ts'; let t=''; for await (const c of process.stdin) t+=c; console.log(JSON.stringify(JSON.parse(t).map(([a,b]) => overlay(a,b))))"],
+                              input=json.dumps(pairs), capture_output=True, encoding="utf-8", check=True, cwd=api.HERE.parent / "web" / "src" / "data")
+        user = store.first_user() or store.add_user()
+        for (old, new), want in zip(pairs, json.loads(page.stdout), strict=True):
+            store.set_prefs(user, old)
+            self.assertEqual(self.http.patch("/api/prefs", json=new).json()["prefs"], want, (old, new))
+
 
 CAL = {"id": "c-own", "name": "Spring", "color": "#60a5fa", "source": "manual"}
 

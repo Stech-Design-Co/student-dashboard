@@ -1,13 +1,16 @@
 """Agents, from outside over MCP. python -m unittest test_agents   Made-up people, a temporary folder."""
 import asyncio
 import json
+import os
 import re
+import shutil
 import socket
+import subprocess
 import tempfile
 import threading
 import time
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 from zoneinfo import ZoneInfo
@@ -687,6 +690,42 @@ class AgentTest(unittest.TestCase):
                 late = self.call("read_items", self.reader, search="Late")
             self.assertIn(("" if "Late" in moved else "was ") + "planned 2027-03-08", late)
             self.assertEqual(re.findall(r"2027-03-10 \w+ “(.+?)”.*, rolled over from 2027-03-08", read), moved, (prefs, read))
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_todays_plan_is_the_one_on_the_page(self):
+        """What an agent reads and what the page shows, hour by hour, with every setting; also on the night the clocks change."""
+        reader, looks = key(self.user, "Mail reader", "agent+read+emails"), []
+        for month_day in ("03-10", "03-14"):  # on the 14th 2 AM doesn't exist
+            day = datetime.fromisoformat(f"2027-{month_day}T00:00").replace(tzinfo=ZoneInfo("America/New_York"))
+            at = lambda hours: (day.astimezone(timezone.utc) + timedelta(hours=hours)).isoformat()
+            open_, dates = {"status": "todo", "completedAt": None, "source": "manual"}, {"yesterday": -10, "1 AM": 1, "2:30": 2.5, "evening": 20, "next week": 170}
+            st = store.load(self.user)
+            st["snapshot"].update(
+                assignments=[{"id": f"a{n}", "title": f"Essay {n}", "course": "Art", "dueAt": at(h), "sortOrder": 0, **open_} for n, h in dates.items()] + [{"id": "a", "title": "Essay handed in", "course": "Art", "dueAt": at(90), "sortOrder": 0, **open_, "status": "completed", "completedAt": at(-30)}],
+                exams=[{"id": f"x{n}", "title": f"Exam {n}", "course": "Art", "startsAt": at(h), "endsAt": at(h + 1), "location": None, **open_} for n, h in dates.items()],
+                todos=[{"id": "t1", "text": "Print it", "sortOrder": 0, "createdAt": at(-90), **open_}, {"id": "t2", "text": "Worked on", "sortOrder": 1, "createdAt": at(-90), **open_}],
+                emails=[{"id": f"m{n}", "from": "Sam", "subject": "Hi", "receivedAt": at(-90), "need": f"Answer {n}", "dueAt": h and at(h), "snoozedUntil": None, **open_} for n, h in {**dates, "whenever": None}.items()])
+            snap = st["snapshot"]
+            snap["plan"] = [{"ref": f"{kind[:-1]}:{x['id']}", "day": f"{day - timedelta(days=2):%Y-%m-%d}", "minutes": None, "doneAt": at(-40) if x["id"] == "t2" else None} for kind in ("assignments", "exams", "todos", "emails") for x in snap[kind]]
+            store.save(self.user, st)
+            for hour in (0.5, 1.5, 3.5, 12, 23):
+                now = (day.astimezone(timezone.utc) + timedelta(hours=hour)).astimezone(day.tzinfo)
+                then = type("Then", (datetime,), {"now": classmethod(lambda cls, tz=None, now=now: now.astimezone(tz))})
+                for start in (0, 2, 3):
+                    for left in ("roll", "clear"):
+                        for late in ("roll", "clear"):
+                            rules = {"planDayStart": start, "planUnfinished": left, "planPastDue": late}
+                            store.set_prefs(self.user, rules)
+                            with mock.patch.object(agents, "datetime", then):
+                                read = self.call("read_items", reader, kinds=["plan"], limit=200)
+                            looks.append(([snap, now.isoformat(), rules], sorted(re.findall(r"“(.+?)”, rolled over", read))))
+            api.mcp.calls.clear()
+        js = "import { planView } from './plan.ts'; let t=''; for await (const c of process.stdin) t+=c; console.log(JSON.stringify(JSON.parse(t).map(([s,at,r]) => planView(s,new Date(at),r).today.map(x => x.title).sort())))"
+        page = subprocess.run(["node", "--input-type=module", "-e", js], input=json.dumps([given for given, _ in looks]), capture_output=True, encoding="utf-8", check=True, cwd=api.HERE.parent / "web" / "src" / "data",
+                              env={**os.environ, "TZ": "America/New_York"})
+        for ((_, now, rules), read), shown in zip(looks, json.loads(page.stdout), strict=True):
+            self.assertEqual(read, shown, (now, rules))
+        self.assertGreater(len({tuple(read) for _, read in looks}), 5)  # the settings do make a difference here
 
     def test_cost(self):
         for may in login.AGENT:
