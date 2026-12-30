@@ -577,7 +577,7 @@ def undo(body: Undo, request: Request, user: int = Depends(current_user)):
         return JSONResponse({"detail": ["send run or ids"]}, status_code=422)
     with store.lock:
         with store.db() as con:
-            found = history.entries(con, user, "run = ? AND id <= ?", (min(body.run, 2**62), min(body.last or 2**62, 2**62))) if body.ids is None else history.entries(con, user, "id IN (SELECT value FROM json_each(?))", (json.dumps(body.ids),))
+            found = history.entries(con, user, "run = ? AND id <= ?", (history.an_id(body.run), history.an_id(body.last or history.MOST))) if body.ids is None else history.entries(con, user, "id IN (SELECT value FROM json_each(?))", (json.dumps(body.ids),))
             planned = history.planned(con, user, [e["id"] for e in found])
         if len(found) < len(set(body.ids or [1])):
             return JSONResponse({"detail": ["no such change"]}, status_code=404)

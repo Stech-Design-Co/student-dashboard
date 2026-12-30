@@ -187,6 +187,14 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(sorted(x["why"] for x in got["left"]), ["it is gone already", "it is in your plan", "it was changed since"])
         self.assertEqual({a["id"] for a in self.snap()["assignments"]}, {"a1", "a2"})
 
+    def test_any_number_gets_an_answer(self):
+        self.do({"type": "todo.add", "todo": todo(1)["todo"]})
+        for n in (0, -1, 2**63, -2**63 - 1, 10**30, -10**30):
+            self.assertEqual(len(self.http.get("/api/history", params={"before": n}).json()["runs"]), n > 0, n)
+            for method, path, body in (("GET", f"/api/history/{n}", None), ("DELETE", f"/api/deleted/{n}", None), ("POST", "/api/history/undo", {"ids": [n]}), ("POST", "/api/history/undo", {"run": n, "last": n})):
+                self.assertEqual(self.http.request(method, path, json=body).status_code, 404, (n, path))
+        self.assertEqual(len(self.snap()["todos"]), 1)
+
     def test_the_same_detail_changed_again_stays(self):
         self.do({"type": "assignment.add", "assignment": hw(1)}, {"type": "assignment.update", "targetId": "a1", "patch": {"title": "Theirs", "course": "Art"}}, {"type": "assignment.update", "targetId": "a1", "patch": {"title": "Mine"}})
         got = self.undo(ids=[self.all()[1]["id"]])

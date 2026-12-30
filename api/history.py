@@ -16,6 +16,7 @@ from login import Body, stop, when
 routes = APIRouter()
 PAGE = 30  # runs in one answer
 DAY = 86400
+MOST = 2**62  # above every id, and still a number SQLite takes
 CHOICES = (90, 365)  # days; and forever
 # Fields that only make sense together: change one and the group is yours.
 GROUPS = (("startsAt", "endsAt", "allDay"), ("status", "completedAt"))
@@ -228,16 +229,21 @@ def past_plan(until: str, request: Request):
     return {"since": when(since) if first else None, "plan": plan}
 
 
+def an_id(n: int) -> int:
+    """A number someone sent, as one SQLite takes; no entry has the ones that are cut."""
+    return max(-1, min(n, MOST))
+
+
 # --- Looking, erasing, and how long it is kept ----------------------------------------------------
 
 @routes.get("/api/history")
-def runs(request: Request, before: int = 2**62):
+def runs(request: Request, before: int = MOST):
     with store.db() as con:
         rows = con.execute("""SELECT run, max(id) AS last, min(at), max(at), via, name, count(*),
             sum(before IS NULL AND kind NOT IN ('plan', 'classes')), sum(after IS NULL AND kind NOT IN ('plan', 'classes')), sum(before IS NULL AND kind = 'plan'), sum(after IS NULL AND kind = 'plan'),
             coalesce(sum(before IS NOT NULL AND after IS NOT NULL AND ((json_extract(after, '$.status') = 'completed' AND json_extract(before, '$.status') = 'todo')
               OR (json_extract(after, '$.doneAt') IS NOT NULL AND json_extract(before, '$.doneAt') IS NULL))), 0)
-            FROM history WHERE user_id = ? AND kind != 'away' GROUP BY run HAVING last < ? ORDER BY last DESC LIMIT ?""", (request.state.user, min(before, 2**62), PAGE + 1)).fetchall()
+            FROM history WHERE user_id = ? AND kind != 'away' GROUP BY run HAVING last < ? ORDER BY last DESC LIMIT ?""", (request.state.user, an_id(before), PAGE + 1)).fetchall()
         only = {e["id"]: e for e in entries(con, request.state.user, f"id IN ({','.join(str(r[1]) for r in rows if r[6] == 1)})", ())}
     return {"runs": [{"run": r, "from": when(a), "to": when(b), "via": via, "name": name, "count": n, "added": add, "deleted": gone, "planned": put, "unplanned": out, "done": done, "changed": n - add - gone - put - out - done,
                       "last": last, "entry": only.get(last)} for r, last, a, b, via, name, n, add, gone, put, out, done in rows[:PAGE]],
@@ -273,7 +279,7 @@ def change_settings(body: Keep, request: Request):
 @routes.get("/api/history/{run}")
 def one_run(run: int, request: Request):
     with store.db() as con:
-        found = entries(con, request.state.user, "run = ? AND kind != 'away'", (min(run, 2**62),))
+        found = entries(con, request.state.user, "run = ? AND kind != 'away'", (an_id(run),))
     if not found:
         raise stop(404, "no such run")
     return {"entries": found}
@@ -319,6 +325,6 @@ def erase_all(request: Request):
 
 @routes.delete("/api/deleted/{entry}")
 def erase(entry: int, request: Request):
-    if not _erase(request.state.user, f"id = ? AND {LAST}", (min(entry, 2**62), request.state.user)):
+    if not _erase(request.state.user, f"id = ? AND {LAST}", (an_id(entry), request.state.user)):
         raise stop(404, "no such deleted item")
     return {"erased": 1}
