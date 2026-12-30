@@ -126,7 +126,7 @@ All from `web/`. The checks in a browser use Microsoft Edge, on every system:
 
 Dev aid: `?session=95&weekly=80` on the URL overrides the mock usage percentages to check the color thresholds. `?state=empty`, `busy` (60 assignments, very long names, overlapping events), `heavy` (80 assignments, 12 exams, 400 events), `loading` or `error` shows that state.
 
-GitHub runs `typecheck`, `test` and `contracts:check` at every push to `main` or `beta` and on every pull request (`.github/workflows/tests.yml`).
+GitHub runs `typecheck`, `test`, `contracts:check` and the server's tests (`python -m unittest` in `api/`) at every push to `main` or `beta` and on every pull request (`.github/workflows/tests.yml`).
 
 ## Layout
 
