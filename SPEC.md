@@ -1,55 +1,70 @@
 # Spec
 
-What the dashboard is and must do, as a data sheet. A change that breaks a line here changes the line in the same commit.
+What the dashboard is and must do, built yet or not. A change that breaks a line here changes the line in the same commit.
 
-Every line has a number to point at: **R** rules, **P** parts, **F** features, **V** values, **L** limits, **E** exclusions. New lines go at the end of their table, and a number that is dropped is not used again.
+**Problem:** what you have to do is spread over course sites, calendars, email and lists. Keeping it all in one place takes more typing than most people keep up.
 
-**In one line:** a self-hosted, week-first planner on one screen, that people and their AI agents fill together.
+**Answer:** one screen for your week, on your own machine, that you fill yourself or let your AI agents fill.
+
+**For:** people with more deadlines than they can keep in their head. Students first, since assignments and exams are built in. Whoever hosts it can invite others.
+
+Every line has a number: **R** rules, **P** parts, **F** features, **V** values, **E** exclusions. New lines go at the end of their table, and a dropped number is not used again.
 
 ## Rules
 
-| # | Always true |
-|---|---|
-| R1 | Nobody gets in without an account, and nobody makes one without a link from whoever runs the server |
-| R2 | Each person sees only their own things |
-| R3 | An agent sees nothing until its owner allows it, and can never change settings, keys or accounts, or erase for good |
-| R4 | Every change to your things is kept with who made it, and can be undone. Left out: email texts and drafts, Claude usage, the order of lists, how things look |
-| R5 | What you changed yourself, no feed or import overwrites unasked |
-| R6 | Nothing is ever sent to a mailbox: a draft only waits to be copied |
-| R7 | When the server can't be reached, an open page goes on with the last data and sends the changes later |
-| R8 | Sample data never stands among your own. Empty is said in words |
-| R9 | Nothing assumes a certain person, school, agent or machine |
-| R10 | Everything beyond the essential functions is a choice: no AI, mail account or paid service is needed |
-| R11 | No option weakens security |
+Always true, for every part and feature.
+
+| # | Rule | Checked by |
+|---|---|---|
+| R1 | Nobody gets in without an account, and nobody makes one without a link from whoever runs the server | `test_login`, `login:check` |
+| R2 | Each person sees only their own things | `test_login`, `test_history`, `login:check` |
+| R3 | An agent sees nothing until its owner allows it, and can never change settings, keys or accounts, or erase for good | `test_agents`, `agents:check` |
+| R4 | Every change to your things is kept with who made it, and can be undone. Left out: email texts and drafts, Claude usage, the order of lists, how things look | `test_history`, `history:check` |
+| R5 | What you changed yourself, no feed or import overwrites unasked | `test_app`, `test_sheet` |
+| R6 | Nothing is ever sent to a mailbox: a draft only waits to be copied | To make: a test that only sign-in mail can leave the server |
+| R7 | When the server can't be reached, an open page goes on with the last data and sends the changes later | `daily:check`, `real:check` |
+| R8 | Nothing assumes a certain person, school, agent or machine | To make: a search for such names in the app and the code |
+| R9 | Everything beyond the essential functions is a choice: no AI, mail account or paid service is needed | `real:check`, which connects nothing |
+| R10 | No option weakens security | `break_it.py` for what is there; a new option gets its own line in it |
+| R11 | Signing in works only over HTTPS, or on `localhost` | `login:check` |
 
 ## Parts
 
-`browser (web/) → API (api/) → one SQLite file`. Agents come in at `/mcp`, scripts at `/api/ingest`.
+P1 to P4 are the base that every feature uses.
 
-| # | Part | Made with | Details |
+| # | Part | Stack | Where |
 |---|---|---|---|
-| P1 | App | React 19, TypeScript, Vite 7 | [DESIGN.md](DESIGN.md) |
-| P2 | API, also serves the app | Python 3.12+, FastAPI, one process | [api/README.md](api/README.md) |
-| P3 | Data | SQLite, one file, layout 7 | [api/README.md](api/README.md#data) |
-| P4 | Contract between them | JSON Schema, a log of changes | [contracts/README.md](contracts/README.md) |
-| P5 | Agents | MCP over HTTP, 6 tools | [docs/agents.md](docs/agents.md) |
-| P6 | Guides and their website | Markdown, VitePress | [docs/](docs/) |
+| P1 | App | React 19, TypeScript, Vite 7 | `web/` |
+| P2 | API | Python 3.12+, FastAPI | `api/app.py` |
+| P3 | Data | SQLite, one file | `api/store.py` |
+| P4 | Contract between app and API | JSON Schema, a log of changes | `contracts/` |
+| P5 | Sign-in | Argon2id, WebAuthn | `api/login.py`, `passkeys.py`, `mail.py` |
+| P6 | History | Python | `api/history.py` |
+| P7 | Mailbox | Python | `api/mailbox.py` |
+| P8 | Spreadsheet reader | python-calamine, XlsxWriter | `api/sheet.py`, `typed.py` |
+| P9 | Agent access | MCP over HTTP | `api/agents.py` |
+| P10 | Messages | Standard Webhooks | `api/webhook.py` |
 
 ## Features
 
-| # | Feature | Must have |
-|---|---|---|
-| F1 | Home | Today's plan, assignments, exams, calendar, to-dos, Email Highlights and Claude usage, in panes you move and resize |
-| F2 | Calendar | Day, 5 days, week, month. Repeating events (this one, later, all). Calendars of your own |
-| F3 | Assignments, exams, classes | Add, edit, resolve, reopen, delete. Rename or join classes |
-| F4 | Planner | Today, tomorrow and past days. What isn't done rolls over; what is past due leaves the plan |
-| F5 | Emails | What needs you apart from news, the full text, and a draft you edit and copy |
-| F6 | History | Who, when and what. Undo one change or a whole run, restore, erase |
-| F7 | Import and export | Excel, CSV or pasted text. A preview before anything is saved, one undo for all of it |
-| F8 | Agents | A key for each, with "Can read" and "Read emails" apart. Signed messages when one changes your things |
-| F9 | Feeds | Scripts send whole lists: assignments, exams, events, calendars, usage |
-| F10 | Sign-in | Password or passkey. Devices, keys and passkeys can be removed one by one |
-| F11 | Look | Dark and light, four accents or your own |
+"Parts" names what a feature needs besides the base. A part that no feature names is not needed; a feature without its part is not finished.
+
+| # | Feature | Must have | Parts | Checked by |
+|---|---|---|---|---|
+| F1 | Home | Today's plan, assignments, exams, calendar, to-dos, Email Highlights and agent usage limits, in panes you move and resize | | `panes:check`, `blueprint:check` |
+| F2 | Calendar | Day, 5 days, week, month. Repeating events (this one, later, all). Calendars of your own | | `series:check`, `blueprint:check` |
+| F3 | Assignments, exams, classes | Add, edit, resolve, reopen, delete. Rename or join classes | | `work:check`, `rows:check`, `history:check` |
+| F4 | Planner | Today, tomorrow and past days. What isn't done rolls over; what is past due leaves the plan | P6 | `plan:check`, `pages:check` |
+| F5 | Emails | What needs you apart from news, the full text, and a draft you edit and copy | P7, P9 | `mail:check` |
+| F6 | History | Who, when and what. Undo one change or a whole run, restore, erase | P6 | `history:check` |
+| F7 | Import and export | Excel, CSV or pasted text. A preview before anything is saved, one undo for all of it | P6, P8 | `import:check` |
+| F8 | Agents | A key for each, with "Can read" and "Read emails" apart. Signed messages when one changes your things | P5, P9, P10 | `agents:check` |
+| F9 | Feeds | Scripts send whole lists: assignments, exams, events, calendars, usage | P5 | `test_app` |
+| F10 | Sign-in | Password or passkey. Devices, keys and passkeys can be removed one by one | P5 | `login:check` |
+| F11 | Look | Dark and light, four accents or your own | | `blueprint:check`, `agenda:check` |
+| F12 | Agent usage limits | The limits of the agent you connect, with its name beside them | P5 | To make: the same panel with two different agents |
+| F13 | Phone | Every page can be read and used on a phone | | To make: every page at phone size, by touch |
+| F14 | Calendar links | Calendars you have elsewhere, read from a link: iCloud, Google, Outlook, then Canvas with its assignments | A link reader | To make: a made-up calendar of each kind, changed between two reads |
 
 ## Values
 
@@ -72,15 +87,7 @@ Where there is a choice, the default comes first.
 | V13 | **Repeating event** | 400 meetings |
 | V14 | **An agent** | 100 items a call, 60 calls a minute, 1,000 changes a day |
 | V15 | **Messages about agents** | 3 tries: at once, after 10 s, after 45 s |
-
-## Limits it runs in
-
-| # | What | Value |
-|---|---|---|
-| L1 | Server | one container, not root, 1 GB memory, port 8787, open to the machine itself only |
-| L2 | Address | HTTPS or `localhost`; signing in works nowhere else |
-| L4 | Contrast | text 4.5:1, filled areas 3:1, in both modes and every accent |
-| L5 | License | AGPL-3.0 |
+| V16 | **Contrast** | text 4.5:1, filled areas 3:1, in both modes and every accent |
 
 ## Exclusions
 
