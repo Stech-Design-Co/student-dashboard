@@ -392,7 +392,7 @@ async def own_page_only(request: Request, call_next):
     else:
         answer.headers["Cache-Control"] = "no-store"  # nobody's data stays behind in a browser's cache
         if renew := getattr(request.state, "renew", None):
-            if "set-cookie" not in answer.headers:
+            if not any(c.startswith(f"{login.COOKIE}=") for c in answer.headers.getlist("set-cookie")):
                 login.set_cookie(answer, *renew)
     answer.headers["Content-Security-Policy"] = "frame-ancestors 'none'"  # no other site can show it inside a page of its own
     answer.headers["X-Content-Type-Options"] = "nosniff"

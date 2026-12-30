@@ -196,7 +196,7 @@ const PARTS = {
     ok(Object.keys(left).every(k => !k.startsWith(`sd.${id}.`) && k !== 'sd.who') && !JSON.stringify(left).includes('Private errand') && !JSON.stringify(left).includes('Never sent'), `nothing of theirs: ${Object.keys(left)}`)
     await p.goBack(); await wait(p, 800)
     ok(!(await p.locator('body').innerText()).includes('Private errand') && await p.locator('.cal-title').count() === 0, 'Back shows nothing')
-    ok((await p.context().cookies()).length === 0, 'the cookie is gone')
+    ok((await p.context().cookies()).every(c => c.name.startsWith('__Host-known-')), 'the cookie is gone; the mark of a known browser stays')
   },
 
   async 'two people in one browser'({ w, ok }) {

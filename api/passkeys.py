@@ -3,6 +3,8 @@
 The device must keep the passkey itself (so no username is needed) and check who holds it (face, finger or PIN).
 It signs you in, and stands in for the password where login.py takes a Proof.
 """
+import hashlib
+import hmac
 import secrets
 import sqlite3
 import threading
@@ -41,10 +43,10 @@ class Challenges:
     def __init__(self):
         self.lock, self.of = threading.Lock(), {}
 
-    def put(self, challenge: bytes, owner: int | None) -> str:
+    def put(self, challenge: bytes, owner: int) -> str:
         key = secrets.token_urlsafe(16)
         with self.lock:
-            its = [k for k, (_, who, _) in self.of.items() if owner is not None and who == owner]
+            its = [k for k, (_, who, _) in self.of.items() if who == owner]
             if len(its) >= EACH:  # one person can't push out another's
                 del self.of[its[0]]
             if len(self.of) >= MOST:
@@ -52,7 +54,7 @@ class Challenges:
             self.of[key] = challenge, owner, time.monotonic() + LASTS
         return key
 
-    def take(self, key: str, owner: int | None) -> bytes | None:
+    def take(self, key: str, owner: int) -> bytes | None:
         with self.lock:
             challenge, its, ends = self.of.get(key, (None, None, 0.0))
             if its != owner:
@@ -61,8 +63,39 @@ class Challenges:
         return challenge if ends > time.monotonic() else None
 
 
-# Apart, so that none can be used in another's place, and a stranger asking to sign in over and over can't push out one that is being made.
-making, signing, confirming = Challenges(), Challenges(), Challenges()
+class Questions:
+    """Challenges for whoever asks, before anybody is signed in. None is kept, so asking over and over pushes nobody's out: the id says until
+    when it holds, and only this server can work out the challenge that belongs to it. Each works once, for LASTS seconds. A restart ends them all."""
+
+    def __init__(self):
+        self.lock, self.key, self.began, self.used = threading.Lock(), secrets.token_bytes(32), time.monotonic(), {}
+
+    def _now(self) -> float:
+        return time.monotonic() - self.began
+
+    def ask(self) -> tuple[str, bytes]:
+        id = f"{int(self._now()) + LASTS}.{secrets.token_urlsafe(16)}"
+        return id, self._of(id)
+
+    def _of(self, id: str) -> bytes:
+        return hmac.new(self.key, id.encode("utf-8", "replace"), hashlib.sha256).digest()
+
+    def challenge(self, id: str) -> bytes | None:
+        ends = id.partition(".")[0]
+        return self._of(id) if ends.isascii() and ends.isdigit() and int(ends) > self._now() else None
+
+    def once(self, id: str) -> bool:
+        """After its answer held: the first time only. Just those are remembered, until they end, so only who has a passkey adds any."""
+        with self.lock:
+            self.used = {i: ends for i, ends in self.used.items() if ends > self._now()}
+            if id in self.used:
+                return False
+            self.used[id] = int(id.partition(".")[0])
+        return True
+
+
+# Apart, so that none can be used in another's place.
+making, signing, confirming = Challenges(), Questions(), Challenges()
 
 
 class New(Body):
@@ -185,16 +218,17 @@ def ask_to_confirm(request: Request):
 @routes.post("/api/passkeys/ask")
 @open_to_all
 def ask_to_sign_in():
-    options = generate_authentication_options(rp_id=relying_party()[0], user_verification=UserVerificationRequirement.REQUIRED)
-    return {"id": signing.put(options.challenge, None), "options": options_to_json_dict(options)}
+    id, challenge = signing.ask()
+    options = generate_authentication_options(rp_id=relying_party()[0], challenge=challenge, user_verification=UserVerificationRequirement.REQUIRED)
+    return {"id": id, "options": options_to_json_dict(options)}
 
 
 @routes.post("/api/passkeys/sign-in")
 @open_to_all
 def sign_in(body: Answer, request: Request):
     refused = stop(401, "that passkey didn't work")  # the same whatever was wrong
-    used = checked(signing.take(body.id, None), body.credential)
-    if not used:
+    used = checked(signing.challenge(body.id), body.credential)
+    if not used or not signing.once(body.id):
         raise refused
     with store.db() as con:
         if not keep(con, used):

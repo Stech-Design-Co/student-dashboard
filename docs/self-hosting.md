@@ -317,7 +317,7 @@ Start with the app's own messages: `docker compose logs --tail 50`
 | `unable to open database file`, `readonly database` or `Permission denied` | The app can't write to its data folder. Give it to the app's user: `sudo chown -R 1000:1000` and the folder (`api/data` if you built it yourself, with your `PUID` and `PGID`), then `docker compose restart` |
 | The page says `Invalid host header` | The name in your address bar is not the one in `DASHBOARD_URL`. Correct it in the [settings](#settings) (or add the name to `ALLOWED_HOSTS`), then `docker compose up -d` |
 | Signing in works, then the sign-in page is back | The address is not `https://` or `localhost`, so the browser drops the sign-in |
-| "Too many tries" | Five wrong passwords start a wait of 30 seconds that doubles up to 15 minutes. Devices already signed in and passkeys keep working |
+| "Too many tries" | Five wrong passwords start a wait of 30 seconds that doubles up to 15 minutes. If they weren't yours, use a browser you've signed in on before: it has its own count, until you change the password or clear its cookies. Devices already signed in, passkeys and `python -m login reset` keep working too |
 | No passkey button | The address in the bar is not exactly `DASHBOARD_URL` |
 | Forgot the password | `docker compose exec dashboard python -m login reset your-name` |
 | Can't connect from another device | Expected until something [provides HTTPS](#open-it-on-your-own-devices): the app only answers the server itself |

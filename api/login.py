@@ -8,6 +8,7 @@
 `python -m login remove <username>`   deletes a person and all their data, after you type the name again
 """
 import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -22,7 +23,7 @@ from urllib.parse import urlsplit
 
 from argon2 import PasswordHasher
 from argon2.exceptions import Argon2Error, InvalidHashError
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from webauthn.helpers import bytes_to_base64url
@@ -34,6 +35,7 @@ URL = os.environ.get("DASHBOARD_URL", "").strip().rstrip("/") or "http://localho
 if urlsplit(URL).scheme not in ("http", "https") or not urlsplit(URL).hostname or urlsplit(URL).path:
     raise SystemExit("DASHBOARD_URL: give the address without a path, such as https://my-server.example.ts.net")
 COOKIE = "__Host-dashboard"  # browsers keep a __Host- cookie only when it is Secure and belongs to this one address
+KNOWN = "__Host-known-"  # and the person's tag: the mark of a browser they have signed in on; see mark()
 PERSON = "x-dashboard-user"  # which person the page is showing
 DAY = 86_400
 MAX_COOKIE_DAYS = 400  # browsers allow no more
@@ -158,6 +160,25 @@ def set_cookie(answer, token: str, days: int | None) -> None:
     answer.set_cookie(COOKIE, token, max_age=min(days or MAX_COOKIE_DAYS, MAX_COOKIE_DAYS) * DAY, path="/", secure=True, httponly=True, samesite="strict")
 
 
+def mark(password_hash: str, session: str) -> str:
+    """Says that someone signed in on this browser, and with which session. It lets nobody in: it only gives this browser tries and places
+    of its own (sign_in), so strangers can't use them up. Nothing is kept for it: only the server can work it out, a new password ends it, and
+    it is one for each session, or a borrowed session could get tries without end."""
+    return f"{session}.{hmac.new(password_hash.encode(), f'known {session}'.encode(), hashlib.sha256).hexdigest()}"
+
+
+def set_mark(answer, tag: str, password_hash: str, token: str) -> None:
+    """token: of the session. Its number wouldn't do: once it has ended, another session can get that."""
+    answer.set_cookie(KNOWN + tag, mark(password_hash, hashed(token)[:16]), max_age=MAX_COOKIE_DAYS * DAY, path="/", secure=True, httponly=True, samesite="strict")
+
+
+def marked(request: Request, tag: str, password_hash: str) -> str | None:
+    """The session its mark for this person names, if the mark is real."""
+    given = request.cookies.get(KNOWN + tag, "")
+    session = given.partition(".")[0]
+    return session if hmac.compare_digest(given.encode(), mark(password_hash, session).encode()) else None
+
+
 def device_name(agent: str) -> str:
     browser = next((n for k, n in (("Edg", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("FxiOS", "Firefox"), ("CriOS", "Chrome"), ("Chrome/", "Chrome"), ("Safari/", "Safari")) if k in agent), "Browser")
     system = next((n for k, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"), ("Mac OS", "Mac"), ("CrOS", "Chromebook"), ("Linux", "Linux")) if k in agent), "")
@@ -173,11 +194,12 @@ def person(con: sqlite3.Connection, user: int) -> dict:
 def signed_in(con: sqlite3.Connection, user: int, request: Request) -> JSONResponse:
     """Starts a session on this device, in the caller's transaction, and answers with its cookie."""
     token, now = secret(), int(time.time())
-    (days,) = con.execute("SELECT session_days FROM users WHERE id = ?", (user,)).fetchone()
+    days, tag, password_hash = con.execute("SELECT session_days, tag, password_hash FROM users WHERE id = ?", (user,)).fetchone()
     con.execute("DELETE FROM sessions WHERE hash = ? OR used + coalesce(days, ?) * ? <= ?", (hashed(request.cookies.get(COOKIE, "")), MAX_COOKIE_DAYS, DAY, now))  # the one it replaces, and all that have ended
     con.execute("INSERT INTO sessions (user_id, hash, name, made, used, days) VALUES (?, ?, ?, ?, ?, ?)", (user, hashed(token), device_name(request.headers.get("user-agent", "")), now, now, days))
     answer = JSONResponse({"user": person(con, user)})
     set_cookie(answer, token, days)
+    set_mark(answer, tag, password_hash, token)
     return answer
 
 
@@ -186,11 +208,13 @@ def signed_in(con: sqlite3.Connection, user: int, request: Request) -> JSONRespo
 hasher = PasswordHasher()
 one_at_a_time = threading.Lock()  # each needs 64 MB for a moment
 seats = threading.BoundedSemaphore(4)  # working or waiting; more than that are sent away, or they would hold up everyone
+kept_seats = threading.BoundedSemaphore(4)  # for who has shown something already: a mark, a session or a link. Strangers can't fill these
 
 
-def _hashing(work, name=None):
+def _hashing(work, name=None, stranger=False):
     """name: whose try this is. It counts only once there is a seat, so a busy server is never a wrong password."""
-    if not seats.acquire(blocking=False):
+    places = seats if stranger else kept_seats
+    if not places.acquire(blocking=False):
         raise Wait(2)
     try:
         if name is not None:
@@ -198,7 +222,7 @@ def _hashing(work, name=None):
         with one_at_a_time:
             return work()
     finally:
-        seats.release()
+        places.release()
 
 
 def make_hash(password: str) -> str:
@@ -211,14 +235,14 @@ def make_hash(password: str) -> str:
 NOBODY = hasher.hash(secret())  # checked when there is no such account, so the answer takes as long
 
 
-def fits(known: str | None, password: str, name) -> bool:
+def fits(known: str | None, password: str, name, stranger=False) -> bool:
     """One try at this password, counted for name."""
     def work():
         try:
             return hasher.verify(known or NOBODY, unicodedata.normalize("NFKC", password)) and known is not None
         except (Argon2Error, InvalidHashError):
             return False
-    return _hashing(work, name)
+    return _hashing(work, name, stranger)
 
 
 class Wait(Exception):
@@ -480,10 +504,13 @@ def health():
 
 @routes.get("/api/session")
 @open_to_all
-def get_session(request: Request):
+def get_session(request: Request, answer: Response):
     """Who is signed in here, and what the sign-in page should offer."""
     found = session_of(request)
     with store.db() as con:
+        if found:  # also for browsers that signed in before there were marks, or before the password changed
+            (password_hash,) = con.execute("SELECT password_hash FROM users WHERE id = ?", (found["user"],)).fetchone()
+            set_mark(answer, found["tag"], password_hash, request.cookies[COOKIE])
         return {
             "user": person(con, found["user"]) if found else None,
             "accounts": con.execute("SELECT 1 FROM users WHERE username IS NOT NULL").fetchone() is not None,
@@ -495,12 +522,15 @@ def get_session(request: Request):
 @routes.post("/api/session")
 @open_to_all
 def sign_in(body: SignIn, request: Request):
+    """Wrong tries count for the name, whoever makes them; but a browser they have signed in on before has a count and places of its own."""
     name = body.username.strip().lower()
     with store.db() as con:
-        user, known = con.execute("SELECT id, password_hash FROM users WHERE username = ?", (name,)).fetchone() or (None, None)
-    if not fits(known, body.password, name):
+        user, known, tag = con.execute("SELECT id, password_hash, tag FROM users WHERE username = ?", (name,)).fetchone() or (None, None, "")
+    session = marked(request, tag, known or NOBODY)
+    whose = ("known", user, session) if session else name
+    if not fits(known, body.password, whose, stranger=not session):
         raise stop(401, "that username and password don't match")
-    tries.right(name)
+    tries.right(whose)
     with store.db() as con:
         # Changed or removed while we were checking: then this was the old password.
         # A write, so no change can slip in between this look and the new session.
@@ -622,7 +652,10 @@ def change_password(body: NewPassword, request: Request):
         con.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new, user))
         con.execute("DELETE FROM sessions WHERE user_id = ? AND id != ?", (user, request.state.session))
         drop_mailed_links(con, user)
-    return account(request)
+        (tag,) = con.execute("SELECT tag FROM users WHERE id = ?", (user,)).fetchone()
+    answer = JSONResponse(account(request))
+    set_mark(answer, tag, new, request.cookies[COOKIE])
+    return answer
 
 
 @routes.put("/api/account/email")

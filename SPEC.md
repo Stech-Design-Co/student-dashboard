@@ -77,7 +77,7 @@ Where there is a choice, the default comes first.
 | V1 | **Due colors** | red to 2 days, yellow to 4, green to 6, then none |
 | V2 | **A plan's day ends** | 3 AM; or midnight or 2 AM |
 | V3 | **No time given** | assignments are due at 11:59 PM |
-| V4 | **Password** | 12 to 256 characters, Argon2id. After 5 wrong ones a wait of 30 s, doubling to 15 min |
+| V4 | **Password** | 12 to 256 characters, Argon2id. After 5 wrong ones a wait of 30 s, doubling to 15 min. A browser you have signed in on before has a count of its own, so strangers' tries don't keep you out there |
 | V5 | **Links work once, for** | invite 7 days, reset 1 hour, email 1 day |
 | V6 | **A device stays signed in** | 30 days since its last use; 1 to 400, or no limit |
 | V7 | **Keys** | 20 a person |

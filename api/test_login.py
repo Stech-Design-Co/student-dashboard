@@ -19,7 +19,7 @@ import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing, redirect_stderr, redirect_stdout
+from contextlib import closing, contextmanager, redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -161,7 +161,8 @@ class LoginTest(unittest.TestCase):
         every = mock.patch.object(login, "CONFIRM_EVERY", 0)  # has a test of its own
         every.start()
         self.addCleanup(every.stop)
-        for challenges in (passkeys.making, passkeys.signing, passkeys.confirming):
+        passkeys.signing.used.clear()
+        for challenges in (passkeys.making, passkeys.confirming):
             challenges.of.clear()  # not made anew: that the three are apart is under test
         for patch in (mock.patch.object(login, "URL", PAGE), mock.patch.dict(os.environ)):
             patch.start()
@@ -368,13 +369,113 @@ class LoginTest(unittest.TestCase):
         self.assertEqual((codes.count(401), codes.count(429), hasher.verify.call_count), (5, 55, 5))
 
     def test_too_many_hashes_are_sent_away(self):
-        for _ in range(4):
-            login.seats.acquire()
-        try:
+        with self.full(login.seats):
             self.assertEqual(self.sign_in("alex")[1].status_code, 429)
-        finally:
+
+    @contextmanager
+    def full(self, *places):
+        """As long as others hold every place for checking a password."""
+        for p in places:
             for _ in range(4):
-                login.seats.release()
+                p.acquire()
+        try:
+            yield
+        finally:
+            for p in places:
+                for _ in range(4):
+                    p.release()
+
+    # --- a browser they have signed in on before ---
+
+    def known(self, username, password=GOOD):
+        """A browser where this person signed in and out again: all it has left is the mark."""
+        c = self.sign_in(username, password)[0]
+        self.assertEqual(c.delete("/api/session").status_code, 200)
+        self.assertEqual([k.startswith(login.KNOWN) for k in c.cookies], [True])
+        return c
+
+    def lock(self, username):
+        self.assertEqual([self.sign_in(username, OTHER)[1].status_code for _ in range(6)], [401] * 5 + [429])
+
+    def test_a_stranger_keeps_nobody_from_a_browser_they_know(self):
+        self.join("alex")
+        c = self.known("alex")
+        self.lock("alex")
+        with self.full(login.seats):
+            self.assertEqual(self.sign_in("alex")[1].status_code, 429)
+            self.assertEqual(self.sign_in("alex", c=c)[1].status_code, 200)
+        self.assertEqual(self.sign_in("alex")[1].status_code, 429)  # and it gives the stranger no new tries
+
+    def test_the_mark_alone_opens_nothing(self):
+        alex = self.join("alex")
+        c = self.known("alex")
+        c.headers["X-Dashboard-User"] = alex.headers["X-Dashboard-User"]
+        self.assertIsNone(c.get("/api/session").json()["user"])
+        for method, path in self.closed_routes():
+            self.assertEqual(c.request(method, path, json={}).status_code, 401, path)
+        self.assertEqual(self.sign_in("alex", OTHER, c)[1].status_code, 401)
+        asked = c.post("/api/passkeys/ask").json()
+        self.assertEqual(c.post("/api/passkeys/sign-in", json={"id": asked["id"], "credential": {"rawId": "x"}}).status_code, 401)
+
+    def test_a_known_browser_waits_too_and_each_has_its_own_count(self):
+        self.join("alex")
+        a, b = self.known("alex"), self.known("alex")
+        self.assertEqual([self.sign_in("alex", OTHER, a)[1].status_code for _ in range(6)], [401] * 5 + [429])
+        self.assertEqual(self.sign_in("alex", GOOD, a)[1].status_code, 429)
+        self.assertEqual(self.sign_in("alex", GOOD, b)[1].status_code, 200)
+        self.assertEqual(self.sign_in("alex")[1].status_code, 200)
+
+    def test_only_a_real_mark_counts(self):
+        alex, sam = self.join("alex"), self.join("sam", OTHER)
+        name = login.KNOWN + alex.headers["X-Dashboard-User"]
+        old = self.known("alex")
+        number, sign = old.cookies[name].split(".")
+        self.lock("alex")
+        for made_up in (f"{'0' * 16}.{sign}", f"{number}.{'0' * 64}", number, "", ".", sam.cookies[login.KNOWN + sam.headers["X-Dashboard-User"]]):
+            c = self.browser()
+            c.cookies = {name: made_up}
+            self.assertEqual(self.sign_in("alex", GOOD, c)[1].status_code, 429, made_up)
+        # A borrowed session gets one mark, however often it asks: no tries without end.
+        marks = set()
+        for _ in range(3):
+            del alex.cookies[name]
+            alex.get("/api/session")
+            marks.add(alex.cookies[name])
+        self.assertEqual(len(marks), 1)
+        # A new password ends the old marks; the browser it was changed on gets a new one at once.
+        self.assertEqual(alex.put("/api/account/password", json={"password": GOOD, "newPassword": OTHER + "!"}).status_code, 200)
+        self.assertEqual(self.sign_in("alex", OTHER + "!", old)[1].status_code, 429)
+        alex.delete("/api/session")
+        self.assertEqual(self.sign_in("alex", OTHER + "!", alex)[1].status_code, 200)
+
+    def test_a_reset_by_command_works_through_all_of_it(self):
+        self.join("alex")
+        self.lock("alex")
+        with self.full(login.seats):
+            r = self.browser().post("/api/links/use", json={"token": self.token(login.reset("alex")), "password": OTHER})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.sign_in("alex", OTHER)[1].status_code, 200)
+
+    def test_who_signed_in_before_there_were_marks(self):
+        """Their session goes on, the next look at the page brings the mark, and a browser without one signs in as ever."""
+        alex = self.join("alex")
+        session = alex.cookies[login.COOKIE]
+        c = self.browser(alex.headers["X-Dashboard-User"])
+        c.cookies = {login.COOKIE: session}
+        self.assertEqual(c.get("/api/snapshot").status_code, 200)
+        self.assertEqual(c.get("/api/session").json()["user"]["username"], "alex")
+        r = c.get("/api/session")
+        self.assertEqual(len(r.headers.get_list("set-cookie")), 1)
+        flags = r.headers["set-cookie"].lower()
+        for flag in ("__host-known-", "secure", "httponly", "samesite=strict", "path=/"):
+            self.assertIn(flag, flags)
+        with mock.patch.object(login.time, "time", return_value=time.time() + 2 * login.RENEW):  # both, when the session is due too
+            self.assertEqual(len(c.get("/api/session").headers.get_list("set-cookie")), 2)
+        self.lock("alex")
+        c.delete("/api/session")
+        self.assertEqual(self.sign_in("alex", GOOD, c)[1].status_code, 200)
+        login.tries = login.Tries()
+        self.assertEqual(self.sign_in("alex")[1].status_code, 200)
 
     def test_a_password_never_comes_back(self):
         c = self.browser()
@@ -654,8 +755,8 @@ class LoginTest(unittest.TestCase):
         self.join("alex")
         fits, new = login.fits, login.make_hash(OTHER)
 
-        def slow(*args):
-            right = fits(*args)
+        def slow(*args, **more):
+            right = fits(*args, **more)
             self.sql("UPDATE users SET password_hash = ?", new)
             return right
 
@@ -792,8 +893,41 @@ class LoginTest(unittest.TestCase):
 
     def test_challenges_are_bounded(self):
         with mock.patch.object(passkeys, "MOST", 3):
-            ids = [self.browser().post("/api/passkeys/ask").json()["id"] for _ in range(5)]
-        self.assertEqual(list(passkeys.signing.of), ids[2:])
+            ids = [passkeys.making.put(b"x", person) for person in range(5)]
+        self.assertEqual(list(passkeys.making.of), ids[2:])
+
+    def test_strangers_asking_push_nobodys_question_out(self):
+        device = self.add_passkey(self.join("alex"))
+        c = self.browser()
+        asked = c.post("/api/passkeys/ask").json()
+        others = [c.post("/api/passkeys/ask").json() for _ in range(300)]
+        self.assertEqual(len({a["options"]["challenge"] for a in others}), 300)
+        self.assertEqual(passkeys.signing.used, {})  # nothing is kept for them
+        self.assertEqual(c.post("/api/passkeys/sign-in", json={"id": asked["id"], "credential": device.get(asked["options"])}).status_code, 200)
+
+    def test_a_question_works_once_and_not_for_long(self):
+        """With a device that counts nothing, as synced passkeys do: then only the question itself stands against a copy of the answer."""
+        device = self.add_passkey(self.join("alex"))
+        c = self.browser()
+        send = lambda id, options: self.browser().post("/api/passkeys/sign-in", json={"id": id, "credential": device.get(options, count=0)}).status_code
+        ask = lambda: tuple(c.post("/api/passkeys/ask").json().values())
+        id, options = ask()
+        with ThreadPoolExecutor(6) as pool:  # also when it comes many times at once
+            self.assertEqual(sorted(pool.map(lambda _: send(id, options), range(6))), [200] + [401] * 5)
+        self.assertEqual(send(id, options), 401)
+        id, options = ask()
+        ends, rest = id.split(".")
+        for made_up in (f"{int(ends) + 9999}.{rest}", f"{ends}.{rest}x", f"0{id}", rest, "", "²." + rest, "9" * 60 + "." + rest):
+            self.assertIn(send(made_up, options), (401, 422), made_up)
+        at = time.monotonic()
+        with mock.patch.object(passkeys.time, "monotonic", return_value=at + passkeys.LASTS + 1):
+            self.assertEqual(send(id, options), 401)
+        with mock.patch.object(passkeys, "signing", passkeys.Questions()):  # after a restart
+            self.assertEqual(send(id, options), 401)
+        self.assertEqual(send(id, options), 200)
+        with mock.patch.object(passkeys.time, "monotonic", return_value=at + 2 * passkeys.LASTS):
+            passkeys.signing.once(ask()[0])
+        self.assertEqual(len(passkeys.signing.used), 1)  # those that ended are forgotten
 
     # --- a passkey instead of the password ---
 
@@ -1235,14 +1369,10 @@ class LoginTest(unittest.TestCase):
 
     def test_a_busy_server_is_not_a_wrong_password(self):
         alex = self.join("alex")
-        held = [login.seats.acquire(blocking=False) for _ in range(4)]
-        try:
+        with self.full(login.seats, login.kept_seats):
             for _ in range(login.Tries.FREE + 1):
                 self.assertEqual(self.browser().post("/api/session", json={"username": "alex", "password": GOOD}).json()["wait"], 2)
                 self.assertEqual(alex.post("/api/keys", json={"password": GOOD, "name": "k", "may": "usage"}).json()["wait"], 2)
-        finally:
-            for _ in held:
-                login.seats.release()
         self.assertEqual(self.browser().post("/api/session", json={"username": "alex", "password": GOOD}).status_code, 200)
         self.assertEqual(alex.post("/api/keys", json={"password": GOOD, "name": "k", "may": "usage"}).status_code, 200)
 
