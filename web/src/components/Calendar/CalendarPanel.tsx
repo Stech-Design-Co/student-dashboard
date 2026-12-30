@@ -32,7 +32,7 @@ export function CalendarPanel() {
   const now = useNow()
   const { ui, setCalendarView } = useUi()
   const [anchor, setAnchor] = useState<Date>(() => new Date())
-  const items = useCalendarItems()
+  const items = useCalendarItems(anchor)
   const view = ui.calendarView
   const unit = view === '5day' ? '5 days' : view
   const move = (dir: 1 | -1) => setAnchor(a => (view === 'day' ? addDays(a, dir) : view === '5day' ? addDays(a, 5 * dir) : view === 'week' ? addDays(a, 7 * dir) : addMonths(a, dir)))
@@ -255,7 +255,7 @@ export function CalendarPanel() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={view} className="cal-body" initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0, transition: m.swap.enter }} exit={{ opacity: 0, transition: m.swap.exit }}>
               {view === 'day'
-                ? <div className="dv">{grid}<MiniMonth anchor={anchor} now={now} items={items} onPick={setAnchor} /></div>
+                ? <div className="dv">{grid}<MiniMonth anchor={anchor} now={now} onPick={setAnchor} /></div>
                 : grid}
             </motion.div>
           </AnimatePresence>

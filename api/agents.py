@@ -401,7 +401,7 @@ class Call:
                 continue
             title = y.get("title") or y.get("text") or ""
             named = key(title) == mine
-            if kind == "events" and not named and datetime.fromisoformat(y["startsAt"]).astimezone(self.zone).date() not in days:
+            if kind == "events" and not named and sheet.local(y["startsAt"], self.zone).date() not in days:
                 continue  # a similar name means something only on the same day
             self.p.hurry()
             if named or typed.alike(title[:200], c["title"][:200]):

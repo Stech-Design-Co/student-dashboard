@@ -1,31 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { CalendarItem } from '../../data/derive.ts'
+import { startOfDay } from '../../data/derive.ts'
 import { IconButton } from '../Segmented.tsx'
 import { ChevronLeft, ChevronRight } from '../icons.tsx'
-import { useUi } from '../../data/DataProvider.tsx'
-import { addMonths, dayLabel, miniGrid, monthTitle, sameDay, weekdays } from './dates.ts'
+import { useCalendarItems, useUi } from '../../data/DataProvider.tsx'
+import { addDays, addMonths, dayLabel, miniGrid, monthTitle, sameDay, weekdays } from './dates.ts'
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const ymd = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 
 /** Small month beside the Day view: browse months, click a date to move the anchor. */
-export function MiniMonth({ anchor, now, items, onPick }: { anchor: Date; now: Date; items: CalendarItem[]; onPick: (d: Date) => void }) {
+export function MiniMonth({ anchor, now, onPick }: { anchor: Date; now: Date; onPick: (d: Date) => void }) {
   const [shown, setShown] = useState(() => new Date(anchor.getFullYear(), anchor.getMonth(), 1))
   const anchorMonth = anchor.getFullYear() * 12 + anchor.getMonth()
   useEffect(() => { setShown(new Date(Math.floor(anchorMonth / 12), anchorMonth % 12, 1)) }, [anchorMonth])
+  const items = useCalendarItems(shown), ws = useUi().ui.weekStart, cells = useMemo(() => miniGrid(shown, ws), [shown, ws])
   const busy = useMemo(() => {
+    const first = cells[0], end = addDays(cells[cells.length - 1], 1) // only the days on screen, however long an event is
     const s = new Set<string>()
     for (const i of items) {
       // Timed items crossing midnight mark both days.
-      for (let d = new Date(i.startsAt.getFullYear(), i.startsAt.getMonth(), i.startsAt.getDate()); d < i.endsAt || sameDay(d, i.startsAt); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+      for (let d = i.startsAt < first ? first : startOfDay(i.startsAt); d < end && (d < i.endsAt || sameDay(d, i.startsAt)); d = addDays(d, 1)) {
         s.add(ymd(d))
         if (i.allDay) break
       }
     }
     return s
-  }, [items])
-  const ws = useUi().ui.weekStart
-  const cells = miniGrid(shown, ws)
+  }, [items, cells])
   return (
     <section className="mini" aria-label="Month">
       <div className="mini-head">

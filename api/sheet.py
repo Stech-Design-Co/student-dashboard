@@ -63,9 +63,15 @@ def clean(text: str) -> str:
     return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", "", text.replace("\r\n", "\n").replace("\r", "\n"))[:MAX_TEXT].strip()
 
 
+def local(text: str, zone) -> datetime:
+    """A saved moment on this zone's clock. A feed can send any year; in the calendar's first and last there may be no such moment there."""
+    at = datetime.fromisoformat(text)
+    return at.replace(year=min(max(at.year, 2), 9998)).astimezone(zone)
+
+
 def cells(kind: str, x: dict, zone: ZoneInfo, calendars: dict) -> dict:
     """calendars: id -> the name you see."""
-    at = lambda f: datetime.fromisoformat(x[f]).astimezone(zone)
+    at = lambda f: local(x[f], zone)
     if kind == "todos":
         c = {"title": clean(x["text"])}
     elif kind == "assignments":
@@ -650,7 +656,7 @@ class Preview:
         if "calendar" in mine:
             new["calendarId"] = self.calendar(mine["calendar"])
         if mine.keys() & {"date", "start", "end", "last", "allDay"}:
-            a, b = (datetime.fromisoformat(item[f]).astimezone(self.zone) for f in ("startsAt", "endsAt")) if kind != "assignments" else (None, None)
+            a, b = (local(item[f], self.zone) for f in ("startsAt", "endsAt")) if kind != "assignments" else (None, None)
             nights = (b.date() - a.date()).days if b else 0
             if nights and "last" not in mine and not item.get("allDay"):
                 if nights == 1 and now["end"] <= now["start"]:  # one night: the new times say which day it ends on
@@ -658,12 +664,15 @@ class Preview:
                 else:  # over several days: as many as before
                     c["last"] = f"{a.date() + timedelta(days=nights - (now['end'] == '00:00' and bool(c.get('allDay'))))}"
             if "last" not in mine and c.get("last") and c.get("date"):  # the first day moved: the last one moves along
-                c["last"] = f"{date.fromisoformat(c['last']) + (date.fromisoformat(c['date']) - date.fromisoformat(now['date']))}"
+                try:
+                    c["last"] = f"{date.fromisoformat(c['last']) + (date.fromisoformat(c['date']) - date.fromisoformat(now['date']))}"
+                except OverflowError:
+                    raise Bad("Check the year.") from None
             if kind == "events" and "allDay" in mine and not mine["allDay"] and not c.get("start"):
                 raise Bad("It isn’t all day any more, so it needs a start.")
             over = kind != "assignments" and now["end"] <= now["start"]
             for f, v in times(kind, c, self.zone, over).items():
-                minute = lambda x: datetime.fromisoformat(x).astimezone(timezone.utc).replace(second=0, microsecond=0)
+                minute = lambda x: local(x, timezone.utc).replace(second=0, microsecond=0)
                 if f == "allDay" or minute(v) != minute(item[f]):  # the same minute keeps its exact moment
                     new[f] = v
         patch = {f: v for f, v in new.items() if v != item.get(f)}

@@ -643,6 +643,20 @@ class SheetTest(unittest.TestCase):
         self.assertIn(true, data)
         self.ask(data.replace(true, (5).to_bytes(4, "little")), 422)
 
+    def test_any_year_a_feed_sends_can_be_read(self):
+        far = [ev(1, startsAt="0001-01-01T00:00:00+14:00", endsAt="9999-12-31T23:59:59-14:00"), ev(2, startsAt="9999-12-31T23:00:00-12:00", endsAt="9999-12-31T23:30:00-12:00", allDay=True), ev(3, title="Birthday", startsAt="1950-05-05T00:00:00Z", endsAt="1950-05-06T00:00:00Z", allDay=True)]
+        self.assertEqual(self.http.post("/api/ingest/events", json=far).status_code, 200)
+        self.assertEqual(len(self.http.get("/api/snapshot").json()["events"]), 3)
+        for zone in (NY, "Pacific/Kiritimati", "UTC"):
+            r = self.http.get("/api/sheet", params={"zone": zone})
+            self.assertEqual(r.status_code, 200, zone)
+            r = self.http.post("/api/sheet/preview", params={"zone": zone}, content=r.content)  # and what comes back is unchanged
+            self.assertEqual((r.status_code, r.json().get("same"), r.json().get("rows")), (200, 3, []), zone)
+        long = ev(4, startsAt="2026-01-01T00:00:00Z", endsAt="9999-12-31T00:00:00Z", allDay=True)
+        p = sheet.Preview(store.load(store.first_user())["snapshot"], {}, sheet.ZoneInfo("UTC"), date(2026, 1, 1), 0, "")
+        with self.assertRaises(sheet.Bad):
+            p.update("events", long, sheet.cells("events", long, sheet.ZoneInfo("UTC"), {}), {"date": "2099-01-01"})
+
     def test_a_zone_that_is_none(self):
         for zone in ("", "../../etc/passwd", "Mars/Base", "x" * 5000):
             self.assertEqual(self.http.get("/api/sheet", params={"zone": zone}).status_code, 422, zone)

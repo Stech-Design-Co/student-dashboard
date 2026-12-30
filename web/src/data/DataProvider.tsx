@@ -316,9 +316,11 @@ export const useUi = () => { const { snapshot: _s, source: _o, dispatch: _d, now
 /** The active DataSource (name, pending, clear). Re-renders with the snapshot, so counts refresh after commits. */
 export const useSource = (): DataSource => use().source
 
-/** calendarItems(snapshot, now, hidden-from-prefs), memoized. Components should use this instead of calling calendarItems. */
-export const useCalendarItems = (): CalendarItem[] => {
+/** calendarItems(snapshot, now, hidden-from-prefs, month), memoized. Components should use this instead of calling calendarItems.
+ *  around: a day in the month on screen. */
+export const useCalendarItems = (around: Date): CalendarItem[] => {
   const { snapshot, now, ui } = use()
   const { hiddenCalendars, hideAssignments, hideExams } = ui
-  return useMemo(() => calendarItems(snapshot, now, { calendars: hiddenCalendars, assignments: hideAssignments, exams: hideExams }), [snapshot, now, hiddenCalendars, hideAssignments, hideExams])
+  const month = new Date(around.getFullYear(), around.getMonth(), 15).getTime()
+  return useMemo(() => calendarItems(snapshot, now, { calendars: hiddenCalendars, assignments: hideAssignments, exams: hideExams }, new Date(month)), [snapshot, now, hiddenCalendars, hideAssignments, hideExams, month])
 }

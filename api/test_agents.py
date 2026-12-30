@@ -502,6 +502,12 @@ class AgentTest(unittest.TestCase):
         self.assertIn("removed", api.mcp.work(who, "save_items", {"todos": [{"title": "Too late"}]})[0])
         self.assertEqual(self.titles("todos"), ["x"])
 
+    def test_a_far_off_date_holds_nothing_up(self):
+        far = {"title": "Far", "allDay": True, "calendarId": "cal-personal", "kind": "other", "source": "manual"}
+        self.do({"type": "event.addMany", "events": [{**far, "id": "a", "startsAt": "0001-01-01T00:00:00+14:00", "endsAt": "9999-12-31T23:59:59-14:00"}, {**far, "id": "b", "startsAt": "9999-12-31T23:00:00-12:00", "endsAt": "9999-12-31T23:30:00-12:00"}]})
+        self.assertIn("“Far”", self.call("read_items", self.reader, search="far"))
+        self.assertIn("1 added", self.call("save_items", events=[{"title": "Trip", "date": on(2)}]))
+
     def test_undo_names_no_email(self):
         self.call("save_items", emails=[{"from": "Dr. Lee", "subject": "Lab report", "received": f"{on(0)}T08:00", "need": "Answer"}])
         mail = self.one("emails", "Lab report")["id"]

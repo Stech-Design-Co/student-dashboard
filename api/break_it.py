@@ -81,6 +81,7 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "a sheet under another name": ("sheet.py", "self.refuse()  # a sheet under", "pass  # a sheet under", "test_sheet"),
     "only Excel's own format": ("sheet.py", ' or names & {"mimetype", "content.xml", "xl/workbook.bin"}', "", "test_sheet"),
     "a name is no formula": ("sheet.py", "tab.write_string(row, n, value)", "tab.write(row, n, value)", "test_sheet"),
+    "any year can be read": ("sheet.py", "at.replace(year=min(max(at.year, 2), 9998))", "at", "test_sheet"),
     "links are links": ("sheet.py", 'raise Bad("The link has to start with https://.")', "pass", "test_sheet"),
     "only your cells count": ("sheet.py", "and _mark(f, v) != was.get(f)}", "}", "test_sheet"),
     "changed on both sides": ("sheet.py", "        if both:\n", "        if False:\n", "test_sheet"),

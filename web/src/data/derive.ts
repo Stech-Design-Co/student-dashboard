@@ -80,6 +80,9 @@ export interface CalendarItem {
 
 export interface HiddenFilter { calendars: string[]; assignments: boolean; exams: boolean }
 
+/** All-day events up to this many days are there whole. Of a longer one, however long, only the days around the view are made: AROUND before and after it. */
+const WHOLE = 60, AROUND = 45
+
 const floorHour = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours())
 
 /** Fully resolved calendar items; the calendar does no color or status math.
@@ -88,9 +91,9 @@ const floorHour = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.g
  *  Each part has allDay = true, startsAt = local midnight of that day, endsAt = local midnight of the next day,
  *  and id = `${event.id}#${i}` (i = 0-based day index) so React keys stay unique; `eventId` is always the real
  *  event id. A single-day all-day event keeps id = event.id. The event's own endsAt is exclusive, so
- *  midnight-to-midnight over N days yields N parts. Timed events (even ones crossing midnight) pass through as one item;
+ *  midnight-to-midnight over N days yields N parts. Of a very long one (WHOLE) there are only the first and those around `view`. Timed events (even ones crossing midnight) pass through as one item;
  *  the UI clips them to days. */
-export function calendarItems(s: Snapshot, now: Date, hidden?: HiddenFilter): CalendarItem[] {
+export function calendarItems(s: Snapshot, now: Date, hidden?: HiddenFilter, view = now): CalendarItem[] {
   const out: CalendarItem[] = []
   const hideCals = new Set(hidden?.calendars ?? [])
   const colors = new Map(s.calendars.map(c => [c.id, c.color]))
@@ -116,7 +119,10 @@ export function calendarItems(s: Snapshot, now: Date, hidden?: HiddenFilter): Ca
       continue
     }
     const days = Math.max(1, dayDiff(st, en)) // endsAt exclusive
-    for (let i = 0; i < days; i++) {
+    const here = days > WHOLE ? dayDiff(st, view) : 0, from = days > WHOLE ? Math.max(0, here - AROUND) : 0, to = days > WHOLE ? Math.min(days, here + AROUND) : days
+    const parts = Array.from({ length: Math.max(0, to - from) }, (_, n) => from + n)
+    if (from > 0 || to < 1) parts.unshift(0) // the first always, so an open event stays open wherever the calendar goes
+    for (const i of parts) {
       const a = new Date(st.getFullYear(), st.getMonth(), st.getDate() + i)
       const b = new Date(st.getFullYear(), st.getMonth(), st.getDate() + i + 1)
       out.push({ ...base, id: days === 1 ? ev.id : `${ev.id}#${i}`, subtitle: '', startsAt: a, endsAt: b, allDay: true })
