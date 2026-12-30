@@ -640,6 +640,29 @@ class LoginTest(unittest.TestCase):
         script = self.key(alex, may="import")["keys"][1]["id"]
         self.assertEqual(alex.patch(f"/api/keys/{script}", json={"read": True, "emails": False, "password": GOOD}).status_code, 404)
 
+    def test_only_your_own_agent(self):
+        alex, sam = self.join("alex"), self.join("sam", OTHER)
+        made = self.key(alex, may="agent", name="Hermes")
+        for body in ({"read": True, "emails": True, "password": OTHER}, {"read": False, "emails": False}):
+            theirs, made_up = (sam.patch(f"/api/keys/{i}", json=body) for i in (made["keys"][0]["id"], 999))
+            self.assertEqual((theirs.status_code, theirs.json()), (404, made_up.json()))
+        self.assertEqual(login.agent(f"Bearer {made['key']}")[3:], (False, False))
+
+    def test_a_password_changed_while_signing_in(self):
+        """The old one was right when it was checked; by the time the session is made it isn't."""
+        self.join("alex")
+        fits, new = login.fits, login.make_hash(OTHER)
+
+        def slow(*args):
+            right = fits(*args)
+            self.sql("UPDATE users SET password_hash = ?", new)
+            return right
+
+        with mock.patch.object(login, "fits", slow):
+            c, r = self.sign_in("alex")
+        self.assertEqual((r.status_code, len(c.cookies)), (401, 0))
+        self.assertEqual(self.sign_in("alex", OTHER)[1].status_code, 200)
+
     def test_a_new_agent_may_read_from_the_start(self):
         alex = self.join("alex")
         make = lambda **body: alex.post("/api/keys", json={"password": GOOD, "may": "agent", **body})
@@ -1189,6 +1212,7 @@ class LoginTest(unittest.TestCase):
             self.assertEqual(c.post("/api/session", json={"username": "alex", "password": GOOD}, headers=headers).status_code, 403)
         r = c.get("/api/session")
         self.assertIn("frame-ancestors 'none'", r.headers["content-security-policy"])
+        self.assertEqual((r.headers["x-content-type-options"], r.headers["referrer-policy"]), ("nosniff", "same-origin"))
         self.assertEqual(c.get("/api/session", headers={"host": "example.com"}).status_code, 400)
 
     def test_a_body_can_only_be_so_big(self):

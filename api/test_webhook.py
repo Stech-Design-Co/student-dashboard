@@ -4,9 +4,12 @@ import hashlib
 import hmac
 import json
 import os
+import ssl
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from unittest import mock
 
 import login
@@ -14,7 +17,7 @@ import store
 import test_agents
 import webhook
 from test_agents import key, on
-from test_login import GOOD, LoginTest
+from test_login import GOOD, LoginTest, certificate
 
 
 class Receiver(ThreadingHTTPServer):
@@ -224,6 +227,20 @@ class MessageTest(test_agents.AgentTest):
         self.assertIn(webhook.kept(self.user)["last"]["why"], ("it can't be reached", "it took too long to answer"))
         with mock.patch.object(webhook, "changed", side_effect=RuntimeError), self.assertLogs("uvicorn.error"):
             self.assertEqual(self.call("delete_items", items=[{"item": "buy paper"}]), "1 deleted")
+
+    def test_only_a_certificate_that_is_valid(self):
+        with tempfile.TemporaryDirectory() as folder:
+            files = certificate(Path(folder))
+            tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            tls.load_cert_chain(*files)
+            trusted = ssl.create_default_context(cafile=files[0])
+        r = self.listen()
+        r.socket = tls.wrap_socket(r.socket, server_side=True)
+        r.handle_error = lambda *_: None  # a sender that refuses the certificate hangs up: that is the test
+        hook = {"url": f"https://{r.address}/hook", "secret": self.secret}
+        self.assertEqual((webhook.try_once(hook, b"{}", "msg_1"), r.got), ("its certificate is not valid", []))
+        with mock.patch.object(webhook.ssl, "create_default_context", return_value=trusted):  # and with one it can check it arrives
+            self.assertEqual((webhook.try_once(hook, b"{}", "msg_2"), len(r.got)), ("", 1))
 
     def test_only_listed_hosts(self):
         with mock.patch.dict(os.environ, WEBHOOK_HOSTS="hermes.example, 10.0.0.5:8644"):

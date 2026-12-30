@@ -502,6 +502,11 @@ class AgentTest(unittest.TestCase):
         self.assertIn("removed", api.mcp.work(who, "save_items", {"todos": [{"title": "Too late"}]})[0])
         self.assertEqual(self.titles("todos"), ["x"])
 
+    def test_the_door_has_a_size_limit_of_its_own(self):
+        with mock.patch.object(api, "MAX_BODY", 10**9):  # the app's stands before it
+            self.assertEqual(self.rpc("tools/call", {"name": "save_items", "arguments": {"todos": [{"title": "x" * 1_000_001}]}}, self.hermes).status_code, 413)
+        self.assertEqual(self.titles("todos"), [])
+
     def test_emails_switched_off_while_a_call_waits(self):
         self.call("save_items", emails=[{"from": "Dr. Lee", "subject": "Lab report", "received": f"{on(0)}T08:00", "need": "Answer"}])
         who = login.agent(f"Bearer {key(self.user, 'Mailer', 'agent+read+emails')}")
