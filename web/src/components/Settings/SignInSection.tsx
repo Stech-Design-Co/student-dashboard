@@ -177,7 +177,7 @@ function Devices({ account, keep }: { account: Account; keep: Keep }) {
         <Segmented small ariaLabel="Sign new devices out when unused for" value={String(account.days)} onChange={v => void act('PATCH', '/account', { days: v === 'null' ? null : Number(v) })}
           options={DAYS.map(d => ({ id: String(d), label: d === 7 || d === 30 ? String(d) : daysText(d), ariaLabel: daysText(d) }))} />
       </div>
-      <p className="set-note">The days count from the last use. With no limit, a lost device stays signed in until you remove it.</p>
+      <p className="set-note">The days count from the last use. With no limit, a lost device stays signed in until you remove it, or until 400 days without use.</p>
       {devices.map(d => (
         <Row key={d.id}
           title={naming === d.id
