@@ -53,6 +53,7 @@ class SheetTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
+        store.worked.clear()
         self.http = TestClient(api.app, base_url="http://localhost")
         no_login(self)
         self.n = 0

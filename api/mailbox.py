@@ -142,7 +142,7 @@ class Draft(Body):
 @routes.get("/api/emails/settings")  # before /{id}, which would take it for an email
 def settings(request: Request):
     user = request.state.user
-    with store.lock, store.db() as con:
+    with store.turn(user), store.db() as con:
         store.forget_mail(con, user)
         (days,) = con.execute("SELECT mail_days FROM users WHERE id = ?", (user,)).fetchone()
         count = lambda d: con.execute(f"SELECT count(*) FROM mail WHERE user_id = ? AND item IN ({store.EXPIRED})", (user, user, d)).fetchone()[0]
@@ -153,7 +153,7 @@ def settings(request: Request):
 def change_settings(body: Keep, request: Request):
     if body.days not in (*CHOICES, None):
         raise stop(422, "days: 30, 90, 365 or null")
-    with store.lock, store.db() as con:
+    with store.turn(request.state.user), store.db() as con:
         con.execute("UPDATE users SET mail_days = ? WHERE id = ?", (body.days, request.state.user))
         store.forget_mail(con, request.state.user)
     return settings(request)
@@ -168,7 +168,7 @@ def _there(con: sqlite3.Connection, user: int, item: str) -> None:
 @routes.get("/api/emails/{id}")
 def mail(id: str, request: Request):
     user = request.state.user
-    with store.lock, store.db() as con:
+    with store.turn(user), store.db() as con:
         store.forget_mail(con, user)
         _there(con, user, id)
         row = read(con, user, id)
@@ -180,7 +180,7 @@ def mail(id: str, request: Request):
 def save_draft(id: str, body: Draft, request: Request):
     """Your wording. Who it first came from stays; an empty one takes the draft away, but not the place to write it."""
     user, draft = request.state.user, tidy(body.draft)
-    with store.lock:
+    with store.turn(user):
         store._copy()
         with store.db() as con:
             store.forget_mail(con, user)

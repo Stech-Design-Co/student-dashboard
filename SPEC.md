@@ -90,6 +90,7 @@ Where there is a choice, the default comes first.
 | V14 | **An agent** | 100 items a call, 60 calls a minute, 1,000 changes a day |
 | V15 | **Messages about agents** | 3 tries: at once, after 10 s, after 45 s |
 | V16 | **Contrast** | text 4.5:1, filled areas 3:1, in both modes and every accent |
+| V17 | **The server's time for one person** | 30 s of work on their data a minute, so nobody holds up the others; keys and agents together stop at 20. A page over it keeps its changes and sends them again |
 
 ## Exclusions
 

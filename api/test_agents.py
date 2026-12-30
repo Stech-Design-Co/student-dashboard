@@ -44,6 +44,7 @@ class AgentTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
+        store.worked.clear()
         self.http = TestClient(api.app, base_url="http://localhost")
         self.http.__enter__()
         self.addCleanup(self.http.__exit__, None, None, None)
@@ -486,10 +487,17 @@ class AgentTest(unittest.TestCase):
 
     def test_work_in_a_minute(self):
         self.call("save_items", todos=[{"title": "One"}])
-        self.assertGreater(sum(c[1] for c in api.mcp.calls[login.hashed(self.hermes)]), 0)
-        with mock.patch.object(agents, "MAX_WORK", 0):
-            self.assertEqual(self.rpc("tools/list", {}, self.hermes).status_code, 429)
-            self.assertEqual(self.rpc("tools/list", {}, self.reader).status_code, 200)
+        self.assertGreater(sum(s for _, s in store.worked[self.user]), 0)
+        store.spend(self.user, store.EACH_KEY)  # by a page, a key or an agent: it is one person's
+        for token in (self.hermes, self.reader):
+            r = self.rpc("tools/list", {}, token)
+            self.assertEqual((r.status_code, 0 < int(r.headers["retry-after"]) <= 60), (429, True))
+        said, fine = api.mcp.work(login.agent(f"Bearer {self.hermes}"), "save_items", {"todos": [{"title": "Two"}]})  # let in before, and then it had to wait
+        self.assertIn("send it again; nothing was changed", said)
+        self.assertFalse(fine)
+        self.assertEqual(self.titles("todos"), ["One"])  # the page still has time left
+        sam = store.add_user()
+        self.assertEqual(self.rpc("tools/list", {}, key(sam, "Hermes")).status_code, 200)
 
     def test_a_key_removed_while_a_call_waits(self):
         who = login.agent(f"Bearer {self.reader}")

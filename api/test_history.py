@@ -7,7 +7,7 @@ import sqlite3
 import tempfile
 import time
 import unittest
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
@@ -33,6 +33,7 @@ class HistoryTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
+        store.worked.clear()
         self.http = TestClient(api.app, base_url="http://localhost")
         no_login(self)
         self.n = 0
@@ -186,6 +187,35 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(got["undone"], 1)
         self.assertEqual(sorted(x["why"] for x in got["left"]), ["it is gone already", "it is in your plan", "it was changed since"])
         self.assertEqual({a["id"] for a in self.snap()["assignments"]}, {"a1", "a2"})
+
+    def test_looking_at_less_notes_the_same(self):
+        """Every step of a random life, also as it would be noted by looking at everything."""
+        narrow, r, compared = store.noting, random.Random(7), []
+
+        @contextmanager
+        def both(st, only, at=None):
+            was, n = store._view(st["snapshot"], st["feed"]), len(st["steps"])
+            with narrow(st, only, at):
+                yield
+            full = {"steps": []}
+            store._note(full, was, store._view(st["snapshot"], st["feed"]), at)
+            self.assertEqual([s[1:] for s in st["steps"][n:]], [s[1:] for s in full["steps"]], only)
+            compared.append(len(full["steps"]))
+
+        some = lambda k: f"{k[0]}{r.randrange(6)}"
+        course = lambda: r.choice(["ME 200", "Art", "Physics"])
+        ref = lambda: (lambda k: f"{k}:{some(k)}")(r.choice(["assignment", "exam", "todo"]))
+        kinds = [lambda: {"type": "assignment.add", "assignment": hw(r.randrange(6), course=course())}, lambda: {"type": "assignment.update", "targetId": some("assignment"), "patch": {"title": f"T{r.random()}", "course": course()}},
+                 lambda: {"type": "event.add", "event": ev(r.randrange(6), calendarId=r.choice(["c1", "cal-personal"]))}, lambda: {"type": "event.deleteMany", "ids": [some("event"), some("event")]}, lambda: {"type": "event.updateMany", "changes": [{"targetId": some("event"), "patch": {"title": f"T{r.random()}"}} for _ in range(3)]},
+                 lambda: {"type": "event.addMany", "events": [ev(n, calendarId="c1") for n in r.sample(range(6), 3)]}, lambda: {"type": "calendar.add", "calendar": CAL | {"id": "c1"}}, lambda: {"type": "calendar.delete", "targetId": "c1", "events": r.choice(["delete", "move"])},
+                 lambda: {"type": "todo.add", "todo": todo(r.randrange(6))["todo"]}, lambda: {"type": "todo.setStatus", "targetId": some("todo"), "status": "completed"}, lambda: {"type": f"{(k := r.choice(['assignment', 'todo', 'event', 'exam']))}.delete", "targetId": some(k)},
+                 lambda: {"type": "assignment.reorder", "ids": r.sample([f"a{n}" for n in range(6)], 6)}, lambda: {"type": "class.rename", "from": course(), "to": course()}, lambda: {"type": "class.add", "name": course()}, lambda: {"type": "class.remove", "name": course()},
+                 *[lambda: {"type": "plan.put", "ref": ref(), "day": "2026-11-01", "before": r.choice([None, ref()])}] * 3, lambda: {"type": "plan.remove", "ref": ref()}, lambda: {"type": "plan.setDone", "ref": ref(), "done": True}]
+        with mock.patch.object(store, "noting", both):
+            for _ in range(25):
+                self.do(*(r.choice(kinds)() for _ in range(12)))
+                self.http.post("/api/ingest/assignments?force=true", json=[hw(n, course="Art") for n in r.sample(range(6), 3)])  # what it drops and brings back
+        self.assertGreater(sum(map(bool, compared)), 100)
 
     def test_any_number_gets_an_answer(self):
         self.do({"type": "todo.add", "todo": todo(1)["todo"]})

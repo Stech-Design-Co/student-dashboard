@@ -155,6 +155,7 @@ class LoginTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
+        store.worked.clear()
         login.tries = login.Tries()
         login.mailed.clear()
         every = mock.patch.object(login, "CONFIRM_EVERY", 0)  # has a test of its own

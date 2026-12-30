@@ -29,7 +29,10 @@ LISTS = (*FED, "todos", "emails")
 PLACE = ("sortOrder", "next", "place")  # where something stands: kept with it in the history, but moving it is no change
 RUN = 600  # seconds between two changes by the same hand that still belong together
 os.umask(0o077)  # what is made here holds everyone's data: for the app's own user only
-lock = threading.Lock()  # one load-change-save at a time
+lock = threading.Lock()  # one load-change-save at a time; taken with turn()
+# Everybody waits while one person's data is worked on, so each has only so many seconds of it a minute. Keys and agents get fewer: a busy one
+# must not keep its owner's page waiting.
+EACH_PAGE, EACH_KEY = 30, 20
 # Sessions, links, keys and passkeys: see login.py. Times are in seconds; a hash is of the secret, which is never kept.
 LOGIN = """
 CREATE UNIQUE INDEX usernames ON users (username COLLATE NOCASE);
@@ -77,6 +80,46 @@ UPGRADE = {  # from this version to the next
 
 class Damaged(Exception):
     """The database can't be used. It is left exactly as it is."""
+
+
+class Busy(Exception):
+    """This person's things took the server long enough for now. Nothing was changed; the same can be sent again after so many seconds."""
+    def __init__(self, seconds: float):
+        self.seconds = max(1, int(seconds + 0.999))
+
+
+worked: dict = {}  # person -> [(when, for how long)] of the last minute. In memory.
+counting = threading.Lock()
+
+
+def spend(user: int, seconds: float) -> None:
+    with counting:
+        worked.setdefault(user, []).append((time.monotonic(), seconds))
+
+
+def allow(user: int, most: float) -> None:
+    with counting:
+        at = time.monotonic()
+        its = worked[user] = [w for w in worked.get(user, ()) if at - w[0] < 60]
+        over = sum(s for _, s in its) - most
+        if over > 0:
+            for began, seconds in its:  # until enough of it is a minute ago
+                if (over := over - seconds) <= 0:
+                    raise Busy(began + 60 - at)
+
+
+@contextmanager
+def turn(user: int, most: float | None = None):
+    """The lock, for work on this person's data, if they have time left."""
+    most = EACH_PAGE if most is None else most
+    allow(user, most)  # before waiting too, or one person's requests would fill the queue
+    with lock:
+        allow(user, most)
+        start = time.monotonic()
+        try:
+            yield
+        finally:
+            spend(user, time.monotonic() - start)
 
 
 def now() -> str:
@@ -239,22 +282,58 @@ def compact() -> None:
         con.execute("VACUUM")
 
 
-def _view(snap: dict, feed: dict) -> dict:
-    """Everything the history is about, by kind and id. Not Claude's usage, nor sample data.
+def _view(snap: dict, feed: dict, only: dict | None = None) -> dict:
+    """Everything the history is about, by kind and id. Not Claude's usage, nor sample data. only: just these, {kind: ids}, in the same order.
     away: the class of work its feed dropped, which a rename changes too. Kept only so that undoing the rename reaches it."""
-    rows = {(k, x["id"]): dict(x) for k in LISTS for x in snap[k]}
+    if only is None:
+        rows = {(k, x["id"]): dict(x) for k in LISTS for x in snap[k]}
+        its = lambda kind, tid: True
+    else:
+        rows = {(k, x["id"]): dict(x) for k in LISTS if (ids := only.get(k)) for x in snap[k] if x["id"] in ids}
+        its = lambda kind, tid: tid in only.get(kind, ())
     for n, p in enumerate(snap["plan"]):
+        if not its("plan", p["ref"]):
+            continue
         kind, _, tid = p["ref"].partition(":")
         if rows.get((kind + "s", tid), {}).get("source") != "mock":
             rows["plan", p["ref"]] = {**p, "next": snap["plan"][n + 1]["ref"] if n + 1 < len(snap["plan"]) else None}
-    rows.update((("classes", c), {"name": c, "place": n}) for n, c in enumerate(snap["classes"]))
-    rows.update((("away", f"{k}:{i}"), {"course": f.get("course", f["item"]["course"])}) for kinds in feed.values() for k in ("assignments", "exams") for i, f in kinds.get(k, {}).items() if f.get("gone"))
+    rows.update((("classes", c), {"name": c, "place": n}) for n, c in enumerate(snap["classes"]) if its("classes", c))
+    if only is None or only.get("away"):
+        rows.update((("away", f"{k}:{i}"), {"course": f.get("course", f["item"]["course"])}) for kinds in feed.values() for k in ("assignments", "exams") for i, f in kinds.get(k, {}).items() if f.get("gone") and its("away", f"{k}:{i}"))
     return {k: x for k, x in rows.items() if x.get("source") != "mock"}
 
 
+def mark(st: dict) -> None:
+    """Before changing anything outside noting(): how things stand now, for the next step."""
+    if st["was"] is None:
+        st["was"] = _view(st["snapshot"], st["feed"])
+
+
 def step(st: dict, at: str | None = None) -> None:
-    """Notes what changed since the last step. at: when it was made, if that was earlier, as after a spell offline."""
-    was, now_, stamp = st["was"], _view(st["snapshot"], st["feed"]), int(time.time())
+    """Notes what changed since the last step, or since mark(), looking at everything."""
+    if st["was"] is None:
+        raise RuntimeError("mark(st) has to come before the change")
+    was, st["was"], st["whole"] = st["was"], _view(st["snapshot"], st["feed"]), False
+    _note(st, was, st["was"], at)
+
+
+@contextmanager
+def noting(st: dict, only: dict, at: str | None = None):
+    """Notes what is changed inside as one step, looking only at the things named, {kind: ids}. For someone with thousands of things that
+    is far less work, while everybody waits. The item a plan entry stands for has to be named with it.
+    whole: something else changed before, and is still to be noted: then everything is looked at."""
+    if st.get("whole"):
+        yield
+        return step(st, at)
+    was = _view(st["snapshot"], st["feed"], only)
+    yield
+    _note(st, was, _view(st["snapshot"], st["feed"], only), at)
+    st["was"] = None
+
+
+def _note(st: dict, was: dict, now_: dict, at: str | None) -> None:
+    """at: when it was made, if that was earlier, as after a spell offline."""
+    stamp = int(time.time())
     if at and stamp - 30 * 86400 < (made := int(datetime.fromisoformat(at).timestamp())) < stamp:  # a clock that is far off isn't believed
         stamp = made
     bare = lambda x: {k: v for k, v in x.items() if k not in PLACE}
@@ -264,7 +343,6 @@ def step(st: dict, at: str | None = None) -> None:
             continue  # it left or came back, which its own entry says
         if a != b and (a is None or b is None or bare(a) != bare(b)):
             st["steps"].append((stamp, *key, a, b))
-    st["was"] = now_
 
 
 def save(user: int, st: dict, touched: bool = True, who: tuple[str, str] = ("server", "")) -> None:

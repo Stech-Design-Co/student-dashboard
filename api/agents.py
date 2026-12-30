@@ -13,7 +13,7 @@ import time
 import traceback
 import unicodedata
 from collections import Counter
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from uuid import uuid4
@@ -36,7 +36,7 @@ import typed
 from sheet import OWN_CALENDAR, Bad, clean
 
 MAX_ITEMS, MAX_CHANGES, MAX_CALLS, MAX_BODY = 100, 1_000, 60, 1_000_000  # items a call, changes a day, calls a minute, bytes
-MAX_SECONDS, MAX_WORK = 8, 20  # of one call, and of one agent's calls in a minute: everyone else waits meanwhile
+MAX_SECONDS = 8  # of one call: everyone else waits meanwhile. What all of one person's agents get in a minute: store.EACH_KEY
 LONGEST = {"notes": 5_000, "link": 2_000}  # characters; each meeting of a repeating event has its own copy
 LINES, MOST_LINES = 50, 200
 BLIND = "you may not see the user's things; only they can allow it, with “Can read” in Settings > Security > Agents"  # a chat from before it was switched off still has the tool
@@ -227,17 +227,22 @@ class Call:
             if m["type"] in ("event.add", "event.addMany", "event.update", "event.updateMany"):
                 for x in m.get("events") or m.get("changes") or [m]:
                     self.bring((x.get("event") or x.get("patch") or x).get("calendarId"))
-            self.app.change(self.st, m)
+        only: dict = {}
+        for m in mutations:
+            for kind, ids in self.app.touched(self.st, m).items():
+                only[kind] = only.get(kind, set()) | ids
+        with store.noting(self.st, only):
+            for m in mutations:
+                self.app.change(self.st, m)
         self.snap = self.st["snapshot"]
-        store.step(self.st)
 
     def bring(self, calendar: str | None) -> None:
         """A new calendar is saved with the first event that is."""
         for r in self.p.rows:
             m = r["options"][0]["mutations"][0]
             if m["calendar"]["id"] == calendar and all(c["id"] != calendar for c in self.snap["calendars"]):
-                self.app.change(self.st, m)
-                store.step(self.st)  # before the event, so undoing goes the other way round
+                with store.noting(self.st, self.app.touched(self.st, m)):  # before the event, so undoing goes the other way round
+                    self.app.change(self.st, m)
                 self.says.append(f"New calendar: {line(m['calendar']['name'], 80)}.")
 
     def cells(self, kind: str, x: dict) -> dict:
@@ -476,12 +481,12 @@ class Call:
         self.stays(said, held, new["subject"])
         if said and not new.get("need") and not (self.who.emails and same and same["need"]) and mailbox.too_old(self.who.user, at):
             self.says.append(f"“{line(new['subject'], 80)}” is older news than the user keeps texts for, so only its sender and subject stay.")
-        if same:
-            new.pop("receivedAt")
-            same.update(new)
-        else:
-            self.snap["emails"].append({"id": tid, "need": None, "dueAt": None, "status": "todo", "completedAt": None, "snoozedUntil": None, "source": "manual", **new})
-        store.step(self.st)
+        with store.noting(self.st, {"emails": {tid}}):
+            if same:
+                new.pop("receivedAt")
+                same.update(new)
+            else:
+                self.snap["emails"].append({"id": tid, "need": None, "dueAt": None, "status": "todo", "completedAt": None, "snoozedUntil": None, "source": "manual", **new})
 
     def wording(self, x: dict, clear: bool = False) -> dict:
         """An email's summary, text, draft and attachment names, as they are kept (mailbox.py). clear: an empty one empties; else it is left out."""
@@ -556,10 +561,10 @@ class Call:
         said = self.wording(given, clear=True)
         held, wrote = mailbox.keep(self.st, self.who.user, item["id"], said, self.who.name) if said else (set(), False)
         self.stays(said, held, item["subject"])
-        item.update(new)
-        if "done" in given and given["done"] != (item["status"] == "completed"):
-            self.do(sheet._change("email.setStatus", targetId=item["id"], status="completed" if given["done"] else "todo"))
-        store.step(self.st)
+        with store.noting(self.st, {"emails": {item["id"]}}):
+            item.update(new)
+            if "done" in given and given["done"] != (item["status"] == "completed"):
+                self.app.change(self.st, sheet._change("email.setStatus", targetId=item["id"], status="completed" if given["done"] else "todo"))
         return wrote or not self.who.emails  # without reading it isn't told whether it was so already
 
     def rename_class(self, x: dict) -> None:
@@ -620,6 +625,7 @@ class Call:
         found = [e for e in self.deleted() if short(e["kind"], e["item"]) == tid] if self.who.read else []
         if len(found) != 1:
             raise Bad(f"nothing deleted has the id {line(tid, 40)}")
+        store.mark(self.st)
         history.undo(self.st, found, {})
         store.step(self.st)
         self.count["restored"] += 1
@@ -633,8 +639,8 @@ class Call:
         kind, item = self.meant(x)
         gone = [item["id"]]
         if kind == "emails":
-            self.snap["emails"] = [y for y in self.snap["emails"] if y is not item]
-            store.step(self.st)
+            with store.noting(self.st, {"emails": {item["id"]}, "plan": {f"email:{item['id']}"}}):
+                self.snap["emails"] = [y for y in self.snap["emails"] if y is not item]
         elif item.get("series") and x.get("meetings", "one") != "one":
             gone = [e["id"] for e in self.snap["events"] if e.get("series") == item["series"] and (x["meetings"] == "all" or datetime.fromisoformat(e["startsAt"]) >= datetime.fromisoformat(item["startsAt"]))]
             self.do(sheet._change("event.deleteMany", ids=gone))
@@ -838,7 +844,7 @@ class Door:
     def __init__(self, app, told=None):
         """app: how a change is applied (change, drop_sample, bring_calendars). told: hears what a call changed, left unclear and settled."""
         self.app, self.told, self.manager = app, told, None
-        self.calls: dict = {}  # key -> when its last calls were, and how long they worked. In memory.
+        self.calls: dict = {}  # key -> when its last calls were. In memory.
         self.counting = threading.Lock()
         self.server = Server("dashboard", version="1", instructions=ABOUT, on_list_tools=self.list, on_call_tool=self.call)
 
@@ -864,10 +870,14 @@ class Door:
     def too_many(self, who: login.Agent) -> None:
         with self.counting:
             now = time.monotonic()
-            last = self.calls[who.key] = [c for c in self.calls.get(who.key, ()) if now - c[0] < 60]
-            if len(last) >= MAX_CALLS or sum(c[1] for c in last) > MAX_WORK:
+            last = self.calls[who.key] = [c for c in self.calls.get(who.key, ()) if now - c < 60]
+            if len(last) >= MAX_CALLS:
                 raise login.stop(429, "too many calls; wait a minute", **{"Retry-After": "60"})
-            last.append([now, 0])
+            last.append(now)
+        try:
+            store.allow(who.user, store.EACH_KEY)
+        except store.Busy as e:
+            raise login.stop(429, f"this user's agents have worked a lot; wait {e.seconds} seconds", **{"Retry-After": str(e.seconds)}) from None
 
     async def list(self, ctx, _params) -> types.ListToolsResult:
         who = ctx.request.scope["agent"]
@@ -883,6 +893,8 @@ class Door:
             return self.run(who, name, given), True
         except sheet.Slow:
             return "That is too much to compare at once. Send fewer items; nothing was saved.", False
+        except store.Busy as e:
+            return f"This user's agents have worked a lot. Wait {e.seconds} seconds, then send it again; nothing was changed.", False
         except Bad as e:
             return f"{e}. Nothing was changed." if not f"{e}".endswith(".") else f"{e} Nothing was changed.", False
         except Exception as e:
@@ -907,7 +919,7 @@ class Door:
             raise Bad(why)
         if sum(map(len, lists.values())) > MAX_ITEMS:
             raise Bad(f"up to {MAX_ITEMS} items a call")
-        with store.lock, self.timed(who):
+        with store.turn(who.user, store.EACH_KEY):
             who = login.as_now(who)  # it may have waited: a key removed or a switch turned off counts from that moment
             if not who:
                 raise Bad("this key was removed")
@@ -920,6 +932,7 @@ class Door:
             self.app.drop_sample(st)  # an agent never sees it, and it leaves with the first thing one saves
             call = Call(st, who, ZoneInfo(zone or "UTC"), prefs, self.app)
             answer = getattr(call, name)(**given)
+            store.mark(st)
             self.app.bring_calendars(st)
             store.step(st)
             steps = list(st["steps"])
@@ -932,16 +945,6 @@ class Door:
         if self.told and name != "undo_mine":
             self.told(who, steps, call)
         return answer + ("" if zone or name in ("delete_items", "undo_mine") else "\nThe user has set no time zone, so times are in UTC.")
-
-    @contextmanager
-    def timed(self, who: login.Agent):
-        start = time.monotonic()
-        try:
-            yield
-        finally:
-            with self.counting:
-                if last := self.calls.get(who.key):
-                    last[-1][1] += time.monotonic() - start
 
     def not_too_many(self, who: login.Agent, more: int) -> None:
         with store.db() as con:

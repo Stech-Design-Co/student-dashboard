@@ -6,6 +6,7 @@ import sqlite3
 import shutil
 import subprocess
 import tempfile
+import time
 import types
 import unittest
 from datetime import datetime, timedelta
@@ -40,6 +41,7 @@ class ApiTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
+        store.worked.clear()
         self.http = TestClient(api.app, base_url="http://localhost")
         no_login(self)
 
@@ -90,6 +92,46 @@ class ApiTest(unittest.TestCase):
         for _ in range(2):
             self.assertEqual(self.http.post("/api/mutations", json=[todo(1)]).json(), {"acknowledged": ["m1"]})
         self.assertEqual(len(self.texts()), start + 1)
+
+    def test_a_long_list_is_taken_in_parts(self):
+        """As the page does: what isn't acknowledged goes again, until nothing is left."""
+        waiting, rounds = [todo(n) for n in range(40)], 0
+        with mock.patch.object(api, "AT_ONCE", 0.002):
+            while waiting:
+                got = self.http.post("/api/mutations", json=waiting).json()["acknowledged"]
+                self.assertEqual(got, [m["mid"] for m in waiting[:len(got)]])
+                self.assertTrue(got)
+                waiting, rounds = waiting[len(got):], rounds + 1
+        self.assertGreater(rounds, 1)
+        self.assertEqual(self.texts(), [f"Task {n}" for n in range(40)])
+
+    def test_only_so_much_time_for_one_person(self):
+        self.http.post("/api/mutations", json=[todo(1)])
+        alex, sam = store.first_user(), store.add_user()
+        self.assertGreater(sum(s for _, s in store.worked[alex]), 0)
+        store.spend(alex, store.EACH_PAGE)
+        for method, url, body in (("GET", "/api/snapshot", None), ("POST", "/api/mutations", [todo(2)]), ("PATCH", "/api/profile", {"name": "Alex"}), ("GET", "/api/sheet?zone=UTC", None), ("GET", "/api/emails/settings", None), ("POST", "/api/ingest/exams", []), ("DELETE", "/api/deleted", None)):
+            r = self.http.request(method, url, json=body)
+            self.assertEqual((r.status_code, 0 < int(r.headers["retry-after"]) <= 60), (429, True), url)
+        self.act_as(sam)
+        self.assertEqual(self.http.get("/api/snapshot").status_code, 200)
+        self.act_as(alex)
+        store.worked[alex] = [(at - 60, s) for at, s in store.worked[alex]]  # a minute later
+        self.assertEqual(self.http.post("/api/mutations", json=[todo(2)]).json(), {"acknowledged": ["m2"]})
+        self.assertEqual(self.texts(), ["Task 1", "Task 2"])
+
+    def test_reading_a_file_counts_as_work(self):
+        self.texts()
+        with mock.patch.object(api.sheet, "preview", side_effect=lambda *_: time.sleep(0.2) or {}):
+            self.http.post("/api/sheet/preview?zone=UTC", content=b"Name")
+        self.assertGreater(sum(s for _, s in store.worked[store.first_user()]), 0.2)
+
+    def test_many_changes_on_many_things_are_quick(self):
+        many = [{"mid": f"e{n}", "at": AT, "type": "event.addMany", "events": [ev(n * 400 + i) for i in range(400)]} for n in range(10)]
+        self.assertEqual(self.http.post("/api/mutations", json=many).status_code, 200)
+        with mock.patch.object(store, "_view", wraps=store._view) as looks:
+            self.http.post("/api/mutations", json=[{"mid": f"x{n}", "at": AT, "type": "event.update", "targetId": "e1", "patch": {"title": f"T{n}"}} for n in range(50)])
+        self.assertLessEqual(sum(c.args[2:] == () for c in looks.call_args_list), 3)  # at everything, only around the whole request
 
     def test_bad_change_saves_nothing(self):
         before = self.texts()
@@ -378,6 +420,7 @@ class ImportTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
+        store.worked.clear()
         self.http = TestClient(api.app, base_url="http://localhost")
         no_login(self)
         self.mid = 0

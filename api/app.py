@@ -6,6 +6,7 @@ import re
 import sqlite3
 import sys
 import threading
+import time
 import zoneinfo
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -71,6 +72,7 @@ INGEST = {  # kind -> (validator, snapshot key)
 SOURCE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")  # a source's name; its ids become "<name>:<id>"
 DEFAULT_SOURCE = "import"  # its ids stay as they are
 MAX_BODY, MAX_LISTS = 1_000_000, 20_000_000  # bytes; lists: what changes and imports may send
+AT_ONCE = 3  # seconds of applying changes in one request; the rest is for the next
 MAX_PREFS = 200_000  # bytes; far above what the app's settings come to
 # Display settings merged key by key this many levels down (web/src/data/prefs.ts does the same). Everything else is replaced whole.
 DEEPER = {"themes": 2, "order": 1}
@@ -240,6 +242,7 @@ def drop_sample(st: dict) -> None:
     """Sample data (npm run api:seed) leaves with the first real import, so it never stands among your own."""
     if not st["feed"].pop(store.SAMPLE, None):
         return
+    st["whole"] = True  # yours that stood among it changes too
     snap = st["snapshot"]
     for k in store.LISTS:
         snap[k] = [x for x in snap[k] if x["source"] != "mock"]
@@ -311,6 +314,27 @@ def revive(st: dict, m: dict) -> None:
         yours = {"sortOrder": old.pop("order", None), "course": old.pop("course", None)}
         if "targetId" in m:
             st["snapshot"][key].append({**old["item"], **{k: v for k, v in yours.items() if v is not None}})
+
+
+def touched(st: dict, m: dict) -> dict:
+    """{kind: ids} of what this change can add, change or take away, revive() included, for store.noting(). What only moves isn't in it."""
+    kind, do = m["type"].split(".")
+    snap = st["snapshot"]
+    if kind == "class":
+        out = {"classes": {m[f] for f in ("name", "from", "to") if f in m}}
+        if do == "rename":
+            for k in ("assignments", "exams"):
+                out[k] = {x["id"] for x in snap[k] if x["course"] == m["from"]}
+            out["away"] = {f"{k}:{i}" for kinds in st["feed"].values() for k in ("assignments", "exams") for i, f in kinds.get(k, {}).items() if f.get("gone")}
+        return out
+    if kind == "plan":
+        where, _, tid = m["ref"].partition(":")
+        return {f"{where}s": {tid}, "plan": {m["ref"]}}
+    ids = {m["targetId"]} if "targetId" in m else {x["id"] for x in m.get("events") or [m[kind]] if x} if do in ("add", "addMany") else {c["targetId"] for c in m["changes"]} if do == "updateMany" else set(m["ids"]) if do == "deleteMany" else set()
+    out = {f"{kind}s": ids, "plan": {f"{kind}:{i}" for i in ids}}
+    if m["type"] == "calendar.delete":
+        out["events"] = {e["id"] for e in snap["events"] if e["calendarId"] == m["targetId"]}
+    return out
 
 
 # --- HTTP -------------------------------------------------------------------------------------
@@ -392,6 +416,11 @@ def wait(_request: Request, e: login.Wait):
     return JSONResponse({"detail": [f"too many tries; wait {e.seconds} seconds"], "wait": e.seconds}, status_code=429, headers={"Retry-After": str(e.seconds)})
 
 
+@app.exception_handler(store.Busy)
+def busy(_request: Request, e: store.Busy):
+    return JSONResponse({"detail": [f"your account has kept the server busy; try again in {e.seconds} seconds"]}, status_code=429, headers={"Retry-After": str(e.seconds)})
+
+
 @app.exception_handler(RequestValidationError)
 def not_valid(_request: Request, e: RequestValidationError):
     """Like the other 422s, and without FastAPI's copy of what was sent: that can hold a password."""
@@ -438,7 +467,7 @@ def body_of(data: bytes, v: Draft202012Validator):
 
 @app.get("/api/snapshot")
 def get_snapshot(user: int = Depends(current_user)):
-    with store.lock:
+    with store.turn(user):
         store.sweep()
         snap = store.load(user)["snapshot"]
         mailbox.show(user, snap)
@@ -447,7 +476,7 @@ def get_snapshot(user: int = Depends(current_user)):
 
 @app.get("/api/profile")
 def get_profile(user: int = Depends(current_user)):
-    with store.lock:
+    with store.turn(user):
         return store.profile(user)
 
 
@@ -459,7 +488,7 @@ def patch_profile(data: bytes = Depends(sent), user: int = Depends(current_user)
     body = {k: v.strip() or None if isinstance(v, str) else v for k, v in body.items()}  # only spaces: cleared
     if body.get("timeZone") and not store.real_zone(body["timeZone"]):
         return JSONResponse({"detail": ["timeZone: not a time zone such as America/New_York"]}, status_code=422)
-    with store.lock:
+    with store.turn(user):
         p = {**store.profile(user), **body}
         if body:
             store.set_profile(user, p)
@@ -479,7 +508,7 @@ def too_large():
 # The display settings. What they mean is the web app's business: it checks them as it reads them.
 @app.get("/api/prefs")
 def get_prefs(user: int = Depends(current_user)):
-    with store.lock:
+    with store.turn(user):
         return JSONResponse({"prefs": store.prefs(user)})
 
 
@@ -492,7 +521,7 @@ def patch_prefs(data: bytes = Depends(sent), user: int = Depends(current_user)):
         return err
     if not isinstance(body, dict):
         return JSONResponse({"detail": ["preferences: send a JSON object"]}, status_code=422)
-    with store.lock:
+    with store.turn(user):
         old = store.prefs(user)
         new = {**old, **{k: merged(old.get(k), v, DEEPER.get(k, 0)) for k, v in body.items()}}
         if len(json.dumps(new, ensure_ascii=False).encode()) > MAX_PREFS:
@@ -504,25 +533,31 @@ def patch_prefs(data: bytes = Depends(sent), user: int = Depends(current_user)):
 
 @app.post("/api/mutations")
 def post_mutations(request: Request, data: bytes = Depends(sent), user: int = Depends(current_user)):
+    """A long list may be taken in part: what isn't acknowledged is to be sent again. Others wait meanwhile, and the page for its answer."""
     body, err = body_of(data, MUTATIONS_V)
     if err:
         return err
-    with store.lock:
-        st = store.load(user)
+    done = []
+    with store.turn(user):
+        began, st = time.monotonic(), store.load(user)
         applied = set(st["applied"])
         for m in body:
+            if done and time.monotonic() - began > AT_ONCE:
+                break
+            done.append(m["mid"])
             if m["mid"] in applied:
                 continue  # idempotent: already folded in, still acknowledged below
-            revive(st, m)
-            apply_mutation(st["snapshot"], m)
+            with store.noting(st, touched(st, m), m["at"]):
+                revive(st, m)
+                apply_mutation(st["snapshot"], m)
             applied.add(m["mid"])
             st["applied"].append(m["mid"])
-            store.step(st, m["at"])
+        store.mark(st)
         bring_calendars(st)
         if body:
             st["snapshot"]["generatedAt"] = now()
             store.save(user, st, who=by(request))
-    return {"acknowledged": [m["mid"] for m in body]}
+    return {"acknowledged": done}
 
 
 @app.post("/api/ingest/{kind}")
@@ -538,7 +573,7 @@ def ingest(kind: str, request: Request, force: bool = False, source: str = DEFAU
     removed = added = 0
     if key in FED and len({x["id"] for x in body}) < len(body):
         return JSONResponse({"detail": ["the same id appears twice; nothing was changed"]}, status_code=422)
-    with store.lock:
+    with store.turn(user, store.EACH_KEY if request.state.who[0] == "key" else None):
         st = store.load(user)
         drop_sample(st)
         snap = st["snapshot"]
@@ -575,7 +610,7 @@ class Undo(login.Body):
 def undo(body: Undo, request: Request, user: int = Depends(current_user)):
     if (body.run is None) == (body.ids is None):
         return JSONResponse({"detail": ["send run or ids"]}, status_code=422)
-    with store.lock:
+    with store.turn(user):
         with store.db() as con:
             found = history.entries(con, user, "run = ? AND id <= ?", (history.an_id(body.run), history.an_id(body.last or history.MOST))) if body.ids is None else history.entries(con, user, "id IN (SELECT value FROM json_each(?))", (json.dumps(body.ids),))
             planned = history.planned(con, user, [e["id"] for e in found])
@@ -609,7 +644,7 @@ def in_zone(zone: str) -> zoneinfo.ZoneInfo:
 
 
 def yours(user: int) -> tuple[dict, dict]:
-    with store.lock:
+    with store.turn(user):
         return store.load(user)["snapshot"], store.prefs(user)
 
 
@@ -634,10 +669,12 @@ def preview_sheet(zone: str, chosen: str = "{}", course: str = "", first: str = 
     snap, prefs = yours(user)
     if not reading.acquire(timeout=5):
         return JSONResponse({"detail": ["The server is busy with another file. Try again in a moment."]}, status_code=429)
+    began = time.monotonic()
     try:
         return JSONResponse(sheet.preview(data, snap, prefs.get("calendarLooks"), where, 1 if prefs.get("weekStart") == 1 else 0, picked, course, first, until))
     finally:
         reading.release()
+        store.spend(user, time.monotonic() - began)  # others wait for this one too
 
 
 @app.post("/api/sheet/apply")
@@ -648,7 +685,7 @@ def apply_sheet(request: Request, data: bytes = Depends(sent), user: int = Depen
     if any(m["type"] not in SHEET for c in body["changes"] for m in c["mutations"]):
         return JSONResponse({"detail": ["a spreadsheet can only add and change; nothing was changed"]}, status_code=422)
     done, left, run = 0, [], None
-    with store.lock:
+    with store.turn(user):
         st = store.load(user)
         snap, applied = st["snapshot"], set(st["applied"])
         used = {e["calendarId"] for c in body["changes"] for m in c["mutations"] for e in (m.get("events") or [m.get("event") or m.get("patch") or {}]) if "calendarId" in e}
@@ -666,11 +703,12 @@ def apply_sheet(request: Request, data: bytes = Depends(sent), user: int = Depen
                     left.append({"title": (item or c["was"]).get("title") or (item or c["was"]).get("text") or "An item", "why": why})
                     continue
             for m in c["mutations"]:
-                change(st, m)
+                with store.noting(st, touched(st, m)):
+                    change(st, m)
                 applied.add(m["mid"])
                 st["applied"].append(m["mid"])
-                store.step(st)
             done += 1
+        store.mark(st)
         bring_calendars(st)
         if st["steps"]:
             snap["generatedAt"] = now()

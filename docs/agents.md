@@ -19,7 +19,7 @@ No agent can read an email's text or a draft back, not even one that may read em
 
 Without "Can read" an agent is shown nothing. Only if what it names is something you have, or looks like it, does the answer give that title and date. So it can find out whether a guess of its own is right, but not look around. Emails have a box of their own, "Read emails". Both are in Settings > Security > Agents: change them, then press Apply once. Letting an agent see more takes your passkey or password; seeing less takes neither.
 
-At most 100 items at once, 1,000 changes a day and 60 calls a minute per agent.
+At most 100 items at once, 1,000 changes a day and 60 calls a minute per agent. All your agents and scripts together get 20 seconds of the server's work a minute, so they don't hold up you or anyone else. An agent over that is told how long to wait, and nothing of that call is saved.
 
 **The plan's day.** A day of the plan begins at 3 AM, or when Settings > Daily plan says. Until then the plan is still the day before's: the agent is told so, and "today" in `set_plan` means that day. Due dates and the calendar keep the real date.
 

@@ -218,7 +218,7 @@ def past_plan(until: str, request: Request):
     if not moment or not moment.tzinfo:
         raise stop(422, "until: a moment such as 2027-01-22T02:59:59Z")
     user = request.state.user
-    with store.lock:
+    with store.turn(user):
         snap = store.load(user)["snapshot"]
         with store.db() as con:
             first = con.execute("SELECT at FROM history WHERE user_id = ? ORDER BY id LIMIT 1", (user,)).fetchone()
@@ -270,7 +270,7 @@ def settings(request: Request):
 def change_settings(body: Keep, request: Request):
     if body.days not in (*CHOICES, None):
         raise stop(422, "days: 90, 365 or null")
-    with store.lock, store.db() as con:
+    with store.turn(request.state.user), store.db() as con:
         con.execute("UPDATE users SET history_days = ? WHERE id = ?", (body.days, request.state.user))
         store.forget_old(con, request.state.user)
     return settings(request)
@@ -298,7 +298,7 @@ def deleted(request: Request):
 
 
 def _erase(user: int, where: str, args: tuple) -> int:
-    with store.lock:
+    with store.turn(user):
         with store.db() as con:
             found = entries(con, user, where, args)
             _forget(con, user, found)

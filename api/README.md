@@ -100,12 +100,14 @@ Links look like `DASHBOARD_URL/#invite=TOKEN`, `/#reset=TOKEN` and `/#email=TOKE
 | `PATCH /api/profile` | any of those keys (null clears) | the full profile; 422 `{"detail": [...]}` if too long, unknown, or not a time zone (on Windows, which has no time zone data, only its shape is checked) |
 | `GET /api/prefs` | none | `{"prefs": {...}}`, the person's display settings; `{}` when none were sent yet |
 | `PATCH /api/prefs` | a JSON object of what changed | `{"prefs": {...}}` in full. `themes.<id>.<setting>` and `order.<list>` are merged; every other key is replaced whole, arrays, layouts, `calendarLooks` and null included, so the last change wins. 422 if not an object or not valid JSON, 413 over 200,000 bytes. The meaning is not checked: the web app does that as it reads |
-| `POST /api/mutations` | JSON array of `Mutation` | applies each (port of `web/src/data/reduce.ts`); returns `{"acknowledged": [mid, ...]}` |
+| `POST /api/mutations` | JSON array of `Mutation` | applies each (port of `web/src/data/reduce.ts`); returns `{"acknowledged": [mid, ...]}`. After 3 seconds of applying it stops and saves: what isn't acknowledged is to be sent again |
 | `POST /api/ingest/{kind}` | see below | merges a feed's newest list, keeping your own changes; returns `{"imported": kind, "count": n, "added": n, "removed": n}`. `?source=name` says which source sends (`docs/imports.md`) |
 
 `kind` is `assignments`, `exams`, `events`, `calendars` (bodies are arrays of the matching record) or `usage` (body is one `Usage` object). Unknown kind: 404. Invalid body: 422 with up to 10 messages. Bodies are validated against `contracts/*.schema.json`.
 
 **Mutation idempotency.** Applied `mid`s are stored in the database. A mutation whose `mid` was already applied is skipped but still acknowledged, so the browser can safely resend its outbox after a lost response.
+
+**One person's time.** Everybody waits while one person's data is worked on, so each person gets 30 seconds of that a minute, for pages, keys and agents together; keys and agents are stopped at 20 already, so they never shut out the page. Over it: 429 with `Retry-After`, nothing was changed, and the same can be sent again. The page keeps its changes and tries every half minute. In memory: a restart forgets it.
 
 **Ingest semantics.** The feed may only change what you haven't touched. The rule, case by case: `docs/imports.md`. Refused lists change nothing: 422 if unreadable or invalid, 409 if empty or probably cut off (`?force=true` allows the second). `usage` is simply replaced. It does not check that event `calendarId`s exist in `calendars`; push calendars first.
 
