@@ -65,6 +65,7 @@ P1 to P4 are the base that every feature uses.
 | F12 | Agent usage limits | The limits of the agent you connect, with its name beside them | P5 | To make: the same panel with two different agents |
 | F13 | Phone | Every page can be read and used on a phone | | To make: every page at phone size, by touch |
 | F14 | Calendar links | Calendars you have elsewhere, read from a link: iCloud, Google, Outlook, then Canvas with its assignments | A link reader | To make: a made-up calendar of each kind, changed between two reads |
+| F15 | Desktop app | Installed like any other program. Everything works on that computer alone, with no server to set up; or it opens a server you already have | An installer | To make: installed on a clean computer without internet, then every page used |
 
 ## Values
 
