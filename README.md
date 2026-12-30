@@ -46,6 +46,7 @@ npm run dev          # http://localhost:5173
 | [Import and export](docs/imports.md) | Spreadsheets, and scripts that send lists |
 | [Claude usage](docs/claude-usage.md) | Your Claude limits on the dashboard |
 | [Hosting it yourself](docs/self-hosting.md) | Set up, back up, update |
+| [Spec](SPEC.md) | What it must do, its rules and values, on two pages |
 | [Developing](docs/dev.md) | The code, the checks, a local API |
 
 They are linked from the app too: Settings > About.
