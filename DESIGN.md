@@ -222,7 +222,7 @@ Waiting on the owner.
 
 # Blueprint
 
-The third theme (built 2026-12-22). Everything above is Liquid only. Source of truth: `web/src/styles/blueprint.css` and `web/src/components/Blueprint/`. Where the look came from, and what was left out: `design/firecrawl-look.md`. The owner's favourite: refine it, don't rework it.
+The third theme (built 2026-12-22). Everything above is Liquid only. Source of truth: `web/src/styles/blueprint.css` and `web/src/components/Blueprint/`. The owner's favourite: refine it, don't rework it.
 
 - **Idea:** one ruled frame. Panels are cells of a single grid, divided by 1px lines that run past the frame to the window's edges, with small grey stars wherever lines meet (they move with a dragged line) and a small notch in each cell's corner. No cards, no shadows.
 - **Brackets:** what can be ticked or chosen stands in monospace brackets, like `[ Alex ]`: `[2D]` in the due colour, `[ ]` for a to-do, `[✓]` when done. In a row of choices (`D 5D [W] M`) the brackets are in the accent and slide to the one you pick.

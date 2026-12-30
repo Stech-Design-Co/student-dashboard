@@ -26,7 +26,7 @@ const PAGES: { id: Page; name: string; icon: ReactNode }[] = [
   { id: 'planner', name: 'Planner', icon: <PlannerIcon size={18} /> },
 ]
 
-/** Blueprint's layout (design/wireframes/blueprint.html): one ruled frame, text nav on the left, panels as cells of a single grid. */
+/** Blueprint's layout: one ruled frame, text nav on the left, panels as cells of a single grid. */
 export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void }) {
   const now = useNow()
   const { ui, setBlueprint } = useUi()

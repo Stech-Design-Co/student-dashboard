@@ -139,7 +139,6 @@ web/            Vite + React + TypeScript app
   src/styles/   tokens, base, liquid.css and blueprint.css (themes)
 tools/          claude_usage.py: your Claude limits to the dashboard (docs/claude-usage.md)
 api/            local FastAPI app: /api/snapshot, mutations, profile, ingest (SQLite), accounts and keys, spreadsheets, agents at /mcp
-design/         wireframe sources, reviews/ (interface and motion reviews)
 docs/           the guides, and the website made from them (.vitepress/)
 ```
 
