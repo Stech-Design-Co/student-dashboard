@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from jsonschema import Draft202012Validator, FormatChecker
@@ -399,6 +400,16 @@ async def own_page_only(request: Request, call_next):
     answer.headers["Referrer-Policy"] = "same-origin"
     return answer
 
+
+class Compressed(GZipMiddleware):
+    """The app's own script and styles, under a third of the size on the way; its fonts are compressed already. Never the page or an answer of the API: how small something with a secret
+    in it gets can give the secret away."""
+    async def __call__(self, scope, receive, send) -> None:
+        built = scope["type"] == "http" and scope["path"].startswith("/assets/") and scope["path"].endswith((".js", ".css"))
+        await (super().__call__(scope, receive, send) if built else self.app(scope, receive, send))
+
+
+app.add_middleware(Compressed)
 
 # The names it answers to, without ports: a website can't point a name of its own at this machine and be let in.
 HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()]

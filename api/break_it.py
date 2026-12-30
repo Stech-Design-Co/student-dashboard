@@ -63,6 +63,7 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "mail is encrypted": ("mail.py", "server.starttls(context=checked)", "pass"),
     "other websites": ("app.py", 'if site != "same-origin" if site else', "if False if site else"),
     "no framing": ("app.py", "frame-ancestors 'none'", "frame-ancestors *"),
+    "only the app's own files are compressed": ("app.py", 'scope["path"].startswith("/assets/") and scope["path"].endswith((".js", ".css"))', "True", "test_app"),
     "files are what they say": ("app.py", 'answer.headers["X-Content-Type-Options"] = "nosniff"', "pass"),
     "other sites don't hear where you were": ("app.py", 'answer.headers["Referrer-Policy"] = "same-origin"', "pass"),
     "changing only your own agent": ("login.py", 'SELECT may FROM keys WHERE id = ? AND user_id = ?", (row_id(id), user)', 'SELECT may FROM keys WHERE id = ?", (row_id(id),)'),

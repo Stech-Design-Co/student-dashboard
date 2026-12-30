@@ -14,7 +14,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
-from fastapi import Request
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 import app as api
@@ -792,6 +792,26 @@ class ImportTest(unittest.TestCase):
         self.assertIn("a5", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
 
 
+class CompressedTest(unittest.TestCase):
+    def test_the_apps_files_and_nothing_else(self):
+        with tempfile.TemporaryDirectory() as built:
+            Path(built, "assets").mkdir()
+            for f in ("index.html", "assets/a.js", "assets/a.css", "assets/a.woff2"):
+                Path(built, f).write_text("the same words again " * 200)
+            page = FastAPI()
+            page.add_api_route("/api/snapshot", lambda: {"secret": "the same words again " * 200})
+            page.add_api_route("/api/assets/", lambda: "the same words again " * 200)
+            page.frontend("/", directory=built, fallback=None)
+            page.add_middleware(api.Compressed)
+            http = TestClient(page)
+            how = lambda path, takes="gzip, br": http.get(path, headers={"accept-encoding": takes}).headers.get("content-encoding")
+            self.assertEqual([how(f"/assets/a.{kind}") for kind in ("js", "css", "woff2")], ["gzip", "gzip", None])
+            self.assertEqual([how(path) for path in ("/", "/index.html", "/api/snapshot", "/api/assets/")], [None] * 4)
+            self.assertIsNone(how("/assets/a.js", "identity"))  # a browser that can't
+            self.assertEqual(http.get("/assets/a.js").text, "the same words again " * 200)
+        self.assertIn(api.Compressed, [m.cls for m in api.app.user_middleware])
+
+
 @unittest.skipUnless(api.DIST.is_dir(), "the app isn't built")
 class PageTest(unittest.TestCase):
     def test_the_app_and_the_api_share_one_address(self):
@@ -801,6 +821,7 @@ class PageTest(unittest.TestCase):
         self.assertEqual(page.headers["cache-control"], "no-cache")
         script = page.text.split('src="/assets/')[1].split('"')[0]
         self.assertIn("immutable", http.get(f"/assets/{script}").headers["cache-control"])
+        self.assertEqual([http.get(at).headers.get("content-encoding") for at in (f"/assets/{script}", "/")], ["gzip", None])
         for missing in ("/assets/gone.js", "/%2e%2e/%2e%2e/api/app.py"):
             r = http.get(missing, headers={"accept": "text/html"})
             self.assertEqual((r.status_code, "immutable" in r.headers.get("cache-control", "")), (404, False), missing)
