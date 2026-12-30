@@ -34,7 +34,7 @@ npm run dev          # http://localhost:5173
 
 ## Run it for real
 
-[Hosting it yourself](docs/self-hosting.md): one container on a home server or a VPS. Paste a compose file and start it, or build it yourself from the code.
+[Hosting it yourself](docs/self-hosting.md): one container on a home server or a VPS. For now you build it from the code; a ready-made image comes with the first release.
 
 ## Docs
 

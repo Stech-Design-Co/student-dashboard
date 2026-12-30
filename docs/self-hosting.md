@@ -17,6 +17,8 @@ There are two ways to do it, and you end up with the same app. **The ready-made 
 
 ## Start it
 
+> The ready-made image comes with the first release. Until then, [build it yourself](#or-build-it-yourself).
+
 1. Make a folder, and in it a file named `compose.yaml` with this. In a program that manages containers, such as Portainer, Dockge or OpenMediaVault, make a new stack and paste it there.
    ```yaml
    name: student-dashboard
