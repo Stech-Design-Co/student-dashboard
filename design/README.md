@@ -1,3 +1,3 @@
 # Design
 
-Wireframes, screenshots and reviews. `screenshots/` is written by `npm run screenshots`.
+Wireframes and reviews. The pictures of `npm run screenshots` go to `web/.shots/`, not into git.

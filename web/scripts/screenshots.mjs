@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const here = path.dirname(fileURLToPath(import.meta.url))
 const web = path.resolve(here, '..')
-const out = path.resolve(web, '../design/screenshots')
+const out = path.join(web, '.shots')
 mkdirSync(out, { recursive: true })
 
 execSync('npx vite build', { cwd: web, stdio: 'inherit' })

@@ -108,7 +108,7 @@ All from `web/`. The checks in a browser use Microsoft Edge, on every system:
 | `npm run typecheck` | `tsc` only |
 | `npm test` | saving: two tabs, damaged data, undo, the outbox; event times. The API has its own: `python -m unittest` in `api/`; `python break_it.py` there takes the protections of login, history, spreadsheets, agents and messages away one by one and expects those tests to fail |
 | `npm run contracts:check` | validates `contracts/examples/*.json` and the live mock fixtures against the JSON Schemas |
-| `npm run screenshots` | builds, serves, screenshots six states into `design/screenshots/`, fails on layout breaks |
+| `npm run screenshots` | builds, serves, screenshots six states into `web/.shots/`, fails on layout breaks |
 | `npm run blueprint:check` | Blueprint in every view, state and pop-up at seven sizes, dark and light, into `web/.shots/`; fails on layout breaks, console errors or blur in a panel. Optional arguments: folder, name filter |
 | `npm run daily:check` | offline, refused changes, load errors and event times against a made-up API, in all three themes. Optional arguments: folder, name filter |
 | `npm run pages:check` | uses Planner, Assignments and Emails like a person in all three themes, and takes pictures of every state into `web/.shots/`. Optional arguments: folder, name filter |
@@ -126,6 +126,8 @@ All from `web/`. The checks in a browser use Microsoft Edge, on every system:
 
 Dev aid: `?session=95&weekly=80` on the URL overrides the mock usage percentages to check the color thresholds. `?state=empty`, `busy` (60 assignments, very long names, overlapping events), `heavy` (80 assignments, 12 exams, 400 events), `loading` or `error` shows that state.
 
+GitHub runs `typecheck`, `test` and `contracts:check` at every push to `main` or `beta` and on every pull request (`.github/workflows/tests.yml`).
+
 ## Layout
 
 ```
@@ -137,7 +139,7 @@ web/            Vite + React + TypeScript app
   src/styles/   tokens, base, liquid.css and blueprint.css (themes)
 tools/          claude_usage.py: your Claude limits to the dashboard (docs/claude-usage.md)
 api/            local FastAPI app: /api/snapshot, mutations, profile, ingest (SQLite), accounts and keys, spreadsheets, agents at /mcp
-design/         wireframe sources, screenshots, reviews/ (interface and motion reviews)
+design/         wireframe sources, reviews/ (interface and motion reviews)
 docs/           the guides, and the website made from them (.vitepress/)
 ```
 
