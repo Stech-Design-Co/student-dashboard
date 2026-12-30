@@ -26,7 +26,7 @@ Always true, for every part and feature.
 | R8 | Nothing assumes a certain person, school, agent or machine | To make: a search for such names in the app and the code |
 | R9 | Everything beyond the essential functions is a choice: no AI, mail account or paid service is needed | `real:check`, which connects nothing |
 | R10 | No option weakens security | `break_it.py` for what is there; a new option gets its own line in it |
-| R11 | Signing in works only over HTTPS, or on `localhost` | `login:check` |
+| R11 | Signing in works only over HTTPS, or on `localhost` | `test_login` |
 
 ## Parts
 
@@ -53,7 +53,7 @@ P1 to P4 are the base that every feature uses.
 |---|---|---|---|---|
 | F1 | Home | Today's plan, assignments, exams, calendar, to-dos, Email Highlights and agent usage limits, in panes you move and resize | | `panes:check`, `blueprint:check` |
 | F2 | Calendar | Day, 5 days, week, month. Repeating events (this one, later, all). Calendars of your own | | `series:check`, `blueprint:check` |
-| F3 | Assignments, exams, classes | Add, edit, resolve, reopen, delete. Rename or join classes | | `work:check`, `rows:check`, `history:check` |
+| F3 | Assignments, exams, classes | Add, edit, resolve, reopen, delete. Rename or join classes | | `work:check`, `rows:check`, `history:check`, `agenda:check` |
 | F4 | Planner | Today, tomorrow and past days. What isn't done rolls over; what is past due leaves the plan | P6 | `plan:check`, `pages:check` |
 | F5 | Emails | What needs you apart from news, the full text, and a draft you edit and copy | P7, P9 | `mail:check` |
 | F6 | History | Who, when and what. Undo one change or a whole run, restore, erase | P6 | `history:check` |
@@ -79,10 +79,10 @@ Where there is a choice, the default comes first.
 | V3 | **No time given** | assignments are due at 11:59 PM |
 | V4 | **Password** | 12 to 256 characters, Argon2id. After 5 wrong ones a wait of 30 s, doubling to 15 min. A browser you have signed in on before has a count of its own, so strangers' tries don't keep you out there |
 | V5 | **Links work once, for** | invite 7 days, reset 1 hour, email 1 day |
-| V6 | **A device stays signed in** | 30 days since its last use; 1 to 400, or no limit |
+| V6 | **A device stays signed in** | 30 days since its last use; 1 to 400, or no limit, which browsers cut to 400 |
 | V7 | **Keys** | 20 a person |
 | V8 | **History is kept** | forever; or 90 or 365 days |
-| V9 | **Email texts are kept** | 30 days after the email is resolved; or 90, 365 or forever. 50 MB a person |
+| V9 | **Email texts are kept** | 30 days after the email is resolved, news after it came; or 90, 365 or forever. 50 MB a person |
 | V10 | **One email** | text 50,000 characters, draft 10,000, summary 300 |
 | V11 | **Backups** | one on each day with changes and one before a layout change; 14 at most, 14 days |
 | V12 | **Import** | 1 MB, 2,000 rows, 100 columns, 15 s |

@@ -1,4 +1,4 @@
-// What the app does when things go wrong, against a made-up API inside the browser, in all three themes.
+// What the app does when things go wrong, against a made-up API inside the browser.
 // npm run daily:check [outDir] [name filter]   (default outDir: web/.shots, not committed; SIZE=1920x1080 for another window)
 import { chromium } from 'playwright-core'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'

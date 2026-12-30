@@ -59,7 +59,7 @@ Then refresh the browser. Run `npm install` again only if `package.json` changed
 
 ## Optional: local API
 
-The default `npm run dev` uses mock data in the browser and needs nothing else. To try the stub backend (`api/`), use two terminals.
+The default `npm run dev` uses mock data in the browser and needs nothing else. To try it with the real server (`api/`), use two terminals.
 
 Terminal 1, from `api` (PowerShell), with Python 3.12 or newer:
 
@@ -111,8 +111,8 @@ All from `web/`. The checks in a browser use Microsoft Edge, on every system:
 | `npm run contracts:check` | validates `contracts/examples/*.json` and the live mock fixtures against the JSON Schemas |
 | `npm run screenshots` | builds, serves, screenshots six states into `web/.shots/`, fails on layout breaks |
 | `npm run blueprint:check` | Blueprint in every view, state and pop-up at seven sizes, dark and light, into `web/.shots/`; fails on layout breaks, console errors or blur in a panel. Optional arguments: folder, name filter |
-| `npm run daily:check` | offline, refused changes, load errors and event times against a made-up API, in all three themes. Optional arguments: folder, name filter |
-| `npm run pages:check` | uses Planner, Assignments and Emails like a person in all three themes, and takes pictures of every state into `web/.shots/`. Optional arguments: folder, name filter |
+| `npm run daily:check` | offline, refused changes, load errors and event times against a made-up API. Optional arguments: folder, name filter |
+| `npm run pages:check` | uses Planner, Assignments and Emails like a person, and takes pictures of every state into `web/.shots/`. Optional arguments: folder, name filter |
 | `npm run real:check` | a week of use against the real API and database. Needs Python with `api/requirements.txt` |
 | `npm run agents:check` | agents and messages against the real API: a key made in Settings, used on `/mcp`, the reading switches, webhook messages, real emails. Needs Python with `api/requirements.txt` |
 | `npm run mail:check` | emails in full against the real API: rows, the card and its draft, Settings > Emails, phone and light. Needs Python with `api/requirements.txt` |

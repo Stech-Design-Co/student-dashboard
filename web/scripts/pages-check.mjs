@@ -1,4 +1,4 @@
-// Uses Planner, Assignments and Emails like a person would, in all three themes, and takes pictures of every state.
+// Uses Planner, Assignments and Emails like a person would, and takes pictures of every state.
 // npm run pages:check [outDir] [name pattern]   (default outDir: web/.shots, not committed; REPEAT=10 to catch what fails now and then)
 import { chromium } from 'playwright-core'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'

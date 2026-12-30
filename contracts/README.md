@@ -11,7 +11,7 @@ fixtures; run `npm run contracts:check` from `web/`. `web/src/data/types.ts` mir
 | Assignment | `id`, `title`, `course`, `dueAt`, `status`, `completedAt` (null when open), `sortOrder`, `source`, `url?` |
 | Exam | `id`, `title`, `course`, `startsAt`, `endsAt`, `location` (nullable), `status`, `completedAt`, `source` |
 | Calendar | `id`, `name`, `color` (`#rrggbb`), `source` |
-| CalendarEvent | `id`, `title`, `startsAt`, `endsAt`, `allDay`, `calendarId` (must reference a `Snapshot.calendars` id), `notes?` (string or null), `kind` (`class`/`personal`/`other`), `source` |
+| CalendarEvent | `id`, `title`, `startsAt`, `endsAt`, `allDay`, `calendarId` (must reference a `Snapshot.calendars` id), `notes?` (string or null), `series?` (the id that the meetings of one repeating event share, or null), `kind` (`class`/`personal`/`other`), `source` |
 | Todo | `id`, `text`, `status`, `completedAt`, `sortOrder`, `createdAt`, `source` |
 | Email | `id`, `from`, `subject`, `receivedAt`, `need` (what it asks of you; null when it's only news), `dueAt` (nullable), `status`, `completedAt`, `snoozedUntil` (nullable), `source`; and, only as the server sends it, `preview?` (the start of its text, up to 200 characters), `summary?` (up to 300, by an agent), `draft?` (is there one) |
 | MailText | `GET /api/emails/{id}`, fetched when an email is opened: `text`, `summary`, `draft`, `draftBy` (each null when there is none), `attachments` (names) |

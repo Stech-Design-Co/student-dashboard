@@ -1,6 +1,6 @@
 # api
 
-Local-only FastAPI app that mirrors `contracts/`. The web app uses it when built with `VITE_DATA_SOURCE=http`; by default the app still uses the mock source and never calls this.
+The server: a FastAPI app that holds everyone's data in the shapes of `contracts/`. The web app uses it when built with `VITE_DATA_SOURCE=http`, as the container is; without that it shows sample data and never calls this.
 
 Every route is closed to strangers (`login.py`). A session cookie needs HTTPS or `localhost`.
 
