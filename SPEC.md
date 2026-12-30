@@ -16,7 +16,7 @@ Always true, for every part and feature.
 
 | # | Rule | Checked by |
 |---|---|---|
-| R1 | Nobody gets in without an account, and nobody makes one without a link from whoever runs the server | `test_login`, `login:check` |
+| R1 | Nobody gets in without an account, and nobody makes one without a link from whoever runs the server. Only the desktop app opens without an account, and only on its own computer | `test_login`, `login:check` |
 | R2 | Each person sees only their own things | `test_login`, `test_history`, `login:check` |
 | R3 | An agent sees nothing until its owner allows it, and can never change settings, keys or accounts, or erase for good | `test_agents`, `agents:check` |
 | R4 | Every change to your things is kept with who made it, and can be undone. Left out: email texts and drafts, Claude usage, the order of lists, how things look | `test_history`, `history:check` |
@@ -65,7 +65,8 @@ P1 to P4 are the base that every feature uses.
 | F12 | Agent usage limits | The limits of the agent you connect, with its name beside them | P5 | To make: the same panel with two different agents |
 | F13 | Phone | Every page can be read and used on a phone | | To make: every page at phone size, by touch |
 | F14 | Calendar links | Calendars you have elsewhere, read from a link: iCloud, Google, Outlook, then Canvas with its assignments | A link reader | To make: a made-up calendar of each kind, changed between two reads |
-| F15 | Desktop app | Installed like any other program. Everything works on that computer alone, with no server to set up; or it opens a server you already have | An installer | To make: installed on a clean computer without internet, then every page used |
+| F15 | Desktop app | Installed like any other program. Everything works on that computer alone, with no server to set up; or it opens a server you already have. An account is optional, and needed for anything beyond that computer. With one, agents and your other devices reach it as they would a server, while it runs and over HTTPS | An installer | To make: installed on a clean computer without internet, then every page used |
+| F16 | Moving | Everything of yours goes from one dashboard to another, such as from the desktop app to a server, and nothing is lost | P6 | To make: a full dashboard moved, then both compared |
 
 ## Values
 
