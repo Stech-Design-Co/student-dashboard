@@ -2,11 +2,11 @@
 
 What the dashboard is and must do, built yet or not. A change that breaks a line here changes the line in the same commit.
 
-**Problem:** what you have to do is spread over course sites, calendars, email and lists. Keeping it all in one place takes more typing than most people keep up.
+**Problem:** the information needed to stay on top of daily work and to be productive is often scattered in several places. Keeping up with it can be a challenge in and of itself, taking away from the time that could be spent actually working.
 
-**Answer:** one screen for your week, on your own machine, that you fill yourself or let your AI agents fill.
+**Solution:** one place that aggregates all the streams of information while also offering ways to organize and plan work-days.
 
-**For:** people with more deadlines than they can keep in their head. Students first, since assignments and exams are built in. Whoever hosts it can invite others.
+**Audience:** primarily oriented towards students, but just as helpful for anyone that needs a better way to keep track of everything.
 
 Every line has a number: **R** rules, **P** parts, **F** features, **V** values, **E** exclusions. New lines go at the end of their table, and a dropped number is not used again.
 

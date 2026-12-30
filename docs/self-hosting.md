@@ -162,40 +162,55 @@ Without the mail settings you hand out reset links yourself, with the command ab
 
 ## Open it on your own devices
 
-Signing in needs an `https://` address, or `http://localhost`. Over plain `http://` with any other name the browser refuses to keep you signed in. Safari may refuse on `localhost` too.
+Signing in needs an `https://` address, or `http://localhost` (Safari may refuse that one too). Over plain `http://` the browser refuses to keep you signed in, because others on the network could read along.
 
-[Tailscale](https://tailscale.com) puts your devices on a private network, called a tailnet. Tailscale Serve gives the app an HTTPS address that only that network can reach.
+So something in front of the app has to provide HTTPS. Any of these will do:
 
-Everyone on your tailnet, and anyone you share this machine with, can reach the sign-in page.
+| | Good for | Who can reach the sign-in page |
+|---|---|---|
+| [Tailscale Serve](#with-tailscale) | Most people: no domain, no open ports | Only devices on your private network |
+| [Caddy](#with-caddy) | You have a domain of your own | Everyone, if the domain is public |
+| [A proxy you already run](#with-another-proxy) | nginx, Traefik and the like | As you set it up |
 
-1. [Install Tailscale](https://tailscale.com/download) on the server and on each device, and sign in, so they can see each other.
-2. Put the server's full Tailscale address in the [settings](#settings), because the app refuses names it doesn't know. The Tailscale admin page shows the name; it ends in `.ts.net`. In `compose.yaml` that is:
-   ```yaml
-   DASHBOARD_URL: "https://my-server.example.ts.net"
-   ```
-   and in `.env` it is `DASHBOARD_URL=https://my-server.example.ts.net`.
-3. Restart the app and turn on Serve.
+I'd go with Tailscale while this is an alpha, since it keeps the sign-in page off the internet.
+
+Whichever you pick, put the address in the [settings](#settings) as `DASHBOARD_URL`, without a slash at the end, then restart the app. It refuses names it doesn't know.
+
+### With Tailscale
+
+1. [Install Tailscale](https://tailscale.com/download) on the server and on each device, and sign in.
+2. Set `DASHBOARD_URL` to the server's full name, such as `https://my-server.example.ts.net`, and restart the app.
+3. Turn on Serve. The first time it may print a link for switching on HTTPS; follow it.
    ```bash
-   docker compose up -d
    sudo tailscale serve --bg 8787
    ```
 
-The first time, Tailscale may print a link for turning on HTTPS certificates. Open it and follow it. The certificate puts the machine and tailnet names in a public log, so avoid personal information in them.
+If another app already uses that address, give this one a port of its own: `sudo tailscale serve --bg --https=8787 8787`. The port then belongs in `DASHBOARD_URL` too.
 
-Now open `https://my-server.example.ts.net` on any of your devices.
+Do not use `tailscale funnel`: it publishes to the whole internet. Everything else is in [Tailscale's guide to Serve](https://tailscale.com/docs/features/tailscale-serve).
 
-| To | Run |
-|---|---|
-| See what is being served | `tailscale serve status` |
-| Stop serving | `sudo tailscale serve --https=443 off` |
+### With Caddy
 
-Do not use `tailscale funnel`. It publishes to the whole internet.
+Caddy gets the certificate by itself. Set `DASHBOARD_URL` to your domain, restart the app, and give Caddy this `Caddyfile`:
 
-Details: [Tailscale's Serve reference](https://tailscale.com/docs/reference/tailscale-cli/serve).
+```
+dashboard.example.com {
+	reverse_proxy localhost:8787
+}
+```
+
+That is for Caddy installed on the server itself. How to install it, and how to use a domain that only your own network can reach: [Caddy's guide](https://caddyserver.com/docs/quick-starts/reverse-proxy) and [how it gets certificates](https://caddyserver.com/docs/automatic-https).
+
+### With another proxy
+
+Point it at `http://localhost:8787`. Two things the app needs from it:
+
+- **The host name as the browser sent it.** For nginx: `proxy_set_header Host $host;`
+- **Room for imports and changes,** up to 20 MB. For nginx: `client_max_body_size 20m;`
 
 ## On a VPS
 
-A VPS has a public address. Keep the app private all the same: use Tailscale Serve as above, or the `ssh -L` command. The login is new, and nobody outside the project has tested it yet.
+A VPS has a public address. Keep the app private all the same: use Tailscale Serve as above, or the `ssh -L` command, and not a public domain yet. The login is new, and nobody outside the project has tested it yet.
 
 Leave `127.0.0.1:` in `compose.yaml`. Without it anyone who finds the server reaches the app, without HTTPS, and a firewall such as `ufw` may not stop that, because Docker adds its own rules.
 
@@ -283,7 +298,7 @@ Do not run `git clean -x` in this folder: it deletes your data and `.env`.
 
 If you want to keep anything, make a [backup](#back-up-and-restore) first: step 2 removes the app, and step 3 the data.
 
-1. If you turned on Tailscale Serve, turn it off.
+1. If you turned on Tailscale Serve, turn it off (with your own port, if you gave it one).
    ```bash
    sudo tailscale serve --https=443 off
    ```
@@ -305,7 +320,7 @@ Start with the app's own messages: `docker compose logs --tail 50`
 | "Too many tries" | Five wrong passwords start a wait of 30 seconds that doubles up to 15 minutes. Devices already signed in and passkeys keep working |
 | No passkey button | The address in the bar is not exactly `DASHBOARD_URL` |
 | Forgot the password | `docker compose exec dashboard python -m login reset your-name` |
-| Can't connect from another device | Expected without Tailscale Serve or `ssh -L`: the app only answers the server itself |
+| Can't connect from another device | Expected until something [provides HTTPS](#open-it-on-your-own-devices): the app only answers the server itself |
 | `port is already allocated` | Something else uses 8787. In `compose.yaml` change the line to `"127.0.0.1:9000:8787"`, use 9000 in your addresses and in `tailscale serve`, and if `DASHBOARD_URL` was empty, set it to `http://localhost:9000`. Then `docker compose up -d` |
 | The app says the database is damaged | It is left untouched. Restore a copy, as above |
 | The build stops or is killed on a small server | It probably ran out of memory. Add swap space, or use a larger machine |
