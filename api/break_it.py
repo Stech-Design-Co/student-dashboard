@@ -119,6 +119,7 @@ BREAKS = {  # what is taken away: (file, the code, what stands there instead); t
     "a series that grows": ("agents.py", "if self.p.room < 0:", "if False:", "test_agents"),
     "work in a minute": ("agents.py", "or sum(c[1] for c in last) > MAX_WORK", "", "test_agents"),
     "a key removed meanwhile": ("agents.py", "who = login.as_now(who)  #", "who = login.as_now(who) or who  #", "test_agents"),
+    "emails switched off meanwhile": ("agents.py", 'if name == "read_items" and not who.emails and "emails"', 'if False and "emails"', "test_agents"),
     "an email in an undo": ("agents.py", "if not self.who.emails and (e", "if False and (e", "test_agents"),
     "quotes in a title": ("agents.py", """.translate({0x201c: "'", 0x201d: "'"})""", "", "test_agents"),
     "how much is remembered": ("webhook.py", "call.unsettled[:ASKED -", "call.unsettled[:10**6 -", "test_webhook"),

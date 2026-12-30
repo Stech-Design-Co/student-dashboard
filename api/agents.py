@@ -40,6 +40,7 @@ MAX_SECONDS, MAX_WORK = 8, 20  # of one call, and of one agent's calls in a minu
 LONGEST = {"notes": 5_000, "link": 2_000}  # characters; each meeting of a repeating event has its own copy
 LINES, MOST_LINES = 50, 200
 BLIND = "you may not see the user's things; only they can allow it, with “Can read” in Settings > Security > Agents"  # a chat from before it was switched off still has the tool
+NO_EMAILS = "you may not see the user's emails; only they can allow it, with “Read emails” in Settings > Security > Agents"
 KINDS = (*sheet.KINDS, "emails")
 key = lru_cache(20_000)(typed.key)
 ONE = {"assignments": "assignment", "exams": "exam", "events": "event", "todos": "to-do", "emails": "email"}
@@ -912,6 +913,8 @@ class Door:
                 raise Bad("this key was removed")
             if name == "read_items" and not who.read:
                 raise Bad(BLIND)
+            if name == "read_items" and not who.emails and "emails" in given.get("kinds", ()):
+                raise Bad(NO_EMAILS)
             zone = store.profile(who.user)["timeZone"]
             prefs, st = store.prefs(who.user), store.load(who.user)
             self.app.drop_sample(st)  # an agent never sees it, and it leaves with the first thing one saves
