@@ -71,7 +71,13 @@ const CHECKS = {
     await p.click('.pop-nav >> text=Connected services'); await p.locator('.pop-body >> text=Pending changes').waitFor(); ok((await p.locator('.pop-body').innerText()).match(/Sample data/g)?.length === 4, `services: ${await p.locator('.pop-body').innerText()}`)
     ok(await p.locator('.bp-dialog .theme-chip').count() === 0, 'no themes to choose')
     await p.reload({ waitUntil: 'networkidle' }); ok((await p.locator('.bp-me').textContent()).includes('Alex'), 'name kept')
-    await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'atrium' }))); await p.reload({ waitUntil: 'networkidle' }); ok(await p.locator('.bp').count() === 1, 'whoever was on Atrium gets Blueprint')
+    for (const theme of ['atrium', 'liquid']) {
+      const kept = { theme, calendarView: 'month', weekStart: 1, themes: { blueprint: { mode: 'light', accent: 'orange' }, liquid: { glass: 7 }, atrium: { backdrop: 'pine' } } }
+      await p.evaluate(v => { localStorage.setItem('sd.themes', '1'); localStorage.setItem('sd.ui.v2', JSON.stringify(v)) }, kept); await p.reload({ waitUntil: 'networkidle' })
+      const [root, ui] = await p.evaluate(() => [{ ...document.documentElement.dataset }, JSON.parse(localStorage.getItem('sd.ui.v2'))])
+      ok(await p.locator('.bp').count() === 1 && root.theme === 'blueprint' && root.mode === 'light' && root.accent === 'orange' && await p.locator('.mo-grid').count() === 1, `whoever was on ${theme} gets Blueprint, their own: ${JSON.stringify(root)}`)
+      ok(ui.theme === 'blueprint' && ui.weekStart === 1 && ui.themes.liquid.glass === 7 && ui.themes.atrium.backdrop === 'pine', `and nothing else is lost: ${JSON.stringify(ui)}`)
+    }
   },
   async backdrop(p, ok) {
     await p.click('.bp-nav >> text=Emails'); await p.waitForTimeout(700)

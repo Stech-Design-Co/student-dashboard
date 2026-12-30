@@ -29,7 +29,7 @@ async function open(theme, size = { width: W, height: H }) {
   p.on('pageerror', e => errors.push(`pageerror: ${e.message}`))
   p.setDefaultTimeout(6000)
   await p.clock.install({ time: NOW })
-  await p.addInitScript(t => { localStorage.setItem('sd.themes', '1'); localStorage.setItem('sd.who', '"alex"'); if (!localStorage.getItem('sd.alex.ui.v2')) localStorage.setItem('sd.alex.ui.v2', JSON.stringify({ theme: t })) }, theme)
+  await p.addInitScript(t => { localStorage.setItem('sd.who', '"alex"'); if (!localStorage.getItem('sd.alex.ui.v2')) localStorage.setItem('sd.alex.ui.v2', JSON.stringify({ theme: t })) }, theme)
   await p.route('**/api/**', async r => {
     if (api.down) return r.abort()
     const body = r.request().postDataJSON()

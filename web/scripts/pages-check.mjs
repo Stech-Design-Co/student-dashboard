@@ -25,7 +25,7 @@ async function open(theme, page, state = '', size = 'laptop') {
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()))
   p.setDefaultTimeout(6000)
   await p.clock.install({ time: NOW })
-  await p.addInitScript(t => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify(t)) }, light ? { theme: 'blueprint', themes: { blueprint: { mode: 'light' } } } : { theme })
+  await p.addInitScript(t => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify(t)) }, light ? { theme: 'blueprint', themes: { blueprint: { mode: 'light' } } } : { theme })
   const go = async name => { await p.locator('nav[aria-label="Pages"] button, [aria-label="Page"] button').filter({ hasNot: p.locator('nope') }).and(p.getByRole('button', { name: NAMES[name] })).click(); await p.locator(`.${name}-pg`).waitFor() }
   await p.goto(`${base}${state && `?state=${state}`}`)
   if (page) await go(page)

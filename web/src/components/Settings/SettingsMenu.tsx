@@ -7,7 +7,8 @@ import type { Source } from '../../data/types.ts'
 import { hourLabel } from '../Calendar/dates.ts'
 import { SelectField } from '../Fields/SelectField.tsx'
 import { Segmented } from '../Segmented.tsx'
-import { Gear, SECTION_ICONS, TILES } from '../icons.tsx'
+import { Gear, SECTION_ICONS } from '../icons.tsx'
+import { TILES } from '../hiddenIcons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
 import { PickerPop } from '../Blueprint/AccentPicker.tsx'
 import { isHex, remember } from '../Blueprint/accent.ts'
@@ -261,8 +262,8 @@ function Appearance() {
   const { ui, setBackdrop, setAccent, setPane, setBackdropIntensity, setPaneLevel, setAtriumLayout } = useUi()
   const cur = ui.themes.atrium
   const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
+  if (!ALL_THEMES || ui.theme === 'blueprint') return <BlueprintAppearance />
   if (ui.theme === 'liquid') return <LiquidAppearance />
-  if (ui.theme === 'blueprint') return <BlueprintAppearance />
   return (
     <>
       <ThemePicker />
@@ -378,7 +379,7 @@ function CalendarSection() {
 
 function UsageSection() {
   const { ui, setUsageStyle, setUsageMode, setUsageThresholds, setLiquid } = useUi()
-  const liquid = ui.theme === 'liquid'
+  const liquid = ALL_THEMES && ui.theme === 'liquid'
   return (
     <>
       <div className="pop-section">
@@ -532,7 +533,7 @@ export function SettingsPages({ section, setSection, pill }: { section: SectionI
         {SECTIONS.filter(s => accounts || s.id !== 'signin').map(s => (
           <button key={s.id} type="button" className={section === s.id ? 'nav on' : 'nav'} aria-current={section === s.id} onClick={() => setSection(s.id)}>
             {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" {...pill} aria-hidden="true" />}
-            {theme === 'liquid' && <Tile id={s.id} />}
+            {ALL_THEMES && theme === 'liquid' && <Tile id={s.id} />}
             {theme === 'blueprint' && <Line id={s.id} />}
             <span className="nav-label">{s.name}</span>
           </button>

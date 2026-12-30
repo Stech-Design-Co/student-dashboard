@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Panel } from '../Panel.tsx'
 import { Segmented } from '../Segmented.tsx'
 import { ChevronLeft, ChevronRight } from '../icons.tsx'
-import { useCalendarItems, useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
+import { ALL_THEMES, useCalendarItems, useDispatch, useNow, useSnapshot, useUi } from '../../data/DataProvider.tsx'
 import { uid } from '../../data/storage.ts'
 import type { CalendarEvent, EventPatch } from '../../data/types.ts'
 import { inScope, meetings, oldValues, seriesChanges, type Rule, type Scope } from './series.ts'
@@ -241,7 +241,7 @@ export function CalendarPanel() {
           <div className="cal-head">
             <h2 className="cal-title">{title}</h2>
             <div className="cal-ctl">
-              {ui.theme === 'blueprint' ? <CalendarsDrop /> : ui.theme === 'atrium' && <CalendarsMenu />}
+              {ui.theme === 'blueprint' ? <CalendarsDrop /> : ALL_THEMES && ui.theme === 'atrium' && <CalendarsMenu />}
               <Segmented ariaLabel="Calendar view" value={view} onChange={setCalendarView}
                 options={[{ id: 'day', label: 'D', ariaLabel: 'Day' }, { id: '5day', label: '5D', ariaLabel: '5 days' }, { id: 'week', label: 'W', ariaLabel: 'Week' }, { id: 'month', label: 'M', ariaLabel: 'Month' }]} />
               {ui.theme === 'blueprint' && <span className="cal-strip" aria-hidden="true" />}

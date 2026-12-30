@@ -1,6 +1,6 @@
 // Atrium and Liquid: the line between calendar and emails follows the mouse and the arrow keys, and the calendar opens at 7 AM.
 // Atrium also: nested corners are concentric, so the gap between two edges is as wide around the corner as along the sides.
-// npm run home:check [built folder] [folder for pictures]   (default: builds the app first)
+// npm run home:check [folder built with VITE_ALL_THEMES=1] [folder for pictures]   (default: builds the app first)
 import { chromium } from 'playwright-core'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -8,15 +8,17 @@ import { fileURLToPath } from 'node:url'
 import { build, preview } from 'vite'
 
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), [dist, shots] = process.argv.slice(2)
-if (!dist) await build({ root: web, logLevel: 'error' })
-const server = await preview({ root: web, build: { outDir: path.resolve(web, dist ?? 'dist') }, preview: { port: 0, host: '127.0.0.1' } })
+process.env.VITE_ALL_THEMES = '1' // or neither theme is in the build; a folder of its own, so that no such build is left where the server looks
+const made = path.join(web, '.shots', 'all-themes')
+if (!dist) await build({ root: web, logLevel: 'error', build: { outDir: made } })
+const server = await preview({ root: web, build: { outDir: path.resolve(web, dist ?? made) }, preview: { port: 0, host: '127.0.0.1' } })
 const browser = await chromium.launch({ channel: 'msedge' })
 if (shots) mkdirSync(shots, { recursive: true })
 let failed = 0
 await Promise.all(['atrium', 'liquid'].flatMap(theme => [[2560, 1277], [1707, 903]].map(async ([width, height]) => {
   const ctx = await browser.newContext({ viewport: { width, height } }), p = await ctx.newPage()
   await p.clock.install({ time: new Date('2026-11-04T10:30:00') })
-  await p.addInitScript(t => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: t })) }, theme)
+  await p.addInitScript(t => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: t })) }, theme)
   await p.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(900)
   if (theme === 'atrium') {
     const bad = await p.evaluate(() => {

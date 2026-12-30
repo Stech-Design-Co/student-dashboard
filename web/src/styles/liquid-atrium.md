@@ -130,7 +130,7 @@ components:
     rounded: "{rounded.control}"
 ---
 
-The two older themes. Their code stays, but users don’t see them and nothing new is built for them. What they share with Blueprint (fields, panes, lists, pages, and the rules for all themes) is in `DESIGN.md` at the top of the repo.
+The two older themes. Their code stays, but only a build made with `VITE_ALL_THEMES=1` has them (`docs/dev.md`), and nothing new is built for them. What they share with Blueprint (fields, panes, lists, pages, and the rules for all themes) is in `DESIGN.md` at the top of the repo.
 
 # Liquid
 

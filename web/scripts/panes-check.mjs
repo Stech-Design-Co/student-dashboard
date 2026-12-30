@@ -17,7 +17,7 @@ await Promise.all(THEMES.flatMap(theme => [[2560, 1277, 1], [1707, 903, 1.5], [1
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor }), p = await ctx.newPage(), wrong = [], ok = (is, what) => { if (!is) wrong.push(what) }
   p.on('pageerror', e => wrong.push(e.message))
   await p.clock.install({ time: new Date('2026-11-04T10:30:00') })
-  await p.addInitScript(t => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: t })) }, theme)
+  await p.addInitScript(t => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: t })) }, theme)
   const open = async () => { await p.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(600) }
   await open()
   /** Column by column, and whether the panes cover each other or stick out. */
