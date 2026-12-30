@@ -2,7 +2,7 @@
 
 What the dashboard is and must do, as a data sheet. A change that breaks a line here changes the line in the same commit.
 
-Every line has a number to point at: **R** rules, **P** parts, **F** features, **V** values, **L** limits, **N** not part of it. New lines go at the end of their table, and a number that is dropped is not used again.
+Every line has a number to point at: **R** rules, **P** parts, **F** features, **V** values, **L** limits, **E** exclusions. New lines go at the end of their table, and a number that is dropped is not used again.
 
 **In one line:** a self-hosted, week-first planner on one screen, that people and their AI agents fill together.
 
@@ -18,8 +18,9 @@ Every line has a number to point at: **R** rules, **P** parts, **F** features, *
 | R6 | Nothing is ever sent to a mailbox: a draft only waits to be copied |
 | R7 | When the server can't be reached, an open page goes on with the last data and sends the changes later |
 | R8 | Sample data never stands among your own. Empty is said in words |
-| R9 | Words and features fit any agent, not one program |
-| R10 | No paid service, API key or outside account is needed to run it |
+| R9 | Nothing assumes a certain person, school, agent or machine |
+| R10 | Everything beyond the essential functions is a choice: no AI, mail account or paid service is needed |
+| R11 | No option weakens security |
 
 ## Parts
 
@@ -78,14 +79,13 @@ Where there is a choice, the default comes first.
 |---|---|---|
 | L1 | Server | one container, not root, 1 GB memory, port 8787, open to the machine itself only |
 | L2 | Address | HTTPS or `localhost`; signing in works nowhere else |
-| L3 | Screens | made for the desktop, checked at 1707×903 and 2560×1277 |
 | L4 | Contrast | text 4.5:1, filled areas 3:1, in both modes and every accent |
 | L5 | License | AGPL-3.0 |
 
-## Not part of it
+## Exclusions
 
 | # | Left out on purpose |
 |---|---|
-| N1 | Reading or sending mail by itself. An agent brings the emails. |
-| N2 | A schedule of its own. An agent's automation asks the dashboard. |
-| N3 | Signing up from the page, tracking, and any cloud service of ours. |
+| E1 | Reading or sending mail by itself. An agent brings the emails. |
+| E2 | A schedule of its own. An agent's automation asks the dashboard. |
+| E3 | Signing up from the page, tracking, and any cloud service of ours. |
