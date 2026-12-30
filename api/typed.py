@@ -24,6 +24,7 @@ def _month(word: str) -> int:
 
 def parse_date(text: str, today: date) -> date | None:
     """A date without a year is the coming one, unless it went by within the last 30 days: then that one is meant."""
+    text = re.sub(r"\s", " ", text)  # text copied from a web page often holds other spaces than the usual one
     t = re.sub(r"^(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?,?\s+(?=\S)", "", text.strip().lower())
     if t in ("today", "tomorrow", "yesterday"):
         return today + timedelta({"today": 0, "tomorrow": 1, "yesterday": -1}[t])
