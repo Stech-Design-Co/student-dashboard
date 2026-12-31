@@ -1,5 +1,5 @@
 // Liquid's glass: is every text readable on what is really behind it, does it stop drawing when nothing moves, and does it go solid when it should?
-// npm run glass:check [built folder] [folder for pictures]   (default: builds the app first)
+// npm run glass:check [folder built with VITE_ALL_THEMES=1] [folder for pictures]   (default: builds the app first)
 import { chromium } from 'playwright-core'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url'
 import { build, preview } from 'vite'
 
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), [dist, shots] = process.argv.slice(2)
-if (!dist) await build({ root: web, logLevel: 'error' })
-const server = await preview({ root: web, build: { outDir: path.resolve(web, dist ?? 'dist') }, preview: { port: 0, host: '127.0.0.1' } })
+process.env.VITE_ALL_THEMES = '1' // or neither theme is in the build; a folder of its own, so that no such build is left where the server looks
+const made = path.join(web, '.shots', 'all-themes')
+if (!dist) await build({ root: web, logLevel: 'error', build: { outDir: made } })
+const server = await preview({ root: web, build: { outDir: path.resolve(web, dist ?? made) }, preview: { port: 0, host: '127.0.0.1' } })
 const browser = await chromium.launch({ channel: 'msedge' })
 if (shots) mkdirSync(shots, { recursive: true })
 let failed = 0
@@ -18,7 +20,7 @@ async function open(liquid, { size = [1707, 903], page = '', ...options } = {}) 
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...options }), p = await ctx.newPage()
   await p.clock.install({ time: new Date('2026-11-04T10:30:00') })
   await p.addInitScript(l => {
-    localStorage.setItem('sd.themes', '1'); localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'liquid', themes: { liquid: l } }))
+    localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'liquid', themes: { liquid: l } }))
     const draw = WebGLRenderingContext.prototype.drawArrays; window.draws = 0
     WebGLRenderingContext.prototype.drawArrays = function (...a) { window.draws++; return draw.apply(this, a) }
   }, liquid)

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sid.local/dashboard/usage.schema.json",
+  "$id": "https://dashboard.example/usage.schema.json",
   "type": "object",
   "required": ["windows", "updatedAt", "source"],
   "additionalProperties": false,
@@ -13,10 +13,10 @@
         "properties": {
           "kind": { "enum": ["five_hour", "seven_day"] },
           "percentUsed": { "type": "number", "minimum": 0, "maximum": 100 },
-          "resetsAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"}
+          "resetsAt": {"$ref": "https://dashboard.example/common.schema.json#/$defs/nullableDateTime"}
         }
       }
     },
-    "updatedAt": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"}, "source": {"$ref": "https://sid.local/dashboard/common.schema.json#/$defs/source"}
+    "updatedAt": {"$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime"}, "source": {"$ref": "https://dashboard.example/common.schema.json#/$defs/source"}
   }
 }

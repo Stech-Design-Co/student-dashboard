@@ -1,7 +1,6 @@
 # Private: working notes and research stay out of git
 .claude/
 /CLAUDE.md
-/project-data/
 
 # Settings of whoever hosts it, with a mail password in them
 /.env

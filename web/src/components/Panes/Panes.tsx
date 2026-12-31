@@ -1,21 +1,22 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Handle } from '../Splitter.tsx'
-import { CELL_IDS, places, sized, spot, step, type CellId, type Column, type Dir, type Layout, type Sizes } from './layout.ts'
+import { CELL_IDS, MAIL_IDS, places, sized, spot, step, type CellId, type Column, type Dir, type Layout, type Sizes } from './layout.ts'
 import { useLift } from './useLift.ts'
 import './panes.css'
 
-const NAME: Record<CellId, string> = { assignments: 'assignments', exams: 'exams', todo: 'to-do', calendar: 'calendar', emails: 'email highlights', usage: 'Claude usage', agenda: 'agenda' }
+const NAME: Record<CellId, string> = { assignments: 'assignments', exams: 'exams', todo: 'to-do', calendar: 'calendar', emails: 'email highlights', usage: 'Claude usage', agenda: 'today’s plan', news: 'Just so you know', needs: 'Needs something from you', mail: 'open email', reply: 'reply' }
+const PROPER: CellId[] = ['agenda', 'news', 'needs'] // named without "the"
 const ARROWS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
 
-/** Home's cells, in columns. With onLayout, every line between them can be dragged, and every pane picked up by its top edge.
+/** A page's cells, in columns: Home's, or the Emails page's. With onLayout, every line between them can be dragged, and every pane picked up by its top edge.
  *  A pane's contents live in a box of their own that is handed from cell to cell, so a move never rebuilds them:
  *  the week on screen and a half-typed to-do survive. */
 export function Panes({ layout, sizes, className = '', cell, onLayout }: { layout: Layout; sizes?: Sizes; className?: string; cell: (id: CellId) => ReactNode; onLayout?: (l: Layout) => void }) {
   const grid = useRef<HTMLDivElement>(null)
   const boxes = useRef<Partial<Record<CellId, HTMLDivElement>>>({})
   const box = (id: CellId) => (boxes.current[id] ??= Object.assign(document.createElement('div'), { className: 'pn-pane' }))
-  const ids = CELL_IDS.filter(id => layout.some(c => c.cells.some(x => x.id === id)))
+  const ids = [...CELL_IDS, ...MAIL_IDS].filter(id => layout.some(c => c.cells.some(x => x.id === id)))
   const [said, say] = useState('')
   const after = useRef<(() => void)[]>([])
 
@@ -71,7 +72,7 @@ export function Panes({ layout, sizes, className = '', cell, onLayout }: { layou
         save={(el, pct) => onLayout(put(layout, show(el, pct)))} reset={() => onLayout(put(layout, defaults(sized(layout, sizes))))} />
     )
   }
-  const column = (i: number) => (layout[i].cells.length === 1 ? `the ${NAME[layout[i].cells[0].id]}` : `the ${i === 0 ? 'left' : i === layout.length - 1 ? 'right' : 'middle'} column`)
+  const column = (i: number) => (layout[i].cells.length === 1 ? `${PROPER.includes(layout[i].cells[0].id) ? '' : 'the '}${NAME[layout[i].cells[0].id]}` : `the ${i === 0 ? 'left' : i === layout.length - 1 ? 'right' : 'middle'} column`)
   const cells = ({ cells: list }: Column, c: number) => list.map(({ id, h }, r) => (
     <Fragment key={id}>
       {r > 0 && handle(r - 1, list.map(x => x.h), (l, s) => l.map((x, n) => (n === c ? { ...x, cells: x.cells.map((y, m) => ({ ...y, h: s[m] })) } : x)), l => l[c].cells.map(x => x.h), `Resize ${NAME[list[r - 1].id]} and ${NAME[id]}`, false)}

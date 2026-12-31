@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sid.local/dashboard/snapshot.schema.json",
+  "$id": "https://dashboard.example/snapshot.schema.json",
   "type": "object",
   "required": [
     "generatedAt",
@@ -17,51 +17,51 @@
   "additionalProperties": false,
   "properties": {
     "generatedAt": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime"
     },
     "assignments": {
       "type": "array",
       "items": {
-        "$ref": "https://sid.local/dashboard/assignment.schema.json"
+        "$ref": "https://dashboard.example/assignment.schema.json"
       }
     },
     "exams": {
       "type": "array",
       "items": {
-        "$ref": "https://sid.local/dashboard/exam.schema.json"
+        "$ref": "https://dashboard.example/exam.schema.json"
       }
     },
     "calendars": {
       "type": "array",
       "items": {
-        "$ref": "https://sid.local/dashboard/calendar.schema.json"
+        "$ref": "https://dashboard.example/calendar.schema.json"
       }
     },
     "events": {
       "type": "array",
       "items": {
-        "$ref": "https://sid.local/dashboard/event.schema.json"
+        "$ref": "https://dashboard.example/event.schema.json"
       }
     },
     "todos": {
       "type": "array",
       "items": {
-        "$ref": "https://sid.local/dashboard/todo.schema.json"
+        "$ref": "https://dashboard.example/todo.schema.json"
       }
     },
     "usage": {
-      "$ref": "https://sid.local/dashboard/usage.schema.json"
+      "$ref": "https://dashboard.example/usage.schema.json"
     },
     "emails": {
       "type": "array",
       "items": {
-        "$ref": "https://sid.local/dashboard/email.schema.json"
+        "$ref": "https://dashboard.example/email.schema.json"
       }
     },
     "plan": {
       "type": "array",
       "items": {
-        "$ref": "https://sid.local/dashboard/plan.schema.json"
+        "$ref": "https://dashboard.example/plan.schema.json"
       }
     },
     "classes": {

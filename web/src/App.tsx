@@ -3,13 +3,12 @@ import { CELLS } from './components/Panes/cells.tsx'
 import { Panes } from './components/Panes/Panes.tsx'
 import { ATRIUM, ATRIUM_LAYOUT } from './components/Panes/layout.ts'
 import { SettingsMenu } from './components/Settings/SettingsMenu.tsx'
-import { useUi } from './data/DataProvider.tsx'
+import { ALL_THEMES, useUi } from './data/DataProvider.tsx'
 import { LiquidShell } from './components/Liquid/LiquidShell.tsx'
 import '@fontsource-variable/inter/opsz.css'
-import './styles/liquid.css'
+import '@fontsource-variable/geist-mono/wght.css'
 import { BlueprintShell } from './components/Blueprint/BlueprintShell.tsx'
 import './styles/blueprint.css'
-import './styles/atrium.css'
 import { applyTheme } from './components/Settings/applyTheme.ts'
 import { PageBody } from './components/Pages/PageBody.tsx'
 import { DataNote } from './components/DataNote.tsx'
@@ -17,7 +16,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Segmented } from './components/Segmented.tsx'
 import { ChecklistIcon, HomeIcon, MailIcon, PlannerIcon } from './components/icons.tsx'
 
-export type Page = 'home' | 'assignments' | 'emails' | 'planner'
+export type Page = 'home' | 'assignments' | 'emails' | 'planner' | 'history' | 'import'
 
 const PAGES = [
   { id: 'home' as const, icon: <HomeIcon />, ariaLabel: 'Home' },
@@ -51,8 +50,8 @@ export function App() {
   const lq = ui.themes.liquid
   const paneLevel = t.paneLevel[t.pane]
   useEffect(() => applyTheme(ui), [ui.theme, t.backdrop, ui.accent, t.pane, paneLevel, t.intensity, lq.surface, lq.accent, lq.glass, ui.themes.blueprint]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!ALL_THEMES || ui.theme === 'blueprint') return <BlueprintShell page={page} go={go} />
   if (ui.theme === 'liquid') return <LiquidShell pages={LIQUID_PAGES} page={page} shown={shown} leaving={leaving} go={go} home="home" />
-  if (ui.theme === 'blueprint') return <BlueprintShell page={page} go={go} />
   return (
     <main className="app">
       <header className="hd">
@@ -68,7 +67,7 @@ export function App() {
         <div className={leaving ? 'page home leaving' : 'page home'}>
           <Panes layout={t.layout ?? ATRIUM_LAYOUT} sizes={ATRIUM} cell={c => CELLS[c]} onLayout={setAtriumLayout} />
         </div>
-      ) : <PageBody page={shown} className="page" />}
+      ) : <PageBody page={shown} className="page" go={go} />}
     </main>
   )
 }

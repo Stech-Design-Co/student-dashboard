@@ -127,6 +127,25 @@ test('outbox: kept while the API is down; changes made during a send go out righ
   assert.deepEqual(sent, [['m1', 'm2', 'm3'], ['m4']]); assert.deepEqual(mids(s), [])
 })
 
+test('outbox: a long one goes in parts, waits while the server says so, and nothing is lost or refused', async () => {
+  let ticks; const every = globalThis.setInterval; Object.defineProperty(navigator, 'onLine', { configurable: true, value: true }); globalThis.setInterval = f => { ticks = f; return 0 }
+  const saved = []; let busy = false
+  globalThis.fetch = async (_u, o) => {
+    if (!o?.body) return reply(404, {}) // only the changes are looked at here
+    if (busy) return reply(429, { detail: ['try again in 20 seconds'] })
+    const l = JSON.parse(o.body).map(m => m.mid).slice(0, 2) // it takes two at a time, and after four it has had enough
+    saved.push(...l); busy = saved.length % 4 === 0
+    return reply(200, { acknowledged: l })
+  }
+  const all = Array.from({ length: 11 }, (_, n) => `m${n + 1}`)
+  disk.set(OUT, JSON.stringify(all.map((_, n) => todo(n + 1))))
+  const s = new HttpSource(); globalThis.setInterval = every; await settle()
+  assert.deepEqual([saved.length, mids(s)], [4, all.slice(4)])
+  await s.commit(todo(12)); assert.deepEqual([saved.length, mids(s)], [4, [...all.slice(4), 'm12']]) // still busy: a new one waits with the rest
+  for (let n = 0; n < 2; n++) { busy = false; ticks(); await settle() } // what the page does every half minute
+  assert.deepEqual([saved, mids(s), s.refused()], [[...all, 'm12'], [], []])
+})
+
 const LAST = 'sd.last.v1'
 const real = async (title = 'Real class') => { const s = await new MockSource().load(); return { ...s, events: [{ ...s.events[0], id: 'real', title }], todos: [] } }
 /** A fake API: holds a snapshot, applies what it's sent, refuses the mids in `no`. */

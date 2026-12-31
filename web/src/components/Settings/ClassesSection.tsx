@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useDispatch, useSnapshot } from '../../data/DataProvider.tsx'
+import { useDispatch, useSnapshot, useSource } from '../../data/DataProvider.tsx'
 import { classNames } from '../../data/derive.ts'
 import { IconButton } from '../Segmented.tsx'
 import { Close, Pencil, Plus } from '../icons.tsx'
@@ -11,6 +11,7 @@ const ownEsc = (e: React.KeyboardEvent) => { e.preventDefault(); e.stopPropagati
 
 export function ClassesSection() {
   const snapshot = useSnapshot(), dispatch = useDispatch(), names = classNames(snapshot)
+  const server = useSource().name === 'http' // only there is there a History to undo it from
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   /** Renaming onto a class there is waits for a yes. byKey: the focus may move to the question. */
@@ -77,7 +78,7 @@ export function ClassesSection() {
           <li key={name} className="cls-row">
             {ask?.from === name ? (
               <div className="cls-ask" role="group" aria-label="Join classes" onKeyDown={e => { if (e.key === 'Escape') { ownEsc(e); cancel(name) } }}>
-                <p>“{ask.to}” is already a class. Make “{name}” and “{ask.to}” one? This can’t be undone.</p>
+                <p>“{ask.to}” is already a class. Make “{name}” and “{ask.to}” one? {server ? 'You can undo this from History.' : 'This can’t be undone.'}</p>
                 <button type="button" className="gb sbtn" onClick={() => join(ask)}>Make one</button>
                 <button type="button" className="gb sbtn" autoFocus={ask.byKey} onClick={() => cancel(name)}>Cancel</button>
               </div>

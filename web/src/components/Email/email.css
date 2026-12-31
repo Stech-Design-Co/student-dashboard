@@ -6,7 +6,66 @@
 .em:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .em-av { display: none; } /* the sender's initials, in themes that show them */
 .em-from { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.em-when { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.em-when { grid-column: -2; /* last, with or without a chip before it */ margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .em-subj { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .em-chip { justify-self: start; max-width: 100%; padding: 0.1rem 0.8rem; border-radius: calc(0.45rem * var(--rk)); border: 1px solid var(--line-3); background: var(--glass-2); font-size: 1.1rem; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .em-chip.acc { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+
+/* A row whose text opens the card, where the rest of the row ticks. */
+.tk > button.em-open { padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tk > button.em-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The email card: a sheet beside its row (EmailCard.tsx). Head, the text, which scrolls, the draft, the due line, what to do with it. */
+html:root .cal-float.cp.mc { display: flex; flex-direction: column; width: round(40rem, 1px); max-width: calc(100vw - 24px); max-height: min(100dvh - 24px, max(64rem, 70dvh)); /* 12px at each edge, as EmailCard places it; a long email scrolls inside and leaves the page in sight */ padding: 0; overflow-x: hidden; overflow-y: auto; }
+.mc > * { flex: none; margin: 0; }
+.mc > .cp-kind { padding: 1.5rem 5.4rem 0 1.8rem; }
+/* The round X of Settings, smaller: its middle is where the sheet's corner turns. */
+html:root .mc > .mc-x { position: absolute; z-index: 1; top: round(0.9rem, 1px); right: round(0.9rem, 1px); display: grid; place-items: center; width: round(2.8rem, 2px); height: round(2.8rem, 2px); min-width: 0; min-height: 0; padding: 0; border-radius: 50%; corner-shape: round; background: var(--glass-2); > svg { width: round(1.6rem, 2px); height: round(1.6rem, 2px); stroke-width: 2; } /* whole, even sizes: its middle is the circle's */ &:hover { background: var(--glass-3); } }
+html:root .mc.cp > .cp-kind + .cp-title { padding: 1rem 1.8rem 1.1rem; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.mc-from, .mc-at { padding: 0 1.8rem; font-size: 1.3rem; line-height: 1.5; overflow-wrap: anywhere; }
+.mc-from b { font-weight: 600; }
+.mc > .mc-at { padding-bottom: 1.3rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.mc > .mc-body { flex: 0 1 auto; min-height: 8rem; overflow-y: auto; overscroll-behavior: contain; padding: 1.3rem 1.8rem; border-top: 1px solid var(--line); font-size: 1.35rem; line-height: 1.55; }
+.mc-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mc-text { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.mc-none { margin: 0; color: var(--text-2); }
+.mc-files { display: flex; gap: 0.8rem; margin: 1.2rem 0 0; color: var(--text-2); font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; > svg { flex: none; margin-top: 0.15rem; } > span { min-width: 0; } }
+.mc-draft { display: flex; flex-direction: column; gap: 0.8rem; padding: 1.1rem 1.8rem 1.4rem; border-top: 1px solid var(--line); }
+.mc-drafthead { display: flex; align-items: center; gap: 0.8rem; font-size: 1.3rem; > svg { flex: none; color: var(--accent-text); } > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } > button { margin-left: auto; flex: none; } }
+html:root .mc .mc-copy { display: grid; place-items: center; width: round(3rem, 2px); height: round(3rem, 2px); min-width: 0; min-height: 0; padding: 0; > svg { width: round(1.6rem, 2px); height: round(1.6rem, 2px); } }
+.mc-field { box-sizing: border-box; width: 100%; min-height: 7rem; max-height: min(34rem, 38dvh); padding: 1rem 1.2rem; border: 1px solid var(--line-2); border-radius: var(--radius-control); background: var(--surface); color: inherit; font: inherit; font-size: 1.35rem; line-height: 1.55; resize: none; unicode-bidi: plaintext; }
+.mc-field:focus { outline: none; border-color: var(--accent); }
+.mc > .mc-problem { padding: 0 1.8rem 1.1rem; font-size: 1.2rem; font-weight: 500; line-height: 1.45; }
+.mc > .mc-problem:empty { display: none; }
+.mc > .mc-due { display: flex; align-items: center; gap: 0.6rem 1.2rem; min-height: 5.6rem; box-sizing: border-box; padding: 0.8rem 1.8rem; border-top: 1px solid var(--line); }
+/* While a draft is being written: a column of the mark fills, sends signals along its lines, and the next one fills as they come in; characters drift where the words will be. */
+.mc-unfold { overflow: hidden; }
+.mc-net.busy {
+  > path { opacity: 0.3; }
+  > .run { opacity: 1; stroke-dasharray: 0.45 3; stroke-dashoffset: 0.6; animation: mc-run 2.1s calc(0.2s + var(--i) * 0.6s) ease-in-out infinite; }
+  > circle { fill: currentColor; fill-opacity: 0; animation: mc-point 2.1s calc(var(--i) * 0.6s) ease-in-out infinite; }
+}
+@keyframes mc-run { 35%, 100% { stroke-dashoffset: -1.2; } }
+@keyframes mc-point { 12%, 21% { fill-opacity: 1; } 45%, 100% { fill-opacity: 0; } }
+.mc-writing { box-sizing: border-box; height: 11rem; padding: 1rem 1.2rem; overflow: hidden; border: 1px solid var(--line-2); border-radius: var(--radius-control); background: var(--surface); }
+.mc-writing > pre { margin: 0; font: 1.1rem/1.5 var(--mono); color: var(--accent-text); white-space: pre; user-select: none; mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+/* It has come: read out from the top. */
+.mc-field.come { animation: mc-come 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes mc-come { from { clip-path: inset(0 0 100% 0 round var(--radius-control)); translate: 0 -0.4rem; } to { clip-path: inset(0 0 0 0 round var(--radius-control)); } }
+@media (prefers-reduced-motion: reduce) { .mc-net.busy > :is(.run, circle), .mc-field.come { animation: none; } }
+.mc-date { flex: none; font: 600 1.15rem/1.4 var(--mono); text-transform: uppercase; &::before { content: '[ ' / ''; } &::after { content: ' ]' / ''; } }
+.mc-state { font-size: 1.3rem; color: var(--text-2); }
+.mc-due > .mc-ask { display: grid; place-items: center; flex: none; width: 3.8rem; height: 3.8rem; min-height: 0; margin-left: auto; padding: 0; }
+html:root .mc .gb.mc-ask svg { stroke-width: 1.2; } /* fine lines, or the mark closes up into a blot */
+html:root .mc.cp > .cp-actions { display: flex; flex-wrap: wrap; gap: 0; margin: 0; border-top: 1px solid var(--line); > .cp-btn { flex: 1 1 auto; min-height: 4.4rem; margin: 0; border-width: 0; border-radius: 0; + .cp-btn { border-left: 1px solid var(--line); } &:focus-visible { outline-offset: -2px; } } }
+/* A phone held sideways: all of it scrolls as one, and what to do with the email stays in sight. */
+@media (max-height: 560px) {
+  .mc > .mc-body { flex: none; overflow: visible; }
+  html:root .mc.cp > .cp-actions { position: sticky; bottom: 0; background: var(--raised); }
+}
+@media (max-width: 720px) {
+  html:root .cal-float.cp.mc { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+  html:root .mc > .mc-x::after { content: ''; position: absolute; inset: -0.8rem; } /* room for a thumb */
+  html:root .mc .mc-copy { width: 4.4rem; height: 4.4rem; }
+  html:root .mc.cp > .cp-actions > .cp-btn { min-height: 4.4rem; }
+}

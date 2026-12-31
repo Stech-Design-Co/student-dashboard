@@ -12,7 +12,7 @@ export const dueClass = (days: number): DueClass => (days <= 2 ? 'r' : days <= 4
 export const dueTag = (days: number): string => (days < 0 ? `-${Math.min(99, -days)}d` : `${Math.min(99, days)}d`)
 
 /** Usage colors match the Claude desktop app's own bars (blue and yellow picked by the owner; red pending).
- *  Default thresholds are Ribbon's: blue under 60% used, yellow from 60%, red from 85% (user-settable). */
+ *  Blue under 60% used, yellow from 60%, red from 80%, until set otherwise. */
 export const USAGE = { blue: '#257DE0', yellow: '#FBB315', red: '#C24944' }
 export const usageColor = (pctUsed: number, warn = 60, crit = 80): string => (pctUsed >= crit ? USAGE.red : pctUsed >= warn ? USAGE.yellow : USAGE.blue)
 
@@ -20,6 +20,15 @@ const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 export const fmtShortDate = (iso: string): string => { const d = new Date(iso); return `${MON[d.getMonth()]} ${d.getDate()}` }
+
+/** When an email came, as short as its row needs: "now", "12m", "2h", "Yesterday", "Mon", then the date. */
+export function fmtReceived(iso: string, now: Date): string {
+  const d = new Date(iso), min = Math.floor((now.getTime() - d.getTime()) / 60_000), days = dayDiff(d, now)
+  if (min < 1) return 'now'
+  if (min < 60) return `${min}m`
+  if (days <= 0 || min < 12 * 60) return `${Math.floor(min / 60)}h`
+  return days === 1 ? 'Yesterday' : days < 7 ? WD[d.getDay()] : fmtShortDate(iso)
+}
 
 const fmtTime = (d: Date, withSuffix: boolean): string => {
   const h = d.getHours(), m = d.getMinutes()
@@ -71,6 +80,9 @@ export interface CalendarItem {
 
 export interface HiddenFilter { calendars: string[]; assignments: boolean; exams: boolean }
 
+/** All-day events up to this many days are there whole. Of a longer one, however long, only the days around the view are made: AROUND before and after it. */
+const WHOLE = 60, AROUND = 45
+
 const floorHour = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours())
 
 /** Fully resolved calendar items; the calendar does no color or status math.
@@ -79,9 +91,9 @@ const floorHour = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.g
  *  Each part has allDay = true, startsAt = local midnight of that day, endsAt = local midnight of the next day,
  *  and id = `${event.id}#${i}` (i = 0-based day index) so React keys stay unique; `eventId` is always the real
  *  event id. A single-day all-day event keeps id = event.id. The event's own endsAt is exclusive, so
- *  midnight-to-midnight over N days yields N parts. Timed events (even ones crossing midnight) pass through as one item;
+ *  midnight-to-midnight over N days yields N parts. Of a very long one (WHOLE) there are only the first and those around `view`. Timed events (even ones crossing midnight) pass through as one item;
  *  the UI clips them to days. */
-export function calendarItems(s: Snapshot, now: Date, hidden?: HiddenFilter): CalendarItem[] {
+export function calendarItems(s: Snapshot, now: Date, hidden?: HiddenFilter, view = now): CalendarItem[] {
   const out: CalendarItem[] = []
   const hideCals = new Set(hidden?.calendars ?? [])
   const colors = new Map(s.calendars.map(c => [c.id, c.color]))
@@ -107,7 +119,10 @@ export function calendarItems(s: Snapshot, now: Date, hidden?: HiddenFilter): Ca
       continue
     }
     const days = Math.max(1, dayDiff(st, en)) // endsAt exclusive
-    for (let i = 0; i < days; i++) {
+    const here = days > WHOLE ? dayDiff(st, view) : 0, from = days > WHOLE ? Math.max(0, here - AROUND) : 0, to = days > WHOLE ? Math.min(days, here + AROUND) : days
+    const parts = Array.from({ length: Math.max(0, to - from) }, (_, n) => from + n)
+    if (from > 0 || to < 1) parts.unshift(0) // the first always, so an open event stays open wherever the calendar goes
+    for (const i of parts) {
       const a = new Date(st.getFullYear(), st.getMonth(), st.getDate() + i)
       const b = new Date(st.getFullYear(), st.getMonth(), st.getDate() + i + 1)
       out.push({ ...base, id: days === 1 ? ev.id : `${ev.id}#${i}`, subtitle: '', startsAt: a, endsAt: b, allDay: true })

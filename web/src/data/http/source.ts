@@ -1,5 +1,5 @@
 import type { DataSource, Offline, Profile, Refused } from '../source.ts'
-import type { Mutation, Snapshot } from '../types.ts'
+import type { MailText, Mutation, PastPlan, Snapshot } from '../types.ts'
 import { appendLog, readLog, watchLog } from '../log.ts'
 import { applyMutation } from '../reduce.ts'
 import { mine, readJson, writeJson } from '../storage.ts'
@@ -31,6 +31,9 @@ const isSnapshot = (v: unknown): v is Snapshot => {
 }
 
 const isProfile = (v: unknown): v is Profile => !!v && (['name', 'school', 'timeZone'] as const).every(k => { const x = (v as Profile)[k]; return x === null || typeof x === 'string' })
+
+/** What an email says stays on the server: the saved copy goes without the start of its text and its summary. */
+const bare = (s: Snapshot): Snapshot => ({ ...s, emails: s.emails.map(({ preview: _p, summary: _s, ...e }) => e) })
 
 /** An API or a saved copy from before these lists existed. */
 const filled = (s: Snapshot): Snapshot => ({ ...s, emails: Array.isArray(s.emails) ? s.emails : [], plan: Array.isArray(s.plan) ? s.plan : [], classes: Array.isArray(s.classes) ? s.classes : [] })
@@ -97,7 +100,7 @@ export class HttpSource implements DataSource {
       const snapshot = this.acked.slice(seen).reduce(applyMutation, filled(body))
       // Another tab may have added a change this answer is too old to know: then its copy stays.
       const touched = this.last()?.touched ?? 0
-      if (touched < began || touched === this.stamp) writeJson(this.keys.last, { at: new Date().toISOString(), snapshot } satisfies Last)
+      if (touched < began || touched === this.stamp) writeJson(this.keys.last, { at: new Date().toISOString(), snapshot: bare(snapshot) } satisfies Last)
       this.setOffline(null)
       if (this.pending().length) void this.flush()
       void this.loadProfile()
@@ -142,6 +145,24 @@ export class HttpSource implements DataSource {
     }
   }
 
+  async mail(id: string): Promise<MailText | null> {
+    const res = await call(`/emails/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return await res.json() as MailText
+  }
+  async saveDraft(id: string, draft: string): Promise<string | null> {
+    try {
+      const res = await call(`/emails/${encodeURIComponent(id)}/draft`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft }), keepalive: true, signal: AbortSignal.timeout(TIMEOUT_MS) }) // the last words outlive a page that closes
+      return res.ok ? null : res.status === 422 ? 'Not saved: it is too long.' : res.status === 413 ? 'Not saved: there is no room left for email texts.' : res.status === 404 ? 'Not saved: the email is gone.' : 'Not saved: the server didn’t take it.'
+    } catch { return 'Not saved: the server can’t be reached.' }
+  }
+  async pastPlan(until: Date): Promise<PastPlan> {
+    const res = await call(`/plan?until=${encodeURIComponent(until.toISOString())}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return await res.json() as PastPlan
+  }
+
   syncPrefs(clean: Clean, changed: () => void): () => void {
     this.clean = clean
     this.changed = changed
@@ -149,6 +170,7 @@ export class HttpSource implements DataSource {
     void this.sync(true)
     return () => { this.clean = null }
   }
+  peekPrefs(): Promise<Prefs> { return this.askPrefs(null, false) }
   savePrefs(): void {
     clearTimeout(this.pause)
     this.pause = setTimeout(() => void this.sync(), PAUSE_MS)
@@ -254,9 +276,10 @@ export class HttpSource implements DataSource {
 
   /** The acknowledged mids, or why the API refuses the content (a retry can't help). Throws on anything else. */
   private async post(list: Mutation[]): Promise<{ acked: string[] } | { why: string[] }> {
+    const body = JSON.stringify(list)
     const res = await call('/mutations', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(list), signal: AbortSignal.timeout(TIMEOUT_MS),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(TIMEOUT_MS),
+      keepalive: body.length < 15_000, // outlives a page that closes; browsers allow 64 kB of that at a time
     })
     if (res.status === 422) {
       const detail = ((await res.json().catch(() => null)) as { detail?: unknown } | null)?.detail
@@ -289,7 +312,8 @@ export class HttpSource implements DataSource {
   }
   private async postAll(): Promise<void> {
     try {
-      for (let sent = this.pending(); sent.length; sent = this.pending()) {
+      const next = () => this.pending().slice(0, 500) // the API takes 2,000 at a time
+      for (let sent = next(); sent.length; sent = next()) {
         const all = await this.post(sent)
         if ('acked' in all) {
           this.accept(sent, all.acked)

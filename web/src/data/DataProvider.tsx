@@ -8,7 +8,7 @@ import { me, mine, readJson, uid, writeJson } from './storage.ts'
 import { same, UI_KEY, type Prefs } from './prefs.ts'
 import { isHex, validRecent, type Hex } from '../components/Blueprint/accent.ts'
 import { NAV_DEFAULT, validNavWidth } from '../components/Blueprint/nav.ts'
-import { ATRIUM_LAYOUT, LIQUID_LAYOUT, validLayout, withSplits, type Layout } from '../components/Panes/layout.ts'
+import { ATRIUM_LAYOUT, EMAILS_LAYOUT, LIQUID_LAYOUT, validLayout, withSplits, type Layout } from '../components/Panes/layout.ts'
 import { BlueprintBoot } from '../components/Blueprint/BlueprintBoot.tsx'
 import { LoadError } from '../components/LoadError.tsx'
 
@@ -29,7 +29,7 @@ export type LiquidAccentId = 'blue' | 'green' | 'indigo' | 'teal' | 'orange' | '
 export type RailUsage = 'both' | 'rings' | 'bars' | 'nums'
 export interface AtriumSettings { backdrop: BackdropId; pane: PaneId; intensity: number; paneLevel: Partial<Record<PaneId, number>>; /** Where the panes stand and how big they are; null = the default. */ layout: Layout | null }
 export interface LiquidSettings { surface: LiquidSurfaceId; glass: number; accent: LiquidAccentId; sidebarOpen: boolean; examsOpen: boolean; calendarsOpen: boolean; railUsage: RailUsage; layout: Layout | null }
-export type BlueprintAccentId = 'orange' | 'blue' | 'crimson' | 'gray'
+export type BlueprintAccentId = 'blue' | 'orange' | 'crimson' | 'gray'
 export interface BlueprintSettings {
   mode: 'dark' | 'light'
   accent: BlueprintAccentId | Hex
@@ -42,34 +42,39 @@ export interface BlueprintSettings {
   art: Art; texture: number; speed: number
   /** How frosted the pop-ups are, 0 to 100. */
   glass: number
-  /** Where the panes stand and how big they are; null = the default. */
-  layout: Layout | null
+  /** Where the panes stand and how big they are, on Home and on the Emails page; null = the default. */
+  layout: Layout | null; emailsLayout: Layout | null
 }
 /** Lists that sort themselves until you move something. */
 export type OwnOrder = 'exams' | 'emails'
+/** Emails: what a row shows, whether an agent may send a draft along, and which one by name; '' is the first (the server reads both too). */
+export interface MailPrefs { mailRows: 'summary' | 'plain'; draftsAuto: boolean; draftsBy: string }
+/** The daily plan: the hour a day begins (the server reads it too), what moves on to the next day, and the last day whose plan you have seen, YYYY-MM-DD. */
+export interface PlanPrefs { planDayStart: 0 | 2 | 3; planUnfinished: 'roll' | 'clear'; planPastDue: 'roll' | 'clear'; planSeen: string | null }
 export interface CalendarLook { name?: string; color?: string }
-export interface UiPrefs { /** Yours, at the foot of Blueprint's sidebar. */ name: string; order: Record<OwnOrder, string[]>; usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; /** By calendar id: how you show it here. The calendar itself keeps its name and colour. */ calendarLooks: Record<string, CalendarLook>; hideAssignments: boolean; hideExams: boolean; assignmentsBy: GroupBy
+export interface UiPrefs extends MailPrefs, PlanPrefs { /** Yours, at the foot of Blueprint's sidebar. */ name: string; order: Record<OwnOrder, string[]>; usageStyle: UsageStyle; calendarView: CalendarView; doneOpen: Record<DoneList, boolean>; theme: ThemeId; themes: { atrium: AtriumSettings; liquid: LiquidSettings; blueprint: BlueprintSettings }; accent: AccentId; usageMode: UsageMode; hiddenCalendars: string[]; /** By calendar id: how you show it here. The calendar itself keeps its name and colour. */ calendarLooks: Record<string, CalendarLook>; hideAssignments: boolean; hideExams: boolean; assignmentsBy: GroupBy
   weekStart: 0 | 1; dayStartHour: number; dayEndHour: number; nowLine: boolean; usageWarn: number; usageCrit: number; leftSplit: number | null; centerSplit: number | null; rightSplit: number | null; trayTopSplit: number | null }
 /** While the API can't be reached: how often to look whether it's back. */
 const BACK_MS = 15_000
-/** How old the data may get while the tab is on screen. */
-const FRESH_MS = 5 * 60_000
+/** How old the data may get while the tab is on screen: an agent may be filling it. And when you come back to it. */
+const FRESH_MS = 60_000, RETURN_MS = 10_000
 const UI_KEY_V1 = 'sd.ui.v1'
 /** How it looked last on this device, for the sign-in page. Nothing personal in it. */
 export const LOOK_KEY = 'sd.look'
 const ATRIUM_DEFAULT: AtriumSettings = { backdrop: 'midnight', pane: 'clear', intensity: 100, paneLevel: {}, layout: null }
 const LIQUID_DEFAULT: LiquidSettings = { surface: 'graphite', glass: 50, accent: 'blue', sidebarOpen: true, examsOpen: false, calendarsOpen: false, railUsage: 'both', layout: null }
-const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'orange', recentAccents: [], navOpen: true, navWidth: NAV_DEFAULT, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null }
+const BLUEPRINT_DEFAULT: BlueprintSettings = { mode: 'dark', accent: 'blue', recentAccents: [], navOpen: true, navWidth: NAV_DEFAULT, art: 'dunes', texture: 100, speed: 100, glass: 50, layout: null, emailsLayout: null }
 export const validBlueprint = (v: Partial<BlueprintSettings> | undefined): BlueprintSettings => ({
   mode: v?.mode === 'light' ? 'light' : 'dark',
-  accent: v?.accent && (isHex(v.accent) || ['blue', 'crimson', 'gray'].includes(v.accent)) ? v.accent : 'orange', recentAccents: validRecent(v?.recentAccents),
+  accent: v?.accent && (isHex(v.accent) || ['orange', 'crimson', 'gray'].includes(v.accent)) ? v.accent : 'blue', recentAccents: validRecent(v?.recentAccents),
   navOpen: v?.navOpen !== false, navWidth: validNavWidth(v?.navWidth),
   art: v?.art && ARTS.includes(v.art) ? v.art : 'dunes', texture: isInt(v?.texture, 0, 200) ? v.texture : 100, speed: isInt(v?.speed, 0, 300) ? v.speed : 100, glass: isInt(v?.glass, 0, 100) ? v.glass : 50,
-  layout: validLayout(v?.layout),
+  layout: validLayout(v?.layout), emailsLayout: validLayout(v?.emailsLayout, EMAILS_LAYOUT),
 })
-const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false, highlights: false }, theme: 'blueprint', name: '', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
-/** Atrium and Liquid are put away (the owner, 2026-12-24); their code stays. `= true` here brings them and the theme picker back. For one browser, as the checks do: localStorage.setItem('sd.themes', '1'). */
-export const ALL_THEMES: boolean = readJson<unknown>('sd.themes', null) === 1
+const UI_DEFAULT: UiPrefs = { order: { exams: [], emails: [] }, usageStyle: 'bars', calendarView: 'week', doneOpen: { assignments: false, exams: false, todos: false, planner: false, emails: false, agenda: false, highlights: false }, theme: 'blueprint', name: '', themes: { atrium: ATRIUM_DEFAULT, liquid: LIQUID_DEFAULT, blueprint: BLUEPRINT_DEFAULT }, accent: 'steel', usageMode: 'used', hiddenCalendars: [], calendarLooks: {}, hideAssignments: false, hideExams: false, assignmentsBy: 'week', weekStart: 0, dayStartHour: 7, dayEndHour: 24, nowLine: true, usageWarn: 60, usageCrit: 80, mailRows: 'summary', draftsAuto: true, draftsBy: '', planDayStart: 3, planUnfinished: 'roll', planPastDue: 'clear', planSeen: null, leftSplit: null, centerSplit: null, rightSplit: null, trayTopSplit: null }
+/** Atrium and Liquid are put away; their code stays. Only a build made with VITE_ALL_THEMES=1 has them and the theme picker (docs/dev.md): in any
+ *  other this is `false` as it is written, and the build leaves out whatever stands behind it. Whoever saved one of them gets Blueprint. */
+export const ALL_THEMES = import.meta.env.VITE_ALL_THEMES === '1'
 const validTheme = (t: unknown): ThemeId => (ALL_THEMES && (t === 'liquid' || t === 'atrium') ? t : 'blueprint')
 const validName = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, 24) : '')
 const BACKDROP_IDS: readonly string[] = ['midnight', 'graphite', 'aurora', 'ember', 'ocean', 'dusk', 'mono', 'pine', 'wine', 'steel']
@@ -85,7 +90,7 @@ const validLooks = (v: unknown): Record<string, CalendarLook> => Object.fromEntr
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 15 && n <= 85
 /** Out-of-range or wrong-type values fall back to defaults; the pairs are validated together (end - start >= 6, warn < crit). */
-function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStartHour' | 'dayEndHour' | 'nowLine' | 'usageWarn' | 'usageCrit' | SplitKey> {
+function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStartHour' | 'dayEndHour' | 'nowLine' | 'usageWarn' | 'usageCrit' | SplitKey | keyof MailPrefs | keyof PlanPrefs> {
   const d = UI_DEFAULT
   const hoursOk = isInt(v.dayStartHour, 0, 18) && isInt(v.dayEndHour, 6, 24) && v.dayEndHour - v.dayStartHour >= 6
   const thrOk = isInt(v.usageWarn, 1, 99) && isInt(v.usageCrit, 1, 99) && v.usageWarn < v.usageCrit
@@ -93,6 +98,9 @@ function validExtras(v: Partial<UiPrefs>): Pick<UiPrefs, 'weekStart' | 'dayStart
     weekStart: v.weekStart === 1 ? 1 : 0, nowLine: typeof v.nowLine === 'boolean' ? v.nowLine : d.nowLine,
     dayStartHour: hoursOk ? v.dayStartHour! : d.dayStartHour, dayEndHour: hoursOk ? v.dayEndHour! : d.dayEndHour,
     usageWarn: thrOk ? v.usageWarn! : d.usageWarn, usageCrit: thrOk ? v.usageCrit! : d.usageCrit,
+    mailRows: v.mailRows === 'plain' ? 'plain' : 'summary', draftsAuto: v.draftsAuto !== false, draftsBy: typeof v.draftsBy === 'string' ? v.draftsBy : '',
+    planDayStart: v.planDayStart === 0 || v.planDayStart === 2 ? v.planDayStart : 3, planUnfinished: v.planUnfinished === 'clear' ? 'clear' : 'roll', planPastDue: v.planPastDue === 'roll' ? 'roll' : 'clear',
+    planSeen: typeof v.planSeen === 'string' && /^\d{4}-\d\d-\d\d$/.test(v.planSeen) ? v.planSeen : null,
     leftSplit: isShare(v.leftSplit) ? v.leftSplit : null,
     centerSplit: isShare(v.centerSplit) ? v.centerSplit : null,
     rightSplit: isShare(v.rightSplit) ? v.rightSplit : null,
@@ -144,6 +152,8 @@ interface Ctx {
   source: DataSource
   dispatch: (m: MutationInput) => void
   now: Date
+  /** The source's data again, at once: for a change made past dispatch, as an undo on History is. */
+  reload: () => void
   ui: UiPrefs
   setUsageStyle: (s: UsageStyle) => void
   setCalendarView: (v: CalendarView) => void
@@ -174,6 +184,8 @@ interface Ctx {
   setDayHours: (start: number, end: number) => void
   setNowLine: (b: boolean) => void
   setUsageThresholds: (warn: number, crit: number) => void
+  setMailPrefs: (patch: Partial<MailPrefs>) => void
+  setPlanPrefs: (patch: Partial<PlanPrefs>) => void
 }
 const DataCtx = createContext<Ctx | null>(null)
 
@@ -216,13 +228,13 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     addEventListener('online', look)
     return () => { clearInterval(t); removeEventListener('online', look) }
   }, [offline, load])
-  // A tab left open: fetch again every few minutes, and at once when you come back to it. A hidden tab doesn't ask.
+  // A tab left open: fetch again every minute, and at once when you come back to it. A hidden tab doesn't ask.
   useEffect(() => {
     if (offline) return // looked after above
-    const look = () => { if (document.visibilityState === 'visible' && Date.now() - asked.current >= FRESH_MS) load(true) }
-    const t = setInterval(look, 60_000)
-    document.addEventListener('visibilitychange', look)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', look) }
+    const look = (age: number) => { if (document.visibilityState === 'visible' && Date.now() - asked.current >= age) load(true) }
+    const t = setInterval(() => look(FRESH_MS), 15_000), back = () => look(RETURN_MS)
+    document.addEventListener('visibilitychange', back); addEventListener('focus', back)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); removeEventListener('focus', back) }
   }, [offline, load])
   // Changes made in another tab: add the ones this tab doesn't have.
   useEffect(() => source.watch(more => setLog(l => {
@@ -256,6 +268,7 @@ export function DataProvider({ source, children }: { source: DataSource; childre
 
   const value = useMemo<Ctx | null>(() => snapshot && ({
     snapshot, source, dispatch, now,
+    reload: () => load(true),
     ui: source.profile ? { ...ui, name: source.profile.name ?? '' } : ui,
     profile: source.saveProfile ? source.profile ?? { name: ui.name || null, school: null, timeZone: null } : null,
     saveProfile: async patch => {
@@ -287,7 +300,9 @@ export function DataProvider({ source, children }: { source: DataSource; childre
     setDayHours: (dayStartHour, dayEndHour) => setUi(u => ({ ...u, dayStartHour, dayEndHour })),
     setNowLine: nowLine => setUi(u => ({ ...u, nowLine })),
     setUsageThresholds: (usageWarn, usageCrit) => setUi(u => ({ ...u, usageWarn, usageCrit })),
-  }), [snapshot, source, dispatch, now, ui, changed]) // eslint-disable-line react-hooks/exhaustive-deps
+    setMailPrefs: patch => setUi(u => ({ ...u, ...patch })),
+    setPlanPrefs: patch => setUi(u => ({ ...u, ...patch })),
+  }), [snapshot, source, dispatch, now, load, ui, changed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!value) return ui.theme === 'blueprint' ? <BlueprintBoot bp={ui.themes.blueprint} failed={failed} onRetry={() => load()} /> : failed ? <LoadError ui={ui} onRetry={() => load()} /> : null
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>
@@ -297,13 +312,16 @@ const use = (): Ctx => { const c = useContext(DataCtx); if (!c) throw new Error(
 export const useSnapshot = (): Snapshot => use().snapshot
 export const useDispatch = (): Ctx['dispatch'] => use().dispatch
 export const useNow = (): Date => use().now
+export const useReload = (): Ctx['reload'] => use().reload
 export const useUi = () => { const { snapshot: _s, source: _o, dispatch: _d, now: _n, ...rest } = use(); void _s; void _o; void _d; void _n; return rest }
 /** The active DataSource (name, pending, clear). Re-renders with the snapshot, so counts refresh after commits. */
 export const useSource = (): DataSource => use().source
 
-/** calendarItems(snapshot, now, hidden-from-prefs), memoized. Components should use this instead of calling calendarItems. */
-export const useCalendarItems = (): CalendarItem[] => {
+/** calendarItems(snapshot, now, hidden-from-prefs, month), memoized. Components should use this instead of calling calendarItems.
+ *  around: a day in the month on screen. */
+export const useCalendarItems = (around: Date): CalendarItem[] => {
   const { snapshot, now, ui } = use()
   const { hiddenCalendars, hideAssignments, hideExams } = ui
-  return useMemo(() => calendarItems(snapshot, now, { calendars: hiddenCalendars, assignments: hideAssignments, exams: hideExams }), [snapshot, now, hiddenCalendars, hideAssignments, hideExams])
+  const month = new Date(around.getFullYear(), around.getMonth(), 15).getTime()
+  return useMemo(() => calendarItems(snapshot, now, { calendars: hiddenCalendars, assignments: hideAssignments, exams: hideExams }, new Date(month)), [snapshot, now, hiddenCalendars, hideAssignments, hideExams, month])
 }

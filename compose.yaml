@@ -5,6 +5,11 @@ services:
     restart: unless-stopped
     # Must be able to write to api/data.
     user: "${PUID:-1000}:${PGID:-1000}"
+    # It needs little. These keep a mistake in it from taking the whole machine along.
+    mem_limit: 1g
+    pids_limit: 200
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     ports:
       # This machine only. Signing in needs HTTPS in front (the cookie is not kept without it), so keep 127.0.0.1.
       - "127.0.0.1:8787:8787"
@@ -19,6 +24,8 @@ services:
       SMTP_USER: "${SMTP_USER:-}"
       SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
       SMTP_FROM: "${SMTP_FROM:-}"
+      # The hosts that messages about agents may go to, such as agent.example.ts.net:8644. Empty: no messages.
+      WEBHOOK_HOSTS: "${WEBHOOK_HOSTS:-}"
     volumes:
       # The whole folder (database and backups/), never the database file alone.
       - ./api/data:/data

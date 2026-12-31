@@ -4,7 +4,7 @@ import { MotionConfig } from 'motion/react'
 import './styles/tokens.css'
 import './styles/base.css'
 import { App } from './App.tsx'
-import { DataProvider } from './data/DataProvider.tsx'
+import { ALL_THEMES, DataProvider } from './data/DataProvider.tsx'
 import { WorkProvider } from './components/Lists/WorkForm.tsx'
 import { MenuProvider } from './components/Lists/RowMenu.tsx'
 import { MockSource } from './data/mock/source.ts'
@@ -31,10 +31,12 @@ const dashboard = (source: DataSource) => (
   </DataProvider>
 )
 
-createRoot(document.getElementById('root')!).render(
+const start = () => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
       {accounts ? <Gate link={link} dashboard={dashboard} /> : dashboard(new MockSource())}
     </MotionConfig>
   </StrictMode>,
 )
+if (ALL_THEMES) void Promise.all([import('./styles/liquid.css'), import('./styles/atrium.css')]).then(start)
+else start()

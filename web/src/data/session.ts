@@ -59,9 +59,9 @@ export type Answer<T> = { ok: true; data: T } | Failed
 
 const sentence = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.?!]$/.test(s) ? '' : '.'}`
 
-/** One request with its answer read. For the person on screen unless open: then nobody is named. */
-export async function request<T = unknown>(method: string, path: string, body?: unknown, open = false): Promise<Answer<T>> {
-  const init: RequestInit = { method, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS), ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }
+/** One request with its answer read. For the person on screen unless open: then nobody is named. A Blob is sent as it is. */
+export async function request<T = unknown>(method: string, path: string, body?: unknown, open = false, ms = TIMEOUT_MS): Promise<Answer<T>> {
+  const init: RequestInit = { method, cache: 'no-store', signal: AbortSignal.timeout(ms), ...(body instanceof Blob ? { body } : body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }
   let res: Response
   try { res = await (open ? fetch(BASE + path, init) : call(path, init)) } catch { return { ok: false, status: 0, text: 'Can’t reach the server. Try again.' } }
   const got = (await res.json().catch(() => null)) as { detail?: unknown; wait?: unknown } | null
@@ -99,6 +99,14 @@ export async function getPasskey(o: Options) {
   const c = (await navigator.credentials.get({ publicKey: { ...o, challenge: bytes(o.challenge), allowCredentials: ids(o.allowCredentials) } })) as PublicKeyCredential
   const r = c.response as AuthenticatorAssertionResponse
   return answer(c, { clientDataJSON: text(r.clientDataJSON), authenticatorData: text(r.authenticatorData), signature: text(r.signature), userHandle: r.userHandle && text(r.userHandle) })
+}
+
+/** A passkey's answer for one change the server takes it for instead of the password. Nothing back: you closed the system's dialog. */
+export async function confirmWithPasskey(): Promise<Answer<{ id: string; credential: object }> | undefined> {
+  const ask = await request<{ id: string; options: object }>('POST', '/passkeys/confirm')
+  if (!ask.ok) return ask
+  try { return { ok: true, data: { id: ask.data.id, credential: await getPasskey(ask.data.options) } } }
+  catch (e) { return cancelled(e) ? undefined : { ok: false, status: 0, text: 'The passkey didn’t work. Try your password.' } }
 }
 
 export async function makePasskey(o: Options) {

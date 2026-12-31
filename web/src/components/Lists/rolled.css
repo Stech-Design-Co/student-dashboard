@@ -1,0 +1,9 @@
+/* What rolled over (Rolled.tsx): a flag in words on a day's first visit, a small turning arrow afterwards. */
+/* Beside the second line on the Planner; on a narrow screen it goes under it, in line. */
+.t2:has(> .ro-flag) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
+.ro-flag > span { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.7rem; border-radius: var(--radius-cell); background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent-text); font: 450 max(1.15rem, 9px)/1 var(--mono); letter-spacing: 0; text-transform: uppercase; white-space: nowrap; }
+/* Under the name in Today's plan. */
+.tx-in > .ro-flag { flex-basis: 100%; margin: 0.6rem 0 0; }
+.ro-mark { display: inline-block; margin-left: 0.8rem; vertical-align: -0.25rem; color: var(--text-dim); }
+.ro-flag svg, .ro-mark svg { display: block; flex: none; width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: square; }
+.ro-mark svg { width: 1.5rem; height: 1.5rem; }

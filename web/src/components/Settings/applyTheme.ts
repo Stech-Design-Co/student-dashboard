@@ -1,4 +1,4 @@
-import type { UiPrefs } from '../../data/DataProvider.tsx'
+import { ALL_THEMES, type UiPrefs } from '../../data/DataProvider.tsx'
 import { applyBlueprint } from '../Blueprint/BlueprintBoot.tsx'
 import { accentHex, liquidAccentOf, paneCss, paneOpacity, surfaceOf } from './themes.ts'
 
@@ -6,7 +6,7 @@ import { accentHex, liquidAccentOf, paneCss, paneOpacity, surfaceOf } from './th
 export function applyTheme(ui: UiPrefs) {
   const root = document.documentElement
   const t = ui.themes.atrium, lq = ui.themes.liquid
-  if (ui.theme === 'blueprint') { applyBlueprint(ui.themes.blueprint); return }
+  if (!ALL_THEMES || ui.theme === 'blueprint') { applyBlueprint(ui.themes.blueprint); return }
   root.dataset.theme = ui.theme
   delete root.dataset.mode; delete root.dataset.accent; delete root.dataset.reddish
   for (const p of ['--texture', '--glass-level', '--accent-text', '--away']) root.style.removeProperty(p)

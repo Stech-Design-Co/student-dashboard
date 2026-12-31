@@ -63,18 +63,26 @@ const CHECKS = {
     const evts = () => p.locator('.wev.evt').count(), n = await evts(); await p.locator('#bp-calendars .cm-row').first().click(); await p.waitForTimeout(400); ok(await evts() < n, 'hides a calendar')
     await p.keyboard.press('Escape'); await p.locator('#bp-calendars').waitFor({ state: 'hidden', timeout: 2000 }).catch(() => ok(false, 'Esc closes it'))
     await p.click('.bp-me'); await p.waitForTimeout(400); await p.fill('.bp-profile .gi', 'Alex'); await p.keyboard.press('Enter'); ok((await p.locator('.bp-me').textContent()).includes('Alex'), 'name changed')
-    ok(await p.locator('.bp-side >> text=Settings').count() === 1 && await p.locator('.bp-profile .dotbtn').count() === 0, 'one way into Settings, no colours here'); await p.click('.bp-profile >> text=Light'); ok(await p.evaluate(() => document.documentElement.dataset.mode === 'light'), 'light')
+    ok((await p.locator('.bp-profile .cm-item').allInnerTexts()).map(t => t.trim()).join() === 'Profile,Appearance,All settings' && await p.locator('.bp-profile .dotbtn').count() === 0, 'the ways into Settings, no colours here'); await p.click('.bp-profile >> text=Light'); ok(await p.evaluate(() => document.documentElement.dataset.mode === 'light'), 'light')
     await p.click('.bp-profile >> text=All settings'); await p.locator('.bp-profile').waitFor({ state: 'hidden', timeout: 2000 }).catch(() => {}); ok(await p.locator('.bp-dialog').isVisible() && !await p.locator('.bp-profile').isVisible(), 'opens settings, closes itself')
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.click('.bp-me'); await p.waitForTimeout(400); await p.click('.bp-profile >> text=Appearance'); await p.waitForTimeout(400)
+    ok(await p.locator('.pop-nav [aria-current="true"]').innerText() === 'Appearance', 'a row for a section opens at it')
     await p.click('.pop-nav >> text=Profile'); await p.waitForTimeout(400); await p.locator('.bp-dialog').getByLabel('Name').fill('Sam'); await p.keyboard.press('Enter'); ok((await p.locator('.bp-me').textContent()).includes('Sam'), 'name changed in Settings'); await p.locator('.bp-dialog').getByLabel('Name').fill('Alex'); await p.keyboard.press('Enter')
     await p.click('.pop-nav >> text=Connected services'); await p.locator('.pop-body >> text=Pending changes').waitFor(); ok((await p.locator('.pop-body').innerText()).match(/Sample data/g)?.length === 4, `services: ${await p.locator('.pop-body').innerText()}`)
     ok(await p.locator('.bp-dialog .theme-chip').count() === 0, 'no themes to choose')
     await p.reload({ waitUntil: 'networkidle' }); ok((await p.locator('.bp-me').textContent()).includes('Alex'), 'name kept')
-    await p.evaluate(() => localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'atrium' }))); await p.reload({ waitUntil: 'networkidle' }); ok(await p.locator('.bp').count() === 1, 'whoever was on Atrium gets Blueprint')
+    for (const theme of ['atrium', 'liquid']) {
+      const kept = { theme, calendarView: 'month', weekStart: 1, themes: { blueprint: { mode: 'light', accent: 'orange' }, liquid: { glass: 7 }, atrium: { backdrop: 'pine' } } }
+      await p.evaluate(v => { localStorage.setItem('sd.themes', '1'); localStorage.setItem('sd.ui.v2', JSON.stringify(v)) }, kept); await p.reload({ waitUntil: 'networkidle' })
+      const [root, ui] = await p.evaluate(() => [{ ...document.documentElement.dataset }, JSON.parse(localStorage.getItem('sd.ui.v2'))])
+      ok(await p.locator('.bp').count() === 1 && root.theme === 'blueprint' && root.mode === 'light' && root.accent === 'orange' && await p.locator('.mo-grid').count() === 1, `whoever was on ${theme} gets Blueprint, their own: ${JSON.stringify(root)}`)
+      ok(ui.theme === 'blueprint' && ui.weekStart === 1 && ui.themes.liquid.glass === 7 && ui.themes.atrium.backdrop === 'pine', `and nothing else is lost: ${JSON.stringify(ui)}`)
+    }
   },
   async backdrop(p, ok) {
     await p.click('.bp-nav >> text=Emails'); await p.waitForTimeout(700)
     const pic = () => p.locator('.drift').evaluateAll(l => l.map(c => c.toDataURL()).join()), set = async (label, v) => { await settings(p); await p.getByLabel(`${label} of the moving characters percent`).fill(v); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await p.waitForTimeout(500) }
-    ok(await p.locator('.drift').count() === 3 && await p.locator('.drift').evaluateAll(l => l.every(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean))), 'three windows with something in them')
+    ok(await p.locator('.drift').count() === 4 && await p.locator('.drift').evaluateAll(l => l.every(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean))), 'four windows with something in them')
     const a = await pic(); await p.waitForTimeout(400); ok(await pic() !== a, 'moves')
     await set('Speed', '0'); const b = await pic(); await p.waitForTimeout(400); ok(await pic() === b, 'speed 0 stands still')
     await settings(p); await p.click('.bp-dialog >> text=Clouds'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(await pic() !== b, 'clouds are drawn, also while it stands still')
@@ -116,14 +124,14 @@ const CHECKS = {
     const box = p.locator('.bp-dialog'), dot = box.getByRole('button', { name: 'Your own color' }), ap = box.locator('.ap'), hex = ap.getByLabel('Hex color'), sq = ap.locator('.ap-sq'), recent = box.locator('.bp-recent button')
     const pick = async () => { await dot.click(); await p.locator('.bp-pick:popover-open .ap').waitFor(); await p.waitForTimeout(60) }, shown = () => p.locator('.bp-pick:popover-open').isVisible(), focus = () => p.evaluate(() => document.activeElement.ariaLabel), type = async c => { await hex.fill(c); await p.waitForTimeout(40) }, own = async c => { await pick(); await type(c); await hex.press('Enter'); await p.waitForTimeout(60) }
     await settings(p); await p.waitForTimeout(300)
-    await pick(); ok(await shown() && await focus() === 'Saturation and brightness' && (await root()).id === 'orange' && /^#f/.test(await hex.inputValue()), `opens on the accent there is, and changes nothing: ${await hex.inputValue()} ${await focus()}`)
+    await pick(); ok(await shown() && await focus() === 'Saturation and brightness' && (await root()).id === 'blue' && /^#4/.test(await hex.inputValue()), `opens on the accent there is, and changes nothing: ${await hex.inputValue()} ${await focus()}`)
     // By mouse: the page follows, and letting go outside is fine.
     let b = await sq.boundingBox(); await p.mouse.move(b.x + 10, b.y + 10); await p.mouse.down(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 }); const mid = await root(); await p.mouse.move(b.x + b.width + 200, b.y - 200, { steps: 5 }); await p.mouse.up()
     ok(mid.id === 'custom' && await ap.locator('.ap-thumb').getAttribute('aria-valuetext') === 'Saturation 100%, brightness 100%' && (await saved()).endsWith(' ') && await shown(), `square: ${JSON.stringify(mid)} ${await saved()}`)
     b = await ap.getByLabel('Hue').boundingBox(); await p.mouse.click(b.x + b.width / 3, b.y + b.height / 2); const [r, g] = (await hex.inputValue()).match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)); ok(g === 255 && r < 40, `hue: ${await hex.inputValue()}`)
-    await p.keyboard.press('Escape'); await p.waitForTimeout(80); ok((await root()).id === 'orange' && !await shown() && await box.isVisible() && await focus() === 'Your own color' && await saved() === 'orange ', `Esc: the old accent, nothing remembered, Settings still open: ${await saved()}`)
+    await p.keyboard.press('Escape'); await p.waitForTimeout(80); ok((await root()).id === 'blue' && !await shown() && await box.isVisible() && await focus() === 'Your own color' && await saved() === 'blue ', `Esc: the old accent, nothing remembered, Settings still open: ${await saved()}`)
     // Esc is the picker's wherever the focus is: after a click on its edge, and on the dot itself.
-    for (const away of [async () => { const e = await p.locator('#bp-pick').boundingBox(); await p.mouse.click(e.x + 3, e.y + e.height / 2) }, () => dot.focus()]) { await pick(); await type('#0f766e'); await away(); await p.keyboard.press('Escape'); await p.waitForTimeout(80); ok(await box.isVisible() && !await shown() && await saved() === 'orange ', `Esc from outside its controls: ${await saved()}`) }
+    for (const away of [async () => { const e = await p.locator('#bp-pick').boundingBox(); await p.mouse.click(e.x + 3, e.y + e.height / 2) }, () => dot.focus()]) { await pick(); await type('#0f766e'); await away(); await p.keyboard.press('Escape'); await p.waitForTimeout(80); ok(await box.isVisible() && !await shown() && await saved() === 'blue ', `Esc from outside its controls: ${await saved()}`) }
     await dot.focus()
     // By keyboard alone.
     await p.keyboard.press('Enter'); await p.waitForTimeout(250); const was = await hex.inputValue(); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Shift+ArrowDown'); const now = await hex.inputValue(); ok(now !== was && (await root()).id === 'custom', 'arrow keys on the square')
@@ -134,33 +142,33 @@ const CHECKS = {
     for (const c of ['#7dd3fc', '#e11d48', '#22c55e', '#fde047', '#a5f', '#334155']) await own(c)
     ok(await saved() === '#334155 #334155,#aa55ff,#fde047,#22c55e,#e11d48', `newest first, five, no repeats: ${await saved()}`)
     await recent.nth(2).click(); ok(await saved() === '#fde047 #334155,#aa55ff,#fde047,#22c55e,#e11d48' && await recent.nth(2).getAttribute('aria-pressed') === 'true', 'one click brings one back, and the row stays as it is')
-    await pick(); await type('#010203'); await box.getByRole('button', { name: 'Blue', exact: true }).click(); ok((await root()).id === 'blue' && (await root()).accent.includes('display-p3') && !await shown() && !(await saved()).includes('#010203'), 'one of the four: picker shut, the try forgotten')
+    await pick(); await type('#010203'); await box.getByRole('button', { name: 'Orange', exact: true }).click(); ok((await root()).id === 'orange' && (await root()).accent.includes('display-p3') && !await shown() && !(await saved()).includes('#010203'), 'one of the four: picker shut, the try forgotten')
     // It pops out beside the dot, over Settings, whole on the screen; a click elsewhere keeps the colour and leaves Settings open.
     await pick(); await type('#0f766e'); await p.waitForTimeout(300); const at = await p.evaluate(() => { const r = e => { const b = document.querySelector(e).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom } }; return { pop: r('#bp-pick'), dot: r('.dotpick'), scroll: document.querySelector('.pop-body').scrollTop, w: innerWidth, h: innerHeight } })
     ok(at.pop.l >= 0 && at.pop.t >= 0 && at.pop.r <= at.w && at.pop.b <= at.h && at.pop.t - at.dot.b >= 0 && at.pop.t - at.dot.b < 12 && at.scroll === 0, `pops out under the dot: ${JSON.stringify(at)}`)
     await p.mouse.click(20, 500); await p.waitForTimeout(400); ok(!await shown() && await box.isVisible() && (await saved()).startsWith('#0f766e #0f766e,'), `a click outside: ${await saved()}`)
     await pick(); await dot.click(); await p.waitForTimeout(200); ok(!await shown(), 'the dot closes it again'); await pick(); await type('#123456'); await box.getByRole('button', { name: 'Close' }).click(); await p.waitForTimeout(500); ok(!await box.isVisible() && (await saved()).startsWith('#123456 #123456,#0f766e,'), `Settings closed first: ${await saved()}`)
     await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'custom' && (await saved()).split(',').length === 5, 'there after a reload')
-    for (const bad of ['"accent":"#12"', '"accent":7,"recentAccents":"x"', '"accent":"url(x)","recentAccents":[1,null,"#zzzzzz"]']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{${v}}}}`), bad); await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'orange' && await p.locator('.bp-recent').count() === 0, `damaged: ${bad}`) }
+    for (const bad of ['"accent":"#12"', '"accent":7,"recentAccents":"x"', '"accent":"url(x)","recentAccents":[1,null,"#zzzzzz"]']) { await p.evaluate(v => localStorage.setItem('sd.ui.v2', `{"theme":"blueprint","themes":{"blueprint":{${v}}}}`), bad); await p.reload({ waitUntil: 'networkidle' }); ok((await root()).id === 'blue' && await p.locator('.bp-recent').count() === 0, `damaged: ${bad}`) }
   },
-  /** An email dragged in is your reply to it. Ticked, the email is dealt with; its own list keeps its order. Also: what a name in the agenda says about its course. */
+  /** An email dragged in is named by what it needs. Ticked, the email is dealt with; its own list keeps its order. Also: what a name in the agenda says about its course. */
   async mail(p, ok) {
-    const left = sel => p.locator(sel).evaluateAll(l => l.filter(e => e.offsetHeight > 2).length) /* the checks' clock is slow to clear away a row that has closed */, gone = () => p.waitForFunction(() => ![...document.querySelectorAll('.agenda-panel .ag')].some(e => e.offsetHeight > 2 && e.textContent.includes('Reply to Priya')))
-    const wait = () => p.waitForTimeout(600), mails = () => p.locator('.em-list li').evaluateAll(l => l.filter(e => e.offsetHeight > 2).map(e => e.querySelector('.em-from')?.textContent).filter(Boolean)), was = await mails(), rows = p.locator('.agenda-panel .ag')
+    const left = sel => p.locator(sel).evaluateAll(l => l.filter(e => e.offsetHeight > 2).length) /* the checks' clock is slow to clear away a row that has closed */, gone = () => p.waitForFunction(() => ![...document.querySelectorAll('.agenda-panel .ag')].some(e => e.offsetHeight > 2 && e.textContent.includes('Send Priya')))
+    const wait = () => p.waitForTimeout(600), mails = () => p.locator('.em-list li').evaluateAll(l => l.filter(e => e.offsetHeight > 2).map(e => e.querySelector('.em-from')?.textContent).filter(Boolean)), was = await mails(), rows = p.locator('.agenda-panel .ag'), called = 'Send Priya the lab data'
     ok((await rows.filter({ hasText: 'Lab report' }).locator('.tx-of').textContent()) === 'Physics', 'an assignment names its course'); ok((await rows.filter({ hasText: 'Midterm' }).locator('.tx-of').textContent()) === 'Calculus', 'so does an exam')
     await p.locator('.em-list .ri').nth(2).dragTo(rows.first(), { targetPosition: { x: 80, y: 3 } }); await wait()
-    ok((await names(p))[0] === `Reply to ${was[2]}` && (await mails()).join() === was.join(), `reply on top, the email stays: ${await names(p)}`)
+    ok(was[2] === 'Priya Nair' && (await names(p))[0] === called && (await mails()).join() === was.join(), `named by what it needs, on top, the email stays: ${await names(p)}`)
     const reply = rows.first(); ok((await reply.locator('.tx-of').textContent()).startsWith('Can you send') && /^Email \d+d$/.test(await reply.locator('.ag-from').textContent()), 'with its subject, and by when')
     ok(await p.evaluate(() => document.documentElement.dataset.plan === undefined), 'the drop hint is gone')
     await p.locator('.em-list .ri').nth(0).dragTo(p.locator('.em-list .ri').nth(1), { targetPosition: { x: 80, y: 40 } }); await wait(); ok((await mails())[1] === was[0] && !(await names(p)).includes(`Reply to ${was[0]}`), 'moving one in its own list still works')
-    await p.reload({ waitUntil: 'networkidle' }); ok((await names(p))[0] === `Reply to ${was[2]}`, 'there after a reload')
-    await p.getByRole('button', { name: 'Planner', exact: true }).click(); await wait(); ok((await p.locator('.pl-zone:not(.later) .t1').allTextContents()).includes(`Reply to ${was[2]}`), 'in the Planner too'); await p.getByRole('button', { name: 'Home', exact: true }).click(); await wait()
+    await p.reload({ waitUntil: 'networkidle' }); ok((await names(p))[0] === called, 'there after a reload')
+    await p.getByRole('button', { name: 'Planner', exact: true }).click(); await wait(); ok((await p.locator('.pl-zone:not(.later) .t1').allTextContents()).includes(called), 'in the Planner too'); await p.getByRole('button', { name: 'Home', exact: true }).click(); await wait()
     await rows.first().locator('.cb-box').click(); await gone(); await wait(); ok(!(await mails()).includes(was[2]) && await left('.agenda-panel .ag') === 4, `ticked: the email is dealt with: ${await mails()} | ${await names(p)}`)
     // Folded into Done in both places, and restored from either one it is back in both.
-    const back = `Reply to ${was[2]}`
+    const back = called
     for (const panel of ['.email-panel', '.agenda-panel']) {
       const head = p.locator(`${panel} .done-head`); ok(/1/.test(await head.textContent()) && await head.getAttribute('aria-expanded') === 'false', `${panel}: one done, folded`)
-      await head.click(); await wait(); await p.locator(`${panel} .done-body label`).first().click(); await p.waitForFunction(b => [...document.querySelectorAll('.agenda-panel .ag .tx')].some(e => e.textContent === b), back); await wait()
+      await head.click(); await wait(); await p.locator(`${panel} .done-body label`).first().click({ position: { x: 10, y: 10 } }) /* its box: the words open an email */; await p.waitForFunction(b => [...document.querySelectorAll('.agenda-panel .ag .tx')].some(e => e.textContent === b), back); await wait()
       ok((await mails()).includes(was[2]) && (await names(p)).filter(n => n === back).length === 1 && await left('.email-panel .done-body li') === 0, `restored from ${panel}: ${await mails()} | ${await names(p)}`)
       await rows.filter({ hasText: back }).locator('.cb-box').click(); await gone(); await wait()
     }

@@ -1,4 +1,4 @@
-// Uses Planner, Assignments and Emails like a person would, in all three themes, and takes pictures of every state.
+// Uses Planner, Assignments and Emails like a person would, and takes pictures of every state.
 // npm run pages:check [outDir] [name pattern]   (default outDir: web/.shots, not committed; REPEAT=10 to catch what fails now and then)
 import { chromium } from 'playwright-core'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -17,7 +17,7 @@ const server = await preview({ root: web, build: { outDir: dist }, preview: { po
 const base = server.resolvedUrls.local[0], browser = await chromium.launch({ channel: 'msedge' })
 const NOW = new Date('2026-11-04T10:30:00')
 const NAMES = { assignments: /assignments$/i, emails: /email/i, planner: /planner/i }
-const SIZES = { laptop: [1440, 810], full: [1920, 1080], big: [2560, 1440], phone: [390, 844] }
+const SIZES = { laptop: [1440, 810], full: [1920, 1080], big: [2560, 1440], phone: [390, 844], narrow: [1000, 810] /* the Emails page's lists alone; the wide one is in mail-check */ }
 
 async function open(theme, page, state = '', size = 'laptop') {
   const [width, height] = SIZES[size], light = theme === 'light'
@@ -25,7 +25,7 @@ async function open(theme, page, state = '', size = 'laptop') {
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()))
   p.setDefaultTimeout(6000)
   await p.clock.install({ time: NOW })
-  await p.addInitScript(t => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify(t)) }, light ? { theme: 'blueprint', themes: { blueprint: { mode: 'light' } } } : { theme })
+  await p.addInitScript(t => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify(t)) }, light ? { theme: 'blueprint', themes: { blueprint: { mode: 'light' } } } : { theme })
   const go = async name => { await p.locator('nav[aria-label="Pages"] button, [aria-label="Page"] button').filter({ hasNot: p.locator('nope') }).and(p.getByRole('button', { name: NAMES[name] })).click(); await p.locator(`.${name}-pg`).waitFor() }
   await p.goto(`${base}${state && `?state=${state}`}`)
   if (page) await go(page)
@@ -51,7 +51,7 @@ const CHECKS = {
     const { ctx, p, errors, text, shot } = await open(theme, 'planner')
     ok(String((await lists(p)).today) === 'todo:td-1,assignment:as-1,exam:ex-1,assignment:as-2', `today: ${(await lists(p)).today}`)
     await drag(p, li('todo:td-1'), li('todo:td-1'), 0.9)
-    ok(/from yesterday/.test((await text(li('todo:td-1')))[0]), 'yesterday’s unfinished is there and says so')
+    ok(/rolled over from yesterday/i.test((await text(li('todo:td-1')))[0]), 'yesterday’s unfinished is there and says so')
     ok(/4 things, at least 2 h 30/.test((await text('.pg-main .panel-head'))[0]), 'count and rough length')
     await drag(p, li('assignment:as-3'), li('assignment:as-1'), 0.2)
     ok((await lists(p)).today[1] === 'assignment:as-3', `dragged in above: ${(await lists(p)).today}`)
@@ -76,7 +76,7 @@ const CHECKS = {
     ok((await lists(p)).later.at(-1) === 'todo:td-1' && /to tomorrow$/.test(await active()), `tomorrow, focus moves on: ${await active()}`)
     await p.getByLabel('Plan Essay draft for today').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(500)
     ok((await lists(p)).today.slice(-2).join() === 'assignment:as-3,assignment:as-4', `two picked in a row: ${(await lists(p)).today}`)
-    await p.getByLabel('Mark Lab report done').focus(); await p.keyboard.press('Space'); await p.waitForTimeout(700); ok(!(await lists(p)).today.includes('assignment:as-1'), 'ticked'); ok(/^Mark .* done$/.test(await active()), `focus on the next box: ${await active()}`)
+    await p.getByLabel('Resolve Lab report').focus(); await p.keyboard.press('Space'); await p.waitForTimeout(700); ok(!(await lists(p)).today.includes('assignment:as-1'), 'ticked'); ok(/^Resolve /.test(await active()), `focus on the next box: ${await active()}`)
     ok(!errors.length, errors.join()); await ctx.close()
   },
   async clicks(theme, ok) {
@@ -88,7 +88,7 @@ const CHECKS = {
     await p.locator('.pl-zone .tk').first().click(); await wait(); const k = (await saved()).length
     await p.keyboard.press('Space'); await wait(); ok((await saved()).length === k, 'Space after a mouse tick ticks nothing')
     const n = (await saved()).length; for (let i = 0; i < 2; i++) { await p.locator('.pl-zone [data-act="tomorrow"]').first().click(); await p.waitForTimeout(550) } ok((await saved()).length === n + 2, 'two clicks in a row all count')
-    await go('emails'); await p.waitForTimeout(500); ok(await twice(p.getByLabel('Snooze Send Priya the lab data'), 150) === 0 && await p.getByText('Cancel').count() === 1, 'a double-click on Snooze only opens the choices')
+    await p.setViewportSize({ width: 1000, height: 810 }); await go('emails'); await p.waitForTimeout(500); ok(await twice(p.getByLabel('Snooze Send Priya the lab data'), 150) === 0 && await p.getByText('Cancel').count() === 1, 'a double-click on Snooze only opens the choices')
     void text; ok(!errors.length, errors.join()); await ctx.close()
   },
   async agenda(theme, ok) {
@@ -130,7 +130,7 @@ const CHECKS = {
     await p.getByLabel('Plan Laundry for today').click(); await p.waitForTimeout(300)
     // The sample plan is made fresh each day, so only what I did myself can be left over.
     await p.clock.setSystemTime(new Date('2026-11-06T09:00:00')); await p.reload(); await go('planner')
-    ok(/from Wednesday/.test((await text(li('todo:td-3')))[0]), 'two days later it is still there'); ok(!/late|overdue|missed/i.test((await text('.pg-main'))[0]), 'without scolding')
+    ok(/rolled over from wednesday/i.test((await text(li('todo:td-3')))[0]), 'two days later it is still there'); ok(!/late|overdue|missed/i.test((await text('.pg-main'))[0]), 'without scolding')
     await ctx.close()
   },
   async assignments(theme, ok) {
@@ -143,13 +143,26 @@ const CHECKS = {
     await p.getByLabel('Search assignments').fill('zzz'); await p.waitForTimeout(500); await p.getByText('Show all').click(); await p.waitForTimeout(500); ok(await rows() === 80, 'Show all')
     await p.getByRole('button', { name: 'Open', exact: true }).click(); await p.waitForTimeout(500)
     const plan = p.locator('.act[data-act="plan"][aria-pressed="false"]').first(), name = (await plan.getAttribute('aria-label')).match(/^Plan (.*) for today/)[1]
-    await plan.click(); await p.locator('.pg .tk').first().click(); await p.waitForTimeout(1000); ok(await rows() === openCount - 1, 'ticked one off')
+    await plan.click(); await p.locator('.pg li.row').filter({ hasNotText: name }).first().locator('.tk').click(); // another one: ticked, the planned one would leave today await p.waitForTimeout(1000); ok(await rows() === openCount - 1, 'ticked one off')
     await go('planner'); ok((await text('.pl-zone:not(.later)'))[0].includes(name), `${name} is in today`)
     await p.reload(); await go('assignments'); ok(await p.getByRole('button', { name: 'By class' }).getAttribute('aria-pressed') === 'true', 'remembers by class')
     ok(!errors.length, errors.join()); await ctx.close()
   },
+  /** Asking for drafts, which only sample data answers. Your own words are never lost to one, wherever you are when it comes. */
+  async drafts(theme, ok) {
+    const { ctx, p, errors, shot } = await open(theme, 'emails'), field = p.locator('.ds-reply textarea'), pick = async t => { await p.locator('.em-open', { hasText: t }).click(); await p.waitForTimeout(400) }, press = n => p.getByRole('button', { name: n, exact: true }).click(), said = () => p.locator('.ds-reply').innerText()
+    const comes = () => p.locator('.ds-reply .mc-writing').waitFor({ state: 'detached', timeout: 9000 })
+    await field.fill('My own words. And more of them.'); await press('Shorter'); await p.locator('.ds-reply .mc-writing').waitFor(); await pick('RSVP'); await pick('Send Priya'); await p.waitForTimeout(300)
+    ok(await field.count() === 0 && /is writing/.test(await said()), 'back while it is written: it says so, and there is nothing to type over'); await shot(`emails-writing-${theme}`)
+    await comes(); ok(await field.inputValue() !== 'My own words. And more of them.' && /back to the one before/i.test(await said()), 'the new one, and the way back')
+    await press('back to the one before'); ok(await field.inputValue() === 'My own words. And more of them.', 'your words are back')
+    await press('More formal'); await pick('RSVP'); await p.waitForTimeout(5200); await pick('Send Priya'); await p.waitForTimeout(400)
+    ok(/back to the one before/i.test(await said()), 'came while you were elsewhere: the way back is still offered'); await press('back to the one before'); ok(await field.inputValue() === 'My own words. And more of them.', 'and works')
+    await pick('RSVP'); await p.getByLabel('What should it say?').fill('Yes, please'); await p.keyboard.press('Enter'); await comes(); await p.waitForTimeout(200); ok(/internship fair/.test(await field.inputValue()), 'a first draft'); ok(await p.evaluate(() => document.activeElement.matches('textarea')), 'with the focus in it')
+    ok(!errors.length, errors.join()); await ctx.close()
+  },
   async emails(theme, ok) {
-    const { ctx, p, errors, go, text, shot } = await open(theme, 'emails'), needs = () => p.locator('.pg-main .list-scroll > ul > li').evaluateAll(l => l.filter(e => e.offsetHeight > 2).map(e => e.querySelector('.t1').innerText)) /* not a row that has closed but isn't cleared away yet */
+    const { ctx, p, errors, go, text, shot } = await open(theme, 'emails', '', 'narrow'), needs = () => p.locator('.pg-main .list-scroll > ul > li').evaluateAll(l => l.filter(e => e.offsetHeight > 2).map(e => e.querySelector('.t1').innerText)) /* not a row that has closed but isn't cleared away yet */
     ok((await needs())[0] === 'Send Priya the lab data' && (await needs()).length === 4, `needs: ${await needs()}`)
     await p.getByLabel('Snooze Send Priya the lab data').click(); await p.waitForTimeout(200); await shot(`emails-snooze-${theme}`)
     ok(!(await p.getByText('Next week', { exact: true }).count()), 'no snooze past the deadline')
@@ -157,8 +170,8 @@ const CHECKS = {
     await p.getByLabel('Snooze Send Priya the lab data').click(); await p.getByText('Tomorrow', { exact: true }).click(); await p.waitForTimeout(500)
     ok((await needs()).length === 3 && /Back tomorrow, 8 AM/.test((await text('.pg-side'))[0]), `snoozed until tomorrow at 8: ${await needs()} / ${await text('.pg-side')}`)
     await p.getByLabel('Make RSVP for the internship fair a to-do').click(); await p.waitForTimeout(500); ok((await needs()).length === 2, 'became a to-do')
-    await p.locator('.pg-main .tk').first().click(); await p.waitForTimeout(700); ok((await needs()).length === 1, 'done')
-    await p.locator('.pg-main .done-head').click(); await p.waitForTimeout(500); ok(/in your to-dos/.test((await text('.pg-main .done-body'))[0]), 'Done says where it went'); await shot(`emails-used-${theme}`)
+    await p.locator('.pg-main .tk input').first().click(); await p.waitForTimeout(700); ok((await needs()).length === 1, 'done') /* the box ticks; the words open the email */
+    await p.locator('.pg-main .done-head').click(); await p.waitForTimeout(500); ok(/in your to-dos/.test((await text('.pg-main .done-body'))[0]), 'Resolved says where it went'); await shot(`emails-used-${theme}`)
     await p.locator('nav[aria-label="Pages"] button, [aria-label="Page"] button').first().click(); await p.locator('.email-panel').waitFor(); await p.waitForTimeout(500)
     ok(await p.locator('.em-list li').count() === 3, `Home drops them too: ${await p.locator('.em-list li').count()}`)
     ok(await p.locator('.cb', { hasText: 'RSVP for the internship fair (by Nov 7)' }).count() === 1, 'and has the to-do')
@@ -174,8 +187,8 @@ async function look(theme, page, state, size, ok) {
   ok(!errors.length, errors.join()); await ctx.close()
 }
 const jobs = []
-for (const theme of ['blueprint', 'atrium', 'liquid']) for (const n of Object.keys(CHECKS)) jobs.push([`${n}-${theme}`, ok => CHECKS[n](theme, ok)])
-for (const page of Object.keys(NAMES)) for (const theme of ['blueprint', 'atrium', 'liquid', 'light'])
+for (const theme of ['blueprint']) for (const n of Object.keys(CHECKS)) jobs.push([`${n}-${theme}`, ok => CHECKS[n](theme, ok)])
+for (const page of Object.keys(NAMES)) for (const theme of ['blueprint', 'light'])
   for (const [state, size] of [['', 'laptop'], ['', 'full'], ['', 'big'], ['', 'phone'], ['busy', 'laptop'], ['busy', 'phone'], ['empty', 'laptop'], ['heavy', 'laptop']])
     if (theme !== 'light' || (!state && size === 'laptop')) jobs.push([`look-${page}-${state || 'sample'}-${size}-${theme}`, ok => look(theme, page, state, size, ok)])
 

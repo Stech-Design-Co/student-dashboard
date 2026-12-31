@@ -1,5 +1,5 @@
 // Pictures of the same pages from two builds, to see what a change altered by accident.
-// node scripts/compare.mjs <outDir> <name>=<built folder> [<name>=<built folder>]   (ONLY=regex for some of them)
+// node scripts/compare.mjs <outDir> <name>=<built folder> [<name>=<built folder>]   (ONLY=regex for some of them; Atrium and Liquid only in folders built with VITE_ALL_THEMES=1)
 import { chromium } from 'playwright-core'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -23,7 +23,7 @@ await Promise.all(Array.from({ length: 6 }, async () => {
     const [width, height] = SIZES[j.size], ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' }), p = await ctx.newPage()
     p.setDefaultTimeout(8000)
     await p.clock.install({ time: new Date('2026-11-04T10:30:00') })
-    await p.addInitScript(ui => { localStorage.setItem('sd.themes', '1'); localStorage.setItem('sd.ui.v2', JSON.stringify(ui)) }, THEMES[j.theme])
+    await p.addInitScript(ui => { localStorage.setItem('sd.ui.v2', JSON.stringify(ui)) }, THEMES[j.theme])
     try {
       await p.goto(j.url + (j.state === 'busy' ? '?state=busy' : '')); await p.locator('.cal-title').waitFor(); await p.evaluate(() => document.fonts.ready)
       await STATES[j.state]?.(p); await p.waitForTimeout(1500)

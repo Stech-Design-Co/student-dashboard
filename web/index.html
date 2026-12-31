@@ -7,23 +7,19 @@
     <!-- Before the first paint: until the app runs, the page would show Atrium's backdrop, or dark while you use light. The app checks the saved settings and sets the rest. -->
     <script>
       (function () {
-        var ui = {}, all, root = document.documentElement
+        var ui = {}, root = document.documentElement
         try {
           // With accounts the settings are the person's (data/storage.ts); with nobody signed in, the look last used here.
           var who = JSON.parse(localStorage.getItem('sd.who')), look = !who && JSON.parse(localStorage.getItem('sd.look'))
           ui = (look ? { themes: { blueprint: look } } : JSON.parse(localStorage.getItem(who ? 'sd.' + who + '.ui.v2' : 'sd.ui.v2'))) || {}
-          all = localStorage.getItem('sd.themes') === '1'
         } catch (e) { /* no storage: the default */ }
-        root.dataset.theme = all && (ui.theme === 'atrium' || ui.theme === 'liquid') ? ui.theme : 'blueprint'
-        if (root.dataset.theme === 'blueprint') root.dataset.mode = ui.themes && ui.themes.blueprint && ui.themes.blueprint.mode === 'light' ? 'light' : 'dark'
+        root.dataset.theme = 'blueprint'
+        root.dataset.mode = ui.themes && ui.themes.blueprint && ui.themes.blueprint.mode === 'light' ? 'light' : 'dark'
         if (root.dataset.mode === 'light') document.querySelector('meta[name="color-scheme"]').content = 'light'
       })()
     </script>
     <title>Student Dashboard</title>
     <link rel="icon" href="data:," />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" />
   </head>
   <body>
     <div id="root"></div>

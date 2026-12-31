@@ -59,8 +59,8 @@ export const paneCss = (id: PaneId, level?: number): string =>
 
 /** Only for the dots in Settings: the values, one set per mode, are in styles/blueprint.css. */
 export const BLUEPRINT_ACCENTS: { id: BlueprintAccentId; name: string; swatch: string }[] = [
+  { id: 'blue', name: 'Blue', swatch: '#0026ff' },
   { id: 'orange', name: 'Orange', swatch: 'color(display-p3 0.98 0.365 0.098)' },
-  { id: 'blue', name: 'Blue', swatch: 'color(display-p3 0.2 0.5 0.98)' },
   { id: 'crimson', name: 'Deep crimson', swatch: 'color(display-p3 0.78 0.07 0.24)' },
   { id: 'gray', name: 'Black or gray', swatch: 'linear-gradient(135deg, #c8c8c8 50%, #262626 50%)' },
 ]

@@ -1,14 +1,20 @@
 """python -m unittest (in api/). Uses a temporary state folder, never data/."""
+import inspect
 import json
+import os
 import sqlite3
+import shutil
 import subprocess
 import tempfile
+import time
 import types
 import unittest
+from datetime import datetime, timedelta
 from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 import app as api
@@ -23,7 +29,10 @@ def todo(n):
 
 def no_login(test):
     """These tests are about the data; who may ask is tested in test_login.py."""
-    api.app.dependency_overrides.update({api.login.guard: lambda: None, api.current_user: lambda: store.first_user() or store.add_user()})
+    def let_in(request: Request):
+        request.state.user, request.state.who = api.app.dependency_overrides[api.current_user](), ("device", "Edge on Windows")
+
+    api.app.dependency_overrides.update({api.login.guard: let_in, api.current_user: lambda: store.first_user() or store.add_user()})
     test.addCleanup(api.app.dependency_overrides.clear)
 
 
@@ -32,6 +41,7 @@ class ApiTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
+        store.worked.clear()
         self.http = TestClient(api.app, base_url="http://localhost")
         no_login(self)
 
@@ -83,6 +93,46 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(self.http.post("/api/mutations", json=[todo(1)]).json(), {"acknowledged": ["m1"]})
         self.assertEqual(len(self.texts()), start + 1)
 
+    def test_a_long_list_is_taken_in_parts(self):
+        """As the page does: what isn't acknowledged goes again, until nothing is left."""
+        waiting, rounds = [todo(n) for n in range(12)], 0
+        with mock.patch.object(api, "AT_ONCE", -1):  # no time at all: one goes in each round
+            while waiting:
+                got = self.http.post("/api/mutations", json=waiting).json()["acknowledged"]
+                self.assertEqual(got, [m["mid"] for m in waiting[:len(got)]])
+                self.assertTrue(got)
+                waiting, rounds = waiting[len(got):], rounds + 1
+        self.assertEqual(rounds, 12)
+        self.assertEqual(self.texts(), [f"Task {n}" for n in range(12)])
+
+    def test_only_so_much_time_for_one_person(self):
+        self.http.post("/api/mutations", json=[todo(1)])
+        alex, sam = store.first_user(), store.add_user()
+        self.assertGreater(sum(s for _, s in store.worked[alex]), 0)
+        store.spend(alex, store.EACH_PAGE)
+        for method, url, body in (("GET", "/api/snapshot", None), ("POST", "/api/mutations", [todo(2)]), ("PATCH", "/api/profile", {"name": "Alex"}), ("GET", "/api/sheet?zone=UTC", None), ("GET", "/api/emails/settings", None), ("POST", "/api/ingest/exams", []), ("DELETE", "/api/deleted", None)):
+            r = self.http.request(method, url, json=body)
+            self.assertEqual((r.status_code, 0 < int(r.headers["retry-after"]) <= 60), (429, True), url)
+        self.act_as(sam)
+        self.assertEqual(self.http.get("/api/snapshot").status_code, 200)
+        self.act_as(alex)
+        store.worked[alex] = [(at - 60, s) for at, s in store.worked[alex]]  # a minute later
+        self.assertEqual(self.http.post("/api/mutations", json=[todo(2)]).json(), {"acknowledged": ["m2"]})
+        self.assertEqual(self.texts(), ["Task 1", "Task 2"])
+
+    def test_reading_a_file_counts_as_work(self):
+        self.texts()
+        with mock.patch.object(api.sheet, "preview", side_effect=lambda *_: time.sleep(0.2) or {}):
+            self.http.post("/api/sheet/preview?zone=UTC", content=b"Name")
+        self.assertGreater(sum(s for _, s in store.worked[store.first_user()]), 0.2)
+
+    def test_many_changes_on_many_things_are_quick(self):
+        many = [{"mid": f"e{n}", "at": AT, "type": "event.addMany", "events": [ev(n * 400 + i) for i in range(400)]} for n in range(10)]
+        self.assertEqual(self.http.post("/api/mutations", json=many).status_code, 200)
+        with mock.patch.object(store, "_view", wraps=store._view) as looks:
+            self.http.post("/api/mutations", json=[{"mid": f"x{n}", "at": AT, "type": "event.update", "targetId": "e1", "patch": {"title": f"T{n}"}} for n in range(50)])
+        self.assertLessEqual(sum(c.args[2:] == () for c in looks.call_args_list), 3)  # at everything, only around the whole request
+
     def test_bad_change_saves_nothing(self):
         before = self.texts()
         self.assertEqual(self.http.post("/api/mutations", json=[todo(1), {"mid": "x"}]).status_code, 422)
@@ -94,6 +144,15 @@ class ApiTest(unittest.TestCase):
         bad["todo"]["createdAt"] = "soon"
         self.assertEqual(self.http.post("/api/mutations", json=[bad]).json()["detail"], ["0/todo/createdAt: 'soon' is not a 'date-time'"])
         self.assertIn("nope", self.http.post("/api/mutations", json=[{"mid": "x", "at": AT, "type": "nope"}]).json()["detail"][0])
+
+    def test_it_starts_with_a_damaged_database_to_say_so(self):
+        store.path().parent.mkdir(parents=True, exist_ok=True)
+        for f in store.path().parent.glob("dashboard.db*"):
+            f.unlink()
+        store.path().write_bytes(b"not a database" * 100)
+        with self.assertLogs("uvicorn.error", "ERROR"), TestClient(api.app, base_url="http://localhost") as c:
+            self.assertEqual(c.get("/api/health").status_code, 503)
+            self.assertEqual(c.get("/api/session").status_code, 503)
 
     def test_a_damaged_database_is_an_error_and_is_left_alone(self):
         self.http.post("/api/mutations", json=[todo(1)])
@@ -114,7 +173,7 @@ class ApiTest(unittest.TestCase):
         before = store.load(user)
         st = store.load(user)
         st["snapshot"]["todos"] = []
-        st["snapshot"]["plan"] = [{"bad": object()}]  # fails after the old rows are deleted
+        st["snapshot"]["plan"] = [{"ref": "todo:t1", "bad": object()}]  # fails after the old rows are deleted
         with self.assertRaises(TypeError):
             store.save(user, st)
         self.assertEqual(store.load(user), before)
@@ -123,14 +182,24 @@ class ApiTest(unittest.TestCase):
         self.http.post("/api/mutations", json=[todo(1)])
         folder, today = store.DATA_DIR / "backups", store.backups()[0]
         for n in range(1, 21):
-            (folder / f"dashboard-2000-01-{n:02}.db").write_bytes(b"x")
+            (folder / f"dashboard-{datetime.now() - timedelta(days=n % 14, hours=0):%Y-%m-%d}-layout{n}.db").write_bytes(b"x")
+        (old := folder / "dashboard-2000-01-01.db").write_bytes(b"x")
         self.http.post("/api/mutations", json=[todo(2)])
-        self.assertEqual(len(store.backups()), 21)  # today's copy is there already: one a day
+        self.assertEqual(len(store.backups()), 22)  # today's copy is there already: one a day
         today.unlink()
         self.http.post("/api/mutations", json=[todo(3)])
-        self.assertEqual(len(store.backups()), 14)
+        self.assertEqual((len(store.backups()), old.exists()), (14, False))
+        for f in store.backups():
+            f.unlink()
+        for n in (1, 2):
+            (folder / f"dashboard-2000-01-0{n}.db").write_bytes(b"x")
+        store._prune()
+        self.assertEqual([f.name for f in store.backups()], ["dashboard-2000-01-02.db"])  # too old, but the newest there is
+        today = store.DATA_DIR / "backups" / today.name
+        self.http.post("/api/mutations", json=[todo(4)])
+        self.assertEqual([f.name for f in store.backups()], [today.name])
         with closing(sqlite3.connect(today)) as con:  # a whole database, as it was before that save
-            self.assertEqual(con.execute("SELECT count(*) FROM changes").fetchone(), (2,))
+            self.assertEqual(con.execute("SELECT count(*) FROM changes").fetchone(), (3,))
 
     def test_two_people_never_see_or_change_each_others_data(self):
         self.http.post("/api/mutations", json=[todo(1)])
@@ -154,8 +223,10 @@ class ApiTest(unittest.TestCase):
         self.assertNotIn("a1", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
 
     def test_older_databases_upgrade_and_keep_everything(self):
-        for commit, version in (("72ddf01", 1), ("a5e8e82", 2)):  # the last of version 1, and version 2
+        for commit, version in (("e52b1ac", 1), ("9c69b39", 2), ("bc80731", 3), ("8f56969", 4), ("b6a4cc0", 5), ("ccb74fb", 6)):  # the last of each version
             with self.subTest(version=version):
+                if not shutil.which("git"):
+                    self.skipTest("needs git")
                 code = subprocess.run(["git", "show", f"{commit}:api/store.py"], cwd=api.HERE, capture_output=True, encoding="utf-8")
                 if code.returncode:
                     self.skipTest("needs the repository's history")
@@ -180,13 +251,15 @@ class ApiTest(unittest.TestCase):
 
                 first = store.first_user()
                 got = store.load(first)
-                self.assertEqual(got, {**st, "snapshot": {"classes": [], **st["snapshot"]}})
+                self.assertEqual({k: got[k] for k in st}, {**st, "snapshot": {"classes": [], **st["snapshot"]}})
                 self.assertEqual((store.profile(first), store.prefs(first)), (me, {}))
                 self.assertEqual(len(store.load(first + 1)["snapshot"]["calendars"]), 1)
                 with closing(sqlite3.connect(next(f for f in store.backups() if "layout" in f.name))) as con:  # kept as it was, for the older app
                     self.assertEqual((con.execute("PRAGMA user_version").fetchone(), con.execute("SELECT name FROM users").fetchone()), ((version,), ("Alex",)))
                 with closing(sqlite3.connect(store.path())) as con:
                     self.assertEqual(con.execute("PRAGMA user_version").fetchone(), (store.VERSION,))
+                with store.db() as con:
+                    self.assertEqual(con.execute("SELECT mail_days, (SELECT count(*) FROM mail) FROM users WHERE id = ?", (first,)).fetchone(), (30, 0))
                 self.assertEqual(self.http.patch("/api/prefs", json={"accent": "teal"}).json(), {"prefs": {"accent": "teal"}})
 
     def test_prefs_merge_and_replace(self):
@@ -267,6 +340,33 @@ class ApiTest(unittest.TestCase):
         store.seed(sample, force=True)
         self.assertNotIn("Task 1", self.texts())
 
+    def test_the_snapshot_keeps_its_headers(self):
+        r = self.http.get("/api/snapshot")
+        self.assertEqual([r.headers.get(h) for h in ("content-type", "cache-control", "x-content-type-options", "referrer-policy", "content-security-policy")],
+                         ["application/json", "no-store", "nosniff", "same-origin", "frame-ancestors 'none'"])
+
+    def test_nobody_waits_for_anothers_request(self):
+        """A route that is a coroutine would hold up every other one while it works."""
+        def endpoints(routes):
+            for r in routes:
+                yield from endpoints(r.routes) if getattr(r, "routes", None) else [r.endpoint] if hasattr(r, "endpoint") else []
+
+        found = list(endpoints(api.app.routes))
+        self.assertGreater(len(found), 10)
+        self.assertEqual([f.__name__ for f in found if inspect.iscoroutinefunction(f)], [])
+
+    def test_too_many_changes_at_once(self):
+        self.assertEqual(self.http.post("/api/mutations", json=[todo(n) for n in range(2001)]).status_code, 422)
+        self.assertEqual(self.texts(), [])
+
+    @unittest.skipIf(os.name == "nt", "Windows has no such rights")
+    def test_the_files_are_the_apps_own(self):
+        self.http.post("/api/mutations", json=[todo(1)])
+        self.http.post("/api/mutations", json=[todo(2)])
+        for p in (store.path(), *store.backups()):
+            self.assertEqual(p.stat().st_mode & 0o077, 0, p)
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
     def test_reducer_matches_the_web_app(self):
         snap = json.loads((api.CONTRACTS / "examples" / "snapshot.json").read_text("utf-8"))
         a, e, x = snap["assignments"][0]["id"], snap["events"][0], snap["exams"][0]["id"]
@@ -280,6 +380,10 @@ class ApiTest(unittest.TestCase):
             todo(1), todo(1), todo(2), {"type": "todo.setStatus", "targetId": "t1", "status": "completed"}, {"type": "todo.reorder", "ids": ["t2", "t1"]},
             {"type": "event.update", "targetId": e["id"], "patch": {"title": "New", "notes": None}},
             {"type": "event.add", "event": {**e, "id": "copy"}}, {"type": "event.add", "event": e}, {"type": "event.delete", "targetId": e["id"]}, {"type": "event.delete", "targetId": e["id"]},
+            {"type": "calendar.add", "calendar": CAL}, {"type": "calendar.add", "calendar": {**CAL, "name": "twice"}}, {"type": "calendar.update", "targetId": "c-own", "patch": {"color": "#000000"}}, {"type": "calendar.update", "targetId": "unknown", "patch": {"name": "New"}},
+            {"type": "event.addMany", "events": [ev(n, calendarId="c-own", series="s1") for n in (21, 22, 23, 22)]}, {"type": "event.updateMany", "changes": [{"targetId": i, "patch": {"title": i, "notes": None}} for i in ("e21", "unknown", "e22")] + [{"targetId": "e21", "patch": {"title": "last"}}]},
+            {"type": "event.deleteMany", "ids": ["e22", "unknown"]}, {"type": "calendar.delete", "targetId": "c-own", "events": "move"}, {"type": "calendar.delete", "targetId": "c-own", "events": "delete"}, {"type": "calendar.delete", "targetId": "cal-personal", "events": "delete"},
+            {"type": "calendar.add", "calendar": CAL}, {"type": "event.add", "event": ev(24, calendarId="c-own")}, {"type": "calendar.delete", "targetId": "c-own", "events": "delete"},
             {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-01", "before": f"assignment:{a}"}, {"type": "plan.put", "ref": f"exam:{x}", "day": "2026-11-01", "before": "todo:unknown"},
             {"type": "plan.length", "ref": f"exam:{x}", "minutes": 45}, {"type": "plan.setDone", "ref": f"exam:{x}", "done": True}, {"type": "plan.put", "ref": f"exam:{x}", "day": "2026-11-01", "before": "todo:t1"},
             {"type": "plan.setDone", "ref": "todo:t1", "done": True}, {"type": "plan.put", "ref": "todo:t1", "day": "2026-11-02", "before": None}, {"type": "plan.put", "ref": "todo:t2", "day": "2026-11-02", "before": "todo:t2"},
@@ -297,6 +401,23 @@ class ApiTest(unittest.TestCase):
         for m in muts:
             api.apply_mutation(snap, m)
         self.assertEqual(json.loads(out.stdout), snap)
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_settings_are_merged_as_in_the_web_app(self):
+        olds = [{}, {"themes": {"blueprint": {"mode": "dark", "layout": [1, 2]}, "liquid": {"glass": 5}}, "order": {"exams": ["a", "b"], "emails": []}, "calendarLooks": {"c1": {"name": "Mine"}}, "weekStart": 0},
+                {"themes": None, "order": [], "calendarLooks": None}, {"themes": {"blueprint": 3}, "order": {"exams": None}}]
+        news = [{}, {"weekStart": 1}, {"weekStart": None, "new": {"deep": {"er": 1}}}, {"themes": {"blueprint": {"mode": "light"}}}, {"themes": {"blueprint": {"layout": [3]}, "atrium": {"pane": "frost"}}}, {"themes": {"blueprint": None}}, {"themes": 7},
+                {"themes": []}, {"themes": {}}, {"order": {"emails": ["x"]}}, {"order": {"exams": {"no": "list"}}}, {"calendarLooks": {"c2": {"color": "#000000"}}}, {"hiddenCalendars": ["c1"], "calendarLooks": {}}]
+        pairs = [(old, new) for old in olds for new in news]
+        page = subprocess.run(["node", "--input-type=module", "-e", "import { overlay } from './prefs.ts'; let t=''; for await (const c of process.stdin) t+=c; console.log(JSON.stringify(JSON.parse(t).map(([a,b]) => overlay(a,b))))"],
+                              input=json.dumps(pairs), capture_output=True, encoding="utf-8", check=True, cwd=api.HERE.parent / "web" / "src" / "data")
+        user = store.first_user() or store.add_user()
+        for (old, new), want in zip(pairs, json.loads(page.stdout), strict=True):
+            store.set_prefs(user, old)
+            self.assertEqual(self.http.patch("/api/prefs", json=new).json()["prefs"], want, (old, new))
+
+
+CAL = {"id": "c-own", "name": "Spring", "color": "#60a5fa", "source": "manual"}
 
 
 def ev(n, **over):
@@ -318,6 +439,7 @@ class ImportTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         store.DATA_DIR = Path(self.dir.name) / "data"
+        store.worked.clear()
         self.http = TestClient(api.app, base_url="http://localhost")
         no_login(self)
         self.mid = 0
@@ -684,6 +806,26 @@ class ImportTest(unittest.TestCase):
         self.assertIn("a5", [a["id"] for a in self.http.get("/api/snapshot").json()["assignments"]])
 
 
+class CompressedTest(unittest.TestCase):
+    def test_the_apps_files_and_nothing_else(self):
+        with tempfile.TemporaryDirectory() as built:
+            Path(built, "assets").mkdir()
+            for f in ("index.html", "assets/a.js", "assets/a.css", "assets/a.woff2"):
+                Path(built, f).write_text("the same words again " * 200)
+            page = FastAPI()
+            page.add_api_route("/api/snapshot", lambda: {"secret": "the same words again " * 200})
+            page.add_api_route("/api/assets/", lambda: "the same words again " * 200)
+            page.frontend("/", directory=built, fallback=None)
+            page.add_middleware(api.Compressed)
+            http = TestClient(page)
+            how = lambda path, takes="gzip, br": http.get(path, headers={"accept-encoding": takes}).headers.get("content-encoding")
+            self.assertEqual([how(f"/assets/a.{kind}") for kind in ("js", "css", "woff2")], ["gzip", "gzip", None])
+            self.assertEqual([how(path) for path in ("/", "/index.html", "/api/snapshot", "/api/assets/")], [None] * 4)
+            self.assertIsNone(how("/assets/a.js", "identity"))  # a browser that can't
+            self.assertEqual(http.get("/assets/a.js").text, "the same words again " * 200)
+        self.assertIn(api.Compressed, [m.cls for m in api.app.user_middleware])
+
+
 @unittest.skipUnless(api.DIST.is_dir(), "the app isn't built")
 class PageTest(unittest.TestCase):
     def test_the_app_and_the_api_share_one_address(self):
@@ -693,6 +835,7 @@ class PageTest(unittest.TestCase):
         self.assertEqual(page.headers["cache-control"], "no-cache")
         script = page.text.split('src="/assets/')[1].split('"')[0]
         self.assertIn("immutable", http.get(f"/assets/{script}").headers["cache-control"])
+        self.assertEqual([http.get(at).headers.get("content-encoding") for at in (f"/assets/{script}", "/")], ["gzip", None])
         for missing in ("/assets/gone.js", "/%2e%2e/%2e%2e/api/app.py"):
             r = http.get(missing, headers={"accept": "text/html"})
             self.assertEqual((r.status_code, "immutable" in r.headers.get("cache-control", "")), (404, False), missing)

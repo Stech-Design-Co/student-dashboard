@@ -9,7 +9,7 @@ import { UsagePanel } from '../Usage/UsagePanel.tsx'
 import type { CellId } from './layout.ts'
 
 /** Home's panes, the same in every theme. */
-export const CELLS: Record<CellId, ReactNode> = {
+export const CELLS: Partial<Record<CellId, ReactNode>> = {
   assignments: <AssignmentsPanel />, exams: <ExamsPanel />, todo: <TodoPanel />, calendar: <CalendarPanel />,
   emails: <EmailPanel />, usage: <UsagePanel />, agenda: <AgendaPanel />,
 }

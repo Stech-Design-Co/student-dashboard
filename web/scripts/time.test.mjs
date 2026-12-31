@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 const { editDraft, readDraft, toDraft } = await import('../src/components/Calendar/eventTime.ts')
 
-const { oldText } = await import('../src/data/derive.ts')
+const { fmtReceived, oldText } = await import('../src/data/derive.ts')
 
 const ev = (startsAt, endsAt, allDay = false) => ({ id: 'e', title: 'x', startsAt, endsAt, allDay, calendarId: 'c', kind: 'class', source: 'mock' })
 const change = (e, ...patches) => readDraft(patches.reduce(editDraft, toDraft(e)), e)
@@ -65,4 +65,9 @@ test('usage numbers say their age from half an hour on', () => {
 })
 test('all-day on and off again is no change', () => {
   assert.deepEqual(change(ev('2026-12-01T10:00:00-05:00', '2026-12-03T00:00:00-05:00'), { allDay: true }, { allDay: false }), { patch: null })
+})
+test('when an email came, in a row’s words', () => {
+  const now = new Date('2027-01-22T15:00:00-05:00'), at = iso => fmtReceived(iso, now)
+  assert.deepEqual(['2027-01-22T15:00:00-05:00', '2027-01-22T14:48:00-05:00', '2027-01-22T13:00:00-05:00', '2027-01-21T16:00:00-05:00', '2027-01-21T02:00:00-05:00', '2027-01-18T09:00:00-05:00', '2027-01-12T09:00:00-05:00'].map(at), ['now', '12m', '2h', 'Yesterday', 'Yesterday', 'Mon', 'Jan 12'])
+  assert.equal(fmtReceived('2027-01-21T23:00:00-05:00', new Date('2027-01-22T01:00:00-05:00')), '2h') // a little after midnight it is still hours
 })

@@ -36,7 +36,8 @@ export function BlueprintTip() {
     }
   }, [])
   if (!tip) return null
-  // Keep the box on screen: its centre stays at least half its widest size (12rem) from either edge.
+  // Keep the box on screen: its centre stays at least half its widest size (12rem, or 21 for a long text) from either edge.
   // A popover, so it lies over Settings and the menus too, which the browser keeps above everything else.
-  return createPortal(<div popover="manual" ref={showTip} className={tip.below ? 'bp-tip below' : 'bp-tip'} aria-hidden="true" style={{ left: `clamp(13rem, ${tip.x}px, calc(100vw - 13rem))`, top: tip.y }}>{tip.text}</div>, document.body)
+  const long = tip.text.length > 80, half = long ? 22 : 13
+  return createPortal(<div popover="manual" ref={showTip} className={`bp-tip${tip.below ? ' below' : ''}${long ? ' long' : ''}`} aria-hidden="true" style={{ left: `clamp(${half}rem, ${tip.x}px, calc(100vw - ${half}rem))`, top: tip.y }}><span>{tip.text}</span></div>, document.body)
 }

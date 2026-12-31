@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { LOOK_KEY, validBlueprint, type BlueprintSettings } from '../../data/DataProvider.tsx'
-import { cancelled, getPasskey, getSession, passkeysWork, request, restart, type Answer, type Failed, type Link, type Session, type User } from '../../data/session.ts'
+import { BASE, cancelled, getPasskey, getSession, passkeysWork, request, restart, type Answer, type Failed, type Link, type Session, type User } from '../../data/session.ts'
 import { UI_KEY } from '../../data/prefs.ts'
 import { adopt, readJson } from '../../data/storage.ts'
 import { applyBlueprint, BlueprintFrame } from '../Blueprint/BlueprintBoot.tsx'
 import { BlueprintHover } from '../Blueprint/BlueprintHover.tsx'
+import { BlueprintTip } from '../Blueprint/BlueprintTip.tsx'
 import { DriftLook } from '../Blueprint/Drift.tsx'
 import { Field, useForm } from './Field.tsx'
 import '../../styles/blueprint.css'
@@ -20,6 +21,7 @@ export function Frame({ children }: { children?: ReactNode }) {
       <DriftLook {...look} />
       <BlueprintFrame />
       {children}
+      <BlueprintTip />
       <BlueprintHover />
     </main>
   )
@@ -173,6 +175,23 @@ const Gone = () => (
   </Card>
 )
 
+/** A new account starts with its username as the name, and this browser's time zone. What is there already stays: the first account
+ *  takes over what was kept before, on the server or in this browser. Should this fail, the account is made all the same. */
+async function firstProfile(user: User): Promise<void> {
+  const ask = async (patch?: object) => {
+    const res = await fetch(`${BASE}/profile`, { method: patch ? 'PATCH' : 'GET', cache: 'no-store', headers: { 'X-Dashboard-User': user.id, 'Content-Type': 'application/json' }, body: patch && JSON.stringify(patch), signal: AbortSignal.timeout(15_000) })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return (await res.json()) as { name: string | null; timeZone: string | null }
+  }
+  try {
+    const has = await ask()
+    // A name kept only in this browser is left for the dashboard to send (data/http/source.ts).
+    const here = user.first && readJson<{ name?: unknown } | null>(UI_KEY, null)?.name
+    const patch = { ...(has.name === null && !here && { name: user.username.slice(0, 24) }), ...(has.timeZone === null && { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) }
+    if (Object.keys(patch).length) await ask(patch)
+  } catch (e) { console.warn(`[sign in] the profile wasn’t filled in (${String(e)})`) }
+}
+
 function FromLink({ link, email, enter }: { link: Link & { kind: 'invite' | 'reset' }; email: boolean; enter: (u: User) => Promise<Failed | void> }) {
   const [got, retry] = useOnce<{ kind: string; username: string | null }>('/links/look', link.token)
   const [gone, setGone] = useState(false)
@@ -182,7 +201,10 @@ function FromLink({ link, email, enter }: { link: Link & { kind: 'invite' | 'res
     if (v.password.length < 12) return { ok: false, status: 422, field: 'password', text: 'Use at least 12 characters.' }
     const body = { token: link.token, password: v.password, ...(invite && { username: v.username.trim(), ...(v.email?.trim() && { email: v.email.trim() }) }) }
     const sent = await request<{ user: User }>('POST', '/links/use', body, true)
-    if (sent.ok) return enter(sent.data.user)
+    if (sent.ok) {
+      if (invite) await firstProfile(sent.data.user)
+      return enter(sent.data.user)
+    }
     if (sent.status === 410) return setGone(true)
     return sent.status === 409 ? { ...sent, field: 'username', text: 'That username is taken.' } : sent
   })
@@ -220,7 +242,7 @@ function Confirm({ token }: { token: string }) {
 /** Never a button to make one: then the first visitor could take the dashboard. */
 const NoAccount = () => (
   <Card title="No account yet">
-    <p>Run this on the server, then open the link it prints.</p>
+    <p>The link for the first account is in the app’s log. You can also run this on the server, then open the link it prints.</p>
     <code className="si-cmd">docker compose exec dashboard python -m login invite</code>
   </Card>
 )

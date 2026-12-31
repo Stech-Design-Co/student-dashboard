@@ -8,7 +8,7 @@ import { makeSnapshot } from '../src/data/mock/fixtures.ts'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const contracts = path.resolve(here, '../../contracts')
-const BASE = 'https://sid.local/dashboard/'
+const BASE = 'https://dashboard.example/'
 
 const ajv = new Ajv2020({ allErrors: true, strict: true })
 addFormats(ajv)

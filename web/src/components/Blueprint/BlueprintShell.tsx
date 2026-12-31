@@ -12,6 +12,7 @@ import { Panes } from '../Panes/Panes.tsx'
 import { CELLS } from '../Panes/cells.tsx'
 import { DEFAULT_LAYOUT } from '../Panes/layout.ts'
 import { BlueprintSettings } from './BlueprintSettings.tsx'
+import type { SectionId } from '../Settings/SettingsMenu.tsx'
 import { BlueprintNavEdge, navStyle } from './BlueprintNavEdge.tsx'
 import { BlueprintProfile } from './BlueprintProfile.tsx'
 import { BlueprintHover } from './BlueprintHover.tsx'
@@ -25,13 +26,14 @@ const PAGES: { id: Page; name: string; icon: ReactNode }[] = [
   { id: 'planner', name: 'Planner', icon: <PlannerIcon size={18} /> },
 ]
 
-/** Blueprint's layout (design/wireframes/blueprint.html): one ruled frame, text nav on the left, panels as cells of a single grid. */
+/** Blueprint's layout: one ruled frame, text nav on the left, panels as cells of a single grid. */
 export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void }) {
   const now = useNow()
   const { ui, setBlueprint } = useUi()
   const source = useSource()
   const open = ui.themes.blueprint.navOpen, slim = !open || ui.themes.blueprint.navWidth < 16 /* names may not fit */, fold = `${open ? 'Collapse' : 'Expand'} sidebar`
   const [settings, setSettings] = useState(false)
+  const [section, setSection] = useState<SectionId>('profile')
   const tile = usePillMotion('glide', 'y')
   return (
     <main className={open ? 'bp' : 'bp shut'} style={navStyle(ui.themes.blueprint)}>
@@ -59,14 +61,18 @@ export function BlueprintShell({ page, go }: { page: Page; go: (p: Page) => void
         )}
         <div className="bp-foot">
           <DataNote />
-          <BlueprintProfile open={open} onSettings={() => setSettings(true)} />
+          <BlueprintProfile open={open} onSettings={at => { if (at) setSection(at); setSettings(true) }} onHistory={() => go('history')} onImport={() => go('import')} />
         </div>
       </aside>
       <BlueprintNavEdge />
       {page === 'home' ? (
         <Panes className="bp-grid" layout={ui.themes.blueprint.layout ?? DEFAULT_LAYOUT} cell={c => CELLS[c]} onLayout={layout => setBlueprint({ layout })} />
-      ) : <PageBody page={page} className="bp-grid" />}
-      <BlueprintSettings open={settings} onClose={() => setSettings(false)} />
+      ) : <PageBody page={page} className="bp-grid" go={go} />}
+      <BlueprintSettings open={settings} section={section} setSection={setSection} onClose={() => setSettings(false)}
+        onImport={() => {
+          setSettings(false); go('import')
+          requestAnimationFrame(() => document.querySelector<HTMLElement>('.im h3')?.focus()) // what opened Settings is gone by now
+        }} />
       <BlueprintTip />
       <BlueprintHover />
     </main>

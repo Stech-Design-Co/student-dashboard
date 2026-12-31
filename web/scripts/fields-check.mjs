@@ -18,7 +18,7 @@ async function run({ width, height, scale }, theme, mode, ok) {
   const p = await ctx.newPage(); p.setDefaultTimeout(8000)
   p.on('pageerror', e => ok(false, e.message))
   await p.addInitScript(t => { const Real = Date, off = t - Real.now(); globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [Real.now() + off])) } static now() { return Real.now() + off } } }, Date.parse('2026-11-04T10:30:00-05:00'))
-  await p.addInitScript(([theme, m]) => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme, themes: { blueprint: { mode: m } } })) }, [theme, mode])
+  await p.addInitScript(([theme, m]) => { if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme, themes: { blueprint: { mode: m } } })) }, [theme, mode])
   await p.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' }); await p.waitForTimeout(600)
   const box = p.locator('dialog.wf'), drop = p.locator('.fd-pop:popover-open'), wait = (ms = 320) => p.waitForTimeout(ms), key = k => p.keyboard.press(k)
   const field = n => box.getByLabel(n, { exact: true }), value = n => field(n).inputValue()
@@ -123,7 +123,7 @@ async function run({ width, height, scale }, theme, mode, ok) {
 
   // Settings: hours and the time zone.
   if (theme === 'blueprint') {
-    await p.locator('.bp-me').click(); await p.locator('.bp-profile .cm-item').click()
+    await p.locator('.bp-me').click(); await p.locator('.bp-profile >> text=All settings').click()
   } else await p.getByRole('button', { name: 'Settings', exact: true }).click()
   await wait(600)
   const set = p.locator(theme === 'blueprint' ? '.bp-dialog' : '.pop.open')
@@ -150,7 +150,7 @@ async function run({ width, height, scale }, theme, mode, ok) {
 }
 
 let failed = 0
-for (const [theme, mode] of [['blueprint', 'dark'], ['blueprint', 'light'], ['liquid', 'dark'], ['atrium', 'dark']]) {
+for (const [theme, mode] of [['blueprint', 'dark'], ['blueprint', 'light']]) {
   await Promise.all(SIZES.map(async size => {
     const wrong = []
     try { await run(size, theme, mode, (is, what) => { if (!is) wrong.push(what) }) } catch (e) { wrong.push(`${e.message.split('\n').slice(0, 4).join(' ')} at line ${e.stack.match(/fields-check\.mjs:\d+/g)?.map(x => x.split(':')[1])}`) }

@@ -1,6 +1,8 @@
 import type { DataSource, Refused } from '../source.ts'
-import type { Mutation, Snapshot } from '../types.ts'
+import type { MailText, Mutation, PastPlan, Snapshot } from '../types.ts'
 import { makeSnapshot } from './fixtures.ts'
+import { MAIL, reply } from './mail.ts'
+import { pastPlan } from './past.ts'
 import { isState, withState } from './states.ts'
 import { appendLog, readLog, watchLog } from '../log.ts'
 import { writeJson } from '../storage.ts'
@@ -27,6 +29,21 @@ export class MockSource implements DataSource {
     override('five_hour', 'session'); override('seven_day', 'weekly')
     return s
   }
+  /** Drafts you change last as long as the page. */
+  private drafts = new Map<string, string>()
+  async mail(id: string): Promise<MailText | null> {
+    const mine = this.drafts.get(id)
+    return MAIL[id] ? { ...MAIL[id], ...(mine !== undefined && { draft: mine, draftBy: MAIL[id].draftBy ?? null, asked: undefined }) } : null
+  }
+  /** Takes as long as an agent might, in short. */
+  async askDraft(id: string, wish?: string): Promise<string | null> {
+    await new Promise(r => setTimeout(r, 4200))
+    const came = reply(id, this.drafts.get(id) ?? MAIL[id]?.draft ?? null, wish)
+    if (came) this.drafts.set(id, came)
+    return came
+  }
+  async saveDraft(id: string, draft: string): Promise<string | null> { this.drafts.set(id, draft); return null }
+  async pastPlan(until: Date): Promise<PastPlan> { return pastPlan(new Date(), until) }
   async commit(m: Mutation): Promise<void> { appendLog(LOG_KEY, m) }
   pending(): Mutation[] { return readLog(LOG_KEY) }
   clear(): void { writeJson(LOG_KEY, []) }

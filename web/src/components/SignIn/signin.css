@@ -37,7 +37,7 @@ html[data-theme="blueprint"] {
   .si-link { align-self: flex-start; min-height: 3.6rem; margin: 0 0 -0.8rem -1rem; padding: 0 1rem; border: 0; border-radius: var(--radius-control); background: none; color: var(--text-2); font: inherit; font-size: 1.3rem; cursor: pointer; &:hover { color: var(--text); } }
 }
 
-/* The fields, the same in every theme: Settings > Sign-in and devices has them too. `html[data-theme]` weighs what the page's own rules do, so their order decides. */
+/* The fields, the same in every theme: Settings > Security has them too. `html[data-theme]` weighs what the page's own rules do, so their order decides. */
 html[data-theme] {
   .si-f { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; text-align: left;
     label { color: var(--text-2); font-size: 1.3rem; }
@@ -46,10 +46,11 @@ html[data-theme] {
     .gi:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   }
   .si-box { position: relative; display: flex; }
-  .si-box:has(.si-show) .gi { padding-right: 9ch; }
-  .si-show { position: absolute; top: 1px; bottom: 1px; right: 1px; min-width: 9ch; padding: 0 1rem; border: 0; border-radius: var(--radius-control); background: none; color: var(--text-2); font: 450 1.2rem/1 var(--mono, var(--font)); text-transform: uppercase; cursor: pointer; }
-  .si-show::before, .si-br::before { content: '[ ' / ''; color: var(--accent-text, var(--accent)); }
-  .si-show::after, .si-br::after { content: ' ]' / ''; color: var(--accent-text, var(--accent)); }
+  .si-box:has(.si-show) .gi { padding-right: 4.8rem; }
+  .si-box ::-ms-reveal { display: none; } /* Edge's own eye */
+  .si-show { position: absolute; top: 1px; bottom: 1px; right: 1px; display: grid; place-items: center; width: 4.4rem; padding: 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--text-2); cursor: pointer; }
+  .si-br::before { content: '[ ' / ''; color: var(--accent-text, var(--accent)); }
+  .si-br::after { content: ' ]' / ''; color: var(--accent-text, var(--accent)); }
   .si-show:hover { color: var(--text); }
   :is(.si-show, .si-link, .si-go):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .si-br { margin-left: 0.8ch; font-family: var(--mono, var(--font)); &::before, &::after { color: var(--text-dim); } }

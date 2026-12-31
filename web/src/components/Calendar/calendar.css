@@ -16,6 +16,7 @@
 .cal-toast-live { position: fixed; left: 2rem; bottom: 2rem; z-index: 60; }
 .cal-toast { display: flex; align-items: center; gap: 1.6rem; max-width: 40rem; padding: 0.8rem 0.8rem 0.8rem 1.8rem; font-size: 1.4rem; color: var(--text); border-radius: calc(1.9rem * var(--rk)); }
 .cal-toast-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-toast-msg.long { white-space: normal; line-height: 1.4; } /* it says what was left as it is: all of it shows */
 .cal-toast button { flex: none;  min-height: 3rem; padding: 0 1.4rem; border: 0; border-radius: calc(1.5rem * var(--rk)); background: var(--glass-3); color: var(--text); font-size: 1.3rem; font-weight: 600; cursor: pointer; }
 .cal-toast button:hover { background: var(--glass-4); }
 .cal-toast button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -166,6 +167,17 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cp-terr:empty { display: none; }
 .cp-time .cp-actions { margin-top: 0; }
 .cp:has(.cp-time) { width: 34rem; max-width: calc(100vw - 2.4rem); }
+.cp:has(.cp-time, .cp-series) { max-height: calc(100dvh - 2.4rem); overflow-y: auto; }
+/* Repeating events: the days, and which meetings an edit is for. A pressed day is filled and bold, not only coloured. */
+.cp-repeat { display: grid; gap: 0.8rem; justify-items: start; > .cp-trow { justify-self: stretch; grid-template-columns: 6rem minmax(0, 1fr); } }
+.cp-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.4rem; justify-self: stretch;
+  > button { min-height: 3.2rem; padding: 0; border: 1px solid var(--line-3); border-radius: calc(0.6rem * var(--rk)); background: none; color: var(--text-2); font: inherit; font-size: 1.2rem; cursor: pointer; }
+  > button:hover { background: var(--glass-3); }
+  > button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } }
+.cp-sum, .cp-hint { margin: 0; font-size: 1.2rem; line-height: 1.45; color: var(--text-2); }
+.cp-sum:empty { display: none; }
+.cp-series { margin-top: 1rem; display: grid; gap: 0.8rem; justify-items: start; font-size: var(--fs-sm, 1.3rem); > p:first-child { margin: 0; } }
 .cp-status { display: inline-block; margin: 1rem 0 0; padding: 0.2rem 0.8rem; border-radius: calc(0.45rem * var(--rk)); font-size: var(--fs-xs, 1.2rem); font-weight: 600; }
 .cp-cal { margin-top: 1rem; }
 .cdot { flex: none; width: 1rem; height: 1rem; border-radius: 50%; corner-shape: round; background: var(--line-3); }
@@ -211,6 +223,9 @@ input.cp-title:focus { outline: none; background: var(--glass-2); border-color: 
 .cm-row { position: relative; display: flex; align-items: center; gap: 0.8rem; height: 3.2rem; padding: 0 0.6rem; border-radius: calc(0.525rem * var(--rk)); font-size: var(--fs-sm, 1.3rem); cursor: pointer; transition: background 0.15s; }
 .cm-row:hover { background: var(--glass-2); }
 .cm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The drop-down can grow, so a long name takes a second line; the pane that morphs has its rows' height worked out. */
+.bp-menu .cm-row { height: auto; min-height: 3.2rem; }
+.bp-menu .cm-name { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; padding: 0.3rem 0; }
 .cm-cb { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; clip-path: inset(50%); white-space: nowrap; }
 .cm-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: calc(0.338rem * var(--rk)); border: 1.5px solid var(--line-3); color: var(--accent-ink); transition: background 0.15s, border-color 0.15s; }
 .cm-cb:checked + .cm-box { background: var(--accent); border-color: var(--accent); }

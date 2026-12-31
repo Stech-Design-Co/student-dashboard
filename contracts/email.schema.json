@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sid.local/dashboard/email.schema.json",
+  "$id": "https://dashboard.example/email.schema.json",
   "type": "object",
   "required": [
     "id",
@@ -17,7 +17,7 @@
   "additionalProperties": false,
   "properties": {
     "id": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/id"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/id"
     },
     "from": {
       "type": "string"
@@ -26,7 +26,7 @@
       "type": "string"
     },
     "receivedAt": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/dateTime"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/dateTime"
     },
     "need": {
       "type": [
@@ -35,19 +35,30 @@
       ]
     },
     "dueAt": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/nullableDateTime"
     },
     "status": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/status"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/status"
     },
     "completedAt": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/nullableDateTime"
     },
     "snoozedUntil": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/nullableDateTime"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/nullableDateTime"
     },
     "source": {
-      "$ref": "https://sid.local/dashboard/common.schema.json#/$defs/source"
+      "$ref": "https://dashboard.example/common.schema.json#/$defs/source"
+    },
+    "preview": {
+      "type": ["string", "null"],
+      "maxLength": 200
+    },
+    "summary": {
+      "type": ["string", "null"],
+      "maxLength": 300
+    },
+    "draft": {
+      "type": "boolean"
     }
   }
 }

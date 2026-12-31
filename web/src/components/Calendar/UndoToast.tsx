@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 const SHOW_MS = 20_000
 
 /** did: "Deleted", or what else happened. undo puts it back as it was. */
-export interface Undoable { did: string; id: string; title: string; undo: () => void }
+export interface Undoable { did: string; id: string; title: string; /** After the title. */ more?: string; undo: () => void }
 
 /** What just happened to an event, assignment or exam + Undo, bottom-left. A newer one restarts the timer and replaces it. The live region stays mounted so screen readers hear it. */
 export function UndoToast({ what, onUndo, onDone }: { what: Undoable | null; onUndo: () => void; onDone: () => void }) {
@@ -22,7 +22,7 @@ export function UndoToast({ what, onUndo, onDone }: { what: Undoable | null; onU
         {what && (
           <motion.div key={`${what.did}${what.id}`} className="gl cal-toast" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
             onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
-            <span className="cal-toast-msg">{what.did} “{what.title}”</span>
+            <span className={what.more ? 'cal-toast-msg long' : 'cal-toast-msg'}>{what.did} “{what.title}”{what.more}</span>
             <button type="button" onClick={onUndo}>Undo</button>
           </motion.div>
         )}

@@ -5,6 +5,7 @@ import { Greeting } from '../Greeting.tsx'
 import { CELLS } from '../Panes/cells.tsx'
 import { LIQUID, LIQUID_LAYOUT } from '../Panes/layout.ts'
 import { Panes } from '../Panes/Panes.tsx'
+import type { Page as AppPage } from '../../App.tsx'
 import { PageBody } from '../Pages/PageBody.tsx'
 import { SettingsMenu } from '../Settings/SettingsMenu.tsx'
 import { LiquidGlass } from './LiquidGlass.tsx'
@@ -55,7 +56,7 @@ export function LiquidShell<T extends string>({ pages, page, shown, leaving, go,
           <div className={leaving ? 'page home lq-page leaving' : 'page home lq-page'}>
             <Panes className="lq-panes" layout={ui.themes.liquid.layout ?? LIQUID_LAYOUT} sizes={LIQUID} cell={c => CELLS[c]} onLayout={layout => setLiquid({ layout })} />
           </div>
-        ) : <PageBody page={shown} className="page" />}
+        ) : <PageBody page={shown} className="page" go={go as (p: AppPage) => void} />}
       </div>
     </main>
   )

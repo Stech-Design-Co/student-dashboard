@@ -1,3 +1,5 @@
+import { inList } from './mail.ts'
+import { planDay } from '../plan.ts'
 import type { Assignment, Calendar, CalendarEvent, Email, Exam, PlanItem, Snapshot, Todo } from '../types.ts'
 
 export const iso = (d: Date): string => {
@@ -69,7 +71,7 @@ export function makeSnapshot(now: Date): Snapshot {
 
   // The same six mails as Home's Email Highlights (EmailPanel.tsx).
   const mail = (id: string, from: string, subject: string, received: Date, need: string | null, due: Date | null): Email =>
-    ({ id, from, subject, receivedAt: iso(received), need, dueAt: due && iso(due), snoozedUntil: null, ...base })
+    ({ id, from, subject, receivedAt: iso(received), need, dueAt: due && iso(due), snoozedUntil: null, ...inList(id), ...base })
   const ago = (h: number) => new Date(now.getTime() - h * 3_600_000)
   const emails: Email[] = [
     mail('m1', 'Dr. Okafor', 'Re: Thermo midterm review session moved to Thursday', ago(2), null, null),
@@ -80,11 +82,11 @@ export function makeSnapshot(now: Date): Snapshot {
     mail('m6', 'Career Services', 'Reminder: internship fair RSVP due this week', D(-3, 10), 'RSVP for the internship fair', D(3, 23, 59)),
   ]
   const plan: PlanItem[] = [
-    { ref: 'todo:td-1', day: ymdOf(-1), minutes: 15, doneAt: null },
-    { ref: 'assignment:as-1', day: ymdOf(0), minutes: 90, doneAt: null },
-    { ref: 'exam:ex-1', day: ymdOf(0), minutes: 45, doneAt: null },
-    { ref: 'assignment:as-2', day: ymdOf(0), minutes: null, doneAt: null },
-    { ref: 'todo:td-2', day: ymdOf(1), minutes: null, doneAt: null },
+    { ref: 'todo:td-1', day: planDay(now, 3, -1), minutes: 15, doneAt: null },
+    { ref: 'assignment:as-1', day: planDay(now, 3), minutes: 90, doneAt: null },
+    { ref: 'exam:ex-1', day: planDay(now, 3), minutes: 45, doneAt: null },
+    { ref: 'assignment:as-2', day: planDay(now, 3), minutes: null, doneAt: null },
+    { ref: 'todo:td-2', day: planDay(now, 3, 1), minutes: null, doneAt: null },
   ]
 
   const nextHour = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1)

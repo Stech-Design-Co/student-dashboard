@@ -1,63 +1,64 @@
 # Student Dashboard
 
-A desktop dashboard for students: week-first calendar, assignments, exams, to-dos and Claude usage, built from the
-"Dashboard Wireframes" design canvas (source in `design/`).
+Your semester on one screen: your week, what's due, your exams, your to-dos, and the emails you actually need to do something about. You host it yourself, and if you use an AI agent, it can fill most of it in for you.
 
-**Alpha (0.4.0-alpha): not ready for others to use yet.** Licensed under the [AGPL-3.0](LICENSE).
+![Home, with made-up data](docs/public/home.png)
 
-## Status and running
+> **This is still an alpha (0.4.0-alpha).** It works, but some things are a little rough and a few aren't there yet. The login is new and nobody outside the project has tested it, so I'd keep it on a private network for now. It's also made for a desktop screen, a proper phone version is planned.
 
-`docs/dev.md` is the step-by-step for a local dev server.
-To host it on your own server (everyone gets their own account): [docs/self-hosting.md](docs/self-hosting.md).
-The login is new and nobody outside the project has tested it, so keep it on a private network.
+## Why
 
-## Run
+What you have to do is usually spread over a few different places: a course site, your email, a calendar, and a list somewhere. Putting all of it on one screen helps, but somebody still has to type it in and keep it up to date, and that's usually where it falls apart.
+
+So the idea here is that you don't have to do all of that yourself. You can, but you can also hand a syllabus to an AI agent and let it do the typing. But an agent that can change your deadlines isn't worth much if you can't trust it, so it only sees what you allow, and what it changes can be undone with one press.
+
+## What it does
+
+- **Home:** calendar, assignments, exams, to-dos and today's plan, in panes you arrange yourself.
+- **Agents:** any agent that speaks MCP puts things in for you. "Put this syllabus in" is enough. Each has a key of its own, and sees your things only if you allow it.
+- **Emails:** your agent picks the ones that matter and drafts the replies. You read, change and copy them. The dashboard never sends anything.
+- **Undo for everything:** every change is kept with who made it, and one press takes it back.
+- **Spreadsheets in and out:** you see what would change before it does.
+- **Yours:** one SQLite file on your own machine, daily backups, an account for each person, passkeys.
+
+## Look at it first
+
+With made-up data, in two minutes. Needs Node 20.19 or newer:
 
 ```bash
-cd web
+git clone https://github.com/Stech-Design-Co/student-dashboard.git
+cd student-dashboard/web
 npm install
 npm run dev          # http://localhost:5173
 ```
 
-Other scripts, all from `web/`:
+## Run it for real
 
-| Script | What |
+[Hosting it yourself](docs/self-hosting.md): one container on a home server or a VPS. For now you build it from the code; a ready-made image comes with the first release.
+
+## Docs
+
+| | |
 |---|---|
-| `npm run build` | typecheck + production build to `web/dist/` |
-| `npm run typecheck` | `tsc` only |
-| `npm test` | saving: two tabs, damaged data, undo, the outbox; event times. The API has its own: `python -m unittest` in `api/`; `python break_login.py` there takes the login's protections away one by one and expects those tests to fail |
-| `npm run contracts:check` | validates `contracts/examples/*.json` and the live mock fixtures against the JSON Schemas |
-| `npm run screenshots` | builds, serves, screenshots six states into `design/screenshots/`, fails on layout breaks |
-| `npm run blueprint:check` | Blueprint in every view, state and pop-up at seven sizes, dark and light, into `web/.shots/`; fails on layout breaks, console errors or blur in a panel. Optional arguments: folder, name filter |
-| `npm run daily:check` | offline, refused changes, load errors and event times against a made-up API, in all three themes. Optional arguments: folder, name filter |
-| `npm run pages:check` | uses Planner, Assignments and Emails like a person in all three themes, and takes pictures of every state into `web/.shots/`. Optional arguments: folder, name filter |
-| `npm run real:check` | a week of use against the real API and database. Needs Python with `api/requirements.txt` |
-| `npm run login:check` | accounts in a real browser against the real API: invite, sign-in, two people in one browser, passkeys. Needs Python with `api/requirements.txt` |
-| `npm run speed:check` | how long the heavy semester takes to open, switch pages, filter and drag |
-| `npm run api:seed` | fills the local API's database (`api/data/dashboard.db`) with the full mock snapshot dated from today; `-- --force` to replace real changes |
+| [Getting started](docs/getting-started.md) | Your first things in, and what is where |
+| [Connect an agent](docs/connect.md) | Setup for the common ones, and three lines that fit any other |
+| [What agents can do](docs/agents.md) | What they may see and change, emails, messages to you |
+| [Import and export](docs/imports.md) | Spreadsheets, and scripts that send lists |
+| [Claude usage](docs/claude-usage.md) | Your Claude limits on the dashboard |
+| [Hosting it yourself](docs/self-hosting.md) | Set up, back up, update |
+| [Spec](SPEC.md) | What it must do, its rules and values, on two pages |
+| [Developing](docs/dev.md) | The code, the checks, a local API |
 
-Dev aid: `?session=95&weekly=80` on the URL overrides the mock usage percentages to check the color thresholds. `?state=empty`, `busy` (60 assignments, very long names, overlapping events), `heavy` (80 assignments, 12 exams, 400 events), `loading` or `error` shows that state.
+They are linked from the app too: Settings > About.
 
-## Layout
+## AI Use Disclosure
 
-```
-contracts/      JSON Schemas (the data contract) + examples + README
-web/            Vite + React + TypeScript app
-  src/data/     types, reducer, DataSource interface, storage, derive, mock source + fixtures, provider
-  src/data/http/ HttpSource (talks to api/)
-  src/components/{Lists,Usage,Calendar,Settings}/
-  src/styles/   tokens, base, liquid.css and blueprint.css (themes)
-tools/          claude_usage.py: your Claude limits to the dashboard (docs/claude-usage.md)
-api/            local FastAPI app: /api/snapshot, mutations, profile, ingest (SQLite), accounts and keys
-design/         wireframe sources, screenshots, reviews/ (interface and motion reviews)
-docs/           running it locally, what an import may change, the plan for going live
-```
+I'm not a software developer, and I don't have the technical know-how to build something like this on my own. I worked with Claude Code to build this app, working closely to make sure that it's something that could be of value to people, rather than adding to the growing pile of AI-slop on the internet. Claude also helps write the documentation, including this README.
 
-## Swapping the data source
+AI can be a great tool to bring ideas to life, I know I've had many. But using AI doesn't excuse me from putting in care and diligence in whatever I make. Because if something is worth doing at all, then it's worth doing well.
 
-`web/src/main.tsx` constructs one `DataSource` (`web/src/data/source.ts`). The mock source serves fixtures
-dated relative to today and keeps every user action as a mutation in `localStorage["sd.mutations.v1"]`.
-`VITE_DATA_SOURCE=http` switches to `HttpSource`, which loads from the local API, queues mutations in
-`localStorage["sd.<id>.outbox.v1"]` (one per account) and posts them, showing the last real data if the API is down (with none saved yet, it says it can’t load). Any source
-implements the `DataSource` interface; the UI and the reducer (`web/src/data/reduce.ts`)
-stay as they are. Run steps: `docs/dev.md`. Field definitions and rules: `contracts/README.md`.
+There may still be glitches I haven't caught, so if you find one, please open an issue. I'd greatly appreciate the help.
+
+## License
+
+[AGPL-3.0](LICENSE).

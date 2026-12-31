@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const here = path.dirname(fileURLToPath(import.meta.url))
 const web = path.resolve(here, '..')
-const out = path.resolve(web, '../design/screenshots')
+const out = path.join(web, '.shots')
 mkdirSync(out, { recursive: true })
 
 execSync('npx vite build', { cwd: web, stdio: 'inherit' })
@@ -27,9 +27,6 @@ const cases = [
   { ...L, name: 'laptop-1707x903-month', url: '/', click: 'button[aria-label="Month"]' },
   { ...M, name: 'monitor-2560x1277-gauges-hot', url: '/?session=95&weekly=80', click: 'button[aria-label="Gauges"]' },
   { ...M, name: 'monitor-2560x1277-rings-hot', url: '/?session=95&weekly=80', click: 'button[aria-label="Rings"]' },
-  { ...M, name: 'monitor-2560x1277-liquid', url: '/', liquid: true },
-  { ...L, name: 'laptop-1707x903-liquid', url: '/', liquid: true },
-  { ...L, name: 'laptop-1707x903-liquid-collapsed', url: '/', liquid: true, click: 'button[aria-label="Collapse sidebar"]' },
 ]
 
 const failures = []
@@ -37,7 +34,6 @@ const browser = await chromium.launch({ channel: 'msedge' }) // ponytail: Edge s
 for (const c of cases) {
   const ctx = await browser.newContext({ viewport: { width: c.w, height: c.h }, deviceScaleFactor: c.dpr })
   const page = await ctx.newPage()
-  if (c.liquid) await page.addInitScript(() => { localStorage.setItem('sd.themes', '1'); if (!localStorage.getItem('sd.ui.v2')) localStorage.setItem('sd.ui.v2', JSON.stringify({ theme: 'liquid' })) })
   const errors = []
   page.on('pageerror', e => errors.push(`pageerror: ${e.message}`))
   page.on('console', m => { if (m.type() === 'error') errors.push(`console: ${m.text()}`) })
@@ -59,9 +55,8 @@ for (const c of cases) {
   })
   const bad = []
   if (r.scrollW > r.iw || r.scrollH > r.ih) bad.push(`page scrolls (${r.scrollW}x${r.scrollH} in ${r.iw}x${r.ih})`)
-  // Liquid's columns are deliberately not flush: the tray floats and the calendar sits on the base.
-  if (!c.liquid && Math.max(...r.tops) - Math.min(...r.tops) > 1) bad.push(`tops misaligned ${r.tops}`)
-  if (!c.liquid && Math.max(...r.bottoms) - Math.min(...r.bottoms) > 1) bad.push(`bottoms misaligned ${r.bottoms}`)
+  if (Math.max(...r.tops) - Math.min(...r.tops) > 1) bad.push(`tops misaligned ${r.tops}`)
+  if (Math.max(...r.bottoms) - Math.min(...r.bottoms) > 1) bad.push(`bottoms misaligned ${r.bottoms}`)
   if (r.clipped) bad.push(`${r.clipped} clipped tags`)
   if (errors.length) bad.push(...errors)
   console.log(`${bad.length ? 'FAIL' : 'ok  '} ${c.name}  tops=${r.tops} bottoms=${r.bottoms}${bad.length ? '\n     ' + bad.join('\n     ') : ''}`)

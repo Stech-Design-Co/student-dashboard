@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from 'react'
 import { dayDiff, fmtShortDate } from '../../data/derive.ts'
 import { useDispatch, useSnapshot } from '../../data/DataProvider.tsx'
 import type { Planned, Task } from '../../data/plan.ts'
+import type { Email } from '../../data/types.ts'
 import { useHold } from '../Lists/useHold.ts'
 
 /** Small button at the end of a row. Pressed with the keyboard, focus moves on to the same button in the next row, because this row leaves. */
@@ -61,4 +62,20 @@ export function usePlanTick(items: Planned[], before?: (ref: string) => void) {
     // Done here because the thing itself was marked done in its own list: reopen that too, or the tick can't come off.
     if (status === 'todo' && (t.kind === 'exam' ? s.exams : s.assignments).some(x => x.id === t.id && x.status === 'completed')) dispatch({ type: `${t.kind}.setStatus`, targetId: t.id, status })
   })
+}
+
+/** One to-do per mail, however often you press it. */
+const todoId = (e: Email) => `mail-${e.id}`
+
+export function useMakeTodo() {
+  const { todos } = useSnapshot(), dispatch = useDispatch()
+  return {
+    has: (e: Email) => todos.some(t => t.id === todoId(e)),
+    /** The to-do says it all, so the email is resolved. */
+    make(e: Email) {
+      const text = `${e.need ?? e.subject}${e.dueAt ? ` (by ${fmtShortDate(e.dueAt)})` : ''}`
+      dispatch({ type: 'todo.add', todo: { id: todoId(e), text, status: 'todo', completedAt: null, sortOrder: 0, createdAt: new Date().toISOString(), source: 'manual' } })
+      dispatch({ type: 'email.setStatus', targetId: e.id, status: 'completed' })
+    },
+  }
 }

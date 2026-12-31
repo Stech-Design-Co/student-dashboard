@@ -1,0 +1,10 @@
+{
+  "mid": "m-calendar-update",
+  "at": "2026-12-28T15:00:00-05:00",
+  "type": "calendar.update",
+  "targetId": "cal-spring",
+  "patch": {
+    "name": "Spring",
+    "color": "#f59e0b"
+  }
+}

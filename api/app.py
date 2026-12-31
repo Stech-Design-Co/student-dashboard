@@ -3,29 +3,41 @@ import json
 import logging
 import os
 import re
+import sqlite3
+import sys
 import threading
+import time
 import zoneinfo
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from jsonschema import Draft202012Validator, FormatChecker
+from pydantic import Field
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
+import agents
+import history
 import login
+import mailbox
 import passkeys
+import sheet
 import store
+import webhook
+from history import differs, groups
 from store import FED, now
 
 HERE = Path(__file__).resolve().parent
 CONTRACTS = HERE.parent / "contracts"
 DIST = HERE.parent / "web" / "dist"  # the built app; without it this is only the API
-BASE = "https://sid.local/dashboard/"
+BASE = "https://dashboard.example/"
 
 registry = Registry().with_resources(
     (s["$id"], Resource.from_contents(s, DRAFT202012))
@@ -41,10 +53,15 @@ def ref(name: str) -> dict:
     return {"$ref": f"{BASE}{name}.schema.json"}
 
 
-MUTATIONS_V = validator({"type": "array", "items": ref("mutation")})
+MUTATIONS_V = validator({"type": "array", "maxItems": 2000, "items": ref("mutation")})
 # A change to the profile: any of its fields, null to clear one.
 PROFILE_V = validator({**json.loads((CONTRACTS / "profile.schema.json").read_text("utf-8")), "$id": f"{BASE}profile-patch", "required": []})
 ANY_V = validator({})
+# What a spreadsheet may do: one row's changes, and what they replace, as it was when you looked.
+SHEET_V = validator({"type": "object", "required": ["changes"], "additionalProperties": False, "properties": {"changes": {"type": "array", "maxItems": 5000, "items": {
+    "type": "object", "required": ["mutations", "was"], "additionalProperties": False,
+    "properties": {"mutations": {"type": "array", "minItems": 1, "maxItems": 2, "items": ref("mutation")}, "was": {"type": ["object", "null"]}}}}}})
+SHEET = {"calendar.add", "event.addMany", "todo.rename", *(f"{k}.{do}" for k in ("assignment", "exam", "event", "todo") for do in ("add", "update", "setStatus"))}
 INGEST = {  # kind -> (validator, snapshot key)
     "assignments": (validator({"type": "array", "items": ref("assignment")}), "assignments"),
     "exams": (validator({"type": "array", "items": ref("exam")}), "exams"),
@@ -56,14 +73,11 @@ INGEST = {  # kind -> (validator, snapshot key)
 SOURCE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")  # a source's name; its ids become "<name>:<id>"
 DEFAULT_SOURCE = "import"  # its ids stay as they are
 MAX_BODY, MAX_LISTS = 1_000_000, 20_000_000  # bytes; lists: what changes and imports may send
+AT_ONCE = 3  # seconds of applying changes in one request; the rest is for the next
 MAX_PREFS = 200_000  # bytes; far above what the app's settings come to
 # Display settings merged key by key this many levels down (web/src/data/prefs.ts does the same). Everything else is replaced whole.
 DEEPER = {"themes": 2, "order": 1}
 OWN_CALENDAR = "cal-personal"  # yours: no source can take it, and any source's event may name it
-# Fields that only make sense together: change one and the group is yours.
-GROUPS = (("startsAt", "endsAt", "allDay"), ("status", "completedAt"))
-
-lock = threading.Lock()  # one load-change-save at a time
 
 
 # --- Python port of web/src/data/reduce.ts (keep in sync) -------------------------------------
@@ -110,6 +124,30 @@ def apply_mutation(s: dict, m: dict) -> None:
     elif t in ("event.delete", "assignment.delete", "exam.delete", "todo.delete"):
         k = t.split(".")[0] + "s"
         s[k] = [e for e in s[k] if e["id"] != m["targetId"]]
+    elif t == "event.addMany":
+        have = {x["id"] for x in s["events"]}
+        s["events"].extend({x["id"]: x for x in m["events"] if x["id"] not in have}.values())
+    elif t == "event.updateMany":
+        patches = {c["targetId"]: c["patch"] for c in m["changes"]}  # the same event twice: the last one counts
+        for e in s["events"]:
+            e.update(patches.get(e["id"], {}))
+    elif t == "event.deleteMany":
+        s["events"] = [e for e in s["events"] if e["id"] not in m["ids"]]
+    elif t == "calendar.add":
+        if all(c["id"] != m["calendar"]["id"] for c in s["calendars"]):
+            s["calendars"].append(m["calendar"])
+    elif t == "calendar.update":
+        for c in s["calendars"]:
+            if c["id"] == m["targetId"]:
+                c.update(m["patch"])
+    elif t == "calendar.delete":
+        if m["targetId"] != OWN_CALENDAR and any(c["id"] == m["targetId"] for c in s["calendars"]):
+            s["calendars"] = [c for c in s["calendars"] if c["id"] != m["targetId"]]
+            if m["events"] == "delete":
+                s["events"] = [e for e in s["events"] if e["calendarId"] != m["targetId"]]
+            for e in s["events"]:
+                if e["calendarId"] == m["targetId"]:
+                    e["calendarId"] = OWN_CALENDAR
     elif t == "class.add":
         if m["name"] not in s["classes"]:
             s["classes"].append(m["name"])
@@ -150,20 +188,6 @@ def apply_mutation(s: dict, m: dict) -> None:
 
 # --- Imports: the rule is in docs/imports.md ---------------------------------------------------
 
-def _groups(*items: dict):
-    fields = dict.fromkeys(f for x in items for f in x if f != "sortOrder")
-    return [g for g in GROUPS if fields.keys() & set(g)] + [(f,) for f in fields if not any(f in g for g in GROUPS)]
-
-
-def _moment(field: str, v):
-    """The same moment can be written with another offset: that isn't an edit."""
-    return datetime.fromisoformat(v) if field.endswith("At") and isinstance(v, str) else v
-
-
-def _mine(old: dict, x: dict, group: tuple) -> bool:
-    return any(old.get(f) != x.get(f) and _moment(f, old.get(f)) != _moment(f, x.get(f)) for f in group)
-
-
 def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozenset(), ordered: bool = False) -> tuple[list, int]:
     """What to show after an import, and how many items it removed. Updates `feed` in place.
 
@@ -177,15 +201,15 @@ def merge(shown: list, feed: dict, new: list, in_use: frozenset | set = frozense
     for x in shown:
         old, now_ = feed.get(x["id"], {}).get("item"), sent.get(x["id"])
         if old is None or now_ is None:
-            if old is None or x["id"] in in_use or any(_mine(old, x, g) for g in _groups(old, x)):
+            if old is None or x["id"] in in_use or feed[x["id"]].get("kept") or any(differs(old, x, g) for g in groups(old, x)):
                 out.append(x)
             else:
                 removed += 1
                 feed[x["id"]].update(gone=True, order=x.get("sortOrder") if ordered else None)
             continue
         merged = dict(now_)
-        for g in _groups(old, x, now_):
-            if _mine(old, x, g):
+        for g in groups(old, x, now_):
+            if differs(old, x, g):
                 for f in g:
                     merged.pop(f, None)
                     if f in x:
@@ -219,6 +243,7 @@ def drop_sample(st: dict) -> None:
     """Sample data (npm run api:seed) leaves with the first real import, so it never stands among your own."""
     if not st["feed"].pop(store.SAMPLE, None):
         return
+    st["whole"] = True  # yours that stood among it changes too
     snap = st["snapshot"]
     for k in store.LISTS:
         snap[k] = [x for x in snap[k] if x["source"] != "mock"]
@@ -235,9 +260,16 @@ def drop_sample(st: dict) -> None:
 
 
 def bring_calendars(st: dict) -> None:
-    """An event needs its calendar, also one its source dropped since."""
+    """An event needs its calendar, also one its source dropped since, or one that was undone."""
+    calendars = st["snapshot"]["calendars"]
     for e in st["snapshot"]["events"]:
         revive(st, {"type": "calendar.use", "targetId": e["calendarId"]})
+        if all(c["id"] != e["calendarId"] for c in calendars) and (old := remembered(st, "calendars", e["calendarId"])):
+            calendars.append(dict(old["item"]))
+    known = {c["id"] for c in calendars}
+    for e in st["snapshot"]["events"]:  # yours, on a calendar you deleted since; a source's may still be on its way
+        if e["calendarId"] not in known and not remembered(st, "events", e["id"]):
+            e["calendarId"] = OWN_CALENDAR
 
 
 def prefixed(body: list, key: str, source: str) -> list:
@@ -261,6 +293,12 @@ def revive(st: dict, m: dict) -> None:
                     if f.get("gone") and f.get("course", f["item"]["course"]) == m["from"]:
                         f["course"] = m["to"]
         return
+    if m["type"].endswith("Many"):
+        for e in m.get("events", []):
+            revive(st, {"type": "event.add", "event": e})
+        for i in m.get("ids") or [c["targetId"] for c in m.get("changes", [])]:
+            revive(st, {"type": "event.update", "targetId": i})
+        return
     key = m["type"].split(".")[0] + "s"
     if m["type"] == "assignment.reorder":  # only its place changed, so it stays away, but remembers the new one
         st["ordered"] = True  # from now on the order is yours
@@ -279,12 +317,61 @@ def revive(st: dict, m: dict) -> None:
             st["snapshot"][key].append({**old["item"], **{k: v for k, v in yours.items() if v is not None}})
 
 
+def touched(st: dict, m: dict) -> dict:
+    """{kind: ids} of what this change can add, change or take away, revive() included, for store.noting(). What only moves isn't in it."""
+    kind, do = m["type"].split(".")
+    snap = st["snapshot"]
+    if kind == "class":
+        out = {"classes": {m[f] for f in ("name", "from", "to") if f in m}}
+        if do == "rename":
+            for k in ("assignments", "exams"):
+                out[k] = {x["id"] for x in snap[k] if x["course"] == m["from"]}
+            out["away"] = {f"{k}:{i}" for kinds in st["feed"].values() for k in ("assignments", "exams") for i, f in kinds.get(k, {}).items() if f.get("gone")}
+        return out
+    if kind == "plan":
+        where, _, tid = m["ref"].partition(":")
+        return {f"{where}s": {tid}, "plan": {m["ref"]}}
+    ids = {m["targetId"]} if "targetId" in m else {x["id"] for x in m.get("events") or [m[kind]] if x} if do in ("add", "addMany") else {c["targetId"] for c in m["changes"]} if do == "updateMany" else set(m["ids"]) if do == "deleteMany" else set()
+    out = {f"{kind}s": ids, "plan": {f"{kind}:{i}" for i in ids}}
+    if m["type"] == "calendar.delete":
+        out["events"] = {e["id"] for e in snap["events"] if e["calendarId"] == m["targetId"]}
+    return out
+
+
 # --- HTTP -------------------------------------------------------------------------------------
 
-# The guard stands before every route, also those added later. No /docs: it would list the routes to strangers.
-app = FastAPI(title="student-dashboard API", dependencies=[Depends(login.guard)], docs_url=None, redoc_url=None, openapi_url=None)
+def change(st: dict, m: dict) -> None:
+    """One change made here, not on a page: new work goes to the end of your own order, or by date as long as you have none."""
+    if m["type"] == "assignment.add":
+        m["assignment"]["sortOrder"] = max((x["sortOrder"] for x in st["snapshot"]["assignments"]), default=-1) + 1 if st["ordered"] else 0
+    revive(st, m)
+    apply_mutation(st["snapshot"], m)
+
+
+mcp = agents.Door(sys.modules[__name__], webhook.told)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        link = login.first_link()
+    except (store.Damaged, sqlite3.Error) as e:  # start all the same: the page says what is wrong, and a copy can be put back
+        logging.getLogger("uvicorn.error").error("the database can't be used: %s", e)
+        link = None
+    if link:
+        print(f"\nNobody has an account yet. Open this link to make the first one. It works once, for 7 days or until the next start:\n\n{link}\n", flush=True)
+    async with mcp.open():
+        yield
+
+
+# The guard stands before every route under /api/, also those added later; /mcp has a door of its own. No /docs: it would list the routes to strangers.
+app = FastAPI(title="student-dashboard API", lifespan=lifespan, dependencies=[Depends(login.guard)], docs_url=None, redoc_url=None, openapi_url=None)
+app.add_route("/mcp", mcp)
 app.include_router(login.routes)
 app.include_router(passkeys.routes)
+app.include_router(history.routes)
+app.include_router(mailbox.routes)
+app.include_router(webhook.routes)
 
 
 @app.middleware("http")
@@ -297,16 +384,16 @@ async def own_page_only(request: Request, call_next):
         # Bodies are read before the guard runs, so this holds for strangers too.
         if "transfer-encoding" in request.headers:
             return JSONResponse({"detail": ["send the body's length with it"]}, status_code=411)
-        if int(request.headers.get("content-length") or 0) > (MAX_LISTS if request.url.path.startswith(("/api/ingest/", "/api/mutations")) else MAX_BODY):
+        if int(request.headers.get("content-length") or 0) > (MAX_LISTS if request.url.path.startswith(("/api/ingest/", "/api/mutations", "/api/sheet/apply")) else MAX_BODY):
             return JSONResponse({"detail": ["too large"]}, status_code=413)
     answer = await call_next(request)
-    if not request.url.path.startswith("/api/"):  # a built file's name changes with its content, so it can be kept; the page itself can't
+    if not request.url.path.startswith(("/api/", "/mcp")):  # a built file's name changes with its content, so it can be kept; the page itself can't
         kept = request.url.path.startswith("/assets/") and answer.status_code == 200
         answer.headers["Cache-Control"] = "public, max-age=31536000, immutable" if kept else "no-cache"
     else:
         answer.headers["Cache-Control"] = "no-store"  # nobody's data stays behind in a browser's cache
         if renew := getattr(request.state, "renew", None):
-            if "set-cookie" not in answer.headers:
+            if not any(c.startswith(f"{login.COOKIE}=") for c in answer.headers.getlist("set-cookie")):
                 login.set_cookie(answer, *renew)
     answer.headers["Content-Security-Policy"] = "frame-ancestors 'none'"  # no other site can show it inside a page of its own
     answer.headers["X-Content-Type-Options"] = "nosniff"
@@ -314,9 +401,19 @@ async def own_page_only(request: Request, call_next):
     return answer
 
 
+class Compressed(GZipMiddleware):
+    """The app's own script and styles, under a third of the size on the way; its fonts are compressed already. Never the page or an answer of the API: how small something with a secret
+    in it gets can give the secret away."""
+    async def __call__(self, scope, receive, send) -> None:
+        built = scope["type"] == "http" and scope["path"].startswith("/assets/") and scope["path"].endswith((".js", ".css"))
+        await (super().__call__(scope, receive, send) if built else self.app(scope, receive, send))
+
+
+app.add_middleware(Compressed)
+
 # The names it answers to, without ports: a website can't point a name of its own at this machine and be let in.
-HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*HOSTS, urlsplit(login.URL).hostname])
+HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()]
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", *HOSTS, urlsplit(login.URL).hostname])
 
 
 @app.exception_handler(store.Damaged)
@@ -330,10 +427,21 @@ def wait(_request: Request, e: login.Wait):
     return JSONResponse({"detail": [f"too many tries; wait {e.seconds} seconds"], "wait": e.seconds}, status_code=429, headers={"Retry-After": str(e.seconds)})
 
 
+@app.exception_handler(store.Busy)
+def busy(_request: Request, e: store.Busy):
+    return JSONResponse({"detail": [f"your account has kept the server busy; try again in {e.seconds} seconds"]}, status_code=429, headers={"Retry-After": str(e.seconds)})
+
+
 @app.exception_handler(RequestValidationError)
 def not_valid(_request: Request, e: RequestValidationError):
     """Like the other 422s, and without FastAPI's copy of what was sent: that can hold a password."""
     return JSONResponse({"detail": [f"{'/'.join(map(str, x['loc'][1:])) or '(root)'}: {x['msg']}"[:300] for x in e.errors()[:10]]}, status_code=422)
+
+
+def by(request: Request, via: str | None = None, source: str = DEFAULT_SOURCE) -> tuple[str, str]:
+    """Who is changing something, for the history."""
+    how, name = request.state.who
+    return via or how, name if source == DEFAULT_SOURCE else f"{name}, {source}"
 
 
 def current_user(request: Request) -> int:
@@ -350,10 +458,15 @@ def explain(e):
     return [x for c in meant[0] for x in explain(c)] if len(meant) == 1 else [e]
 
 
-async def body_of(request: Request, v: Draft202012Validator):
+async def sent(request: Request) -> bytes:
+    """The body. The routes themselves are plain functions, which run in threads: while one works, the others still answer."""
+    return await request.body()
+
+
+def body_of(data: bytes, v: Draft202012Validator):
     """Parsed JSON body, or a 422 JSONResponse listing schema errors."""
     try:
-        body = await request.json()
+        body = json.loads(data)
         json.dumps(body, ensure_ascii=False, allow_nan=False).encode()  # NaN or half an emoji would be saved, and then never load again
     except (ValueError, RecursionError):
         return None, JSONResponse({"detail": ["body is not valid JSON"]}, status_code=422)
@@ -365,31 +478,28 @@ async def body_of(request: Request, v: Draft202012Validator):
 
 @app.get("/api/snapshot")
 def get_snapshot(user: int = Depends(current_user)):
-    with lock:
-        return store.load(user)["snapshot"]
-
-
-def real_zone(name: str) -> bool:
-    known = zoneinfo.available_timezones()
-    # Windows has no time zone data of its own (the tzdata package isn't installed), so there only the shape is checked.
-    return name in known if known else bool(re.fullmatch(r"UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2}", name))
+    with store.turn(user):
+        store.sweep()
+        snap = store.load(user)["snapshot"]
+        mailbox.show(user, snap)
+    return JSONResponse(snap)  # plain data already: FastAPI's own encoder would walk through all of it first
 
 
 @app.get("/api/profile")
 def get_profile(user: int = Depends(current_user)):
-    with lock:
+    with store.turn(user):
         return store.profile(user)
 
 
 @app.patch("/api/profile")
-async def patch_profile(request: Request, user: int = Depends(current_user)):
-    body, err = await body_of(request, PROFILE_V)
+def patch_profile(data: bytes = Depends(sent), user: int = Depends(current_user)):
+    body, err = body_of(data, PROFILE_V)
     if err:
         return err
     body = {k: v.strip() or None if isinstance(v, str) else v for k, v in body.items()}  # only spaces: cleared
-    if body.get("timeZone") and not real_zone(body["timeZone"]):
+    if body.get("timeZone") and not store.real_zone(body["timeZone"]):
         return JSONResponse({"detail": ["timeZone: not a time zone such as America/New_York"]}, status_code=422)
-    with lock:
+    with store.turn(user):
         p = {**store.profile(user), **body}
         if body:
             store.set_profile(user, p)
@@ -409,20 +519,20 @@ def too_large():
 # The display settings. What they mean is the web app's business: it checks them as it reads them.
 @app.get("/api/prefs")
 def get_prefs(user: int = Depends(current_user)):
-    with lock:
+    with store.turn(user):
         return JSONResponse({"prefs": store.prefs(user)})
 
 
 @app.patch("/api/prefs")
-async def patch_prefs(request: Request, user: int = Depends(current_user)):
-    if len(await request.body()) > MAX_PREFS:
+def patch_prefs(data: bytes = Depends(sent), user: int = Depends(current_user)):
+    if len(data) > MAX_PREFS:
         return too_large()
-    body, err = await body_of(request, ANY_V)
+    body, err = body_of(data, ANY_V)
     if err:
         return err
     if not isinstance(body, dict):
         return JSONResponse({"detail": ["preferences: send a JSON object"]}, status_code=422)
-    with lock:
+    with store.turn(user):
         old = store.prefs(user)
         new = {**old, **{k: merged(old.get(k), v, DEEPER.get(k, 0)) for k, v in body.items()}}
         if len(json.dumps(new, ensure_ascii=False).encode()) > MAX_PREFS:
@@ -433,41 +543,48 @@ async def patch_prefs(request: Request, user: int = Depends(current_user)):
 
 
 @app.post("/api/mutations")
-async def post_mutations(request: Request, user: int = Depends(current_user)):
-    body, err = await body_of(request, MUTATIONS_V)
+def post_mutations(request: Request, data: bytes = Depends(sent), user: int = Depends(current_user)):
+    """A long list may be taken in part: what isn't acknowledged is to be sent again. Others wait meanwhile, and the page for its answer."""
+    body, err = body_of(data, MUTATIONS_V)
     if err:
         return err
-    with lock:
-        st = store.load(user)
+    done = []
+    with store.turn(user):
+        began, st = time.monotonic(), store.load(user)
         applied = set(st["applied"])
         for m in body:
+            if done and time.monotonic() - began > AT_ONCE:
+                break
+            done.append(m["mid"])
             if m["mid"] in applied:
                 continue  # idempotent: already folded in, still acknowledged below
-            revive(st, m)
-            apply_mutation(st["snapshot"], m)
+            with store.noting(st, touched(st, m), m["at"]):
+                revive(st, m)
+                apply_mutation(st["snapshot"], m)
             applied.add(m["mid"])
             st["applied"].append(m["mid"])
+        store.mark(st)
         bring_calendars(st)
         if body:
             st["snapshot"]["generatedAt"] = now()
-            store.save(user, st)
-    return {"acknowledged": [m["mid"] for m in body]}
+            store.save(user, st, who=by(request))
+    return {"acknowledged": done}
 
 
 @app.post("/api/ingest/{kind}")
-async def ingest(kind: str, request: Request, force: bool = False, source: str = DEFAULT_SOURCE, user: int = Depends(current_user)):
+def ingest(kind: str, request: Request, force: bool = False, source: str = DEFAULT_SOURCE, data: bytes = Depends(sent), user: int = Depends(current_user)):
     if not SOURCE.fullmatch(source):
         return JSONResponse({"detail": ["source: use up to 32 of a-z, 0-9 and -, not starting with -; nothing was changed"]}, status_code=422)
     if kind not in INGEST:
         return JSONResponse({"detail": [f"unknown kind {kind!r}; use {', '.join(INGEST)}"]}, status_code=404)
     v, key = INGEST[kind]
-    body, err = await body_of(request, v)
+    body, err = body_of(data, v)
     if err:
         return err
     removed = added = 0
     if key in FED and len({x["id"] for x in body}) < len(body):
         return JSONResponse({"detail": ["the same id appears twice; nothing was changed"]}, status_code=422)
-    with lock:
+    with store.turn(user, store.EACH_KEY if request.state.who[0] == "key" else None):
         st = store.load(user)
         drop_sample(st)
         snap = st["snapshot"]
@@ -490,8 +607,126 @@ async def ingest(kind: str, request: Request, force: bool = False, source: str =
                 return JSONResponse({"detail": [f"this would remove {removed} items and bring only {len(items)}, so it is probably cut off; nothing was changed. If it is right, send it again with ?force=true"]}, status_code=409)
         bring_calendars(st)
         snap["generatedAt"] = now()
-        store.save(user, st)
+        store.save(user, st, who=by(request, "import", source))
     return {"imported": kind, "count": len(body) if isinstance(body, list) else 1, "added": added, "removed": removed}
+
+
+class Undo(login.Body):
+    run: int | None = None
+    last: int | None = None  # with run: the newest entry that was on screen, so nothing newer goes along
+    ids: list[int] | None = Field(None, min_length=1, max_length=10_000)
+
+
+@app.post("/api/history/undo")
+def undo(body: Undo, request: Request, user: int = Depends(current_user)):
+    if (body.run is None) == (body.ids is None):
+        return JSONResponse({"detail": ["send run or ids"]}, status_code=422)
+    with store.turn(user):
+        with store.db() as con:
+            found = history.entries(con, user, "run = ? AND id <= ?", (history.an_id(body.run), history.an_id(body.last or history.MOST))) if body.ids is None else history.entries(con, user, "id IN (SELECT value FROM json_each(?))", (json.dumps(body.ids),))
+            planned = history.planned(con, user, [e["id"] for e in found])
+        if len(found) < len(set(body.ids or [1])):
+            return JSONResponse({"detail": ["no such change"]}, status_code=404)
+        st = store.load(user)
+        had = {e["id"] for e in st["snapshot"]["emails"]}
+        done, left = history.undo(st, found, planned)
+        mailbox.undone(user, st, found, had)
+        bring_calendars(st)
+        if done or left:
+            st["snapshot"]["generatedAt"] = now()
+            store.save(user, st, who=by(request, "undo"))
+    return {"undone": done, "left": left}
+
+
+# --- Spreadsheets: what a row means is in sheet.py -----------------------------------------------------
+
+reading = threading.Lock()  # one file at a time: a big one takes memory
+
+
+@app.exception_handler(sheet.Bad)
+def unreadable(_request: Request, e: sheet.Bad):
+    return JSONResponse({"detail": [str(e)]}, status_code=422)
+
+
+def in_zone(zone: str) -> zoneinfo.ZoneInfo:
+    if not store.real_zone(zone):
+        raise sheet.Bad("zone: not a time zone such as America/New_York")
+    return zoneinfo.ZoneInfo(zone)
+
+
+def yours(user: int) -> tuple[dict, dict]:
+    with store.turn(user):
+        return store.load(user)["snapshot"], store.prefs(user)
+
+
+@app.get("/api/sheet")
+def get_sheet(zone: str, empty: bool = False, user: int = Depends(current_user)):
+    """empty: only the tabs and their headings, to fill in."""
+    where = in_zone(zone)
+    snap, prefs = (store.empty()["snapshot"], {}) if empty else yours(user)
+    return Response(sheet.export(snap, prefs.get("calendarLooks"), where), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@app.post("/api/sheet/preview")
+def preview_sheet(zone: str, chosen: str = "{}", course: str = "", first: str = "", until: str = "", data: bytes = Depends(sent), user: int = Depends(current_user)):
+    """chosen: the kind and columns you corrected, as JSON: {"0": {"kind": "exams", "columns": ["title", null, "date"]}}.
+    first, until: when classes start and end, for a schedule that only names weekdays."""
+    try:
+        picked = json.loads(chosen)
+        assert isinstance(picked, dict) and all(isinstance(t, dict) and t.get("kind") in (None, *sheet.KINDS) for t in picked.values())
+    except (ValueError, RecursionError, AssertionError):
+        return JSONResponse({"detail": ["chosen: not what the last preview offered"]}, status_code=422)
+    where = in_zone(zone)
+    snap, prefs = yours(user)
+    if not reading.acquire(timeout=5):
+        return JSONResponse({"detail": ["The server is busy with another file. Try again in a moment."]}, status_code=429)
+    began = time.monotonic()
+    try:
+        return JSONResponse(sheet.preview(data, snap, prefs.get("calendarLooks"), where, 1 if prefs.get("weekStart") == 1 else 0, picked, course, first, until))
+    finally:
+        reading.release()
+        store.spend(user, time.monotonic() - began)  # others wait for this one too
+
+
+@app.post("/api/sheet/apply")
+def apply_sheet(request: Request, data: bytes = Depends(sent), user: int = Depends(current_user)):
+    body, err = body_of(data, SHEET_V)
+    if err:
+        return err
+    if any(m["type"] not in SHEET for c in body["changes"] for m in c["mutations"]):
+        return JSONResponse({"detail": ["a spreadsheet can only add and change; nothing was changed"]}, status_code=422)
+    done, left, run = 0, [], None
+    with store.turn(user):
+        st = store.load(user)
+        snap, applied = st["snapshot"], set(st["applied"])
+        used = {e["calendarId"] for c in body["changes"] for m in c["mutations"] for e in (m.get("events") or [m.get("event") or m.get("patch") or {}]) if "calendarId" in e}
+        for c in body["changes"]:
+            first = c["mutations"][0]
+            if first["mid"] in applied:
+                done += 1  # sent twice
+                continue
+            if first["type"] == "calendar.add" and first["calendar"]["id"] not in used:
+                continue  # what would have stood on it was left out
+            if c["was"] is not None:
+                item = next((x for x in snap[first["type"].split(".")[0] + "s"] if x["id"] == first.get("targetId")), None)
+                why = "it was deleted in the meantime" if item is None else "it was changed in the meantime" if any(differs(item, c["was"], (f,)) for f in c["was"]) else None
+                if why:
+                    left.append({"title": (item or c["was"]).get("title") or (item or c["was"]).get("text") or "An item", "why": why})
+                    continue
+            for m in c["mutations"]:
+                with store.noting(st, touched(st, m)):
+                    change(st, m)
+                applied.add(m["mid"])
+                st["applied"].append(m["mid"])
+            done += 1
+        store.mark(st)
+        bring_calendars(st)
+        if st["steps"]:
+            snap["generatedAt"] = now()
+            store.save(user, st, who=by(request, "import", "spreadsheet"))
+            with store.db() as con:
+                run = con.execute("SELECT max(run) FROM history WHERE user_id = ?", (user,)).fetchone()[0]
+    return {"done": done, "left": left, "run": run}
 
 
 if DIST.is_dir():

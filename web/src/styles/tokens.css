@@ -28,7 +28,7 @@
   --radius-panel: 1.5rem;
   --radius-control: 0.75rem;
   --radius-cell: 0.45rem;
-  --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* Scale: 90% of the previous 85% scale (the owner, 2026-11-01); was clamp(6px, 0.4427vw, 10.625px). Floor stays low so scaled laptops (1707 CSS px wide at 150%) keep the monitor's proportions. */

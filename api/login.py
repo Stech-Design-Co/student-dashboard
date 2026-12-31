@@ -8,6 +8,7 @@
 `python -m login remove <username>`   deletes a person and all their data, after you type the name again
 """
 import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -17,12 +18,12 @@ import threading
 import time
 import unicodedata
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Literal, NamedTuple
 from urllib.parse import urlsplit
 
 from argon2 import PasswordHasher
 from argon2.exceptions import Argon2Error, InvalidHashError
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from webauthn.helpers import bytes_to_base64url
@@ -34,6 +35,7 @@ URL = os.environ.get("DASHBOARD_URL", "").strip().rstrip("/") or "http://localho
 if urlsplit(URL).scheme not in ("http", "https") or not urlsplit(URL).hostname or urlsplit(URL).path:
     raise SystemExit("DASHBOARD_URL: give the address without a path, such as https://my-server.example.ts.net")
 COOKIE = "__Host-dashboard"  # browsers keep a __Host- cookie only when it is Secure and belongs to this one address
+KNOWN = "__Host-known-"  # and the person's tag: the mark of a browser they have signed in on; see mark()
 PERSON = "x-dashboard-user"  # which person the page is showing
 DAY = 86_400
 MAX_COOKIE_DAYS = 400  # browsers allow no more
@@ -69,6 +71,16 @@ def when(seconds: int) -> str:
 
 # --- The door: every /api/ route is closed unless its function is marked open --------------------
 
+class Agent(NamedTuple):
+    """Whose key opened /mcp, and what it may see."""
+    user: int
+    key: str  # its hash, which no later key can have
+    name: str
+    read: bool
+    emails: bool
+
+
+AGENT = ("agent", "agent+read", "agent+read+emails")  # kinds of key that open /mcp and nothing under /api/; see agents.py
 MAY = {"usage": re.compile(r"/api/ingest/usage"), "import": re.compile(r"/api/ingest/[a-z]+")}  # what a kind of key may post to
 
 
@@ -84,7 +96,7 @@ def guard(request: Request) -> None:
         return
     given = request.headers.get("authorization")
     if given is not None:
-        request.state.user = by_key(given, request.method, path)
+        request.state.user, request.state.who = by_key(given, request.method, path)
         return
     found = session_of(request)
     if not found:
@@ -92,21 +104,40 @@ def guard(request: Request) -> None:
     # A tab still open as someone else must not send that person's changes here.
     if request.headers.get(PERSON) != found["tag"]:
         raise stop(409, "this page belongs to another account; load it again")
-    request.state.user, request.state.session = found["user"], found["id"]
+    request.state.user, request.state.session, request.state.who = found["user"], found["id"], ("device", found["name"])
 
 
-def by_key(given: str, method: str, path: str) -> int:
-    kind, _, token = given.partition(" ")
+def key_of(given: str | None, allowed) -> tuple:
+    """The key's hash, person, kind and name, if it is one and allowed says yes to its kind."""
+    kind, _, token = (given or "").partition(" ")
     now = int(time.time())
     with store.db() as con:
-        row = con.execute("SELECT id, user_id, may, used FROM keys WHERE hash = ?", (hashed(token.strip()),)).fetchone() if kind.lower() == "bearer" else None
+        row = con.execute("SELECT hash, user_id, may, name, used FROM keys WHERE hash = ?", (hashed(token.strip()),)).fetchone() if kind.lower() == "bearer" else None
         if not row:
             raise stop(401, "unknown key")
-        if method != "POST" or row[2] not in MAY or not MAY[row[2]].fullmatch(path):
+        if not allowed(row[2]):
             raise stop(403, "this key is not allowed to do that")
-        if not row[3] or now - row[3] >= 60:
-            con.execute("UPDATE keys SET used = ? WHERE id = ?", (now, row[0]))
-    return row[1]
+        if not row[4] or now - row[4] >= 60:
+            con.execute("UPDATE keys SET used = ? WHERE hash = ?", (now, row[0]))
+    return row[:4]
+
+
+def by_key(given: str, method: str, path: str) -> tuple[int, tuple[str, str]]:
+    _, user, _, name = key_of(given, lambda may: method == "POST" and may in MAY and MAY[may].fullmatch(path))
+    return user, ("key", name)
+
+
+def agent(given: str | None) -> Agent:
+    """Who asks at /mcp. A sign-in counts for nothing there."""
+    key, user, may, name = key_of(given, AGENT.__contains__)
+    return Agent(user, key, name, may != "agent", may == AGENT[2])
+
+
+def as_now(who: Agent) -> Agent | None:
+    """What it may see by now; None if the key was removed since."""
+    with store.db() as con:
+        row = con.execute("SELECT may FROM keys WHERE hash = ? AND user_id = ?", (who.key, who.user)).fetchone()
+    return row and who._replace(read=row[0] != "agent", emails=row[0] == AGENT[2])
 
 
 def session_of(request: Request) -> dict | None:
@@ -116,17 +147,36 @@ def session_of(request: Request) -> dict | None:
         return None
     now = int(time.time())
     with store.db() as con:
-        row = con.execute("SELECT s.id, s.user_id, s.days, s.used, u.tag, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ?", (hashed(token),)).fetchone()
+        row = con.execute("SELECT s.id, s.user_id, s.days, s.used, u.tag, u.username, s.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ?", (hashed(token),)).fetchone()
         if not row or now - row[3] >= (row[2] or MAX_COOKIE_DAYS) * DAY:
             return None
         if now - row[3] >= RENEW:
             con.execute("UPDATE sessions SET used = ? WHERE id = ?", (now, row[0]))
             request.state.renew = token, row[2]  # app.py's middleware sends the cookie again
-    return {"id": row[0], "user": row[1], "tag": row[4], "username": row[5]}
+    return {"id": row[0], "user": row[1], "tag": row[4], "username": row[5], "name": row[6]}
 
 
 def set_cookie(answer, token: str, days: int | None) -> None:
     answer.set_cookie(COOKIE, token, max_age=min(days or MAX_COOKIE_DAYS, MAX_COOKIE_DAYS) * DAY, path="/", secure=True, httponly=True, samesite="strict")
+
+
+def mark(password_hash: str, session: str) -> str:
+    """Says that someone signed in on this browser, and with which session. It lets nobody in: it only gives this browser tries and places
+    of its own (sign_in), so strangers can't use them up. Nothing is kept for it: only the server can work it out, a new password ends it, and
+    it is one for each session, or a borrowed session could get tries without end."""
+    return f"{session}.{hmac.new(password_hash.encode(), f'known {session}'.encode(), hashlib.sha256).hexdigest()}"
+
+
+def set_mark(answer, tag: str, password_hash: str, token: str) -> None:
+    """token: of the session. Its number wouldn't do: once it has ended, another session can get that."""
+    answer.set_cookie(KNOWN + tag, mark(password_hash, hashed(token)[:16]), max_age=MAX_COOKIE_DAYS * DAY, path="/", secure=True, httponly=True, samesite="strict")
+
+
+def marked(request: Request, tag: str, password_hash: str) -> str | None:
+    """The session its mark for this person names, if the mark is real."""
+    given = request.cookies.get(KNOWN + tag, "")
+    session = given.partition(".")[0]
+    return session if hmac.compare_digest(given.encode(), mark(password_hash, session).encode()) else None
 
 
 def device_name(agent: str) -> str:
@@ -144,11 +194,12 @@ def person(con: sqlite3.Connection, user: int) -> dict:
 def signed_in(con: sqlite3.Connection, user: int, request: Request) -> JSONResponse:
     """Starts a session on this device, in the caller's transaction, and answers with its cookie."""
     token, now = secret(), int(time.time())
-    (days,) = con.execute("SELECT session_days FROM users WHERE id = ?", (user,)).fetchone()
+    days, tag, password_hash = con.execute("SELECT session_days, tag, password_hash FROM users WHERE id = ?", (user,)).fetchone()
     con.execute("DELETE FROM sessions WHERE hash = ? OR used + coalesce(days, ?) * ? <= ?", (hashed(request.cookies.get(COOKIE, "")), MAX_COOKIE_DAYS, DAY, now))  # the one it replaces, and all that have ended
     con.execute("INSERT INTO sessions (user_id, hash, name, made, used, days) VALUES (?, ?, ?, ?, ?, ?)", (user, hashed(token), device_name(request.headers.get("user-agent", "")), now, now, days))
     answer = JSONResponse({"user": person(con, user)})
     set_cookie(answer, token, days)
+    set_mark(answer, tag, password_hash, token)
     return answer
 
 
@@ -157,11 +208,13 @@ def signed_in(con: sqlite3.Connection, user: int, request: Request) -> JSONRespo
 hasher = PasswordHasher()
 one_at_a_time = threading.Lock()  # each needs 64 MB for a moment
 seats = threading.BoundedSemaphore(4)  # working or waiting; more than that are sent away, or they would hold up everyone
+kept_seats = threading.BoundedSemaphore(4)  # for who has shown something already: a mark, a session or a link. Strangers can't fill these
 
 
-def _hashing(work, name=None):
+def _hashing(work, name=None, stranger=False):
     """name: whose try this is. It counts only once there is a seat, so a busy server is never a wrong password."""
-    if not seats.acquire(blocking=False):
+    places = seats if stranger else kept_seats
+    if not places.acquire(blocking=False):
         raise Wait(2)
     try:
         if name is not None:
@@ -169,7 +222,7 @@ def _hashing(work, name=None):
         with one_at_a_time:
             return work()
     finally:
-        seats.release()
+        places.release()
 
 
 def make_hash(password: str) -> str:
@@ -182,14 +235,14 @@ def make_hash(password: str) -> str:
 NOBODY = hasher.hash(secret())  # checked when there is no such account, so the answer takes as long
 
 
-def fits(known: str | None, password: str, name) -> bool:
+def fits(known: str | None, password: str, name, stranger=False) -> bool:
     """One try at this password, counted for name."""
     def work():
         try:
             return hasher.verify(known or NOBODY, unicodedata.normalize("NFKC", password)) and known is not None
         except (Argon2Error, InvalidHashError):
             return False
-    return _hashing(work, name)
+    return _hashing(work, name, stranger)
 
 
 class Wait(Exception):
@@ -224,24 +277,37 @@ class Tries:
 tries = Tries()
 
 
-def confirm(user: int, password: str) -> str:
-    """The current password again, before something that would let a borrowed session stay."""
+def confirm(user: int, body: "Body"):
+    """The current password again, before something that would let a borrowed session stay, or your passkey's answer where the body
+    is a Proof. Gives back what still_in has to find unchanged."""
+    answer = getattr(body, "passkey", None)
+    if (body.password is None) == (answer is None):
+        raise stop(422, "password: send it or a passkey's answer, one of the two")
+    if answer:
+        import passkeys  # it is built on this file
+        return passkeys.confirm(user, answer)
     with store.db() as con:
         (known,) = con.execute("SELECT password_hash FROM users WHERE id = ?", (user,)).fetchone()
-    if not fits(known, password, ("confirm", user)):
+    if not fits(known, body.password, ("confirm", user)):
         raise stop(403, "that is not your current password")
     tries.right(("confirm", user))
     return known
 
 
-def still_in(con: sqlite3.Connection, request: Request, password_hash: str | None = None) -> None:
-    """First thing in a transaction that adds or changes a way in: this device may have been signed out,
-    or the password changed, while we were busy. Writing first also holds off others until we are done."""
+def still_in(con: sqlite3.Connection, request: Request, known=None) -> None:
+    """First thing in a transaction that adds or changes a way in: this device may have been signed out, or the password
+    changed or the passkey removed, while we were busy. Writing first also holds off others until we are done.
+    known: what confirm gave back."""
     user = request.state.user
     if not con.execute("UPDATE sessions SET used = used WHERE id = ? AND user_id = ?", (request.state.session, user)).rowcount:
         raise stop(401, "sign in first")
-    if password_hash and not con.execute("SELECT 1 FROM users WHERE id = ? AND password_hash = ?", (user, password_hash)).fetchone():
-        raise stop(403, "that is not your current password")
+    if isinstance(known, str):
+        if not con.execute("SELECT 1 FROM users WHERE id = ? AND password_hash = ?", (user, known)).fetchone():
+            raise stop(403, "that is not your current password")
+    elif known:
+        import passkeys
+        if not passkeys.keep(con, known):
+            raise stop(403, "that passkey didn't work")
 
 
 # --- One-time links ----------------------------------------------------------------------------
@@ -259,6 +325,15 @@ def invite() -> tuple[str, bool]:
     with store.db() as con:
         (unowned,) = con.execute("SELECT min(id) FROM users WHERE username IS NULL").fetchone()
         return make_link(con, "invite", unowned, INVITE), unowned is not None
+
+
+def first_link() -> str | None:
+    """At the start, while nobody has an account: the link for the first one, for the log. Older ones end, so only the newest log helps."""
+    with store.db() as con:
+        if con.execute("SELECT 1 FROM users WHERE username IS NOT NULL").fetchone():
+            return None
+        con.execute("DELETE FROM links WHERE kind = 'invite'")
+    return invite()[0]
 
 
 def reset(username: str) -> str:
@@ -324,6 +399,8 @@ def use_link(body: LinkUse, request: Request):
             if kind == "invite":
                 if user is None or not con.execute("SELECT 1 FROM users WHERE id = ? AND username IS NULL", (user,)).fetchone():
                     user = store.new_user(con)
+                if not con.execute("SELECT 1 FROM users WHERE username IS NOT NULL").fetchone():
+                    con.execute("DELETE FROM links WHERE kind = 'invite'")  # the one in the log too
                 con.execute("UPDATE users SET username = ? WHERE id = ?", (body.username, user))
             con.execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, user))
             con.execute("DELETE FROM sessions WHERE user_id = ?", (user,))
@@ -427,10 +504,13 @@ def health():
 
 @routes.get("/api/session")
 @open_to_all
-def get_session(request: Request):
+def get_session(request: Request, answer: Response):
     """Who is signed in here, and what the sign-in page should offer."""
     found = session_of(request)
     with store.db() as con:
+        if found:  # also for browsers that signed in before there were marks, or before the password changed
+            (password_hash,) = con.execute("SELECT password_hash FROM users WHERE id = ?", (found["user"],)).fetchone()
+            set_mark(answer, found["tag"], password_hash, request.cookies[COOKIE])
         return {
             "user": person(con, found["user"]) if found else None,
             "accounts": con.execute("SELECT 1 FROM users WHERE username IS NOT NULL").fetchone() is not None,
@@ -442,12 +522,15 @@ def get_session(request: Request):
 @routes.post("/api/session")
 @open_to_all
 def sign_in(body: SignIn, request: Request):
+    """Wrong tries count for the name, whoever makes them; but a browser they have signed in on before has a count and places of its own."""
     name = body.username.strip().lower()
     with store.db() as con:
-        user, known = con.execute("SELECT id, password_hash FROM users WHERE username = ?", (name,)).fetchone() or (None, None)
-    if not fits(known, body.password, name):
+        user, known, tag = con.execute("SELECT id, password_hash, tag FROM users WHERE username = ?", (name,)).fetchone() or (None, None, "")
+    session = marked(request, tag, known or NOBODY)
+    whose = ("known", user, session) if session else name
+    if not fits(known, body.password, whose, stranger=not session):
         raise stop(401, "that username and password don't match")
-    tries.right(name)
+    tries.right(whose)
     with store.db() as con:
         # Changed or removed while we were checking: then this was the old password.
         # A write, so no change can slip in between this look and the new session.
@@ -494,7 +577,7 @@ def account(request: Request) -> dict:
         "username": username, "email": email, "emailWaiting": waiting[0] if waiting else None, "days": days,
         "devices": [{"id": i, "name": n, "made": at(m), "used": at(u), "days": d, "current": i == request.state.session} for i, n, m, u, d in devices],
         "passkeys": [{"id": bytes_to_base64url(i), "name": n, "made": at(m), "used": at(u)} for i, n, m, u in passkeys],
-        "keys": [{"id": i, "name": n, "may": may, "made": at(m), "used": at(u)} for i, n, may, m, u in keys],
+        "keys": [{"id": i, "name": n, "may": may.partition("+")[0], "made": at(m), "used": at(u), **({"read": may != "agent", "emails": may == AGENT[2]} if may in AGENT else {})} for i, n, may, m, u in keys],
     }
 
 
@@ -510,6 +593,19 @@ class DeviceChange(Body):
     days: int | None = Field(None, ge=1, le=MAX_COOKIE_DAYS)
 
 
+class Answer(Body):
+    """What a passkey answered a challenge with (passkeys.py)."""
+    id: str = Field(min_length=1, max_length=100)
+    credential: dict
+
+
+class Proof(Body):
+    """A change your passkey approves as well as your password: a new key, letting an agent see more, the address for messages.
+    The ways in and back in (password, email, passkeys) have no such body: with your PIN alone nobody can lock you out."""
+    password: str | None = Field(None, min_length=1, max_length=1024)
+    passkey: Answer | None = None
+
+
 class NewPassword(Body):
     password: str = Password
     newPassword: str = Password
@@ -520,10 +616,18 @@ class NewEmail(Body):
     email: str | None
 
 
-class NewKey(Body):
-    password: str = Password
+class NewKey(Proof):
     name: str = Field(min_length=1, max_length=200)
-    may: Literal["usage", "import"]
+    may: Literal["usage", "import", "agent"]
+    zone: str | None = Field(None, max_length=100)  # the browser's, for a profile without one: an agent's times need it
+    read: bool = False  # an agent's, set right away: one proof is enough for both
+    emails: bool = False
+
+
+class Reading(Proof):
+    """What an agent may see. Emails only along with the rest."""
+    read: bool
+    emails: bool
 
 
 @routes.get("/api/account")
@@ -541,14 +645,17 @@ def change_account(body: AccountChange, request: Request):
 @routes.put("/api/account/password")
 def change_password(body: NewPassword, request: Request):
     user = request.state.user
-    known = confirm(user, body.password)
+    known = confirm(user, body)
     new = make_hash(body.newPassword)
     with store.db() as con:
         still_in(con, request, known)
         con.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new, user))
         con.execute("DELETE FROM sessions WHERE user_id = ? AND id != ?", (user, request.state.session))
         drop_mailed_links(con, user)
-    return account(request)
+        (tag,) = con.execute("SELECT tag FROM users WHERE id = ?", (user,)).fetchone()
+    answer = JSONResponse(account(request))
+    set_mark(answer, tag, new, request.cookies[COOKIE])
+    return answer
 
 
 @routes.put("/api/account/email")
@@ -557,7 +664,7 @@ def change_email(body: NewEmail, request: Request):
     user = request.state.user
     if body.email is not None:
         check_address(body.email)
-    known = confirm(user, body.password)
+    known = confirm(user, body)
     link = None
     with store.db() as con:
         still_in(con, request, known)
@@ -609,14 +716,39 @@ def remove_other_devices(request: Request):
 @routes.post("/api/keys")
 def make_key(body: NewKey, request: Request):
     user, name = request.state.user, named(body.name)
-    known = confirm(user, body.password)
+    if body.emails and not body.read or body.read and body.may != "agent":
+        raise stop(422, "emails: needs read too" if body.emails and not body.read else "read: only an agent can")
+    known = confirm(user, body)
     token = "sd_" + secret()
     with store.db() as con:
         still_in(con, request, known)
         if con.execute("SELECT count(*) FROM keys WHERE user_id = ?", (user,)).fetchone()[0] >= MAX_KEYS:
             raise stop(422, f"you can have {MAX_KEYS} keys; remove one first")
-        con.execute("INSERT INTO keys (user_id, hash, name, may, made) VALUES (?, ?, ?, ?, ?)", (user, hashed(token), name, body.may, int(time.time())))
+        if body.may == "agent":
+            if con.execute("SELECT 1 FROM keys WHERE user_id = ? AND name = ? COLLATE NOCASE AND may LIKE 'agent%'", (user, name)).fetchone():
+                raise stop(409, "name: another agent has it; the history tells them apart by name")
+            if store.real_zone(body.zone or ""):
+                con.execute("UPDATE users SET time_zone = ? WHERE id = ? AND time_zone IS NULL", (body.zone, user))
+        con.execute("INSERT INTO keys (user_id, hash, name, may, made) VALUES (?, ?, ?, ?, ?)", (user, hashed(token), name, AGENT[body.read + body.emails] if body.may == "agent" else body.may, int(time.time())))
     return {**account(request), "key": token}  # shown this once; only its hash is kept
+
+
+@routes.patch("/api/keys/{id}")
+def change_reading(id: str, body: Reading, request: Request):
+    """Seeing more needs the password or a passkey again, seeing less doesn't."""
+    user, may = request.state.user, AGENT[body.read + body.emails]
+    if body.emails and not body.read:
+        raise stop(422, "emails: needs read too")
+    known = confirm(user, body) if body.password or body.passkey else None
+    with store.db() as con:
+        still_in(con, request, known)
+        row = con.execute("SELECT may FROM keys WHERE id = ? AND user_id = ?", (row_id(id), user)).fetchone()
+        if not row or row[0] not in AGENT:
+            raise stop(404, "no such agent")
+        if may > row[0] and not known:
+            raise stop(403, "that is not your current password")
+        con.execute("UPDATE keys SET may = ? WHERE id = ? AND user_id = ?", (may, row_id(id), user))
+    return account(request)
 
 
 @routes.delete("/api/keys/{id}")
@@ -630,7 +762,7 @@ def remove_key(id: str, request: Request):
 # --- Commands ----------------------------------------------------------------------------------
 
 # What a person has, besides their row in users. Every table with a user_id.
-OWNED = ("items", "plan", "changes", "sessions", "links", "keys", "passkeys")
+OWNED = ("items", "plan", "changes", "history", "mail", "sessions", "links", "keys", "passkeys")
 
 
 def find(con: sqlite3.Connection, username: str) -> tuple[int, str]:

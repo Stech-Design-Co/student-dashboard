@@ -139,9 +139,22 @@ const CHECKS = {
   async 'leaving at once'({ a, s, ok }) {
     await a.task('Typed, then closed'); await a.reload()
     ok((await a.screen()).todo.filter(t => t === 'Typed, then closed').length === 1, 'a task added right before a reload')
-    // A tick is held for a moment before it's saved (useHold.ts); LEAVE=0 reloads inside that moment.
-    await a.tick('todo', 'Typed, then closed'); await a.wait(Number(process.env.LEAVE ?? 600)); await a.reload(); await a.wait()
-    ok((await s.snapshot()).todos.find(t => t.text === 'Typed, then closed').status === 'completed', 'a tick just before a reload')
+    // A tick is held for a moment before it's saved (useHold.ts), a click on the name a little longer: closing the page inside that moment must not lose it.
+    const done = async () => (await s.snapshot()).todos.find(t => t.text === 'Typed, then closed').status === 'completed'
+    await a.tick('todo', 'Typed, then closed'); await a.p.goto('about:blank'); await a.wait(1000)
+    ok(await done(), 'a tick just before closing reaches the server by itself, so another device sees it')
+    await a.open()
+    await a.task('Ticked by its name'); await a.wait()
+    await a.row('todo', 'Ticked by its name').locator('.tx').click(); await a.reload(); await a.wait()
+    ok((await s.snapshot()).todos.find(t => t.text === 'Ticked by its name').status === 'completed', 'a click on the name just before a reload')
+    // Hidden, then shown again, as on a phone: it's saved once, and nothing ticks a second time.
+    await a.task('Ticked, then hidden'); await a.wait(); await a.tick('todo', 'Ticked, then hidden')
+    const kept = await a.p.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState
+      return Object.entries(localStorage).some(([k, v]) => k.endsWith('.outbox.v1') && v.includes('todo.setStatus')) // at that very moment
+    })
+    ok(kept, 'a tick is stored the moment the page is hidden'); await a.wait(1200)
+    ok((await s.snapshot()).todos.find(t => t.text === 'Ticked, then hidden').status === 'completed', 'and stays ticked')
   },
   async 'a second browser'({ a, s, ok, errors, shot }) {
     const start = (await a.screen()).cols

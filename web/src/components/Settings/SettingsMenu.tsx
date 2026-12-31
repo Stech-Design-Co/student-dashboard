@@ -1,28 +1,36 @@
 import { version } from '../../../package.json'
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ALL_THEMES, useSnapshot, useSource, useUi } from '../../data/DataProvider.tsx'
+import { getSession } from '../../data/session.ts'
 import type { Source } from '../../data/types.ts'
 import { hourLabel } from '../Calendar/dates.ts'
 import { SelectField } from '../Fields/SelectField.tsx'
 import { Segmented } from '../Segmented.tsx'
-import { Gear, TILES } from '../icons.tsx'
+import { Gear, SECTION_ICONS } from '../icons.tsx'
+import { TILES } from '../hiddenIcons.tsx'
 import { useMotion, usePillMotion } from '../../motion.ts'
 import { PickerPop } from '../Blueprint/AccentPicker.tsx'
 import { isHex, remember } from '../Blueprint/accent.ts'
 import { PAINT } from '../Liquid/backdrop.ts'
 import { ACCENTS, BACKDROPS, BLUEPRINT_ACCENTS, LIQUID_ACCENTS, PANES, PANE_LEVEL_DEFAULT, SURFACES, THEMES, liquidAccentOf, paneCss, surfaceOf } from './themes.ts'
-import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
+import { ATRIUM, ATRIUM_LAYOUT, DEFAULT_LAYOUT, EMAILS, EMAILS_LAYOUT, LIQUID, LIQUID_LAYOUT, places, sized, type Layout, type Sizes } from '../Panes/layout.ts'
+import { CalendarsSection } from './CalendarsSection.tsx'
 import { ClassesSection } from './ClassesSection.tsx'
+import { EmailsSection } from './EmailsSection.tsx'
+import { DOCS, Out, REPO } from './parts.tsx'
+import { PlanSection } from './PlanSection.tsx'
 import { SignInSection } from './SignInSection.tsx'
 import './settings.css'
 
-export type SectionId = 'appearance' | 'profile' | 'signin' | 'classes' | 'calendar' | 'usage' | 'data' | 'about'
+export type SectionId = 'appearance' | 'profile' | 'signin' | 'classes' | 'calendar' | 'plan' | 'emails' | 'usage' | 'data' | 'about'
 const SECTIONS: { id: SectionId; name: string }[] = [
   { id: 'profile', name: 'Profile' },
-  { id: 'signin', name: 'Sign-in and devices' },
+  { id: 'signin', name: 'Security' },
   { id: 'classes', name: 'Classes' },
   { id: 'calendar', name: 'Calendar' },
+  { id: 'plan', name: 'Daily plan' },
+  { id: 'emails', name: 'Emails' },
   { id: 'usage', name: 'Claude usage' },
   { id: 'data', name: 'Connected services' },
   { id: 'appearance', name: 'Appearance' },
@@ -136,15 +144,15 @@ function LiquidAppearance() {
   )
 }
 
-/** Puts Home's panes back: their sizes only, or where they stand too. aria-disabled: really disabled, a button would drop the focus it has. */
-function PaneRows({ layout, base, sizes, set }: { layout: Layout; base: Layout; sizes?: Sizes; set: (l: Layout) => void }) {
+/** Puts a page's panes back: their sizes only, or where they stand too. aria-disabled: really disabled, a button would drop the focus it has. */
+function PaneRows({ layout, base, sizes, set, of = 'Pane' }: { /** Whose, where it isn't Home. */ of?: string; layout: Layout; base: Layout; sizes?: Sizes; set: (l: Layout) => void }) {
   return (
     <div className="pop-section">
-      <Row label="Pane sizes">
-        <button type="button" className="gb cp-btn" aria-disabled={JSON.stringify(layout) === JSON.stringify(sized(layout, sizes))} onClick={() => set(sized(layout, sizes))}>Reset</button>
+      <Row label={`${of} sizes`}>
+        <button type="button" className="gb cp-btn" aria-label={`Reset ${of === 'Pane' ? 'pane' : of} sizes`} aria-disabled={JSON.stringify(layout) === JSON.stringify(sized(layout, sizes))} onClick={() => set(sized(layout, sizes))}>Reset</button>
       </Row>
-      <Row label="Pane places">
-        <button type="button" className="gb cp-btn" aria-label="Reset pane places" aria-disabled={places(layout) === places(base)} onClick={() => { if (places(layout) !== places(base)) set(base) }}>Reset</button>
+      <Row label={`${of} places`}>
+        <button type="button" className="gb cp-btn" aria-label={`Reset ${of === 'Pane' ? 'pane' : of} places`} aria-disabled={places(layout) === places(base)} onClick={() => { if (places(layout) !== places(base)) set(base) }}>Reset</button>
       </Row>
     </div>
   )
@@ -152,16 +160,18 @@ function PaneRows({ layout, base, sizes, set }: { layout: Layout; base: Layout; 
 
 /** Your name and light or dark: in Settings and in the menu under your name. */
 export function NameInput() {
-  const { ui } = useUi()
-  return <ProfileInput field="name" label="Name" value={ui.name} max={24} />
+  const { ui } = useUi(), accounts = useSource().name === 'http', [username, setUsername] = useState('')
+  // While you have no name, what you sign in as stands in the empty field.
+  useEffect(() => { if (accounts && !ui.name) getSession().then(s => setUsername(s.user?.username ?? ''), () => {}) }, [accounts, ui.name])
+  return <ProfileInput field="name" label="Name" value={ui.name} max={24} placeholder={username} />
 }
 /** Saves when you leave it or press Enter; emptied, it clears. What couldn't be saved stays typed, with the reason under it. */
-function ProfileInput({ field, label, value, max }: { field: 'name' | 'school'; label: string; value: string; max: number }) {
+function ProfileInput({ field, label, value, max, placeholder }: { field: 'name' | 'school'; label: string; value: string; max: number; placeholder?: string }) {
   const { saveProfile } = useUi()
   const [error, setError] = useState<string | null>(null)
   return (
     <>
-      <input className="gi" aria-label={label} key={value} defaultValue={value} maxLength={max} spellCheck={false} autoComplete="off"
+      <input className="gi" aria-label={label} key={value} defaultValue={value} placeholder={placeholder} maxLength={max} spellCheck={false} autoComplete="off"
         onBlur={async e => { const v = e.target.value.trim(); setError(v === value ? null : await saveProfile({ [field]: v || null })) }}
         onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />
       {error && <p className="set-err" role="alert">{error}</p>}
@@ -183,10 +193,8 @@ function TimeZoneSelect({ value }: { value: string }) {
 export function BlueprintMode() {
   const { ui, setBlueprint } = useUi()
   return (
-    <Row label="Mode">
-      <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
-        options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
-    </Row>
+    <Segmented small ariaLabel="Light or dark" value={ui.themes.blueprint.mode} onChange={mode => setBlueprint({ mode })}
+      options={[{ id: 'dark', label: 'Dark', ariaLabel: 'Dark' }, { id: 'light', label: 'Light', ariaLabel: 'Light' }]} />
   )
 }
 function BlueprintAccents() {
@@ -229,7 +237,7 @@ function BlueprintAppearance() {
   return (
     <>
       <ThemePicker />
-      <div className="pop-section"><BlueprintMode /></div>
+      <div className="pop-section"><Row label="Mode"><BlueprintMode /></Row></div>
       <div className="pop-section">
         <h3 className="h">Accent · <span className="h-val">{BLUEPRINT_ACCENTS.find(a => a.id === bp.accent)?.name ?? bp.accent}</span></h3>
         <BlueprintAccents />
@@ -245,6 +253,7 @@ function BlueprintAppearance() {
         <Row label="Frosted pop-ups"><PctSlider value={bp.glass} max={100} label="How frosted pop-ups are" onChange={glass => setBlueprint({ glass })} /></Row>
       </div>
       <PaneRows layout={bp.layout ?? DEFAULT_LAYOUT} base={DEFAULT_LAYOUT} set={layout => setBlueprint({ layout })} />
+      <PaneRows of="Emails page" layout={bp.emailsLayout ?? EMAILS_LAYOUT} base={EMAILS_LAYOUT} sizes={EMAILS} set={emailsLayout => setBlueprint({ emailsLayout })} />
     </>
   )
 }
@@ -253,8 +262,8 @@ function Appearance() {
   const { ui, setBackdrop, setAccent, setPane, setBackdropIntensity, setPaneLevel, setAtriumLayout } = useUi()
   const cur = ui.themes.atrium
   const accentName = ACCENTS.find(a => a.id === ui.accent)?.name ?? ''
+  if (!ALL_THEMES || ui.theme === 'blueprint') return <BlueprintAppearance />
   if (ui.theme === 'liquid') return <LiquidAppearance />
-  if (ui.theme === 'blueprint') return <BlueprintAppearance />
   return (
     <>
       <ThemePicker />
@@ -363,13 +372,14 @@ function CalendarSection() {
             options={[{ id: 'on', label: 'On', ariaLabel: 'On' }, { id: 'off', label: 'Off', ariaLabel: 'Off' }]} />
         </Row>
       </div>
+      <CalendarsSection from={FROM} />
     </>
   )
 }
 
 function UsageSection() {
   const { ui, setUsageStyle, setUsageMode, setUsageThresholds, setLiquid } = useUi()
-  const liquid = ui.theme === 'liquid'
+  const liquid = ALL_THEMES && ui.theme === 'liquid'
   return (
     <>
       <div className="pop-section">
@@ -425,18 +435,21 @@ function ProfileSection() {
       {profile && <>
         <Row label="School"><ProfileInput field="school" label="School" value={profile.school ?? ''} max={80} /></Row>
         <Row label="Time zone"><TimeZoneSelect value={profile.timeZone ?? ''} /></Row>
-        <p className="set-note">For calendars your server will read later. This page follows your device.</p>
+        <p className="set-note">Your agents use this time zone. The page itself uses the one of the device you’re on.</p>
       </>}
     </div>
   )
 }
 
 /** Where the data on screen came from. */
-const FROM: Record<Source, string> = { mock: 'Sample data', manual: 'Added here', canvas: 'Canvas', icloud: 'iCloud', hermes: 'Hermes', ribbon: 'Ribbon', claude: 'Claude' }
+const FROM: Record<Source, string> = { mock: 'Sample data', manual: 'Added here', canvas: 'Canvas', icloud: 'iCloud', hermes: 'Your agent', ribbon: 'Ribbon', claude: 'Claude' }
 const cameFrom = (list: { source: Source }[]): string => [...new Set(list.map(x => FROM[x.source]))].join(', ') || 'Nothing yet'
 
+/** To the Import and export page. Given where there is one to go to. */
+export const GoImport = createContext<(() => void) | null>(null)
+
 function DataSection() {
-  const source = useSource(), { assignments, exams, calendars, emails, usage } = useSnapshot()
+  const source = useSource(), { assignments, exams, calendars, emails, usage } = useSnapshot(), goImport = useContext(GoImport)
   const [, tick] = useState(0)
   const [armed, setArmed] = useState(false)
   // The outbox drains asynchronously (acks), so re-read now and then while this section is open.
@@ -456,6 +469,12 @@ function DataSection() {
           <Row key={name} label={name}><span className="t2">{name === 'Claude usage' && !list.length ? 'Not connected' : cameFrom([...list])}</span></Row>
         ))}
       </div>
+      {goImport && source.name === 'http' && (
+        <div className="pop-section">
+          <h3 className="h">Spreadsheets</h3>
+          <Row label="Excel and CSV files"><button type="button" className="gb sbtn" onClick={goImport}>Import and export</button></Row>
+        </div>
+      )}
       <div className="pop-section">
         <h3 className="h">Connection</h3>
         <Row label="Data from"><span className="t2">{source.name === 'http' ? 'Your server' : 'This browser'}</span></Row>
@@ -479,6 +498,9 @@ function About() {
     <div className="pop-section">
       <h3 className="h">About</h3>
       <Row label="Version"><span className="t2">{version}</span></Row>
+      <Row label="Docs"><Out href={DOCS}>Open the docs</Out></Row>
+      <Row label="Source code"><Out href={REPO}>View on GitHub</Out></Row>
+      <p className="set-by">Designed by Stech in Portland, OR</p>
     </div>
   )
 }
@@ -489,16 +511,20 @@ const BODY: Record<SectionId, () => React.JSX.Element> = {
   signin: SignInSection,
   classes: ClassesSection,
   calendar: CalendarSection,
+  plan: PlanSection,
+  emails: EmailsSection,
   usage: UsageSection,
   data: DataSection,
   about: About,
 }
 
 const Tile = ({ id }: { id: SectionId }) => { const I = TILES[id]; return <span className={`nav-tile ${id}`} aria-hidden="true"><I size="1.5rem" weight="fill" /></span> }
+/** A thin line icon, as the pages have in the sidebar. */
+const Line = ({ id }: { id: SectionId }) => { const I = SECTION_ICONS[id]; return <span className="bp-ic"><I size={18} /></span> }
 
 /** Section list and the chosen section's controls. The pill comes from the owner, which outlives this (see usePillMotion). */
 export function SettingsPages({ section, setSection, pill }: { section: SectionId; setSection: (s: SectionId) => void; pill: ReturnType<typeof usePillMotion> }) {
-  const Body = BODY[section], liquid = useUi().ui.theme === 'liquid'
+  const Body = BODY[section], { theme } = useUi().ui
   // Accounts come with the server: with sample data there is nothing to sign in to.
   const accounts = useSource().name === 'http'
   return (
@@ -507,7 +533,8 @@ export function SettingsPages({ section, setSection, pill }: { section: SectionI
         {SECTIONS.filter(s => accounts || s.id !== 'signin').map(s => (
           <button key={s.id} type="button" className={section === s.id ? 'nav on' : 'nav'} aria-current={section === s.id} onClick={() => setSection(s.id)}>
             {section === s.id && <motion.span className="nav-pill" layoutId="settings-nav" {...pill} aria-hidden="true" />}
-            {liquid && <Tile id={s.id} />}
+            {ALL_THEMES && theme === 'liquid' && <Tile id={s.id} />}
+            {theme === 'blueprint' && <Line id={s.id} />}
             <span className="nav-label">{s.name}</span>
           </button>
         ))}

@@ -1,14 +1,16 @@
 # Claude usage on the dashboard
 
-`tools/claude_usage.py` puts your Claude plan's 5-hour and weekly limits in the Claude usage panel. It asks Claude Code for its own `/usage` report and sends two percentages and their reset times. It never sees your login, and asking costs no usage.
+If you use Claude a lot, it helps to see how close you are to your limits without having to go and check. `tools/claude_usage.py` puts your Claude plan's 5-hour and weekly limits in the Claude usage panel. It asks Claude Code for its own `/usage` report and sends two percentages and their reset times. It never sees your login, and asking costs no usage.
 
-> Claude Code's docs call this report experimental, so an update can change it. The script then sends nothing, and the panel says how old its numbers are.
+> Claude Code's docs call this report experimental, so an update might break it. If that happens the script sends nothing, and the panel tells you how old its numbers are.
 
 ## What you need
 
 - A Claude subscription. An API key has no such limits.
 - Claude Code, signed in, on a machine that can reach the dashboard and is usually on. The limits belong to your account, so one machine sees the use of all your devices. Written against Claude Code 2.1.
 - Python 3.11 or newer.
+- This project's code on that machine, or only the file `tools/claude_usage.py`. Run the commands below from the folder that `tools` is in.
+- For sending by itself: the steps below are for Linux. On Windows or macOS use the system's own scheduler with the same command.
 
 ## Try it
 
@@ -16,7 +18,7 @@
    ```bash
    python3 tools/claude_usage.py
    ```
-2. Make a key in the dashboard, Settings > Sign-in and devices, that may send Claude usage. It can do nothing else. Save it in a file only you can read:
+2. Make a key in the dashboard, Settings > Security > Agents, that may send Claude usage. It can do nothing else. Save it in a file only you can read:
    ```bash
    (umask 077; cat > ~/.dashboard-key)
    ```
@@ -36,7 +38,7 @@ python3 tools/claude_usage.py http://localhost:8787 --key-file ~/.dashboard-key 
 
 ## Every 10 minutes, on Linux
 
-Asking much more often gains nothing: an open dashboard looks for new numbers every 5 minutes, and too many requests may be turned away.
+Asking much more often gains nothing: the numbers change slowly, and too many requests may be turned away.
 
 1. `/etc/systemd/system/claude-usage.service`, run as the user who is signed in to Claude Code:
    ```ini
